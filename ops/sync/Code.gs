@@ -1,0 +1,530 @@
+/*
+ * OFF BOX Ops Sync + Agent API
+ * - Keeps the live task layer (Firebase Firestore) and Notion "OFF BOX Synced Ops Data" in step.
+ *   syncTick() runs every minute: pushes panel/agent edits to Notion, then pulls Notion edits.
+ * - Serves a small JSON API for each person's AI agent (doGet/doPost with a personal key).
+ * Secrets live in Script Properties, never in this file:
+ *   NOTION_TOKEN   Notion integration "OFFBOX Ops Sync" token
+ *   AGENT_KEYS     JSON {"<sha256 of key>": "email"}
+ *   PEOPLE_JSON    team list (Notion user id, email, name)
+ */
+
+var CFG = {
+  PROJECT_ID: 'booming-cascade-516318-b4',
+  NOTION_DB: 'dbc7e65326ef82c085fe01bebe2e821f',
+  NOTION_VERSION: '2022-06-28',
+  TZ: 'Asia/Riyadh',
+  LOG_SHEET_ID: '1GYCxqJK8JrrkqirsZ7U2U3_bSzrjtrdirUgJOg4SBy4',
+  CLOSED: ['DONE', 'APPROVED', 'Cancelled', 'Archived'],
+  STATUSES: ['Backlog', 'TODO', 'ACTIVE', 'Review', 'Testing', 'Changes Requested', 'Decision Needed',
+             'BLOCKED', 'DONE', 'APPROVED', 'Cancelled', 'Archived', 'ㅤ']
+};
+
+// Team list (Notion user id <-> email) is kept in Script Properties as PEOPLE_JSON, not in code:
+// [{"id":"<notion user id>","email":"...","name":"...","alt":["other gmail"]}]
+var _PEOPLE = null;
+function people() { if (!_PEOPLE) _PEOPLE = JSON.parse(prop('PEOPLE_JSON') || '[]'); return _PEOPLE; }
+
+function personById(id) { var P = people(); for (var i = 0; i < P.length; i++) if (P[i].id === id) return P[i]; return null; }
+function personByEmail(email) {
+  email = String(email || '').toLowerCase();
+  var P = people();
+  for (var i = 0; i < P.length; i++) {
+    var p = P[i];
+    if (p.email === email || (p.alt && p.alt.indexOf(email) >= 0)) return p;
+  }
+  return null;
+}
+function prop(k) { return PropertiesService.getScriptProperties().getProperty(k); }
+function setProp(k, v) { PropertiesService.getScriptProperties().setProperty(k, v); }
+function today() { return Utilities.formatDate(new Date(), CFG.TZ, 'yyyy-MM-dd'); }
+function isClosed(status) { return CFG.CLOSED.indexOf(status) >= 0; }
+function nid(id) { return String(id || '').replace(/-/g, ''); }
+
+// =====================================================================================
+// FIRESTORE (REST, as the studio account; not limited by the panel's security rules)
+// =====================================================================================
+var FS_BASE = 'https://firestore.googleapis.com/v1/projects/' + CFG.PROJECT_ID + '/databases/(default)/documents';
+
+function fsFetch(method, url, body) {
+  var opts = {
+    method: method,
+    muteHttpExceptions: true,
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': CFG.PROJECT_ID }
+  };
+  if (body) opts.payload = JSON.stringify(body);
+  var res = UrlFetchApp.fetch(url, opts);
+  var code = res.getResponseCode();
+  var txt = res.getContentText();
+  if (code === 404) return null;
+  if (code >= 300) throw new Error('Firestore ' + method + ' ' + code + ': ' + txt.slice(0, 300));
+  return txt ? JSON.parse(txt) : {};
+}
+
+function toFs(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (v instanceof Date) return { timestampValue: v.toISOString() };
+  if (v && v.__serverTime) return { timestampValue: new Date().toISOString() };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(toFs) } };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (typeof v === 'object') { var f = {}; Object.keys(v).forEach(function (k) { f[k] = toFs(v[k]); }); return { mapValue: { fields: f } }; }
+  return { stringValue: String(v) };
+}
+function fromFs(val) {
+  if (!val) return null;
+  if ('stringValue' in val) return val.stringValue;
+  if ('booleanValue' in val) return val.booleanValue;
+  if ('integerValue' in val) return Number(val.integerValue);
+  if ('doubleValue' in val) return val.doubleValue;
+  if ('timestampValue' in val) return val.timestampValue;
+  if ('nullValue' in val) return null;
+  if ('arrayValue' in val) return (val.arrayValue.values || []).map(fromFs);
+  if ('mapValue' in val) { var o = {}; var f = val.mapValue.fields || {}; Object.keys(f).forEach(function (k) { o[k] = fromFs(f[k]); }); return o; }
+  return null;
+}
+function docToObj(doc) {
+  var o = {};
+  var f = doc.fields || {};
+  Object.keys(f).forEach(function (k) { o[k] = fromFs(f[k]); });
+  o._id = doc.name.split('/').pop();
+  o._updateTime = doc.updateTime;
+  return o;
+}
+function fsGet(path) { var d = fsFetch('get', FS_BASE + '/' + path); return d ? docToObj(d) : null; }
+
+// Batched writes. ops: [{path, data, mask?: [fields], precondition?: updateTime}]
+function fsCommit(ops) {
+  for (var i = 0; i < ops.length; i += 400) {
+    var writes = ops.slice(i, i + 400).map(function (op) {
+      var w = { update: { name: 'projects/' + CFG.PROJECT_ID + '/databases/(default)/documents/' + op.path, fields: {} } };
+      Object.keys(op.data).forEach(function (k) { w.update.fields[k] = toFs(op.data[k]); });
+      if (op.mask) w.updateMask = { fieldPaths: op.mask };
+      if (op.precondition) w.currentDocument = { updateTime: op.precondition };
+      return w;
+    });
+    fsFetch('post', FS_BASE.replace('/documents', '/documents:commit'), { writes: writes });
+  }
+}
+
+function fsQuery(where) {
+  var q = { structuredQuery: { from: [{ collectionId: 'tasks' }], limit: 2000 } };
+  if (where) q.structuredQuery.where = where;
+  var res = fsFetch('post', FS_BASE + ':runQuery', q) || [];
+  return res.filter(function (r) { return r.document; }).map(function (r) { return docToObj(r.document); });
+}
+function eq(field, value) { return { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: toFs(value) } }; }
+
+// =====================================================================================
+// NOTION
+// =====================================================================================
+function notion(method, path, body) {
+  var token = prop('NOTION_TOKEN');
+  if (!token) throw new Error('NOTION_TOKEN missing in Script Properties');
+  var opts = {
+    method: method, muteHttpExceptions: true, contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + token, 'Notion-Version': CFG.NOTION_VERSION }
+  };
+  if (body) opts.payload = JSON.stringify(body);
+  for (var attempt = 0; attempt < 3; attempt++) {
+    var res = UrlFetchApp.fetch('https://api.notion.com/v1/' + path, opts);
+    var code = res.getResponseCode();
+    if (code === 429 || code >= 500) { Utilities.sleep(1000 * (attempt + 1)); continue; }
+    var json = JSON.parse(res.getContentText() || '{}');
+    if (code >= 300) throw new Error('Notion ' + code + ': ' + (json.message || res.getContentText().slice(0, 200)));
+    return json;
+  }
+  throw new Error('Notion busy, will retry next minute');
+}
+
+function plain(rich) { return (rich || []).map(function (r) { return r.plain_text || ''; }).join(''); }
+
+// Notion page -> task fields (without hierarchy, added separately)
+function pageToTask(p) {
+  var pr = p.properties || {};
+  var status = pr['Status'] && pr['Status'].status ? pr['Status'].status.name : '';
+  var people = (pr['Assignee'] && pr['Assignee'].people) || [];
+  var emails = [], names = [];
+  people.forEach(function (u) { var m = personById(u.id); if (m) { emails.push(m.email); names.push(m.name); } else if (u.name) names.push(u.name); });
+  var parents = (pr['Parent item'] && pr['Parent item'].relation) || [];
+  var blockedBy = (pr['Blocked by'] && pr['Blocked by'].relation) || [];
+  var dl = pr['Deadline'] && pr['Deadline'].date;
+  var dept = (pr['Department '] && pr['Department '].multi_select) || [];
+  return {
+    name: plain(pr['Task Name'] && pr['Task Name'].title) || '(untitled)',
+    status: status || 'ㅤ',
+    open: !isClosed(status),
+    priority: pr['Priority'] && pr['Priority'].select ? pr['Priority'].select.name : '',
+    deadline: dl ? (dl.end || dl.start || '').slice(0, 10) : '',
+    assigneeEmails: emails,
+    assigneeNames: names,
+    parentId: parents.length ? nid(parents[0].id) : '',
+    blockedByIds: blockedBy.map(function (r) { return nid(r.id); }),
+    department: dept.map(function (d) { return d.name; }),
+    details: plain(pr['Task details'] && pr['Task details'].rich_text).slice(0, 600),
+    notionId: nid(p.id),
+    notionUrl: p.url,
+    notionEditedAt: p.last_edited_time,
+    archived: !!p.archived || !!p.in_trash
+  };
+}
+
+function queryNotion(filter) {
+  var out = [], cursor = null;
+  do {
+    var body = { page_size: 100 };
+    if (filter) body.filter = filter;
+    if (cursor) body.start_cursor = cursor;
+    var r = notion('post', 'databases/' + CFG.NOTION_DB + '/query', body);
+    out = out.concat(r.results || []);
+    cursor = r.has_more ? r.next_cursor : null;
+  } while (cursor);
+  return out;
+}
+
+// =====================================================================================
+// SYNC
+// =====================================================================================
+
+// Every minute. A lock stops two runs overlapping.
+function syncTick() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    var pushed = pushDirty();
+    var pulled = pullChanged();
+    setMeta({ lastTick: new Date().toISOString(), lastPushed: pushed, lastPulled: pulled, lastError: '' });
+  } catch (e) {
+    console.error(e);
+    try { setMeta({ lastTick: new Date().toISOString(), lastError: String(e.message || e).slice(0, 300) }); } catch (e2) {}
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function setMeta(fields) {
+  fsCommit([{ path: 'meta/sync', data: fields, mask: Object.keys(fields) }]);
+}
+
+// Full import + hierarchy rebuild. Run once at setup, then nightly.
+function fullReconcile() {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var startedAt = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    var pages = queryNotion(null);
+    var tasks = pages.map(pageToTask).filter(function (t) { return !t.archived; });
+    var byId = {};
+    tasks.forEach(function (t) { byId[t.notionId] = t; });
+    tasks.forEach(function (t) { applyHierarchy(t, byId); });
+
+    var localMap = getLocalMap();
+    var existing = {};
+    fsQuery(null).forEach(function (d) { existing[d._id] = d; });
+
+    var ops = [];
+    tasks.forEach(function (t) {
+      var docId = localMap[t.notionId] || t.notionId;
+      var cur = existing[docId];
+      if (cur && cur.dirty) return;                       // a panel edit is waiting to go to Notion: it wins
+      var data = taskDoc(t, cur);
+      ops.push({ path: 'tasks/' + docId, data: data });
+    });
+    fsCommit(ops);
+    writeObjectives(tasks);
+    setProp('LAST_PULL', startedAt);
+    setMeta({ lastFull: new Date().toISOString(), taskCount: tasks.length });
+    return tasks.length;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function applyHierarchy(t, byId) {
+  var depth = 0, cur = t, guard = 0, chain = [];
+  while (cur && cur.parentId && byId[cur.parentId] && guard < 10) { cur = byId[cur.parentId]; chain.push(cur); depth++; guard++; }
+  t.level = depth;                                         // 0 pillar, 1 objective, 2+ task
+  t.parentName = t.parentId && byId[t.parentId] ? byId[t.parentId].name : '';
+  t.pillarName = chain.length ? chain[chain.length - 1].name : '';
+  t.objectiveId = depth >= 2 ? nid(chain[chain.length - 2].notionId) : (depth === 1 ? t.notionId : '');
+}
+
+function taskDoc(t, cur) {
+  var closedDay = '';
+  if (!t.open) closedDay = (cur && cur.open === false && cur.closedDay) ? cur.closedDay : (t.notionEditedAt || '').slice(0, 10);
+  return {
+    name: t.name, status: t.status, open: t.open, priority: t.priority, deadline: t.deadline,
+    assigneeEmails: t.assigneeEmails, assigneeNames: t.assigneeNames,
+    parentId: t.parentId, parentName: t.parentName || '', pillarName: t.pillarName || '',
+    objectiveId: t.objectiveId || '', level: t.level === undefined ? 2 : t.level,
+    blockedByIds: t.blockedByIds, department: t.department, details: t.details,
+    notionId: t.notionId, notionUrl: t.notionUrl, notionEditedAt: t.notionEditedAt,
+    closedDay: closedDay,
+    updatedAt: (cur && cur.updatedAt) ? new Date(cur.updatedAt) : new Date(t.notionEditedAt),
+    updatedBy: (cur && cur.updatedBy) || 'notion',
+    source: (cur && cur.source) || 'notion',
+    dirty: false, dirtyFields: [], syncedAt: new Date(), syncError: ''
+  };
+}
+
+function writeObjectives(tasks) {
+  var objectives = tasks.filter(function (t) { return t.level === 1 && t.open; })
+    .map(function (t) { return { id: t.notionId, name: t.name, pillar: t.pillarName }; })
+    .sort(function (a, b) { return (a.pillar + a.name).localeCompare(b.pillar + b.name); });
+  fsCommit([{ path: 'meta/objectives', data: { list: objectives, updatedAt: new Date() } }]);
+}
+
+function getLocalMap() { var d = fsGet('meta/localmap'); return (d && d.map) || {}; }
+
+// Pull pages edited in Notion since the last pull (2 minute overlap so nothing is missed).
+function pullChanged() {
+  var since = prop('LAST_PULL');
+  if (!since) { fullReconcile(); return -1; }
+  var startedAt = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+  var pages = queryNotion({ timestamp: 'last_edited_time', last_edited_time: { on_or_after: since } });
+  if (!pages.length) { setProp('LAST_PULL', startedAt); return 0; }
+  var localMap = getLocalMap();
+  var ops = [], count = 0;
+  pages.forEach(function (p) {
+    var t = pageToTask(p);
+    var docId = localMap[t.notionId] || t.notionId;
+    var cur = fsGet('tasks/' + docId);
+    if (cur && cur.dirty) return;                          // panel wins until it is pushed
+    if (t.archived) { if (cur) ops.push({ path: 'tasks/' + docId, data: { open: false, status: 'Archived', archived: true }, mask: ['open', 'status', 'archived'] }); return; }
+    if (cur && cur.notionEditedAt === t.notionEditedAt) return;  // nothing new
+    // hierarchy from the parent doc (cheap) instead of a full walk
+    var parent = t.parentId ? fsGet('tasks/' + (localMap[t.parentId] || t.parentId)) : null;
+    t.level = parent ? (Number(parent.level) || 0) + 1 : 0;
+    t.parentName = parent ? parent.name : '';
+    t.pillarName = parent ? (parent.level === 0 ? parent.name : (parent.pillarName || '')) : '';
+    t.objectiveId = t.level === 1 ? t.notionId : (parent ? (parent.level === 1 ? parent._id : (parent.objectiveId || '')) : '');
+    ops.push({ path: 'tasks/' + docId, data: taskDoc(t, cur) });
+    count++;
+  });
+  fsCommit(ops);
+  setProp('LAST_PULL', startedAt);
+  return count;
+}
+
+// Push panel / agent edits to Notion.
+function pushDirty(onlyDocId) {
+  var docs = onlyDocId ? [fsGet('tasks/' + onlyDocId)].filter(Boolean) : fsQuery(eq('dirty', true));
+  var n = 0;
+  docs.forEach(function (d) {
+    if (!d.dirty) return;
+    try {
+      var props = {};
+      var fields = d.dirtyFields && d.dirtyFields.length ? d.dirtyFields : ['name', 'status'];
+      var creating = !d.notionId;
+      if (creating || fields.indexOf('name') >= 0) props['Task Name'] = { title: [{ text: { content: d.name } }] };
+      if (creating || fields.indexOf('status') >= 0) if (d.status && d.status !== 'ㅤ') props['Status'] = { status: { name: d.status } };
+      if (creating || fields.indexOf('deadline') >= 0) props['Deadline'] = d.deadline ? { date: { start: d.deadline } } : { date: null };
+      if (fields.indexOf('priority') >= 0 && d.priority) props['Priority'] = { select: { name: d.priority } };
+      var notionId = d.notionId, url = d.notionUrl || '', edited = '';
+      if (creating) {
+        if (!d.parentId) throw new Error('No parent picked; Notion tasks must sit under an objective');
+        props['Parent item'] = { relation: [{ id: d.parentId }] };
+        var people = (d.assigneeEmails || []).map(personByEmail).filter(Boolean).map(function (p) { return { id: p.id }; });
+        if (people.length) props['Assignee'] = { people: people };
+        var page = notion('post', 'pages', { parent: { database_id: CFG.NOTION_DB }, properties: props });
+        notionId = nid(page.id); url = page.url; edited = page.last_edited_time;
+        var lm = getLocalMap(); lm[notionId] = d._id;
+        fsCommit([{ path: 'meta/localmap', data: { map: lm }, mask: ['map'] }]);
+      } else {
+        var upd = notion('patch', 'pages/' + d.notionId, { properties: props });
+        edited = upd.last_edited_time; url = upd.url;
+      }
+      // Clear the dirty flag only if nobody edited the doc while we were pushing.
+      fsCommit([{ path: 'tasks/' + d._id,
+                  data: { dirty: false, dirtyFields: [], notionId: notionId, notionUrl: url, notionEditedAt: edited, syncedAt: new Date(), syncError: '' },
+                  mask: ['dirty', 'dirtyFields', 'notionId', 'notionUrl', 'notionEditedAt', 'syncedAt', 'syncError'],
+                  precondition: d._updateTime }]);
+      n++;
+    } catch (e) {
+      var msg = String(e.message || e);
+      if (msg.indexOf('FAILED_PRECONDITION') >= 0) return;   // edited again meanwhile; next tick pushes the newer value
+      try { fsCommit([{ path: 'tasks/' + d._id, data: { syncError: msg.slice(0, 200) }, mask: ['syncError'] }]); } catch (e2) {}
+    }
+  });
+  return n;
+}
+
+// =====================================================================================
+// AGENT API  (each person's AI agent; read everything, add + update tasks)
+// =====================================================================================
+function doGet(e) { return api(e, 'GET'); }
+function doPost(e) { return api(e, 'POST'); }
+
+function api(e, method) {
+  var p = (e && e.parameter) || {};
+  var body = {};
+  if (method === 'POST' && e.postData && e.postData.contents) {
+    try { body = JSON.parse(e.postData.contents); } catch (err) { body = {}; }
+  }
+  var args = {}; Object.keys(p).forEach(function (k) { args[k] = p[k]; }); Object.keys(body).forEach(function (k) { args[k] = body[k]; });
+  var action = args.action || 'help';
+  if (action === 'help') return json({ ok: true, help: HELP });
+  var who = agentFor(args.key);
+  if (!who) return json({ ok: false, error: 'Invalid or missing key' });
+  if (rateLimited(who)) return json({ ok: false, error: 'Too many requests, slow down (60 per minute)' });
+  try {
+    if (action === 'tasks') return json({ ok: true, tasks: listTasks(args, who) });
+    if (action === 'blockers') return json({ ok: true, blockers: listBlockers() });
+    if (action === 'objectives') { var o = fsGet('meta/objectives'); return json({ ok: true, objectives: (o && o.list) || [] }); }
+    if (action === 'status') return json({ ok: true, sync: fsGet('meta/sync') });
+    if (action === 'add') return json(addTask(args, who));
+    if (action === 'update') return json(updateTask(args, who));
+    return json({ ok: false, error: 'Unknown action. Use action=help' });
+  } catch (err) {
+    return json({ ok: false, error: String(err.message || err) });
+  }
+}
+
+var HELP = {
+  about: 'OFF BOX live task layer. Changes show in the panel instantly and reach Notion within about a minute.',
+  read: [
+    'GET ?action=tasks&key=KEY                (open tasks, whole team)',
+    'GET ?action=tasks&mine=1&key=KEY         (open tasks assigned to the key owner)',
+    'GET ?action=tasks&assignee=EMAIL&key=KEY',
+    'GET ?action=tasks&status=BLOCKED&key=KEY',
+    'GET ?action=tasks&include_closed=1&key=KEY',
+    'GET ?action=blockers&key=KEY             (BLOCKED / Decision Needed tasks + blockers from today\'s log-ins)',
+    'GET ?action=objectives&key=KEY           (where new tasks can be filed: parentId values)',
+    'GET ?action=status&key=KEY               (last sync time)'
+  ],
+  write: [
+    'POST {"action":"add","key":KEY,"name":"...","parentId":"<objective or task id>","status":"TODO","deadline":"YYYY-MM-DD","assignee":"email"}',
+    'POST {"action":"update","key":KEY,"id":"<task id>","status":"ACTIVE","name":"...","deadline":"YYYY-MM-DD"}'
+  ],
+  statuses: CFG.STATUSES.filter(function (s) { return s !== 'ㅤ'; }),
+  rules: 'Every task needs a parent (objective). Assignee defaults to the key owner. Every write is recorded with the agent owner.'
+};
+
+function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+function sha256(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + ((b < 0 ? b + 256 : b).toString(16))).slice(-2); }).join('');
+}
+function agentFor(key) {
+  if (!key || String(key).length < 20) return null;
+  var keys = JSON.parse(prop('AGENT_KEYS') || '{}');
+  return keys[sha256(String(key))] || null;
+}
+function rateLimited(email) {
+  var c = CacheService.getScriptCache(), k = 'agent_rate_' + sha256(email).slice(0, 16) + '_' + Math.floor(Date.now() / 60000);
+  var n = Number(c.get(k) || '0') + 1; c.put(k, String(n), 120);
+  return n > 60;
+}
+
+function slimTask(d) {
+  return { id: d._id, name: d.name, status: d.status, priority: d.priority, deadline: d.deadline,
+           assignees: d.assigneeEmails || [], parentId: d.parentId, parent: d.parentName, pillar: d.pillarName,
+           level: d.level, blockedBy: d.blockedByIds || [], notionUrl: d.notionUrl || '', updatedBy: d.updatedBy,
+           syncedToNotion: !d.dirty };
+}
+
+function listTasks(args, who) {
+  var docs = String(args.include_closed) === '1' ? fsQuery(null) : fsQuery(eq('open', true));
+  var assignee = args.mine ? who : (args.assignee || '').toLowerCase();
+  var me = assignee ? personByEmail(assignee) : null;
+  return docs.filter(function (d) {
+    if (d.archived) return false;
+    if (args.status && d.status !== args.status) return false;
+    if (assignee) { var em = d.assigneeEmails || []; if (!(em.indexOf(assignee) >= 0 || (me && em.indexOf(me.email) >= 0))) return false; }
+    return Number(d.level) >= 2 || String(args.all_levels) === '1';
+  }).map(slimTask);
+}
+
+function listBlockers() {
+  var tasks = fsQuery(eq('open', true)).filter(function (d) { return d.status === 'BLOCKED' || d.status === 'Decision Needed'; }).map(slimTask);
+  var fromLogs = [];
+  try {
+    var sh = SpreadsheetApp.openById(CFG.LOG_SHEET_ID).getSheetByName('Daily_Log_In');
+    var values = sh.getDataRange().getValues(), head = values[0];
+    var iName = head.indexOf('Name'), iDay = head.indexOf('For_Day'), iB = head.indexOf('Blocker'), iD = head.indexOf('Blocker_Detail'), iU = head.indexOf('Blocker_Unblocker');
+    var t = today();
+    values.slice(1).forEach(function (r) {
+      var day = r[iDay] instanceof Date ? Utilities.formatDate(r[iDay], CFG.TZ, 'yyyy-MM-dd') : String(r[iDay]);
+      if (day === t && String(r[iB]).toUpperCase() === 'YES') fromLogs.push({ name: r[iName], blocker: r[iD], whoCanUnblock: r[iU] });
+    });
+  } catch (e) { fromLogs = [{ error: 'Could not read today\'s log-ins: ' + e.message }]; }
+  return { tasks: tasks, todaysLogIns: fromLogs };
+}
+
+function cleanStatus(s, fallback) { s = String(s || '').trim(); return CFG.STATUSES.indexOf(s) >= 0 && s !== 'ㅤ' ? s : fallback; }
+
+function addTask(args, who) {
+  var name = String(args.name || '').trim().slice(0, 200);
+  if (!name) return { ok: false, error: 'name is required' };
+  var parentId = nid(args.parentId);
+  if (!parentId) return { ok: false, error: 'parentId is required (use action=objectives)' };
+  var parent = fsGet('tasks/' + parentId);
+  if (!parent) return { ok: false, error: 'parentId not found' };
+  var parentNotionId = parent.notionId || (parent._id.indexOf('local_') === 0 ? '' : parent._id);
+  if (!parentNotionId) return { ok: false, error: 'parent is not in Notion yet; try again in a minute' };
+  var assignee = personByEmail(args.assignee || who);
+  var status = cleanStatus(args.status, 'TODO');
+  var id = 'local_' + Utilities.getUuid().replace(/-/g, '').slice(0, 20);
+  var now = new Date();
+  fsCommit([{ path: 'tasks/' + id, data: {
+    name: name, status: status, open: !isClosed(status), parentId: parentNotionId,
+    parentName: parent.name, pillarName: parent.level === 0 ? parent.name : (parent.pillarName || ''),
+    objectiveId: parent.level === 1 ? parent._id : (parent.objectiveId || ''), level: (Number(parent.level) || 0) + 1,
+    assigneeEmails: assignee ? [assignee.email] : [], assigneeNames: assignee ? [assignee.name] : [],
+    deadline: /^\d{4}-\d{2}-\d{2}$/.test(String(args.deadline || '')) ? args.deadline : today(),
+    priority: '', closedDay: isClosed(status) ? today() : '', source: 'agent', createdBy: 'agent:' + who, createdAt: now,
+    updatedAt: now, updatedBy: 'agent:' + who, dirty: true, dirtyFields: ['name', 'status', 'deadline'], notionId: null
+  } }]);
+  pushDirty(id);
+  var d = fsGet('tasks/' + id);
+  return { ok: true, task: slimTask(d), note: d.dirty ? 'Saved live; Notion will catch up within a minute' : 'Saved live and in Notion' };
+}
+
+function updateTask(args, who) {
+  var id = String(args.id || '');
+  var d = fsGet('tasks/' + id) || fsGet('tasks/' + nid(id));
+  if (!d) return { ok: false, error: 'task not found' };
+  var data = {}, fields = (d.dirtyFields || []).slice();
+  if (args.name !== undefined) { var n = String(args.name).trim().slice(0, 200); if (n) { data.name = n; fields.push('name'); } }
+  if (args.status !== undefined) { var s = cleanStatus(args.status, null); if (!s) return { ok: false, error: 'unknown status' }; data.status = s; data.open = !isClosed(s); data.closedDay = isClosed(s) ? today() : ''; fields.push('status'); }
+  if (args.deadline !== undefined) { if (args.deadline && !/^\d{4}-\d{2}-\d{2}$/.test(args.deadline)) return { ok: false, error: 'deadline must be YYYY-MM-DD' }; data.deadline = args.deadline || ''; fields.push('deadline'); }
+  if (!Object.keys(data).length) return { ok: false, error: 'nothing to change' };
+  data.updatedAt = new Date(); data.updatedBy = 'agent:' + who; data.dirty = true;
+  data.dirtyFields = fields.filter(function (f, i) { return fields.indexOf(f) === i; });
+  fsCommit([{ path: 'tasks/' + d._id, data: data, mask: Object.keys(data) }]);
+  pushDirty(d._id);
+  var after = fsGet('tasks/' + d._id);
+  return { ok: true, task: slimTask(after) };
+}
+
+// =====================================================================================
+// SETUP HELPERS (run from the editor)
+// =====================================================================================
+function setupTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('syncTick').timeBased().everyMinutes(1).create();
+  ScriptApp.newTrigger('fullReconcile').timeBased().atHour(3).everyDays(1).inTimezone(CFG.TZ).create();
+  return 'triggers set';
+}
+
+// Creates one agent key per person. Keys are shown once in the log; only their hashes are stored.
+function makeAgentKeys() {
+  var keys = {}, out = [];
+  people().forEach(function (p) {
+    var k = 'obx_' + Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+    keys[sha256(k)] = p.email;
+    out.push(p.name + ' (' + p.email + '): ' + k);
+  });
+  setProp('AGENT_KEYS', JSON.stringify(keys));
+  console.log(out.join('\n'));
+  return out;
+}
+
+function selfTest() {
+  var me = Session.getEffectiveUser().getEmail();
+  var meta = fsGet('meta/sync');
+  var r = notion('post', 'databases/' + CFG.NOTION_DB + '/query', { page_size: 1 });
+  console.log('user=' + me + ' firestore=' + (meta ? 'ok' : 'empty') + ' notion=' + (r.results ? 'ok' : 'fail'));
+}
