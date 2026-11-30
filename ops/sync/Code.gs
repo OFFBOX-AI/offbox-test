@@ -233,6 +233,7 @@ function fullReconcile() {
     });
     fsCommit(ops);
     writeObjectives(tasks);
+    fsCommit([{ path: 'meta/people', data: { list: people(), updatedAt: new Date() } }]);
     setProp('LAST_PULL', startedAt);
     setMeta({ lastFull: new Date().toISOString(), taskCount: tasks.length });
     return tasks.length;
