@@ -419,3 +419,60 @@ body.obx-dragging .obx-sec.collapsed .obx-sec-wrap { grid-template-rows: 1fr; op
 .obx-dsec ul.wgd li { border-left: 2px solid #39D98A; }
 .obx-dsec .none { font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 1px; color: rgba(230,230,230,0.35); padding: 2px 0; }
 .obx-dfoot { margin-top: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; color: rgba(230,230,230,0.4); letter-spacing: 1px; }
+
+/* This week / Backlog groups */
+.obx-group-h { font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 2.5px; color: #E6E6E6; margin: 6px 0 2px; padding-bottom: 6px; border-bottom: 1px solid rgba(230,230,230,0.08); }
+.obx-group-h.back { margin-top: 22px; color: rgba(230,230,230,0.55); }
+.obx-group-h small { font-weight: 600; letter-spacing: 0.5px; color: rgba(230,230,230,0.35); margin-left: 6px; text-transform: none; }
+#obx-sec-backlog .obx-row { opacity: 0.75; }
+#obx-sec-backlog .obx-row:hover { opacity: 1; }
+
+/* Name filter chips */
+.obx-filter { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-bottom: 1px solid rgba(230,230,230,0.08); }
+.obx-filter button { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(230,230,230,0.12); color: rgba(230,230,230,0.7); font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.1s ease; }
+.obx-filter button.all { padding: 0 12px; }
+.obx-filter button:hover { border-color: rgba(67,217,255,0.5); color: #E6E6E6; }
+.obx-filter button:active { transform: scale(0.95); }
+.obx-filter button.on { background: #43D9FF; border-color: #43D9FF; color: #0F0F0F; }
+.obx-filter .obx-avatar { width: 20px; height: 20px; font-size: 8px; }
+#obx-team { display: none !important; }
+
+/* Other founders' tasks: completely non-interactive */
+.obx-row.ro { pointer-events: none; }
+
+/* Today's plan inside the log cards */
+.obx-plan .q-prompt { margin-bottom: 10px; }
+.obx-zone { min-height: 52px; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px dashed rgba(67,217,255,0.35); background: rgba(67,217,255,0.03); transition: border-color 0.2s ease, background 0.2s ease; }
+body.obx-dragging .obx-zone { border-color: #43D9FF; background: rgba(67,217,255,0.08); animation: obxZonePulse 1.2s ease-in-out infinite; }
+@keyframes obxZonePulse { 50% { box-shadow: 0 0 0 3px rgba(67,217,255,0.15); } }
+.obx-zone.more { margin-top: 10px; min-height: 44px; border-color: rgba(230,230,230,0.18); background: transparent; }
+.obx-zone > .obx-row { opacity: 0.6; }
+.obx-zone-empty { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; letter-spacing: 1px; color: rgba(230,230,230,0.4); text-align: center; padding: 10px 4px; text-transform: uppercase; }
+.obx-zone-empty.solo { border: 1px dashed rgba(230,230,230,0.15); }
+.obx-zone-hint { margin-top: 8px; font-size: 12px; color: rgba(230,230,230,0.45); }
+.obx-zone-hint b { color: rgba(230,230,230,0.75); font-weight: 600; }
+.obx-zchip { display: flex; align-items: stretch; height: 38px; background: #1A1A1A; border: 1px solid rgba(230,230,230,0.08); animation: obxDropIn 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.obx-zchip .st { width: 74px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--s); color: #0F0F0F; font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 1px; }
+.obx-zchip .nm { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 10px; font-size: 13px; color: #E6E6E6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.obx-zchip .x, .obx-chk .x { width: 34px; flex-shrink: 0; background: none; border: none; border-left: 1px solid rgba(230,230,230,0.06); color: rgba(230,230,230,0.4); cursor: pointer; font-size: 13px; transition: color 0.15s ease, background 0.15s ease; }
+.obx-zchip .x:hover, .obx-chk .x:hover { color: #FF5572; background: rgba(255,85,114,0.08); }
+.obx-check { display: flex; flex-direction: column; gap: 10px; }
+.obx-chk { padding: 10px; background: #161616; border: 1px solid rgba(230,230,230,0.08); border-left: 3px solid rgba(230,230,230,0.15); transition: border-color 0.2s ease; animation: obxDropIn 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.obx-chk.rated { border-left-color: #39D98A; }
+.obx-chk .top { display: flex; align-items: stretch; height: 32px; margin-bottom: 8px; }
+.obx-chk .obx-chip.sm { width: 84px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--s); color: #0F0F0F; border: none; font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 1px; cursor: pointer; }
+.obx-chk .obx-chip.sm:disabled { cursor: default; }
+.obx-chk .obx-chip.sm i { font-size: 10px; opacity: 0.6; }
+.obx-chk .nm { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 10px; font-size: 13.5px; color: #E6E6E6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obx-chk .linear-row { margin: 0 0 8px; }
+.obx-chk .linear-btn { font-size: 10px; padding: 8px 4px; }
+.obx-chk .obx-reason { width: 100%; min-height: 36px; resize: vertical; box-sizing: border-box; padding: 8px 10px; font-size: 13px; font-family: 'Segoe UI', system-ui, sans-serif; background: rgba(0,0,0,0.3); color: #E6E6E6; border: 1px solid rgba(230,230,230,0.1); outline: none; }
+.obx-chk .obx-reason:focus { border-color: #43D9FF; }
+
+/* Founders: today's planned tasks */
+#obx-people .obx-person .goal.plan b { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 1.2px; color: #43D9FF; margin-right: 8px; }
+.obx-dsec li .lv { font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 1px 5px; flex-shrink: 0; background: rgba(255,255,255,0.08); color: #E6E6E6; }
+.obx-dsec li .lv.fully { background: #39D98A; color: #0F0F0F; } .obx-dsec li .lv.mostly { background: #43D9FF; color: #0F0F0F; }
+.obx-dsec li .lv.partially { background: #FFB800; color: #0F0F0F; } .obx-dsec li .lv.not { background: #FF5572; color: #0F0F0F; }
+
+body.obx-dragging, body.obx-dragging * { user-select: none !important; -webkit-user-select: none !important; }

@@ -28,15 +28,16 @@ const bucket = s => {
   if (s === 'ACTIVE') return 'active';
   if (BLOCK_TYPES[s]) return 'blocked';
   if (s === 'DONE' || s === 'APPROVED') return 'done';
-  if (s === 'Cancelled' || s === 'Archived' || s === 'Backlog') return 'hidden';
+  if (s === 'Backlog') return 'backlog';
+  if (s === 'Cancelled' || s === 'Archived') return 'hidden';
   return 'todo';                                    // TODO, no status
 };
-const COLOR = { active: '#43D9FF', blocked: '#FFB800', todo: '#E6E6E6', done: '#39D98A' };
-const LABEL = { active: 'ACTIVE', blocked: 'BLOCKED', todo: 'TO DO', done: 'DONE' };
+const COLOR = { active: '#43D9FF', blocked: '#FFB800', todo: '#E6E6E6', done: '#39D98A', backlog: '#8A8F98' };
+const LABEL = { active: 'ACTIVE', blocked: 'BLOCKED', todo: 'TO DO', done: 'DONE', backlog: 'BACKLOG' };
 const ICON = { active: 'ti-player-play-filled', blocked: 'ti-lock', todo: 'ti-circle', done: 'ti-check' };
 const SECTIONS = [
   { key: 'active', title: 'Active' }, { key: 'blocked', title: 'Blocked' },
-  { key: 'todo', title: 'To do' }, { key: 'done', title: 'Done today' }
+  { key: 'todo', title: 'To do' }, { key: 'done', title: 'Done today' }, { key: 'backlog', title: 'Backlog' }
 ];
 const WORK = { days: [0, 1, 2, 3, 4], start: 9 * 60, end: 17 * 60 };   // Sun-Thu, 9:00-17:00 Riyadh
 
@@ -60,7 +61,7 @@ const st = {
   presence: {}, myConn: null, focus: null,
   team: LS.get('obx_team', false), side: LS.get('obx_side', 'left'), lastParent: LS.get('obx_last_parent', ''),
   sound: LS.get('obx_sound', true), todayCollapsed: LS.get('obx_today_collapsed', false),
-  order: LS.get('obx_order', []), dragging: false, activity: {}, expanded: new Set(LS.get('obx_expanded', [])), secClosed: LS.get('obx_sec_closed', {}),
+  order: LS.get('obx_order', []), dragging: false, activity: {}, expanded: new Set(LS.get('obx_expanded', [])), secClosed: Object.assign({ backlog: true }, LS.get('obx_sec_closed', {})), filter: '', plan: { day: '', ids: [], check: {} },
   seen: new Map(), ready: false, loaded: { open: false, closed: false }, rows: new Map(), sections: {}
 };
 
@@ -86,12 +87,13 @@ function mount() {
       <div class="q-actions">
         <button type="button" class="q-act q-copy-btn" id="obx-team" title="Mine / all founders"><i class="ti ti-users"></i></button>
         <button type="button" class="q-act q-paste-btn" id="obx-side" title="Move to the other side"><i class="ti ti-arrows-left-right"></i></button>
-        <button type="button" class="q-act q-info-btn" data-tip="Tap the coloured square: to do, active, done. Use the photo for blocked (with its type) or cancel. Click a name to rename. Done tasks go into What got done by themselves. Notion updates within a minute." aria-label="How this works"><i class="ti ti-info-circle"></i></button>
+        <button type="button" class="q-act q-info-btn" data-tip="Plan: drag tasks from Backlog (bottom) up into This week. Log in: drag today's tasks into Today's Goal. Log out: rate each one with a reason. Tap a status label to change it; ⋯ for Notion or cancel. You can only change tasks that are yours alone." aria-label="How this works"><i class="ti ti-info-circle"></i></button>
         <button type="button" class="q-act q-reset-btn" id="obx-close" title="Hide"><i class="ti ti-x"></i></button>
       </div>
     </div>
     <div class="q-content active">
       <div class="obx-online"><span class="obx-label" id="obx-online-l">Online</span><div class="obx-stack" id="obx-online"></div></div>
+      <div class="obx-filter" id="obx-filter"></div>
       <div class="obx-today ${st.todayCollapsed ? 'collapsed' : ''}" id="obx-today">
         <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today's goals</span><span class="obx-count-pill" id="obx-goal-count">-</span></div>
         <div class="obx-people-wrap"><div id="obx-people"></div></div>
@@ -100,7 +102,7 @@ function mount() {
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
         <button type="button" class="obx-pick-btn" id="obx-parent"><span class="lbl ph">Goes under...</span><small></small><i class="ti ti-chevron-down"></i></button>
       </form>
-      <div class="obx-list" id="obx-list">${SECTIONS.map(s => `<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span></button><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
+      <div class="obx-list" id="obx-list"><div class="obx-group-h">THIS WEEK</div>${SECTIONS.map(s => `${s.key === 'backlog' ? '<div class="obx-group-h back">BACKLOG <small>drag a task up to plan it for this week</small></div>' : ''}<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span></button><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
       <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
     </div>
   </div>`;
@@ -125,7 +127,8 @@ function mount() {
     const col = byId('obx-col'); col.classList.add('obx-swap');
     setTimeout(() => { st.side = st.side === 'left' ? 'right' : 'left'; LS.set('obx_side', st.side); applySide(); col.classList.remove('obx-swap'); col.classList.add('obx-swapin'); setTimeout(() => col.classList.remove('obx-swapin'), 420); }, 200);
   };
-  byId('obx-team').onclick = () => { st.team = !st.team; LS.set('obx_team', st.team); render(); };
+  byId('obx-team').onclick = () => { st.filter = st.filter === 'all' ? canonical(st.me) : 'all'; render(); };
+  byId('obx-filter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; st.filter = b.dataset.f; if (typeof haptic === 'function') haptic(6); render(); });
   byId('obx-today-h').onclick = () => { st.todayCollapsed = !st.todayCollapsed; LS.set('obx_today_collapsed', st.todayCollapsed); byId('obx-today').classList.toggle('collapsed', st.todayCollapsed); };
   byId('obx-add').onsubmit = e => { e.preventDefault(); addTask(); };
   byId('obx-parent').onclick = openPicker;
@@ -134,6 +137,18 @@ function mount() {
   document.addEventListener('pointerdown', unlockAudio, { once: true });
   setInterval(() => { paintFoot(); renderToday(); scheduleRender(); }, 20000);
   setInterval(publishActivity, 2000);
+  const qgrid = byId('questions-grid');
+  if (qgrid) new MutationObserver(() => enhanceCards()).observe(qgrid, { childList: true, subtree: true });
+  enhanceCards();
+  if (typeof window.resetQuestion === 'function') {
+    const orig = window.resetQuestion;
+    window.resetQuestion = function (btn, qid) {
+      const r = orig.apply(this, arguments);
+      if (qid === 'goal') { st.plan.ids = []; savePlan(); }
+      if (qid === 'completion') { st.plan.check = {}; savePlan(); }
+      return r;
+    };
+  }
   byId('obx-people').addEventListener('click', e => {
     const row = e.target.closest('.obx-person'); if (!row || e.target.closest('.obx-pdetail')) return;
     const em = row.dataset.email; if (typeof haptic === 'function') haptic(6);
@@ -205,6 +220,7 @@ onAuthStateChanged(auth, user => {
   if (!user) { clearRows(); showEmpty('SIGN IN TO SEE TASKS'); paintMe(); paintFoot(); renderOnline(); return; }
   st.myEmails = [st.me];
   st.lastParent = LS.get('obx_last_parent_' + st.me, '') || LS.get('obx_last_parent', ''); paintParents();
+  loadPlan();
   saveProfile(user); listen(); joinPresence(); paintMe();
 });
 function saveProfile(user) {
@@ -296,14 +312,14 @@ function render() {
   paintFoot();
   if (!st.user) return;
   const all = allTasks();
-  syncWhatGotDone();
   detectChanges(all);
-  byId('obx-scope').textContent = st.team ? 'FOUNDERS' : 'MINE';
-  byId('obx-team').classList.toggle('on', st.team);
+  if (!st.filter) st.filter = canonical(st.me);
+  paintFilter();
+  applyPlanToLog(); paintZones();
   renderToday();
   if (!st.lastParent && st.objectives.length) paintParents();
   if (st.editing || st.dragging) return;
-  const tasks = st.team ? all : all.filter(isMine);
+  const tasks = st.filter === 'all' ? all : all.filter(t => (t.assigneeEmails || []).some(e => canonical(e) === st.filter));
   const idx = new Map(st.order.map((id, i) => [id, i]));
   const key = t => [idx.has(t.id) ? String(idx.get(t.id)).padStart(6, '0') : '999999', t.deadline || '9999', t.name || ''].join('|');
   const first = flipFirst();
@@ -353,17 +369,18 @@ function flipPlay(first) {
 }
 
 // ---- drag and drop (SortableJS, the same library the log uses for What got done) -------------------
-const SEC_STATUS = { todo: 'TODO', active: 'ACTIVE', done: 'DONE' };
+const SEC_STATUS = { todo: 'TODO', active: 'ACTIVE', done: 'DONE', backlog: 'Backlog' };
 function initDrag() {
   if (typeof Sortable === 'undefined') return;
   Object.values(st.sections).forEach(box => Sortable.create(box.rows, {
-    group: 'obx-tasks', animation: 260, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+    group: { name: 'obx-tasks', pull: to => (to && to.el && to.el.classList.contains('obx-zone')) ? 'clone' : true }, animation: 260, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
     forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, delay: 140, delayOnTouchOnly: true,
     ghostClass: 'obx-ghost', chosenClass: 'obx-chosen', dragClass: 'obx-drag', fallbackClass: 'obx-drag',
     filter: '.obx-name-input, .obx-leaving, .ro', preventOnFilter: false, swapThreshold: 0.6,
-    onStart: () => { st.dragging = true; closeMenu(); document.body.classList.add('obx-dragging'); if (typeof haptic === 'function') haptic(8); },
+    onStart: () => { try { window.getSelection().removeAllRanges(); } catch (e) {} st.dragging = true; closeMenu(); document.body.classList.add('obx-dragging'); if (typeof haptic === 'function') haptic(8); },
     onEnd: evt => {
       document.body.classList.remove('obx-dragging');
+      if (evt.to && evt.to.classList.contains('obx-zone')) { st.dragging = false; cleanClones(); scheduleRender(); return; }
       const el = evt.item, id = el.dataset.id, t = find(id), from = evt.from.dataset.sec, to = evt.to.dataset.sec;
       // Save this founder's order (all sections, top to bottom).
       const seen = new Set(), order = [];
@@ -382,6 +399,7 @@ function initDrag() {
   }));
 }
 
+function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
 const rowSig = t => [canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (st.profiles[(t.assigneeEmails || [])[0]] || {}).photo, onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
@@ -415,7 +433,7 @@ function paintRow(el, t) {
   el.innerHTML = `<button type="button" class="obx-chip" title="${canEdit(t) ? 'Change status' : (isMine(t) ? 'View only: shared team task, change it in Notion' : 'View only: not your task')}">${lbl}${canEdit(t) ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
     <div class="obx-text" title="${esc(t.parentName || '')}"><span class="obx-name">${esc(t.name)}</span>${due}${mark}<span class="obx-viewers"></span></div>
     <div class="obx-who">${avatarHTML((t.assigneeEmails || [])[0])}</div>
-    <button type="button" class="obx-more" title="More"><i class="ti ti-dots"></i></button>`;
+    ${canEdit(t) ? '<button type="button" class="obx-more" title="More"><i class="ti ti-dots"></i></button>' : ''}`;
 }
 function bindRow(el) {
   el.addEventListener('click', e => {
@@ -484,6 +502,7 @@ function offText(o) {
 // Founder detail (click a founder in Today's goals): log, tasks and What Got Done as they write it.
 function activityOf(p) { const ids = [p.email, ...(p.alt || [])]; let best = null; ids.forEach(e => { const a = st.activity[e]; if (a && (!best || ((a.updatedAt && a.updatedAt.seconds) || 0) > ((best.updatedAt && best.updatedAt.seconds) || 0))) best = a; }); return best; }
 function agoTxt(ts) { const sec = ts && (ts.seconds || (Date.parse(ts) / 1000)); if (!sec) return ''; const m = Math.max(0, Math.round((Date.now() / 1000 - sec) / 60)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + 'h ago'; }
+function planOf(p, tday) { const a = activityOf(p); return a && a.day === tday ? (a.today || []).map(find).filter(Boolean) : []; }
 function detailHTML(p, d, act, tday) {
   const ids = new Set([p.email, ...(p.alt || [])]);
   const theirs = allTasks().filter(t => (t.assigneeEmails || []).some(e => ids.has(e)));
@@ -494,8 +513,11 @@ function detailHTML(p, d, act, tday) {
   const wgd = act && act.day === tday ? (act.completed || []) : [];
   const wgdHTML = wgd.length ? `<ul class="wgd">${wgd.map(c => `<li><span class="tx">${esc(c.text || '')}</span>${c.project ? `<span class="pj">${esc(c.project)}</span>` : ''}${c.minutes ? `<span class="mn">${esc(dur(c.minutes))}</span>` : ''}</li>`).join('')}</ul>` : '<div class="none">Nothing written yet</div>';
   const log = [d.loginAt ? `<span><b>IN</b> ${esc(d.loginAt)}</span>` : '<span class="dim">Not logged in</span>', d.loggedOut ? `<span><b>OUT</b> ${esc(d.logoutAt || '')}</span>` : '', d.blocker ? `<span class="blk"><b>BLOCKER</b> ${esc(d.blocker)}</span>` : ''].join('');
+  const plan = planOf(p, tday), chk = (act && act.check) || {};
+  const lvTag = id => { const c = chk[id]; const l = c && LEVELS.find(x => x[0] === c.level); return l ? `<span class="lv ${c.level}" title="${esc(c.reason || '')}">${esc(l[1].toUpperCase())}</span>` : ''; };
   return `<div class="obx-dlog">${log}</div>
-    <div class="obx-dsec"><div class="h">WHAT GOT DONE${act && act.day === tday ? ` <small>· live · ${esc(agoTxt(act.updatedAt))}</small>` : ''}</div>${wgdHTML}</div>
+    <div class="obx-dsec"><div class="h" style="color:#43D9FF">TODAY'S TASKS · ${plan.length}</div>${list(plan.map(t => li(t, lvTag(t.id))))}</div>
+    <div class="obx-dsec"><div class="h">WHAT GOT DONE <small style="color:rgba(230,230,230,0.45)">extras</small>${act && act.day === tday ? ` <small>· live · ${esc(agoTxt(act.updatedAt))}</small>` : ''}</div>${wgdHTML}</div>
     <div class="obx-dsec"><div class="h" style="color:${COLOR.active}">ACTIVE · ${activeT.length}</div>${list(activeT.map(t => li(t)))}</div>
     ${blockedT.length ? `<div class="obx-dsec"><div class="h" style="color:${COLOR.blocked}">BLOCKED · ${blockedT.length}</div>${list(blockedT.map(t => li(t, `<span class="bt">${esc(BLOCK_TYPES[t.status] || '')}</span>`)))}</div>` : ''}
     <div class="obx-dsec"><div class="h" style="color:${COLOR.done}">DONE TODAY · ${doneT.length}</div>${list(doneT.map(t => li(t)))}</div>
@@ -506,7 +528,9 @@ let _actSig = '';
 function publishActivity() {
   if (!st.user || typeof state === 'undefined' || !Array.isArray(state.completed)) return;
   let name = ''; try { name = (JSON.parse(localStorage.getItem('offbox_auth_v1') || '{}').official) || ''; } catch (e) {}
-  const data = { name: name || st.user.displayName || '', day: todayStr(), mode: (typeof mode !== 'undefined' ? String(mode) : ''), goal: String(state.goal || '').slice(0, 300),
+  const planOk = st.plan.day === todayStr();
+  const data = { today: planOk ? st.plan.ids.slice(0, 30) : [], check: planOk ? Object.fromEntries(Object.entries(st.plan.check).filter(([k]) => st.plan.ids.includes(k)).slice(0, 30).map(([k, v]) => [k, { level: String(v.level || ''), reason: String(v.reason || '').slice(0, 300) }])) : {},
+    name: name || st.user.displayName || '', day: todayStr(), mode: (typeof mode !== 'undefined' ? String(mode) : ''), goal: String(state.goal || '').slice(0, 300),
     completed: state.completed.slice(0, 60).map(c => ({ text: String(c.text || '').slice(0, 200), project: String(c.projectCostCenter || ''), minutes: Number(c.hoursSpentMinutes) || 0 })) };
   const sig = JSON.stringify(data); if (sig === _actSig) return; _actSig = sig;
   setDoc(doc(db, 'activity', st.me), { ...data, updatedAt: serverTimestamp() }).catch(e => { _actSig = ''; console.warn('activity', e.code || e); });
@@ -535,6 +559,7 @@ function renderToday() {
     else if (off && off.kind === 'off') goal = off.full
       ? `<div class="obx-offblk"><span class="l">OFF TODAY</span><span class="r">${esc(off.reason || 'Full day')}</span></div>`
       : `<div class="obx-offblk"><span class="l">TIME OFF</span><span class="r">${esc(off.reason || '')}</span><span class="cd">BACK IN ${esc(dur(off.mins).toUpperCase())}</span><span class="at">${esc(off.to)}</span></div>`;
+    else if (planOf(p, tday).length) { const ns = planOf(p, tday).map(t => t.name); goal = `<div class="goal plan" title="${esc(ns.join('\n'))}"><b>${ns.length} TASK${ns.length > 1 ? 'S' : ''}</b>${esc(ns.join(' · '))}</div>`; withGoal++; }
     else if (d.goal) { goal = `<div class="goal" title="${esc(d.goal)}">${esc(d.goal)}</div>`; withGoal++; }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
     else { goal = '<div class="goal missing">No goal yet</div>'; missing++; }
@@ -628,7 +653,10 @@ function openMenu(id, anchor, blockOnly) {
   const it = (s, label, color, cls) => `<button type="button" data-s="${esc(s)}" class="${cls || ''}${s === cur ? ' cur' : ''}"><i class="sw" style="--s:${color}"></i><span>${esc(label)}</span>${s === cur ? '<i class="ti ti-check tick"></i>' : ''}</button>`;
   const blockers = `<div class="obx-menu-h" style="--s:${COLOR.blocked}">BLOCKED · WHAT KIND?</div>`
     + Object.keys(BLOCK_TYPES).map(s => it(s, s === 'BLOCKED' ? 'Other blocker' : s === 'Decision Needed' ? 'Decision needed' : s === 'Changes Requested' ? 'Changes requested' : s, COLOR.blocked, 'sub')).join('');
-  m.innerHTML = blockOnly ? blockers : it('TODO', 'To do', COLOR.todo) + it('ACTIVE', 'Active', COLOR.active) + blockers + it('DONE', 'Done', COLOR.done);
+  const inToday = st.plan.ids.includes(id), canPlan = ['todo', 'active', 'blocked'].includes(bucket(t.status));
+  m.innerHTML = blockOnly ? blockers : it('TODO', 'To do', COLOR.todo) + it('ACTIVE', 'Active', COLOR.active) + blockers + it('DONE', 'Done', COLOR.done)
+    + '<hr>' + it('Backlog', 'Back to backlog', COLOR.backlog)
+    + (inToday ? '<button type="button" data-a="untoday"><i class="ti ti-calendar-minus"></i><span>Remove from today</span></button>' : canPlan ? '<button type="button" data-a="today"><i class="ti ti-calendar-plus"></i><span>Add to today</span></button>' : '');
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect();
   m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8)) + 'px';
@@ -639,6 +667,8 @@ function openMenu(id, anchor, blockOnly) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const el = st.rows.get(id);
     if (b.dataset.s && b.dataset.s !== cur) setStatus(t, b.dataset.s, el);
+    if (b.dataset.a === 'today') addToday(id);
+    if (b.dataset.a === 'untoday') removeToday(id);
     closeMenu();
   };
   setTimeout(() => { document.addEventListener('click', outside, true); document.addEventListener('keydown', menuKey, true); }, 0);
@@ -811,6 +841,129 @@ function paintFoot() {
   f.className = 'obx-foot ' + cls; txt.textContent = msg;
 }
 function toast(msg) { if (typeof showFormToast === 'function') showFormToast(msg); else console.log('[OBX]', msg); }
+
+
+// ---- name filter: opens on my own name every time; chips switch to any founder or All -------------
+function paintFilter() {
+  const box = byId('obx-filter'); if (!box) return;
+  const me = canonical(st.me);
+  const list = [...st.people].sort((a, b) => (a.email === me ? -1 : b.email === me ? 1 : 0));
+  const html = list.map(p => `<button type="button" data-f="${esc(p.email)}" class="${st.filter === p.email ? 'on' : ''}">${avatarHTML(p.email, 'sm')}<span>${esc(p.email === me ? 'Me' : (p.name || '').split(' ')[0])}</span></button>`).join('')
+    + `<button type="button" data-f="all" class="all${st.filter === 'all' ? ' on' : ''}"><span>All</span></button>`;
+  if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+  const sc = byId('obx-scope'); if (sc) { const p = st.people.find(x => x.email === st.filter); sc.textContent = st.filter === 'all' ? 'ALL FOUNDERS' : st.filter === me ? 'MINE' : (p ? p.name : '').toUpperCase(); }
+}
+
+// ---- Today's plan: log-in goal = tasks dragged in; log-out goal check = one rating + reason per task ---
+const LEVELS = [['fully', 'Fully done'], ['mostly', 'Mostly'], ['partially', 'Partially'], ['not', 'Not done']];
+const LV_NUM = { not: 0, partially: 1, mostly: 2, fully: 3 }, NUM_LV = ['not', 'partially', 'mostly', 'fully'];
+function loadPlan() {
+  const p = LS.get('obx_plan_' + st.me, null);
+  st.plan = p && p.day === todayStr() ? { day: p.day, ids: p.ids || [], check: p.check || {} } : { day: todayStr(), ids: [], check: {} };
+  paintZones(); applyPlanToLog();
+}
+function savePlan() {
+  st.plan.day = todayStr(); LS.set('obx_plan_' + st.me, st.plan);
+  paintZones(); applyPlanToLog(); renderToday();
+}
+function addToday(id) {
+  const t = find(id); if (!t || !isMine(t) || !['todo', 'active', 'blocked'].includes(bucket(t.status))) { toast('Only your own To do, Active or Blocked tasks can go into today.'); return; }
+  if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {} };
+  if (!st.plan.ids.includes(id)) { st.plan.ids.push(id); if (typeof haptic === 'function') haptic(14); }
+  savePlan();
+}
+function removeToday(id) { st.plan.ids = st.plan.ids.filter(x => x !== id); delete st.plan.check[id]; savePlan(); }
+function planTasks() { return st.plan.day === todayStr() ? st.plan.ids.map(find).filter(Boolean) : []; }
+function applyPlanToLog() {
+  if (typeof state === 'undefined' || !st.user) return;
+  const tasks = planTasks(), m = typeof mode !== 'undefined' ? mode : '';
+  if (m === 'in') {
+    const g = tasks.map(t => t.name).join(' | ').slice(0, 480);
+    if (state.goal !== g) { state.goal = g; try { updateCard('goal', !!g); updateSubmitState(); saveDraft && saveDraft(); } catch (e) {} }
+  }
+  if (m === 'out') {
+    let ok = tasks.length > 0, sum = 0; const lines = [];
+    tasks.forEach(t => {
+      const c = st.plan.check[t.id] || {};
+      if (!c.level || !String(c.reason || '').trim()) ok = false;
+      if (c.level) sum += LV_NUM[c.level];
+      lines.push(`${t.name}: ${(LEVELS.find(l => l[0] === c.level) || ['', 'Not rated'])[1]}${c.reason ? ' - ' + String(c.reason).trim() : ''}`);
+    });
+    const comp = ok ? NUM_LV[Math.floor(sum / tasks.length + 0.0001)] : '', reason = ok ? lines.join('\n').slice(0, 1500) : '';
+    if (state.completion !== comp || state.completionReason !== reason) {
+      state.completion = comp; state.completionReason = reason;
+      try { updateCard('completion', ok); updateSubmitState(); saveDraft && saveDraft(); } catch (e) {}
+    }
+  }
+}
+function zoneSortable(el) {
+  if (typeof Sortable === 'undefined' || el._obx) return; el._obx = true;
+  Sortable.create(el, {
+    group: { name: 'obx-tasks', pull: false, put: (to, from, dragEl) => { const t = find(dragEl.dataset.id); return !!t && isMine(t) && ['todo', 'active', 'blocked'].includes(bucket(t.status)); } },
+    sort: false, ghostClass: 'obx-zone-ghost',
+    onAdd: evt => { const id = evt.item.dataset.id; evt.item.remove(); addToday(id); }
+  });
+}
+function enhanceCards() {
+  const g = byId('content-goal');
+  if (g && !g.querySelector('.obx-plan')) {
+    [...g.children].forEach(c => { c.style.display = 'none'; });
+    const w = document.createElement('div'); w.className = 'obx-plan';
+    w.innerHTML = `<div class="q-prompt">Which tasks are you doing today?</div><div class="obx-zone" data-zone="goal"></div>
+      <div class="obx-zone-hint">Drag them in from <b>This week</b> in the tasks column, or use a task's status menu: Add to today.</div>`;
+    g.appendChild(w); zoneSortable(w.querySelector('.obx-zone'));
+  }
+  const c = byId('content-completion');
+  if (c && !c.querySelector('.obx-plan')) {
+    [...c.children].forEach(x => { x.style.display = 'none'; });
+    const w = document.createElement('div'); w.className = 'obx-plan';
+    w.innerHTML = `<div class="q-prompt">How did each of today's tasks go?</div><div class="obx-check" id="obx-check"></div>
+      <div class="obx-zone more" data-zone="more"></div><div class="obx-zone-hint">Finished early? Drag more tasks from <b>This week</b> into the box above.</div>`;
+    c.appendChild(w); zoneSortable(w.querySelector('.obx-zone'));
+    w.querySelector('#obx-check').addEventListener('click', onCheckClick);
+    w.querySelector('#obx-check').addEventListener('input', onCheckInput);
+  }
+  const wg = byId('content-completed'), wp = wg && wg.querySelector('.q-prompt');
+  if (wp && !wp.dataset.obx) { wp.dataset.obx = '1'; wp.textContent = 'Anything extra you did that isn\'t in your tasks?'; }
+  paintZones(); applyPlanToLog();
+}
+function chipHTML(t, removable) {
+  const b = bucket(t.status), lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
+  return `<div class="obx-zchip" data-id="${esc(t.id)}" style="--s:${COLOR[b]}"><span class="st">${esc(lbl)}</span><span class="nm">${esc(t.name)}</span>${removable ? '<button type="button" class="x" title="Remove from today"><i class="ti ti-x"></i></button>' : ''}</div>`;
+}
+function paintZones() {
+  const tasks = planTasks();
+  document.querySelectorAll('.obx-zone[data-zone="goal"]').forEach(z => {
+    const html = tasks.length ? tasks.map(t => chipHTML(t, true)).join('') : '<div class="obx-zone-empty">Drop today\'s tasks here</div>';
+    if (z.dataset.html !== html) { z.innerHTML = html; z.dataset.html = html; }
+    z.onclick = e => { const x = e.target.closest('.x'); if (x) removeToday(x.closest('.obx-zchip').dataset.id); };
+  });
+  document.querySelectorAll('.obx-zone[data-zone="more"]').forEach(z => {
+    const html = '<div class="obx-zone-empty">+ Drop more tasks here</div>'; if (z.dataset.html !== html) { z.innerHTML = html; z.dataset.html = html; }
+  });
+  const box = byId('obx-check'); if (!box) return;
+  const sig = JSON.stringify(tasks.map(t => [t.id, t.name, t.status, (st.plan.check[t.id] || {}).level]));
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  box.innerHTML = tasks.length ? tasks.map(t => {
+    const c = st.plan.check[t.id] || {}, b = bucket(t.status), lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
+    return `<div class="obx-chk${c.level ? ' rated' : ''}" data-id="${esc(t.id)}">
+      <div class="top"><button type="button" class="obx-chip sm" style="--s:${COLOR[b]}" ${canEdit(t) ? '' : 'disabled'} title="Change status">${esc(lbl)}${canEdit(t) ? '<i class="ti ti-chevron-down"></i>' : ''}</button><span class="nm">${esc(t.name)}</span><button type="button" class="x" title="Remove from today"><i class="ti ti-x"></i></button></div>
+      <div class="linear-row">${LEVELS.map(([k, l]) => `<button type="button" class="linear-btn ${k}${c.level === k ? ' active' : ''}" data-lv="${k}">${l}</button>`).join('')}</div>
+      <textarea class="obx-reason" rows="1" placeholder="Reason (required)">${esc(c.reason || '')}</textarea></div>`;
+  }).join('') : '<div class="obx-zone-empty solo">You did not plan tasks at log-in. Drag the tasks you worked on into the box below.</div>';
+}
+function onCheckClick(e) {
+  const row = e.target.closest('.obx-chk'); if (!row) return; const id = row.dataset.id;
+  const lv = e.target.closest('[data-lv]');
+  if (lv) { const c = st.plan.check[id] = st.plan.check[id] || {}; c.level = c.level === lv.dataset.lv ? '' : lv.dataset.lv; if (typeof haptic === 'function') haptic(8); savePlan(); const ta = byId('obx-check').querySelector(`.obx-chk[data-id="${CSS.escape(id)}"] textarea`); if (ta && c.level) ta.focus(); return; }
+  if (e.target.closest('.x')) { removeToday(id); return; }
+  const chip = e.target.closest('.obx-chip'); if (chip && !chip.disabled) openMenu(id, chip);
+}
+function onCheckInput(e) {
+  const ta = e.target.closest('.obx-reason'); if (!ta) return; const id = ta.closest('.obx-chk').dataset.id;
+  (st.plan.check[id] = st.plan.check[id] || {}).reason = ta.value;
+  st.plan.day = todayStr(); LS.set('obx_plan_' + st.me, st.plan); applyPlanToLog();
+}
 
 window.OBXTasks = { onCredential: signInWithToken, signOut: () => fbSignOut(auth).catch(() => {}), show: () => setOpen(true) };
 mount();
