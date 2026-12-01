@@ -355,17 +355,30 @@ function pushDirty(onlyDocId) {
 // =====================================================================================
 // TODAY (founders' log-in goals, log-outs, time off) -> meta/today, written only when it changes
 // =====================================================================================
+// Reads a log tab through the Sheets API with read-only access (no extra permission needed).
+function sheetRows(name) {
+  var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + CFG.LOG_SHEET_ID + '/values/' + encodeURIComponent(name) +
+            '?valueRenderOption=FORMATTED_VALUE';
+  var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': CFG.PROJECT_ID } });
+  if (res.getResponseCode() >= 300) throw new Error('Sheets ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200));
+  var v = JSON.parse(res.getContentText()).values || [];
+  if (v.length < 2) return [];
+  var h = v[0].map(String);
+  return v.slice(1).map(function (r) { var o = {}; h.forEach(function (k, i) { o[k] = r[i] === undefined ? '' : r[i]; }); return o; });
+}
+// "2026-12-01", "12/1/2026" or "1/12/2026 (ar)" -> "2026-12-01"
+function normDay(x) {
+  x = String(x || '').trim();
+  var m = x.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  m = x.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return m[3] + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2);
+  return x.slice(0, 10);
+}
+
 function pushToday() {
   var t = today();
-  var ss = SpreadsheetApp.openById(CFG.LOG_SHEET_ID);
   function rowsFor(sheetName, dayHeader) {
-    var sh = ss.getSheetByName(sheetName); if (!sh) return [];
-    var v = sh.getDataRange().getValues(); if (v.length < 2) return [];
-    var h = v[0].map(String), iDay = h.indexOf(dayHeader);
-    return v.slice(1).filter(function (r) {
-      var d = r[iDay] instanceof Date ? Utilities.formatDate(r[iDay], CFG.TZ, 'yyyy-MM-dd') : String(r[iDay]).slice(0, 10);
-      return d === t;
-    }).map(function (r) { var o = {}; h.forEach(function (k, i) { o[k] = r[i]; }); return o; });
+    return sheetRows(sheetName).filter(function (r) { return normDay(r[dayHeader]) === t; });
   }
   function who(row) {
     var p = row.Email ? personByEmail(row.Email) : null;
@@ -375,7 +388,7 @@ function pushToday() {
     for (var i = 0; i < P.length; i++) if (P[i].name.toLowerCase() === first) return P[i];
     return null;
   }
-  function hhmm(v) { return v instanceof Date ? Utilities.formatDate(v, CFG.TZ, 'HH:mm') : String(v || '').slice(0, 5); }
+  function hhmm(v) { var m = String(v || '').match(/(\d{1,2}):(\d{2})/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; }
   var out = {};
   people().forEach(function (p) { out[p.email] = { name: p.name, goal: '', loginAt: '', blocker: '', loggedOut: false, logoutAt: '', offNow: '' }; });
   rowsFor('Daily_Log_In', 'For_Day').forEach(function (r) {
@@ -494,13 +507,9 @@ function listBlockers() {
   var tasks = fsQuery(eq('open', true)).filter(function (d) { return d.status === 'BLOCKED' || d.status === 'Decision Needed'; }).map(slimTask);
   var fromLogs = [];
   try {
-    var sh = SpreadsheetApp.openById(CFG.LOG_SHEET_ID).getSheetByName('Daily_Log_In');
-    var values = sh.getDataRange().getValues(), head = values[0];
-    var iName = head.indexOf('Name'), iDay = head.indexOf('For_Day'), iB = head.indexOf('Blocker'), iD = head.indexOf('Blocker_Detail'), iU = head.indexOf('Blocker_Unblocker');
     var t = today();
-    values.slice(1).forEach(function (r) {
-      var day = r[iDay] instanceof Date ? Utilities.formatDate(r[iDay], CFG.TZ, 'yyyy-MM-dd') : String(r[iDay]);
-      if (day === t && String(r[iB]).toUpperCase() === 'YES') fromLogs.push({ name: r[iName], blocker: r[iD], whoCanUnblock: r[iU] });
+    sheetRows('Daily_Log_In').forEach(function (r) {
+      if (normDay(r.For_Day) === t && String(r.Blocker).toUpperCase() === 'YES') fromLogs.push({ name: r.Name, blocker: r.Blocker_Detail, whoCanUnblock: r.Blocker_Unblocker });
     });
   } catch (e) { fromLogs = [{ error: 'Could not read today\'s log-ins: ' + e.message }]; }
   return { tasks: tasks, todaysLogIns: fromLogs };
