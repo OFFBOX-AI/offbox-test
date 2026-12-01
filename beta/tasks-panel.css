@@ -377,3 +377,16 @@ body.obx-dragging .obx-sec.collapsed .obx-sec-wrap { grid-template-rows: 1fr; op
 .obx-menu-h { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; font-weight: 700; letter-spacing: 1.5px; color: var(--s, rgba(230,230,230,0.45)); padding: 8px 8px 4px; }
 .obx-menu img { width: 16px; height: 16px; border-radius: 3px; display: block; }
 .obx-status-menu { min-width: 190px; }
+
+/* Time off: white and grey only (never yellow, so it never reads as a blocker) */
+.obx-tag.offg { background: #3A3A3A; color: #E6E6E6; box-shadow: none; }
+.obx-tag.backw { background: #E6E6E6; color: #0F0F0F; }
+.obx-off { background: #3A3A3A !important; color: #FFFFFF !important; box-shadow: none !important; }
+.obx-person[data-off] .obx-avatar { filter: grayscale(1); opacity: 0.6; box-shadow: 0 0 0 2px #5A5A5A !important; }
+.obx-person[data-off] .who .nm { color: rgba(230,230,230,0.6); }
+.obx-offblk { display: flex; align-items: stretch; min-width: 0; margin-top: 2px; background: #1E1E1E; border: 1px solid rgba(230,230,230,0.12); font-family: 'IBM Plex Mono', monospace; }
+.obx-offblk > span { display: flex; align-items: center; padding: 5px 8px; white-space: nowrap; }
+.obx-offblk .l { background: #E6E6E6; color: #0F0F0F; font-size: 9px; font-weight: 700; letter-spacing: 1.5px; }
+.obx-offblk .r { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12px; color: rgba(230,230,230,0.7); }
+.obx-offblk .cd { font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #FFFFFF; border-left: 1px solid rgba(230,230,230,0.12); }
+.obx-offblk .at { font-size: 10px; color: rgba(230,230,230,0.5); border-left: 1px solid rgba(230,230,230,0.12); }

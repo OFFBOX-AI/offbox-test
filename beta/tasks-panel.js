@@ -487,12 +487,14 @@ function renderToday() {
     const off = workday ? offState(p.email) : null;
     let goal;
     if (!workday) goal = '<div class="goal muted">Weekend</div>';
-    else if (off && off.kind === 'off') goal = `<div class="goal off"><b>TIME OFF</b>${off.reason ? esc(off.reason) + ' · ' : ''}<span class="cd">${esc(offText(off))}</span></div>`;
+    else if (off && off.kind === 'off') goal = off.full
+      ? `<div class="obx-offblk"><span class="l">OFF TODAY</span><span class="r">${esc(off.reason || 'Full day')}</span></div>`
+      : `<div class="obx-offblk"><span class="l">TIME OFF</span><span class="r">${esc(off.reason || '')}</span><span class="cd">BACK IN ${esc(dur(off.mins).toUpperCase())}</span><span class="at">${esc(off.to)}</span></div>`;
     else if (d.goal) { goal = `<div class="goal" title="${esc(d.goal)}">${esc(d.goal)}</div>`; withGoal++; }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
     else { goal = '<div class="goal missing">No goal yet</div>'; missing++; }
     const tags = [d.loginAt ? `<small>IN ${esc(d.loginAt)}</small>` : '', d.loggedOut ? '<span class="obx-tag green">OUT</span>' : '', d.blocker ? `<span class="obx-tag blk" title="${esc(d.blocker)}">BLOCKED</span>` : '',
-      off && off.kind === 'off' ? '<span class="obx-tag amber">OFF</span>' : off && off.kind === 'back' ? '<span class="obx-tag green">BACK</span>' : off && off.kind === 'later' ? `<span class="obx-tag" title="${esc(off.reason || '')}">OFF ${esc(off.from)}</span>` : ''].join('');
+      off && off.kind === 'off' ? '<span class="obx-tag offg">OFF</span>' : off && off.kind === 'back' ? '<span class="obx-tag backw">BACK</span>' : off && off.kind === 'later' ? `<span class="obx-tag offg" title="${esc(off.reason || '')}">OFF ${esc(off.from)}–${esc(off.to)}</span>` : ''].join('');
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = active[p.email] ? `<div class="doing"><i class="ti ti-player-play-filled"></i>${esc(active[p.email])}</div>` : '';
     return `<div class="obx-person" data-email="${esc(p.email)}" data-sig="${esc([d.goal, d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
