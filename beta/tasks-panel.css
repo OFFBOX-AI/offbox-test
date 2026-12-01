@@ -96,7 +96,7 @@ body.obx-open #obx-col { display: block; }
 .obx-row .obx-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .obx-row.closed .obx-name { color: rgba(230,230,230,0.5); text-decoration: line-through; text-decoration-color: rgba(57,217,138,0.6); }
 .obx-row .obx-name-input { flex: 1; min-width: 0; height: 30px; padding: 4px 6px; font-size: 13px; }
-.obx-row .obx-btag { font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 2px 5px; background: #FF5572; color: #0F0F0F; flex-shrink: 0; }
+.obx-row .obx-btag { font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 2px 5px; background: #FFB800; color: #0F0F0F; flex-shrink: 0; }
 .obx-row .obx-due { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; font-weight: 700; letter-spacing: 1px; color: #FFB800; flex-shrink: 0; }
 .obx-row .obx-due.late { color: #FF5572; }
 .obx-row .obx-mark { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
@@ -120,7 +120,7 @@ body.obx-open #obx-col { display: block; }
   animation: obxBy 2.6s ease both; z-index: 3;
 }
 @keyframes obxRowFlash { 0% { box-shadow: 0 0 0 2px #43D9FF, 0 0 18px rgba(67,217,255,0.45); } 100% { box-shadow: 0 0 0 0 transparent; } }
-@keyframes obxRowFlashRed { 0%, 30% { box-shadow: 0 0 0 2px #FF5572, 0 0 22px rgba(255,85,114,0.5); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes obxRowFlashRed { 0%, 30% { box-shadow: 0 0 0 2px #FFB800, 0 0 22px rgba(255,184,0,0.45); } 100% { box-shadow: 0 0 0 0 transparent; } }
 @keyframes obxBy { 0% { opacity: 0; transform: translate(8px, -50%); } 12%, 80% { opacity: 1; transform: translate(0, -50%); } 100% { opacity: 0; transform: translate(0, -50%); } }
 @keyframes obxBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
@@ -226,7 +226,7 @@ body.obx-open #obx-col { display: block; }
 body.obx-dragging, body.obx-dragging * { cursor: grabbing !important; }
 body.obx-dragging .obx-sec[hidden] { display: block; animation: fadeInUp 0.2s ease both; }
 body.obx-dragging .obx-sec-rows { min-height: 44px; outline: 1px dashed rgba(230,230,230,0.14); outline-offset: 2px; transition: outline-color 0.2s ease; }
-body.obx-dragging .obx-sec[id="obx-sec-blocked"] .obx-sec-rows { outline-color: rgba(255,85,114,0.35); }
+body.obx-dragging .obx-sec[id="obx-sec-blocked"] .obx-sec-rows { outline-color: rgba(255,184,0,0.4); }
 
 /* open / close / swap the column */
 @media (min-width: 1220px) {
@@ -346,3 +346,34 @@ body.obx-dragging .obx-sec.collapsed .obx-sec-wrap { grid-template-rows: 1fr; op
 .obx-row.ro .obx-chip:hover { filter: none; }
 .obx-row.ro:hover { box-shadow: none; }
 .obx-row.ro .obx-text { opacity: 0.9; }
+
+/* Blocked is yellow; OFF is grey with amber text so the two never clash */
+.obx-tag.blk { background: #FFB800; color: #0F0F0F; }
+.obx-tag.amber { background: #2A2A2A; color: #FFB800; box-shadow: inset 0 0 0 1px rgba(255,184,0,0.35); }
+.obx-off { background: #2A2A2A !important; color: #FFB800 !important; box-shadow: inset 0 0 0 1px rgba(255,184,0,0.35); }
+.obx-person[data-off] .obx-avatar { box-shadow: 0 0 0 2px #8A8F98 !important; }
+
+/* Task card: [status ▾] name · due · viewers · photo · ⋯ */
+.obx-row { align-items: stretch; transition: box-shadow 0.15s ease, background 0.15s ease; }
+.obx-row .obx-chip { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.obx-row .obx-chip i { font-size: 10px; opacity: 0.55; transition: transform 0.2s ease, opacity 0.15s ease; }
+.obx-row .obx-chip:hover i { opacity: 1; transform: translateY(1px); }
+.obx-row .obx-who { width: 36px; cursor: default !important; background: transparent; }
+.obx-row .obx-who:hover { background: transparent; }
+.obx-row .obx-more { width: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.02); border: none; border-left: 1px solid rgba(230,230,230,0.06); color: rgba(230,230,230,0.45); cursor: pointer !important; font-size: 15px; padding: 0; opacity: 0.6; transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease; }
+.obx-row:hover .obx-more { opacity: 1; }
+.obx-row .obx-more:hover { background: rgba(255,255,255,0.08); color: #E6E6E6; }
+.obx-row .obx-more:active { transform: scale(0.9); }
+.obx-row:not(.ro):hover { box-shadow: 0 0 0 1px rgba(67,217,255,0.35); }
+.obx-row .obx-text:hover .obx-name { text-decoration: underline; text-decoration-color: rgba(230,230,230,0.25); text-underline-offset: 3px; }
+.obx-row.ro .obx-text:hover .obx-name { text-decoration: none; }
+.obx-row.ro .obx-more { pointer-events: auto; cursor: pointer !important; }
+
+/* Menus */
+.obx-menu button { display: flex; align-items: center; gap: 8px; }
+.obx-menu button span { flex: 1; }
+.obx-menu button .tick { color: #39D98A; font-size: 13px; }
+.obx-menu button.cur { background: rgba(255,255,255,0.05); }
+.obx-menu-h { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; font-weight: 700; letter-spacing: 1.5px; color: var(--s, rgba(230,230,230,0.45)); padding: 8px 8px 4px; }
+.obx-menu img { width: 16px; height: 16px; border-radius: 3px; display: block; }
+.obx-status-menu { min-width: 190px; }

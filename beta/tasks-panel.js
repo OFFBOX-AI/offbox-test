@@ -31,7 +31,7 @@ const bucket = s => {
   if (s === 'Cancelled' || s === 'Archived' || s === 'Backlog') return 'hidden';
   return 'todo';                                    // TODO, no status
 };
-const COLOR = { active: '#43D9FF', blocked: '#FF5572', todo: '#E6E6E6', done: '#39D98A' };
+const COLOR = { active: '#43D9FF', blocked: '#FFB800', todo: '#E6E6E6', done: '#39D98A' };
 const LABEL = { active: 'ACTIVE', blocked: 'BLOCKED', todo: 'TO DO', done: 'DONE' };
 const ICON = { active: 'ti-player-play-filled', blocked: 'ti-lock', todo: 'ti-circle', done: 'ti-check' };
 const SECTIONS = [
@@ -357,7 +357,7 @@ function initDrag() {
       if (typeof haptic === 'function') haptic(18);
       st.dragging = false;
       if (t && from !== to) {
-        if (to === 'blocked') { openMenu(id, el.querySelector('.obx-who') || el, true); return; }
+        if (to === 'blocked') { openMenu(id, el.querySelector('.obx-chip') || el, true); return; }
         setStatus(t, SEC_STATUS[to], el);
       }
       scheduleRender();
@@ -395,16 +395,17 @@ function paintRow(el, t) {
   const lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
   const off = b !== 'done' ? offState((t.assigneeEmails || [])[0] || '') : null;
   if (off && off.kind === 'off') mark = `<span class="obx-off" title="${esc((off.reason ? off.reason + ' · ' : '') + offText(off))}">OFF · ${off.full ? 'TODAY' : esc(off.mins >= 60 ? dur(off.mins).replace(' ', '') : off.mins + 'M')}</span>` + mark;
-  el.innerHTML = `<button type="button" class="obx-chip" title="Tap: ${b === 'todo' ? 'start' : b === 'active' ? 'done' : b === 'done' ? 'reopen' : 'unblock'}">${lbl}</button>
+  el.innerHTML = `<button type="button" class="obx-chip" title="${isMine(t) ? 'Change status' : 'View only: not your task'}">${lbl}${isMine(t) ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
     <div class="obx-text" title="${esc(t.parentName || '')}"><span class="obx-name">${esc(t.name)}</span>${due}${mark}<span class="obx-viewers"></span></div>
-    <div class="obx-who" title="${isMine(t) ? 'Status, blocker, cancel' : 'View only: not your task'}">${avatarHTML((t.assigneeEmails || [])[0])}</div>`;
+    <div class="obx-who">${avatarHTML((t.assigneeEmails || [])[0])}</div>
+    <button type="button" class="obx-more" title="More"><i class="ti ti-dots"></i></button>`;
 }
 function bindRow(el) {
   el.addEventListener('click', e => {
     const id = el.dataset.id, t = find(id); if (!t) return;
-    if (!isMine(t)) { if (t.notionUrl && e.target.closest('.obx-who')) window.open(t.notionUrl, '_blank', 'noopener'); return; }
-    if (e.target.closest('.obx-chip')) { setStatus(t, nextStatus(t.status), el); }
-    else if (e.target.closest('.obx-who')) { openMenu(id, e.target.closest('.obx-who')); }
+    if (e.target.closest('.obx-more')) { openMore(id, e.target.closest('.obx-more')); return; }
+    if (!isMine(t)) return;
+    if (e.target.closest('.obx-chip')) { openMenu(id, e.target.closest('.obx-chip')); }
     else if (e.target.closest('.obx-text') && !e.target.closest('input')) { startRename(id, el); }
   });
   el.addEventListener('mouseenter', () => setFocus(el.dataset.id));
@@ -488,7 +489,7 @@ function renderToday() {
     else if (d.goal) { goal = `<div class="goal" title="${esc(d.goal)}">${esc(d.goal)}</div>`; withGoal++; }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
     else { goal = '<div class="goal missing">No goal yet</div>'; missing++; }
-    const tags = [d.loginAt ? `<small>IN ${esc(d.loginAt)}</small>` : '', d.loggedOut ? '<span class="obx-tag green">OUT</span>' : '', d.blocker ? `<span class="obx-tag red" title="${esc(d.blocker)}">BLOCKED</span>` : '',
+    const tags = [d.loginAt ? `<small>IN ${esc(d.loginAt)}</small>` : '', d.loggedOut ? '<span class="obx-tag green">OUT</span>' : '', d.blocker ? `<span class="obx-tag blk" title="${esc(d.blocker)}">BLOCKED</span>` : '',
       off && off.kind === 'off' ? '<span class="obx-tag amber">OFF</span>' : off && off.kind === 'back' ? '<span class="obx-tag green">BACK</span>' : off && off.kind === 'later' ? `<span class="obx-tag" title="${esc(off.reason || '')}">OFF ${esc(off.from)}</span>` : ''].join('');
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = active[p.email] ? `<div class="doing"><i class="ti ti-player-play-filled"></i>${esc(active[p.email])}</div>` : '';
@@ -569,31 +570,53 @@ function openMenu(id, anchor, blockOnly) {
   closeMenu(true);
   const t = find(id); if (!t) return;
   const m = document.createElement('div'); m.className = 'obx-menu'; m.id = 'obx-menu';
-  const it = (s, label, color, cls) => `<button type="button" data-s="${esc(s)}" class="${cls || ''}"><i class="sw" style="--s:${color}"></i>${esc(label)}</button>`;
-  const blockers = `<button type="button" disabled style="opacity:.55;cursor:default"><i class="sw" style="--s:${COLOR.blocked}"></i>Blocked: what kind?</button>`
+  m.classList.add('obx-status-menu');
+  const cur = t.status;
+  const it = (s, label, color, cls) => `<button type="button" data-s="${esc(s)}" class="${cls || ''}${s === cur ? ' cur' : ''}"><i class="sw" style="--s:${color}"></i><span>${esc(label)}</span>${s === cur ? '<i class="ti ti-check tick"></i>' : ''}</button>`;
+  const blockers = `<div class="obx-menu-h" style="--s:${COLOR.blocked}">BLOCKED · WHAT KIND?</div>`
     + Object.keys(BLOCK_TYPES).map(s => it(s, s === 'BLOCKED' ? 'Other blocker' : s === 'Decision Needed' ? 'Decision needed' : s === 'Changes Requested' ? 'Changes requested' : s, COLOR.blocked, 'sub')).join('');
-  m.innerHTML = blockOnly ? blockers : it('TODO', 'To do', COLOR.todo) + it('ACTIVE', 'Active', COLOR.active) + blockers
-    + it('DONE', 'Done', COLOR.done) + '<hr>' + it('Cancelled', 'Cancel task', '#8A8F98', 'danger')
-    + (t.notionUrl ? '<button type="button" data-a="notion"><i class="ti ti-external-link"></i>Open in Notion</button>' : '');
+  m.innerHTML = blockOnly ? blockers : it('TODO', 'To do', COLOR.todo) + it('ACTIVE', 'Active', COLOR.active) + blockers + it('DONE', 'Done', COLOR.done);
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect();
   m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8)) + 'px';
-  m.style.left = Math.min(Math.max(8, r.right - m.offsetWidth), window.innerWidth - m.offsetWidth - 8) + 'px';
-  setFocus(id);
+  m.style.left = Math.min(Math.max(8, r.left), window.innerWidth - m.offsetWidth - 8) + 'px';
+  if (r.bottom + 4 + m.offsetHeight > window.innerHeight - 8) m.style.top = Math.max(8, r.top - m.offsetHeight - 4) + 'px';
+  setFocus(id); if (typeof haptic === 'function') haptic(6);
   m.onclick = e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const el = st.rows.get(id);
-    if (b.dataset.s) { setStatus(t, b.dataset.s, el); if (b.dataset.s === 'Cancelled') toast('Cancelled. It stays in Notion as Cancelled.'); }
-    if (b.dataset.a === 'notion') window.open(t.notionUrl, '_blank', 'noopener');
+    if (b.dataset.s && b.dataset.s !== cur) setStatus(t, b.dataset.s, el);
     closeMenu();
   };
-  setTimeout(() => document.addEventListener('click', outside, true), 0);
+  setTimeout(() => { document.addEventListener('click', outside, true); document.addEventListener('keydown', menuKey, true); }, 0);
+}
+function menuKey(e) { if (e.key === 'Escape') { e.preventDefault(); closeMenu(); } }
+// ⋯ menu: Open in Notion (everyone) and Cancel task (own tasks only).
+function openMore(id, anchor) {
+  const t = find(id); if (!t) return;
+  closeMenu(true);
+  const m = document.createElement('div'); m.className = 'obx-menu obx-more-menu'; m.id = 'obx-menu';
+  m.innerHTML = (t.notionUrl ? '<button type="button" data-a="notion"><img src="notion-logo.png" alt="" width="16" height="16"><span>Open in Notion</span></button>' : '')
+    + (isMine(t) ? (t.notionUrl ? '<hr>' : '') + '<button type="button" data-a="cancel" class="danger"><i class="ti ti-circle-x"></i><span>Cancel task</span></button>' : '')
+    || '<div class="obx-menu-h">Not in Notion yet</div>';
+  document.body.appendChild(m);
+  const r = anchor.getBoundingClientRect();
+  m.style.top = (r.bottom + 4 + m.offsetHeight > window.innerHeight - 8 ? Math.max(8, r.top - m.offsetHeight - 4) : r.bottom + 4) + 'px';
+  m.style.left = Math.min(Math.max(8, r.right - m.offsetWidth), window.innerWidth - m.offsetWidth - 8) + 'px';
+  setFocus(id);
+  m.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.a === 'notion') window.open(t.notionUrl, '_blank', 'noopener');
+    if (b.dataset.a === 'cancel') { setStatus(t, 'Cancelled', st.rows.get(id)); toast('Cancelled. It stays in Notion as Cancelled.'); }
+    closeMenu();
+  };
+  setTimeout(() => { document.addEventListener('click', outside, true); document.addEventListener('keydown', menuKey, true); }, 0);
 }
 function outside(e) { if (!e.target.closest('#obx-menu')) closeMenu(); }
 function closeMenu(instant) {
   const m = byId('obx-menu');
   if (m) { m.id = ''; if (instant) m.remove(); else { m.classList.add('closing'); setTimeout(() => m.remove(), 140); } }
-  document.removeEventListener('click', outside, true); setFocus('');
+  document.removeEventListener('click', outside, true); document.removeEventListener('keydown', menuKey, true); setFocus('');
   scheduleRender();   // a dismissed drop into Blocked glides back
 }
 
