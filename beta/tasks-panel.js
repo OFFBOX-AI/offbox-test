@@ -132,7 +132,7 @@ function mount() {
   byId('obx-sound').onclick = () => { st.sound = !st.sound; LS.set('obx_sound', st.sound); paintSound(); if (st.sound) chime(); };
   window.addEventListener('online', paintFoot); window.addEventListener('offline', paintFoot);
   document.addEventListener('pointerdown', unlockAudio, { once: true });
-  setInterval(() => { paintFoot(); renderToday(); }, 30000);
+  setInterval(() => { paintFoot(); renderToday(); scheduleRender(); }, 20000);
   applySide(); paintSound();
   setOpen(LS.get('obx_open', true), true);
 }
@@ -258,7 +258,7 @@ function listen() {
     if (prev && next && prev.people && next.people) Object.keys(next.people).forEach(e => {
       if (next.people[e].blocker && !(prev.people[e] || {}).blocker && !isMeEmail(e)) chime();
     });
-    st.today = next; renderToday();
+    st.today = next; renderToday(); scheduleRender();
   }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'sync'), s => { st.sync = s.data() || null; paintFoot(); }, () => {}));
 }
@@ -367,7 +367,7 @@ function initDrag() {
 
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
-const rowSig = t => [t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (st.profiles[(t.assigneeEmails || [])[0]] || {}).photo, onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
+const rowSig = t => [offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (st.profiles[(t.assigneeEmails || [])[0]] || {}).photo, onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
 
 function avatarHTML(email, cls) {
   email = canonical(email || '');
@@ -392,6 +392,8 @@ function paintRow(el, t) {
   else if (t.syncError) mark = `<i class="obx-mark err" title="${esc('Notion: ' + t.syncError + ' (retrying)')}"></i>`;
   else if (t.dirty) mark = '<i class="obx-mark live" title="Saved. Notion updates within a minute"></i>';
   const lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
+  const off = b !== 'done' ? offState((t.assigneeEmails || [])[0] || '') : null;
+  if (off && off.kind === 'off') mark = `<span class="obx-off" title="${esc((off.reason ? off.reason + ' · ' : '') + offText(off))}">OFF · ${off.full ? 'TODAY' : esc(off.mins >= 60 ? dur(off.mins).replace(' ', '') : off.mins + 'M')}</span>` + mark;
   el.innerHTML = `<button type="button" class="obx-chip" title="Tap: ${b === 'todo' ? 'start' : b === 'active' ? 'done' : b === 'done' ? 'reopen' : 'unblock'}">${lbl}</button>
     <div class="obx-text" title="${esc(t.parentName || '')}"><span class="obx-name">${esc(t.name)}</span>${due}${mark}<span class="obx-viewers"></span></div>
     <div class="obx-who" title="Status, blocker, cancel">${avatarHTML((t.assigneeEmails || [])[0])}</div>`;
@@ -428,6 +430,36 @@ function renderOnline() {
   [...box.children].forEach((c, i) => { c.dataset.email = list[i].email; if (prev.has(list[i].email)) c.style.animation = 'none'; });
 }
 
+// Time off, live: off now (with a "back in" countdown), off later today, or just back.
+const toMin = x => { const m = String(x || '').match(/(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+function offState(email) {
+  const d = (st.today && st.today.day === todayStr() && st.today.people && st.today.people[canonical(email)]) || null;
+  if (!d) return null;
+  const wins = d.off || [], now = riyadhNow().min;
+  for (const w of wins) {
+    if (w.full) return { kind: 'off', full: true, reason: w.reason };
+    const f = toMin(w.from) ?? 0, t = toMin(w.to) ?? 1440;
+    if (now >= f && now < t) return { kind: 'off', mins: t - now, to: w.to, reason: w.reason };
+  }
+  let back = null, later = null;
+  for (const w of wins) {
+    const f = toMin(w.from) ?? 0, t = toMin(w.to) ?? 1440;
+    if (now >= t && now - t <= 30 && (!back || t > toMin(back.to))) back = w;
+    if (now < f && (!later || f < toMin(later.from))) later = w;
+  }
+  if (back) return { kind: 'back', to: back.to };
+  if (later) return { kind: 'later', from: later.from, to: later.to, reason: later.reason };
+  if (d.offNow) return { kind: 'off', full: /today/i.test(d.offNow), reason: '', legacy: d.offNow };
+  return null;
+}
+const dur = m => m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m} min`;
+function offText(o) {
+  if (!o) return '';
+  if (o.kind === 'off') return o.full ? 'Off today' : `Back in ${dur(o.mins)} · ${o.to}`;
+  if (o.kind === 'back') return `Back since ${o.to}`;
+  return `Off ${o.from}-${o.to}`;
+}
+
 // Founders' log-in goals for today, synced to work hours (Sun-Thu, 9:00-17:00 Riyadh).
 function renderToday() {
   const box = byId('obx-people'); if (!box || !st.user) return;
@@ -438,15 +470,17 @@ function renderToday() {
   let missing = 0, withGoal = 0;
   const html = founders.map(p => {
     const d = data[p.email] || {};
+    const off = workday ? offState(p.email) : null;
     let goal;
     if (!workday) goal = '<div class="goal muted">Weekend</div>';
-    else if (d.offNow) goal = `<div class="goal muted">${esc(d.offNow)}</div>`;
+    else if (off && off.kind === 'off') goal = `<div class="goal off"><b>TIME OFF</b>${off.reason ? esc(off.reason) + ' · ' : ''}<span class="cd">${esc(offText(off))}</span></div>`;
     else if (d.goal) { goal = `<div class="goal" title="${esc(d.goal)}">${esc(d.goal)}</div>`; withGoal++; }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
     else { goal = '<div class="goal missing">No goal yet</div>'; missing++; }
-    const tags = [d.loginAt ? `<small>IN ${esc(d.loginAt)}</small>` : '', d.loggedOut ? '<span class="obx-tag green">OUT</span>' : '', d.blocker ? `<span class="obx-tag red" title="${esc(d.blocker)}">BLOCKED</span>` : ''].join('');
+    const tags = [d.loginAt ? `<small>IN ${esc(d.loginAt)}</small>` : '', d.loggedOut ? '<span class="obx-tag green">OUT</span>' : '', d.blocker ? `<span class="obx-tag red" title="${esc(d.blocker)}">BLOCKED</span>` : '',
+      off && off.kind === 'off' ? '<span class="obx-tag amber">OFF</span>' : off && off.kind === 'back' ? '<span class="obx-tag green">BACK</span>' : off && off.kind === 'later' ? `<span class="obx-tag" title="${esc(off.reason || '')}">OFF ${esc(off.from)}</span>` : ''].join('');
     const doing = active[p.email] ? `<div class="doing"><i class="ti ti-player-play-filled"></i>${esc(active[p.email])}</div>` : '';
-    return `<div class="obx-person" data-email="${esc(p.email)}" data-sig="${esc([d.goal, d.loginAt, d.loggedOut, d.blocker, active[p.email]].join('|'))}">
+    return `<div class="obx-person" data-email="${esc(p.email)}" data-sig="${esc([d.goal, d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
       ${avatarHTML(p.email)}<div class="who">${esc(p.name)}${tags}</div>${goal}${doing || '<div class="doing"></div>'}</div>`;
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });

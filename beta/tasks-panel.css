@@ -314,3 +314,11 @@ body.obx-dragging .obx-sec.collapsed .obx-sec-wrap { grid-template-rows: 1fr; op
 .obx-person .doing { grid-column: 3; text-align: left; font-size: 10.5px; margin-top: -4px; }
 .obx-person .who { font-size: 10px; flex-wrap: wrap; row-gap: 2px; }
 @keyframes obxLeave { 0% { opacity: 1; height: 40px; margin-bottom: 3px; transform: translateX(0); } 100% { opacity: 0; height: 0; margin-bottom: 0; transform: translateX(-14px); } }
+
+/* Time off, live */
+.obx-tag.amber { background: #FFB800; color: #0F0F0F; }
+.obx-person .goal.off { color: #FFB800; font-size: 11.5px; }
+.obx-person .goal.off b { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: 1.5px; margin-right: 6px; }
+.obx-person .goal.off .cd { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; font-weight: 700; }
+.obx-person[data-off] .obx-avatar { filter: grayscale(0.7); opacity: 0.75; box-shadow: 0 0 0 2px #FFB800; }
+.obx-off { font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 1px; color: #0F0F0F; background: #FFB800; padding: 2px 5px; flex-shrink: 0; animation: obxPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }

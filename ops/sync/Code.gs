@@ -388,9 +388,13 @@ function pushToday() {
     for (var i = 0; i < P.length; i++) if (P[i].name.toLowerCase() === first) return P[i];
     return null;
   }
-  function hhmm(v) { var m = String(v || '').match(/(\d{1,2}):(\d{2})/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; }
+  function hhmm(v) {
+    var s = String(v || ''), m = s.match(/(\d{1,2}):(\d{2})/); if (!m) return '';
+    var h = Number(m[1]); if (/pm/i.test(s) && h < 12) h += 12; if (/am/i.test(s) && h === 12) h = 0;
+    return ('0' + h).slice(-2) + ':' + m[2];
+  }
   var out = {};
-  people().forEach(function (p) { out[p.email] = { name: p.name, goal: '', loginAt: '', blocker: '', loggedOut: false, logoutAt: '', offNow: '' }; });
+  people().forEach(function (p) { out[p.email] = { name: p.name, goal: '', loginAt: '', blocker: '', loggedOut: false, logoutAt: '', offNow: '', off: [] }; });
   rowsFor('Daily_Log_In', 'For_Day').forEach(function (r) {
     var p = who(r); if (!p) return;
     var o = out[p.email]; o.goal = String(r.Goal || '').slice(0, 200); o.loginAt = hhmm(r.Time);
@@ -407,6 +411,10 @@ function pushToday() {
     var f = hhmm(r.From_Time), to = hhmm(r.To_Time);
     var fm = f ? Number(f.split(':')[0]) * 60 + Number(f.split(':')[1]) : 0, tm = to ? Number(to.split(':')[0]) * 60 + Number(to.split(':')[1]) : 24 * 60;
     if (full || (nowMin >= fm && nowMin < tm)) out[p.email].offNow = full ? 'Off today' : ('Off until ' + to);
+    // Raw windows so the page can show live status and a minute-by-minute "back in" countdown.
+    var reason = String(r.All_Reasons || '').split('|').map(function (x) { return x.trim(); }).filter(String).join(', ');
+    if (/other/i.test(reason) && r.Other_Reason_Detail) reason = reason.replace(/Other/i, String(r.Other_Reason_Detail).slice(0, 60));
+    out[p.email].off.push({ full: full, from: full ? '' : f, to: full ? '' : to, reason: reason.slice(0, 120) });
   });
   var payload = { day: t, people: out };
   var hash = sha256(JSON.stringify(payload));
