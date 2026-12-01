@@ -42,7 +42,7 @@ const SECTIONS = [
 const WORK = { days: [0, 1, 2, 3, 4], start: 9 * 60, end: 17 * 60 };   // Sun-Thu, 9:00-17:00 Riyadh
 
 const tz = { timeZone: 'Asia/Riyadh' };
-const todayStr = () => new Date().toLocaleDateString('en-CA', tz);
+const todayStr = () => new Date(Date.now() - 9 * 3600e3).toLocaleDateString('en-CA', tz);   // the work day resets at 9:00 Riyadh
 function riyadhNow() {
   const p = new Intl.DateTimeFormat('en-GB', { ...tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
   const g = t => (p.find(x => x.type === t) || {}).value;
@@ -156,20 +156,12 @@ function mount() {
     };
   }
   byId('obx-people').addEventListener('click', e => {
-    const row = e.target.closest('.obx-person'); if (!row || e.target.closest('.obx-pdetail')) return;
+    const row = e.target.closest('.obx-person'); if (!row) return;
     const em = row.dataset.email; if (typeof haptic === 'function') haptic(6);
-    // Left side (photo + name) filters the tasks to this founder; the rest of the row opens their details.
-    if (e.target.closest('.obx-avatar') || e.target.closest('.who')) { st.filter = em; render(); return; }
-    if (st.expanded.has(em)) {
-      st.expanded.delete(em); LS.set('obx_expanded', [...st.expanded]);
-      row.classList.remove('open'); setTimeout(() => { byId('obx-people').dataset.html = ''; renderToday(); }, 360);
-    } else {
-      st.expanded.add(em); LS.set('obx_expanded', [...st.expanded]);
-      st.justOpened = em; byId('obx-people').dataset.html = ''; renderToday(); st.justOpened = '';
-      const r2 = byId('obx-people').querySelector(`.obx-person[data-email="${CSS.escape(em)}"]`);
-      requestAnimationFrame(() => requestAnimationFrame(() => { if (r2) r2.classList.add('open'); }));
-    }
+    if (e.target.closest('[data-more]')) { st.expanded.has(em) ? st.expanded.delete(em) : st.expanded.add(em); LS.set('obx_expanded', [...st.expanded]); byId('obx-people').dataset.html = ''; renderToday(); return; }
+    st.filter = em; render();
   });
+;
   applySide(); paintSound();
   setOpen(LS.get('obx_open', true), true);
 }
@@ -335,7 +327,7 @@ function render() {
   SECTIONS.forEach(s => {
     const rows = tasks.filter(t => bucket(t.status) === s.key).sort((a, b) => key(a) < key(b) ? -1 : 1);
     const box = st.sections[s.key];
-    box.sec.hidden = !rows.length;
+    box.sec.hidden = false; box.sec.classList.toggle('empty', !rows.length);
     const head = `${s.title} · ${rows.length}`;
     if (box.head.textContent !== head) { const had = box.head.textContent; box.head.textContent = head; if (had && st.ready) { box.head.classList.remove('pop'); void box.head.offsetWidth; box.head.classList.add('pop'); } }
     const kids = () => [...box.rows.children].filter(c => !c.classList.contains('obx-leaving'));
@@ -381,10 +373,11 @@ const SEC_STATUS = { todo: 'TODO', active: 'ACTIVE', done: 'DONE', backlog: 'Bac
 function initDrag() {
   if (typeof Sortable === 'undefined') return;
   Object.values(st.sections).forEach(box => Sortable.create(box.rows, {
-    group: { name: 'obx-tasks', pull: to => (to && to.el && to.el.classList.contains('obx-zone')) ? 'clone' : true }, animation: 260, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
-    forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, delay: 140, delayOnTouchOnly: true,
+    group: { name: 'obx-tasks', pull: to => (to && to.el && to.el.classList.contains('obx-zone')) ? 'clone' : true }, animation: 180, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
+    forceFallback: true, fallbackOnBody: true, fallbackTolerance: 6, delay: 160, delayOnTouchOnly: true, touchStartThreshold: 4,
+    scroll: true, scrollSensitivity: 70, scrollSpeed: 14, bubbleScroll: true, emptyInsertThreshold: 6,
     ghostClass: 'obx-ghost', chosenClass: 'obx-chosen', dragClass: 'obx-drag', fallbackClass: 'obx-drag',
-    handle: '.obx-grip', filter: '.obx-name-input, .obx-leaving, .ro', preventOnFilter: false, swapThreshold: 0.6,
+    filter: '.obx-name-input, .obx-leaving, .ro, .obx-more, .obx-chip', preventOnFilter: false, swapThreshold: 0.65,
     onStart: () => { try { window.getSelection().removeAllRanges(); } catch (e) {} st.dragging = true; closeMenu(); document.body.classList.add('obx-dragging'); if (typeof haptic === 'function') haptic(8); },
     onEnd: evt => {
       document.body.classList.remove('obx-dragging');
@@ -396,7 +389,17 @@ function initDrag() {
           st.dragging = false; cleanClones(); addToday(evt.item.dataset.id); scheduleRender(); return;
         }
       }
-      const el = evt.item, id = el.dataset.id, t = find(id), from = evt.from.dataset.sec, to = evt.to.dataset.sec;
+      const el = evt.item, id = el.dataset.id, t = find(id), from = evt.from.dataset.sec;
+      let to = evt.to.dataset.sec;
+      { // Trust where the pointer was let go: if it is over another section, the task goes there.
+        const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
+        const z = pt && pt.clientX != null && document.elementFromPoint(pt.clientX, pt.clientY);
+        const sec = z && z.closest && z.closest('.obx-sec'); const rowsEl = sec && sec.querySelector('.obx-sec-rows');
+        if (rowsEl && rowsEl.dataset.sec && rowsEl.dataset.sec !== to) {
+          const over = z.closest('.obx-row'); if (over && over.parentNode === rowsEl && over !== el) rowsEl.insertBefore(el, over); else rowsEl.appendChild(el);
+          to = rowsEl.dataset.sec;
+        }
+      }
       // Save this founder's order (all sections, top to bottom).
       const seen = new Set(), order = [];
       SECTIONS.forEach(s => [...st.sections[s.key].rows.children].forEach(c => { if (c.dataset.id && !seen.has(c.dataset.id)) { seen.add(c.dataset.id); order.push(c.dataset.id); } }));
@@ -580,22 +583,27 @@ function renderToday() {
       ? `<div class="obx-offblk"><span class="l">OFF TODAY</span><span class="r">${esc(off.reason || 'Full day')}</span></div>`
       : `<div class="obx-offblk"><span class="l">TIME OFF</span><span class="r">${esc(off.reason || '')}</span><span class="cd">BACK IN ${esc(dur(off.mins).toUpperCase())}</span><span class="at">${esc(off.to)}</span></div>`;
     else if (dayItems(p, tday).length) {
-      const items = dayItems(p, tday), top = items[0], left = items.filter(i => i.k !== 'done').length;
-      goal = `<div class="goal head k-${top.k}" title="${esc(items.map(i => i.t.name).join('\n'))}"><i class="bar"></i><b>${HEAD_LBL[top.k]}</b><span class="tx">${esc(top.t.name)}</span>${items.length > 1 ? `<span class="more">+${items.length - 1}</span>` : ''}</div>`;
+      // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
+      const items = dayItems(p, tday), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
+      const showAll = st.expanded.has(p.email), cut = showAll ? items.length : 5;
+      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? esc(BLOCK_TYPES[t.status] || 'BLOCKED') : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
     else { goal = '<div class="goal missing">No tasks planned</div>'; missing++; }
-    const tags = [d.loginAt ? `<small>IN ${esc(d.loginAt)}</small>` : '', d.loggedOut ? '<span class="obx-tag green">OUT</span>' : '', d.blocker ? `<span class="obx-tag blk" title="${esc(d.blocker)}">BLOCKED</span>` : '',
-      off && off.kind === 'off' ? '<span class="obx-tag offg">OFF</span>' : off && off.kind === 'back' ? '<span class="obx-tag backw">BACK</span>' : off && off.kind === 'later' ? `<span class="obx-tag offg" title="${esc(off.reason || '')}">OFF ${esc(off.from)}–${esc(off.to)}</span>` : ''].join('');
+    // One clear status pill: time off, logged out, logged in, or not in yet.
+    const pillS = off && off.kind === 'off' ? `<span class="obx-st off">${off.full ? 'OFF TODAY' : 'TIME OFF'}</span>`
+      : d.loggedOut ? `<span class="obx-st out">OUT ${esc(d.logoutAt || '')}</span>`
+      : d.loginAt ? `<span class="obx-st in">IN ${esc(d.loginAt)}</span>`
+      : workday && now.min >= WORK.start ? '<span class="obx-st none">NOT IN</span>' : '';
+    const tags = [d.blocker ? `<span class="obx-tag blk" title="${esc(d.blocker)}">BLOCKED</span>` : '',
+      off && off.kind === 'back' ? '<span class="obx-tag backw">BACK</span>' : off && off.kind === 'later' ? `<span class="obx-tag offg" title="${esc(off.reason || '')}">OFF ${esc(off.from)}–${esc(off.to)}</span>` : ''].join('');
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = '';
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
-    return `<div class="obx-person${open ? ' open' : ''}" data-email="${esc(p.email)}" data-sig="${esc([d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id))].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
-      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><span class="nm">${esc(p.name)}</span>${tags}</div>${goal}${doing}</div>
-      <i class="ti ti-chevron-down obx-pchev"></i>
-      <div class="obx-pdetail"><div>${st.expanded.has(p.email) ? detailHTML(p, d, act, tday) : ''}</div></div></div>`;
+    return `<div class="obx-person${open ? ' open' : ''}" data-email="${esc(p.email)}" data-sig="${esc([st.expanded.has(p.email), d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id))].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
+      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><span class="nm">${esc(p.name)}</span>${tags}${pillS}</div>${goal}${doing}</div></div>`;
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
   if (box.dataset.html !== html) {
@@ -902,7 +910,7 @@ function paintFilter() {
 }
 
 // ---- Today's plan: log-in goal = tasks dragged in; log-out goal check = one rating + reason per task ---
-const LEVELS = [['fully', 'Fully done'], ['mostly', 'Mostly'], ['partially', 'Partially'], ['not', 'Not done']];
+const LEVELS = [['fully', 'Done'], ['mostly', 'Mostly'], ['partially', 'Partially'], ['not', 'Not started']];
 const LV_NUM = { not: 0, partially: 1, mostly: 2, fully: 3 }, NUM_LV = ['not', 'partially', 'mostly', 'fully'];
 function loadPlan() {
   const p = LS.get('obx_plan_' + st.me, null);
@@ -932,10 +940,10 @@ function applyPlanToLog() {
   if (m === 'out') {
     let ok = tasks.length > 0, sum = 0; const lines = [];
     tasks.forEach(t => {
-      const c = st.plan.check[t.id] || {};
-      if (!c.level || !String(c.reason || '').trim()) ok = false;
+      const done = bucket(t.status) === 'done', c = done ? { level: 'fully', reason: '' } : (st.plan.check[t.id] || {});
+      if (!done && (!c.level || c.level === 'fully' || !String(c.reason || '').trim())) ok = false;  // done rows need nothing
       if (c.level) sum += LV_NUM[c.level];
-      lines.push(`${t.name}: ${(LEVELS.find(l => l[0] === c.level) || ['', 'Not rated'])[1]}${c.reason ? ' - ' + String(c.reason).trim() : ''}`);
+      lines.push(`${t.name}: ${done ? 'Done' : (LEVELS.find(l => l[0] === c.level) || ['', 'Not rated'])[1]}${c.reason ? ' - ' + String(c.reason).trim() : ''}`);
     });
     const comp = ok ? NUM_LV[Math.floor(sum / tasks.length + 0.0001)] : '', reason = ok ? lines.join('\n').slice(0, 1500) : '';
     if (state.completion !== comp || state.completionReason !== reason) {
@@ -1012,24 +1020,31 @@ function paintZones() {
   });
   const box = byId('obx-check'); if (!box) return;
   const sig = JSON.stringify(tasks.map(t => [t.id, t.name, t.status, (st.plan.check[t.id] || {}).level]));
+  const ordered = tasks.filter(t => bucket(t.status) !== 'done').concat(tasks.filter(t => bucket(t.status) === 'done'));
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
-  box.innerHTML = tasks.length ? tasks.map(t => {
-    const c = st.plan.check[t.id] || {}, b = bucket(t.status), lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
-    return `<div class="obx-chk${c.level ? ' rated' : ''}" data-id="${esc(t.id)}">
-      <div class="top"><span class="cgrip" title="Drag out to remove from today"><i class="ti ti-grip-vertical"></i></span><button type="button" class="obx-chip sm" style="--s:${COLOR[b]}" ${canEdit(t) ? '' : 'disabled'} title="Change status">${esc(lbl)}${canEdit(t) ? '<i class="ti ti-chevron-down"></i>' : ''}</button><span class="nm">${esc(t.name)}</span></div>
-      <div class="linear-row">${LEVELS.map(([k, l]) => `<button type="button" class="linear-btn ${k}${c.level === k ? ' active' : ''}" data-lv="${k}">${l}</button>`).join('')}</div>
-      <textarea class="obx-reason" rows="1" placeholder="Reason (required)">${esc(c.reason || '')}</textarea></div>`;
-  }).join('') : '<div class="obx-zone-empty solo">You did not plan tasks at log-in. Drag the tasks you worked on into the box below.</div>';
+  box.innerHTML = tasks.length ? ordered.map(t => {
+    const c = st.plan.check[t.id] || {}, b = bucket(t.status), lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b], ed = canEdit(t);
+    if (b === 'done') return `<div class="obx-chk done-row" data-id="${esc(t.id)}"><div class="top"><span class="cgrip" title="Drag out to remove from today"><i class="ti ti-grip-vertical"></i></span><button type="button" class="obx-tick on" ${ed ? '' : 'disabled'} title="Done. Tap to reopen"><i class="ti ti-check"></i></button><span class="nm">${esc(t.name)}</span><span class="dn">DONE</span></div></div>`;
+    return `<div class="obx-chk${c.level && String(c.reason || '').trim() ? ' rated' : ''}" data-id="${esc(t.id)}">
+      <div class="top"><span class="cgrip" title="Drag out to remove from today"><i class="ti ti-grip-vertical"></i></span><button type="button" class="obx-tick" ${ed ? '' : 'disabled'} title="Mark done"><i class="ti ti-check"></i></button><span class="nm">${esc(t.name)}</span><button type="button" class="obx-chip sm" style="--s:${COLOR[b]}" ${ed ? '' : 'disabled'} title="Status it stays in">${esc(lbl)}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button></div>
+      <div class="prog"><div class="seg">${LEVELS.filter(l => l[0] !== 'fully').map(([k, l]) => `<button type="button" class="${k}${c.level === k ? ' on' : ''}" data-lv="${k}">${l}</button>`).join('')}</div><input type="text" class="obx-reason" maxlength="300" placeholder="Where is it at?" value="${esc(c.reason || '')}"></div></div>`;
+  }).join('') : '<div class="obx-zone-empty solo">No tasks planned today. Drag the tasks you worked on into the box below.</div>';
 }
 function onCheckClick(e) {
-  const row = e.target.closest('.obx-chk'); if (!row) return; const id = row.dataset.id;
+  const row = e.target.closest('.obx-chk'); if (!row) return; const id = row.dataset.id, t = find(id); if (!t) return;
+  const tick = e.target.closest('.obx-tick');
+  if (tick && !tick.disabled) { if (typeof haptic === 'function') haptic(12); setStatus(t, bucket(t.status) === 'done' ? 'TODO' : 'DONE', st.rows.get(id)); return; }
   const lv = e.target.closest('[data-lv]');
-  if (lv) { const c = st.plan.check[id] = st.plan.check[id] || {}; c.level = c.level === lv.dataset.lv ? '' : lv.dataset.lv; if (typeof haptic === 'function') haptic(8); savePlan(); const ta = byId('obx-check').querySelector(`.obx-chk[data-id="${CSS.escape(id)}"] textarea`); if (ta && c.level) ta.focus(); return; }
+  if (lv) {
+    const c = st.plan.check[id] = st.plan.check[id] || {}; c.level = c.level === lv.dataset.lv ? '' : lv.dataset.lv;
+    if (typeof haptic === 'function') haptic(8); savePlan();
+    const inp = byId('obx-check').querySelector(`.obx-chk[data-id="${CSS.escape(id)}"] .obx-reason`); if (inp && c.level && !inp.value.trim()) inp.focus(); return;
+  }
   const chip = e.target.closest('.obx-chip'); if (chip && !chip.disabled) openMenu(id, chip);
 }
 function onCheckInput(e) {
-  const ta = e.target.closest('.obx-reason'); if (!ta) return; const id = ta.closest('.obx-chk').dataset.id;
-  (st.plan.check[id] = st.plan.check[id] || {}).reason = ta.value;
+  const ta = e.target.closest('.obx-reason'); if (!ta) return; const row = ta.closest('.obx-chk'), id = row.dataset.id;
+  const c = (st.plan.check[id] = st.plan.check[id] || {}); c.reason = ta.value; row.classList.toggle('rated', !!(c.level && ta.value.trim()));
   st.plan.day = todayStr(); LS.set('obx_plan_' + st.me, st.plan); applyPlanToLog();
 }
 

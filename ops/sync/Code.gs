@@ -37,7 +37,8 @@ function personByEmail(email) {
 }
 function prop(k) { return PropertiesService.getScriptProperties().getProperty(k); }
 function setProp(k, v) { PropertiesService.getScriptProperties().setProperty(k, v); }
-function today() { return Utilities.formatDate(new Date(), CFG.TZ, 'yyyy-MM-dd'); }
+// The work day runs 9:00 to 9:00 Riyadh, so a 1 AM log-out still belongs to the day before.
+function today() { return Utilities.formatDate(new Date(Date.now() - 9 * 3600 * 1000), CFG.TZ, 'yyyy-MM-dd'); }
 function isClosed(status) { return CFG.CLOSED.indexOf(status) >= 0; }
 function nid(id) { return String(id || '').replace(/-/g, ''); }
 

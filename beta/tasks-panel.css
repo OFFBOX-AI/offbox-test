@@ -566,3 +566,74 @@ body.obx-pdrag, body.obx-pdrag * { cursor: grabbing !important; user-select: non
   #obx-card { height: calc(100vh - 40px); }
   .obx-c-tasks .obx-add { padding: 12px; }
 }
+
+/* ---- drag v3: whole card, calm motion, stable layout ---- */
+#obx-list .obx-row:not(.ro) { cursor: grab; }
+#obx-list .obx-row:not(.ro) .obx-text { cursor: grab; }
+#obx-list .obx-row .obx-chip, #obx-list .obx-row .obx-more { cursor: pointer; }
+.obx-ghost { opacity: 1 !important; background: rgba(67,217,255,0.06) !important; box-shadow: inset 0 0 0 1px rgba(67,217,255,0.55) !important; }
+.obx-ghost > * { visibility: hidden; }
+.obx-drag { rotate: -1deg !important; scale: 1.02 !important; box-shadow: 0 18px 40px rgba(0,0,0,0.6), 0 0 0 1px #43D9FF !important; transition: none !important; animation: none !important; }
+.obx-sec.empty .obx-sec-rows { min-height: 34px; border: 1px dashed rgba(230,230,230,0.1); }
+.obx-sec.empty .obx-sec-rows::before { content: 'Drop here'; display: block; text-align: center; line-height: 32px; font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(230,230,230,0.25); pointer-events: none; }
+body.obx-dragging .obx-sec.empty .obx-sec-rows::before { color: rgba(67,217,255,0.6); }
+.obx-sec.empty .obx-sec-rows:has(.obx-row)::before { display: none; }
+body.obx-dragging .obx-sec[hidden] { animation: none; }
+body.obx-dragging .obx-sec-rows { outline: none !important; }
+body.obx-dragging .obx-sec.collapsed .obx-sec-wrap { grid-template-rows: 1fr; opacity: 1; max-height: 40px; transition: none; }
+body.obx-dragging .obx-sec.collapsed .obx-sec-rows { border: 1px dashed rgba(67,217,255,0.4); min-height: 34px; }
+
+/* ---- goal check: done rows are one line; reason only when not done ---- */
+.obx-chk.done-row { padding: 6px 10px; border-left-color: #39D98A; }
+.obx-chk.done-row .top { margin-bottom: 0; }
+.obx-chk.done-row .nm { color: rgba(230,230,230,0.6); text-decoration: line-through; text-decoration-color: rgba(57,217,138,0.6); }
+.obx-chk .ok { color: #39D98A; font-size: 16px; align-self: center; margin-left: 6px; }
+.obx-chk .obx-reason.hide { display: none; }
+.obx-chk .linear-btn.fully { color: #39D98A; }
+
+/* ===== Goal check v3: compact rows ===== */
+.obx-check { gap: 6px; }
+.obx-chk { padding: 0; background: #171717; border: 1px solid rgba(230,230,230,0.08); border-left: 3px solid #FFB800; animation: none; }
+.obx-chk.rated { border-left-color: #43D9FF; }
+.obx-chk.done-row { border-left-color: #39D98A; padding: 0; }
+.obx-chk .top { display: flex; align-items: center; height: 36px; margin: 0; gap: 0; }
+.obx-chk .cgrip { width: 18px; height: 100%; }
+.obx-tick { width: 22px; height: 22px; margin: 0 8px 0 2px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: transparent; border: 1.5px solid rgba(230,230,230,0.35); color: transparent; cursor: pointer; font-size: 13px; transition: all 0.15s ease; }
+.obx-tick:hover:not(:disabled) { border-color: #39D98A; color: rgba(57,217,138,0.6); }
+.obx-tick.on { background: #39D98A; border-color: #39D98A; color: #0F0F0F; }
+.obx-tick:disabled { cursor: default; opacity: 0.5; }
+.obx-chk .nm { flex: 1; min-width: 0; padding: 0 8px 0 0; font-size: 13px; }
+.obx-chk.done-row .nm { color: rgba(230,230,230,0.5); text-decoration: line-through; text-decoration-color: rgba(57,217,138,0.6); }
+.obx-chk .dn { font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 1.2px; color: #39D98A; padding: 0 10px; }
+.obx-chk .obx-chip.sm { width: auto; min-width: 70px; height: 100%; padding: 0 8px; }
+.obx-chk .prog { display: flex; align-items: center; gap: 6px; padding: 0 8px 8px 48px; }
+.obx-chk .seg { display: flex; flex-shrink: 0; border: 1px solid rgba(230,230,230,0.12); }
+.obx-chk .seg button { height: 28px; padding: 0 9px; background: transparent; border: none; border-right: 1px solid rgba(230,230,230,0.1); color: rgba(230,230,230,0.55); font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.obx-chk .seg button:last-child { border-right: none; }
+.obx-chk .seg button:hover { color: #E6E6E6; background: rgba(255,255,255,0.05); }
+.obx-chk .seg button.mostly.on { background: #43D9FF; color: #0F0F0F; }
+.obx-chk .seg button.partially.on { background: #FFB800; color: #0F0F0F; }
+.obx-chk .seg button.not.on { background: #FF5572; color: #0F0F0F; }
+.obx-chk .obx-reason { flex: 1; min-width: 0; height: 28px; min-height: 0; padding: 0 8px; font-size: 12.5px; resize: none; }
+@media (max-width: 1500px) { .obx-chk .prog { flex-wrap: wrap; padding-left: 8px; } .obx-chk .obx-reason { flex-basis: 100%; } }
+
+/* ===== Today's goals v3: status pill + the day's tasks stacked under each founder ===== */
+#obx-people .obx-person { grid-template-columns: 32px minmax(0, 1fr) !important; align-items: start; cursor: pointer; padding: 10px 14px; }
+#obx-people .obx-person > .obx-avatar { margin-top: 1px; }
+#obx-people .obx-person .who { display: flex; align-items: center; gap: 6px; }
+#obx-people .obx-person .who .nm { margin-right: auto; }
+.obx-st { font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 2px 7px; flex-shrink: 0; }
+.obx-st.in { background: #39D98A; color: #0F0F0F; }
+.obx-st.out { background: #FF5572; color: #0F0F0F; }
+.obx-st.off { background: #E6E6E6; color: #0F0F0F; }
+.obx-st.none { background: transparent; color: rgba(230,230,230,0.4); box-shadow: inset 0 0 0 1px rgba(230,230,230,0.2); }
+#obx-people .obx-pbody { gap: 6px; }
+#obx-people .obx-dlist li { height: 24px; font-size: 12px; background: #1A1A1A; }
+#obx-people .obx-dlist li.more { background: transparent; cursor: pointer; }
+#obx-people .obx-dlist li.more .tx { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: 1px; color: rgba(230,230,230,0.5); padding-left: 11px; }
+#obx-people .obx-dlist li.more:hover .tx { color: #43D9FF; }
+.obx-pchev, .obx-pdetail { display: none !important; }
+.obx-chk .prog { flex-wrap: wrap; padding: 0 8px 8px 48px; }
+.obx-chk .obx-reason { flex: 1 1 100%; }
+.obx-sec.empty .obx-sec-rows { min-height: 28px; }
+.obx-sec.empty .obx-sec-rows::before { line-height: 26px; }
