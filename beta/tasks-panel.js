@@ -1,146 +1,208 @@
-// OFF BOX tasks card (BETA)
-// Live layer: Firebase Firestore (team-only rules). Notion stays the record; the studio's sync script
-// pushes edits to Notion and pulls Notion edits back every minute.
-// Marking a task done adds it to "What got done" automatically; reopening removes it again.
+// OFF BOX founders' tasks column (BETA)
+// Tasks: Firestore live layer (founders-only rules) <-> Notion via the studio sync script (every minute).
+// Presence: Realtime Database (who is online, which task they are looking at), removed on disconnect.
+// Today: founders' log-in goals / log-outs / time off, published by the sync script from the log sheet.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut as fbSignOut }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where,
   onSnapshot, doc, setDoc, updateDoc, serverTimestamp, arrayUnion }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getDatabase, ref, onValue, set, update, onDisconnect, serverTimestamp as rtNow }
+  from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
 const app = initializeApp({
   apiKey: 'AIzaSyB9pLFlNY9mu2VdnOoxX1al9IMjm5pqq_s',
   authDomain: 'booming-cascade-516318-b4.firebaseapp.com',
   projectId: 'booming-cascade-516318-b4',
+  databaseURL: 'https://booming-cascade-516318-b4-default-rtdb.europe-west1.firebasedatabase.app',
   appId: '1:44965388843:web:8a13f7b04389322f12c06e'
 });
 const auth = getAuth(app);
 const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+const rtdb = getDatabase(app);
 
-// ---- constants -------------------------------------------------------------------------------
-const S = {
-  'ACTIVE': '#43D9FF', 'TODO': '#E6E6E6', 'ㅤ': '#8A8F98', 'Backlog': '#8A8F98',
-  'Review': '#FFB800', 'Testing': '#FFB800', 'Changes Requested': '#FFB800',
-  'Decision Needed': '#FF5572', 'BLOCKED': '#FF5572',
-  'DONE': '#39D98A', 'APPROVED': '#39D98A', 'Cancelled': '#8A8F98', 'Archived': '#8A8F98'
+// ---- the four states the founders see; the rest map onto them -----------------------------
+const BLOCK_TYPES = { 'Review': 'REVIEW', 'Testing': 'TESTING', 'Changes Requested': 'CHANGES', 'Decision Needed': 'DECIDE', 'BLOCKED': 'BLOCKED' };
+const bucket = s => {
+  if (s === 'ACTIVE') return 'active';
+  if (BLOCK_TYPES[s]) return 'blocked';
+  if (s === 'DONE' || s === 'APPROVED') return 'done';
+  if (s === 'Cancelled' || s === 'Archived' || s === 'Backlog') return 'hidden';
+  return 'todo';                                    // TODO, no status
 };
-const ICON = {   // Tabler icons, same set the log page loads
-  'ACTIVE': 'ti-player-play-filled', 'TODO': 'ti-circle', 'ㅤ': 'ti-circle-dashed', 'Backlog': 'ti-circle-dashed',
-  'Review': 'ti-eye', 'Testing': 'ti-flask', 'Changes Requested': 'ti-arrow-back-up',
-  'Decision Needed': 'ti-help', 'BLOCKED': 'ti-lock', 'DONE': 'ti-check', 'APPROVED': 'ti-checks',
-  'Cancelled': 'ti-x', 'Archived': 'ti-archive'
-};
-const CLOSED = ['DONE', 'APPROVED', 'Cancelled', 'Archived'];
-const MENU = ['TODO', 'ACTIVE', 'Review', 'BLOCKED', 'Decision Needed', 'Backlog', 'DONE', 'Cancelled'];
+const COLOR = { active: '#43D9FF', blocked: '#FF5572', todo: '#E6E6E6', done: '#39D98A' };
+const ICON = { active: 'ti-player-play-filled', blocked: 'ti-lock', todo: 'ti-circle', done: 'ti-check' };
 const SECTIONS = [
-  { title: 'Now', color: '#43D9FF', has: s => ['ACTIVE', 'Review', 'Testing', 'Changes Requested'].includes(s) },
-  { title: 'Blocked', color: '#FF5572', has: s => s === 'BLOCKED' || s === 'Decision Needed' },
-  { title: 'To do', color: '#E6E6E6', has: s => s === 'TODO' || s === 'ㅤ' || !s },
-  { title: 'Done today', color: '#39D98A', has: s => CLOSED.includes(s) && s !== 'Cancelled' && s !== 'Archived' }
+  { key: 'active', title: 'Active' }, { key: 'blocked', title: 'Blocked' },
+  { key: 'todo', title: 'To do' }, { key: 'done', title: 'Done today' }
 ];
-const todayStr = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' });
+const WORK = { days: [0, 1, 2, 3, 4], start: 9 * 60, end: 17 * 60 };   // Sun-Thu, 9:00-17:00 Riyadh
+
+const tz = { timeZone: 'Asia/Riyadh' };
+const todayStr = () => new Date().toLocaleDateString('en-CA', tz);
+function riyadhNow() {
+  const p = new Intl.DateTimeFormat('en-GB', { ...tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  const g = t => (p.find(x => x.type === t) || {}).value;
+  return { day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')), min: Number(g('hour')) * 60 + Number(g('minute')) };
+}
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LS = {
   get: (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
 
-// ---- state -------------------------------------------------------------------------------------
+// ---- state ------------------------------------------------------------------------------------
 const st = {
-  user: null, me: '', myEmails: [], people: [], profiles: {}, objectives: [],
+  user: null, me: '', myEmails: [], people: [], profiles: {}, objectives: [], today: null,
   open: new Map(), closedToday: new Map(), fromCache: true, sync: null, unsubs: [], editing: null,
+  presence: {}, myConn: null, focus: null,
   team: LS.get('obx_team', false), side: LS.get('obx_side', 'left'), lastParent: LS.get('obx_last_parent', ''),
-  logDay: null
+  sound: LS.get('obx_sound', true), todayCollapsed: LS.get('obx_today_collapsed', false),
+  seen: new Map(), ready: false, loaded: { open: false, closed: false }, rows: new Map(), sections: {}
 };
 
-// ---- markup: one more question card + one more square button in the name strip -----------------
+// ---- markup ---------------------------------------------------------------------------------------
 function mount() {
-  if (document.getElementById('obx-card')) return;
+  if (document.getElementById('obx-col')) return;
   const btns = document.querySelector('.name-export-btns');
   if (btns) {
     const t = document.createElement('button');
     t.type = 'button'; t.id = 'obx-toggle'; t.className = 'icon-sq-btn name-act-btn obx-toggle';
-    t.title = 'Show or hide my tasks'; t.setAttribute('aria-label', 'Show or hide my tasks');
-    t.innerHTML = '<i class="ti ti-checklist"></i>';
+    t.title = 'Show or hide the tasks column'; t.setAttribute('aria-label', 'Show or hide the tasks column');
+    t.innerHTML = '<i class="ti ti-layout-columns"></i>';
     t.onclick = () => setOpen(!document.body.classList.contains('obx-open'));
     btns.insertBefore(t, btns.firstChild);
   }
-  const card = document.createElement('div');
-  card.id = 'obx-card'; card.className = 'question-card'; card.style.setProperty('--q-color', '#43D9FF');
-  card.innerHTML = `
+  const col = document.createElement('div'); col.id = 'obx-col';
+  col.innerHTML = `
+  <div id="obx-card" class="question-card" style="--q-color:#43D9FF">
     <div class="q-header-block" style="background:#43D9FF">
       <div class="num" id="obx-me"><i class="ti ti-user"></i></div>
       <i class="ti ti-checklist q-icon" aria-hidden="true"></i>
-      <div class="title">Tasks<span class="obx-sub-title" id="obx-scope">MINE</span></div>
+      <div class="title">Tasks<span class="obx-scope" id="obx-scope">MINE</span></div>
       <div class="q-actions">
-        <button type="button" class="q-act" id="obx-team" title="Mine / whole team"><i class="ti ti-users"></i></button>
+        <button type="button" class="q-act" id="obx-team" title="Mine / all founders"><i class="ti ti-users"></i></button>
         <button type="button" class="q-act" id="obx-side" title="Move to the other side"><i class="ti ti-arrows-left-right"></i></button>
-        <button type="button" class="q-act q-info-btn" data-tip="Tap the coloured square to move a task on (to do, doing, done). Click a name to rename. Done tasks go into What got done by themselves. Notion updates within a minute." aria-label="How this works"><i class="ti ti-info-circle"></i></button>
+        <button type="button" class="q-act q-info-btn" data-tip="Tap the coloured square: to do, active, done. Use the photo for blocked (with its type) or cancel. Click a name to rename. Done tasks go into What got done by themselves. Notion updates within a minute." aria-label="How this works"><i class="ti ti-info-circle"></i></button>
         <button type="button" class="q-act q-reset-btn" id="obx-close" title="Hide"><i class="ti ti-x"></i></button>
       </div>
     </div>
     <div class="q-content active">
+      <div class="obx-online"><span class="obx-label" id="obx-online-l">Online</span><div class="obx-stack" id="obx-online"></div></div>
+      <div class="obx-today ${st.todayCollapsed ? 'collapsed' : ''}" id="obx-today">
+        <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today's goals</span><span class="obx-count-pill" id="obx-goal-count">-</span></div>
+        <div id="obx-people"></div>
+      </div>
       <form class="obx-add" id="obx-add" autocomplete="off">
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
         <select id="obx-parent" aria-label="Goes under"></select>
       </form>
-      <div class="obx-list" id="obx-list"><div class="obx-empty">SIGN IN TO SEE YOUR TASKS</div></div>
-      <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span></div>
-    </div>`;
+      <div class="obx-list" id="obx-list">${SECTIONS.map(s => `<div class="obx-sec" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><div class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></div><div class="obx-sec-rows" id="obx-rows-${s.key}"></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
+      <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
+    </div>
+  </div>`;
+  const container = document.querySelector('.container') || document.body;
   const grid = document.getElementById('questions-grid');
-  (grid && grid.parentNode ? grid.parentNode : document.body).insertBefore(card, grid || null);
+  if (window.matchMedia('(max-width: 1219px)').matches && grid && grid.parentNode) grid.parentNode.insertBefore(col, grid);
+  else container.appendChild(col);
+  window.matchMedia('(max-width: 1219px)').addEventListener('change', e => {
+    if (e.matches && grid && grid.parentNode) grid.parentNode.insertBefore(col, grid); else container.appendChild(col);
+  });
+  SECTIONS.forEach(s => { st.sections[s.key] = { sec: byId('obx-sec-' + s.key), head: byId('obx-sec-h-' + s.key), rows: byId('obx-rows-' + s.key) }; });
 
-  document.getElementById('obx-close').onclick = () => setOpen(false);
-  document.getElementById('obx-side').onclick = () => { st.side = st.side === 'left' ? 'right' : 'left'; LS.set('obx_side', st.side); applySide(); };
-  document.getElementById('obx-team').onclick = () => { st.team = !st.team; LS.set('obx_team', st.team); render(); };
-  document.getElementById('obx-add').onsubmit = e => { e.preventDefault(); addTask(); };
-  document.getElementById('obx-parent').onchange = e => { st.lastParent = e.target.value; LS.set('obx_last_parent', st.lastParent); };
+  byId('obx-close').onclick = () => setOpen(false);
+  byId('obx-side').onclick = () => { st.side = st.side === 'left' ? 'right' : 'left'; LS.set('obx_side', st.side); applySide(); };
+  byId('obx-team').onclick = () => { st.team = !st.team; LS.set('obx_team', st.team); render(); };
+  byId('obx-today-h').onclick = () => { st.todayCollapsed = !st.todayCollapsed; LS.set('obx_today_collapsed', st.todayCollapsed); byId('obx-today').classList.toggle('collapsed', st.todayCollapsed); };
+  byId('obx-add').onsubmit = e => { e.preventDefault(); addTask(); };
+  byId('obx-parent').onchange = e => { st.lastParent = e.target.value; LS.set('obx_last_parent', st.lastParent); };
+  byId('obx-sound').onclick = () => { st.sound = !st.sound; LS.set('obx_sound', st.sound); paintSound(); if (st.sound) chime(); };
   window.addEventListener('online', paintFoot); window.addEventListener('offline', paintFoot);
-  setInterval(paintFoot, 15000);
-  applySide();
+  document.addEventListener('pointerdown', unlockAudio, { once: true });
+  setInterval(() => { paintFoot(); renderToday(); }, 30000);
+  applySide(); paintSound();
   setOpen(LS.get('obx_open', true), true);
 }
-function applySide() {
-  document.body.classList.toggle('obx-left', st.side === 'left');
-  document.body.classList.toggle('obx-right', st.side !== 'left');
-}
+const byId = id => document.getElementById(id);
+function applySide() { document.body.classList.toggle('obx-left', st.side === 'left'); document.body.classList.toggle('obx-right', st.side !== 'left'); }
 function setOpen(on, silent) {
-  document.body.classList.toggle('obx-open', !!on);
-  LS.set('obx_open', !!on);
-  const t = document.getElementById('obx-toggle'); if (t) t.classList.toggle('on', !!on);
-  if (on && !silent && typeof runScanEffect === 'function') runScanEffect(document.getElementById('obx-card'), '#43D9FF');
+  document.body.classList.toggle('obx-open', !!on); LS.set('obx_open', !!on);
+  const t = byId('obx-toggle'); if (t) t.classList.toggle('on', !!on);
+  if (on && !silent && typeof runScanEffect === 'function') runScanEffect(byId('obx-card'), '#43D9FF');
 }
 
-// ---- auth -------------------------------------------------------------------------------------
+// ---- sound (blockers only). Browsers allow sound after the first click on the page. ---------------
+let actx = null;
+function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {} }
+function chime() {
+  if (!st.sound) return; unlockAudio(); if (!actx) return;
+  const t0 = actx.currentTime;
+  [[880, 0], [622, 0.16]].forEach(([f, d]) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
+    g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.18, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.32);
+    o.start(t0 + d); o.stop(t0 + d + 0.35);
+  });
+}
+function paintSound() { const b = byId('obx-sound'); if (b) b.innerHTML = `<i class="ti ${st.sound ? 'ti-volume' : 'ti-volume-off'}"></i>`; }
+
+// ---- auth ----------------------------------------------------------------------------------------
 async function signInWithToken(idToken) {
   if (!idToken || auth.currentUser) return;
   try { await signInWithCredential(auth, GoogleAuthProvider.credential(idToken)); }
-  catch (e) { console.warn('[OBX] sign-in', e.code || e); paintList('COULD NOT CONNECT. SIGN OUT AND IN AGAIN.'); }
+  catch (e) { console.warn('[OBX] sign-in', e.code || e); showEmpty('COULD NOT CONNECT. SIGN OUT AND IN AGAIN.'); }
 }
 onAuthStateChanged(auth, user => {
-  st.unsubs.forEach(u => u()); st.unsubs = []; st.open.clear(); st.closedToday.clear();
+  st.unsubs.forEach(u => u()); st.unsubs = []; st.open.clear(); st.closedToday.clear(); st.ready = false; st.seen.clear(); st.loaded = { open: false, closed: false };
   st.user = user; st.me = user ? String(user.email || '').toLowerCase() : '';
-  if (!user) { paintList('SIGN IN TO SEE YOUR TASKS'); paintMe(); paintFoot(); return; }
+  if (!user) { clearRows(); showEmpty('SIGN IN TO SEE TASKS'); paintMe(); paintFoot(); renderOnline(); return; }
   st.myEmails = [st.me];
-  saveProfile(user);
-  listen();
-  paintMe();
+  saveProfile(user); listen(); joinPresence(); paintMe();
 });
-
-// Each person's Google photo, saved at sign-in so the whole team sees it on their tasks.
 function saveProfile(user) {
   let picture = user.photoURL || '';
   try { const a = JSON.parse(localStorage.getItem('offbox_auth_v1') || 'null'); if (a && a.picture) picture = a.picture; } catch (e) {}
-  setDoc(doc(db, 'profiles', st.me), { name: user.displayName || '', photo: picture, updatedAt: serverTimestamp() })
-    .catch(e => console.warn('[OBX] profile', e.code || e));
+  st.myPhoto = picture;
+  setDoc(doc(db, 'profiles', st.me), { name: user.displayName || '', photo: picture, updatedAt: serverTimestamp() }).catch(() => {});
 }
 
+// ---- presence -------------------------------------------------------------------------------------
+function joinPresence() {
+  const uid = auth.currentUser.uid, connId = Math.random().toString(36).slice(2, 10);
+  st.myConn = ref(rtdb, `presence/${uid}/${connId}`);
+  st.unsubs.push(onValue(ref(rtdb, '.info/connected'), s => {
+    if (s.val() !== true) return;
+    onDisconnect(st.myConn).remove().then(() => set(st.myConn, {
+      email: st.me, name: (auth.currentUser.displayName || ''), photo: st.myPhoto || '', focus: st.focus || '', at: rtNow()
+    })).catch(e => console.warn('[OBX] presence', e.code || e));
+  }));
+  st.unsubs.push(onValue(ref(rtdb, 'presence'), s => {
+    const byEmail = {};
+    const all = s.val() || {};
+    Object.values(all).forEach(conns => Object.values(conns || {}).forEach(c => {
+      if (!c || !c.email) return;
+      const cur = byEmail[c.email] || { email: c.email, name: c.name, photo: c.photo, focus: '' };
+      if (c.focus) cur.focus = c.focus;
+      byEmail[c.email] = cur;
+    }));
+    st.presence = byEmail; renderOnline(); renderViewers(); renderToday();
+  }, e => console.warn('[OBX] presence read', e.code || e)));
+}
+let _focusT = 0;
+function setFocus(id) {
+  if (st.focus === id) return; st.focus = id;
+  clearTimeout(_focusT);
+  _focusT = setTimeout(() => { if (st.myConn) update(st.myConn, { focus: st.focus || '', at: rtNow() }).catch(() => {}); }, 150);
+}
+
+// ---- data -----------------------------------------------------------------------------------------
 function listen() {
   const opts = { includeMetadataChanges: true };
-  const onErr = e => { console.warn('[OBX]', e); paintList(e.code === 'permission-denied' ? 'THIS ACCOUNT IS NOT ON THE TEAM LIST' : 'CONNECTION PROBLEM, RETRYING'); };
-  const apply = map => snap => {
+  const onErr = e => { console.warn('[OBX]', e); showEmpty(e.code === 'permission-denied' ? 'FOUNDERS ONLY' : 'CONNECTION PROBLEM, RETRYING'); };
+  const apply = (map, which) => snap => {
     st.fromCache = snap.metadata.fromCache;
+    if (!snap.metadata.fromCache) st.loaded[which] = true;
     snap.docChanges().forEach(ch => {
       if (ch.type === 'removed') map.delete(ch.doc.id);
       else map.set(ch.doc.id, { id: ch.doc.id, ...ch.doc.data(), _pending: ch.doc.metadata.hasPendingWrites });
@@ -148,9 +210,9 @@ function listen() {
     snap.docs.forEach(d => { const t = map.get(d.id); if (t) t._pending = d.metadata.hasPendingWrites; });
     scheduleRender();
   };
-  st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('open', '==', true)), opts, apply(st.open), onErr));
-  st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('closedDay', '==', todayStr())), opts, apply(st.closedToday), onErr));
-  st.unsubs.push(onSnapshot(collection(db, 'profiles'), s => { s.forEach(d => { st.profiles[d.id] = d.data(); }); scheduleRender(); paintMe(); }, () => {}));
+  st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('open', '==', true)), opts, apply(st.open, 'open'), onErr));
+  st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('closedDay', '==', todayStr())), opts, apply(st.closedToday, 'closed'), onErr));
+  st.unsubs.push(onSnapshot(collection(db, 'profiles'), s => { s.forEach(d => { st.profiles[d.id] = d.data(); }); scheduleRender(); paintMe(); renderOnline(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'objectives'), s => { st.objectives = (s.data() || {}).list || []; paintParents(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'people'), s => {
     st.people = (s.data() || {}).list || [];
@@ -158,18 +220,25 @@ function listen() {
     st.myEmails = me ? [me.email, ...(me.alt || [])] : [st.me];
     scheduleRender();
   }, () => {}));
+  st.unsubs.push(onSnapshot(doc(db, 'meta', 'today'), s => {
+    const prev = st.today, next = s.data() || null;
+    if (prev && next && prev.people && next.people) Object.keys(next.people).forEach(e => {
+      if (next.people[e].blocker && !(prev.people[e] || {}).blocker && !isMeEmail(e)) chime();
+    });
+    st.today = next; renderToday();
+  }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'sync'), s => { st.sync = s.data() || null; paintFoot(); }, () => {}));
 }
-
-// ---- derive + render ----------------------------------------------------------------------------
+const isMeEmail = e => st.myEmails.includes(e);
+const canonical = e => { const p = st.people.find(x => x.email === e || (x.alt || []).includes(e)); return p ? p.email : e; };
 function allTasks() {
-  const m = new Map(st.open);
-  st.closedToday.forEach((v, k) => m.set(k, v));
-  return [...m.values()].filter(t => !t.archived && (t.level === undefined || Number(t.level) >= 2));
+  const m = new Map(st.open); st.closedToday.forEach((v, k) => m.set(k, v));
+  return [...m.values()].filter(t => !t.archived && (t.level === undefined || Number(t.level) >= 2) && bucket(t.status) !== 'hidden');
 }
 const isMine = t => (t.assigneeEmails || []).some(e => st.myEmails.includes(e));
 const find = id => st.open.get(id) || st.closedToday.get(id);
 
+// ---- render (keyed: rows are updated in place, so only real changes animate) ------------------------
 let _raf = 0;
 function scheduleRender() { if (_raf) return; _raf = requestAnimationFrame(() => { _raf = 0; render(); }); }
 
@@ -177,86 +246,178 @@ function render() {
   paintFoot();
   if (!st.user) return;
   const all = allTasks();
-  syncWhatGotDone(all);
-  const scope = document.getElementById('obx-scope'); if (scope) scope.textContent = st.team ? 'TEAM' : 'MINE';
-  const tb = document.getElementById('obx-team'); if (tb) tb.classList.toggle('on', st.team);
+  syncWhatGotDone();
+  detectChanges(all);
+  byId('obx-scope').textContent = st.team ? 'FOUNDERS' : 'MINE';
+  byId('obx-team').classList.toggle('on', st.team);
+  renderToday();
   if (st.editing) return;
-  const list = document.getElementById('obx-list'); if (!list) return;
   const tasks = st.team ? all : all.filter(isMine);
-  if (!tasks.length) return paintList(st.fromCache && !all.length ? 'LOADING' : 'ALL CLEAR');
   const key = t => (t.deadline || '9999') + (t.name || '');
-  list.innerHTML = SECTIONS.map(sec => {
-    const rows = tasks.filter(t => sec.has(t.status)).sort((a, b) => key(a) < key(b) ? -1 : 1);
-    return rows.length ? `<div class="obx-sec" style="--sec:${sec.color}">${sec.title} &middot; ${rows.length}</div>${rows.map(rowHTML).join('')}` : '';
-  }).join('') || '<div class="obx-empty">ALL CLEAR</div>';
-  bindRows(list);
+  let shown = 0;
+  SECTIONS.forEach(s => {
+    const rows = tasks.filter(t => bucket(t.status) === s.key).sort((a, b) => key(a) < key(b) ? -1 : 1);
+    const box = st.sections[s.key];
+    box.sec.hidden = !rows.length; box.head.textContent = `${s.title} · ${rows.length}`;
+    rows.forEach((t, i) => {
+      let el = st.rows.get(t.id);
+      const sig = rowSig(t);
+      if (!el) { el = document.createElement('div'); el.className = 'obx-row'; el.dataset.id = t.id; st.rows.set(t.id, el); bindRow(el); }
+      if (el.dataset.sig !== sig) { el.dataset.sig = sig; paintRow(el, t); }
+      if (box.rows.children[i] !== el) box.rows.insertBefore(el, box.rows.children[i] || null);
+    });
+    [...box.rows.children].slice(rows.length).forEach(x => { if (!rows.some(t => t.id === x.dataset.id)) x.remove(); });
+    shown += rows.length;
+  });
+  const keep = new Set(tasks.map(t => t.id));
+  st.rows.forEach((el, id) => { if (!keep.has(id)) { el.remove(); st.rows.delete(id); } });
+  showEmpty(shown ? '' : (st.fromCache && !all.length ? 'LOADING' : 'ALL CLEAR'));
+  renderViewers();
 }
+function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
+function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
+const rowSig = t => [t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (st.profiles[(t.assigneeEmails || [])[0]] || {}).photo, onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
 
-function avatarHTML(email, name) {
-  const p = st.profiles[email] || {};
+function avatarHTML(email, cls) {
+  email = canonical(email || '');
+  const p = st.profiles[email] || Object.values(st.presence).find(x => canonical(x.email) === email) || {};
   const person = st.people.find(x => x.email === email) || {};
-  const nm = p.name || person.name || name || email || '?';
-  if (p.photo) return `<img class="obx-avatar" src="${esc(p.photo)}" alt="${esc(nm)}" title="${esc(nm)}" referrerpolicy="no-referrer">`;
+  const nm = person.name || p.name || email || '?';
+  const on = onlineSet().has(email) ? ' on' : '';
+  if (p.photo) return `<img class="obx-avatar ${cls || ''}${on}" src="${esc(p.photo)}" alt="${esc(nm)}" title="${esc(nm)}" referrerpolicy="no-referrer">`;
   const ini = nm.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
-  return `<span class="obx-avatar" title="${esc(nm)}">${esc(ini)}</span>`;
+  return `<span class="obx-avatar ${cls || ''}${on}" title="${esc(nm)}">${esc(ini)}</span>`;
 }
+const onlineSet = () => new Set(Object.keys(st.presence).map(canonical));
 
-function rowHTML(t) {
-  const c = S[t.status] || '#8A8F98';
-  const today = todayStr(), closed = CLOSED.includes(t.status);
+function paintRow(el, t) {
+  const b = bucket(t.status), today = todayStr();
+  el.classList.toggle('closed', b === 'done');
+  el.style.setProperty('--s', COLOR[b]);
   let due = '';
-  if (!closed && t.deadline && t.deadline <= today) due = `<span class="obx-due ${t.deadline < today ? 'late' : ''}">${t.deadline < today ? 'LATE' : 'TODAY'}</span>`;
+  if (b !== 'done' && t.deadline && t.deadline <= today) due = `<span class="obx-due ${t.deadline < today ? 'late' : ''}">${t.deadline < today ? 'LATE' : 'TODAY'}</span>`;
+  const btag = b === 'blocked' ? `<span class="obx-btag">${BLOCK_TYPES[t.status]}</span>` : '';
   let mark = '';
   if (t._pending) mark = '<i class="obx-mark pending" title="Saving"></i>';
   else if (t.syncError) mark = `<i class="obx-mark err" title="${esc('Notion: ' + t.syncError + ' (retrying)')}"></i>`;
   else if (t.dirty) mark = '<i class="obx-mark live" title="Saved. Notion updates within a minute"></i>';
-  const owner = (t.assigneeEmails || [])[0] || '';
-  return `<div class="obx-row ${closed ? 'closed' : ''}" data-id="${esc(t.id)}" style="--s:${c}">
-    <button type="button" class="obx-chip" title="${esc(t.status === 'ㅤ' ? 'No status' : t.status)} (tap to move on)"><i class="ti ${ICON[t.status] || 'ti-circle'}"></i></button>
-    <div class="obx-text" title="${esc(t.parentName || '')}"><span class="obx-name">${esc(t.name)}</span>${due}${mark}</div>
-    <div class="obx-who" title="More">${avatarHTML(owner, (t.assigneeNames || [])[0])}</div>
-  </div>`;
+  el.innerHTML = `<button type="button" class="obx-chip" title="Tap: ${b === 'todo' ? 'start' : b === 'active' ? 'done' : b === 'done' ? 'reopen' : 'unblock'}"><i class="ti ${ICON[b]}"></i></button>
+    <div class="obx-text" title="${esc(t.parentName || '')}"><span class="obx-name">${esc(t.name)}</span>${btag}${due}${mark}<span class="obx-viewers"></span></div>
+    <div class="obx-who" title="Status, blocker, cancel">${avatarHTML((t.assigneeEmails || [])[0])}</div>`;
 }
-
-function bindRows(list) {
-  list.querySelectorAll('.obx-row').forEach(row => {
-    const id = row.dataset.id;
-    row.querySelector('.obx-chip').onclick = () => { const t = find(id); if (t) setStatus(t, nextStatus(t.status), row); };
-    row.querySelector('.obx-text').onclick = () => startRename(id, row);
-    row.querySelector('.obx-who').onclick = e => openMenu(id, e.currentTarget);
+function bindRow(el) {
+  el.addEventListener('click', e => {
+    const id = el.dataset.id, t = find(id); if (!t) return;
+    if (e.target.closest('.obx-chip')) { setStatus(t, nextStatus(t.status), el); }
+    else if (e.target.closest('.obx-who')) { openMenu(id, e.target.closest('.obx-who')); }
+    else if (e.target.closest('.obx-text') && !e.target.closest('input')) { startRename(id, el); }
+  });
+  el.addEventListener('mouseenter', () => setFocus(el.dataset.id));
+  el.addEventListener('mouseleave', () => { if (st.editing !== el.dataset.id) setFocus(''); });
+}
+function renderViewers() {
+  const byTask = {};
+  Object.values(st.presence).forEach(p => { if (p.focus && !isMeEmail(p.email)) (byTask[p.focus] = byTask[p.focus] || []).push(p.email); });
+  st.rows.forEach((el, id) => {
+    const v = el.querySelector('.obx-viewers'); if (!v) return;
+    const list = byTask[id] || [], sig = list.join(',');
+    if (v.dataset.sig === sig) return; v.dataset.sig = sig;
+    v.innerHTML = list.map(e => avatarHTML(e, 'sm')).join('');
   });
 }
-function nextStatus(s) {
-  if (['ACTIVE', 'Review', 'Testing', 'Changes Requested'].includes(s)) return 'DONE';
-  if (CLOSED.includes(s)) return 'TODO';
-  return 'ACTIVE';
+function renderOnline() {
+  const box = byId('obx-online'); if (!box) return;
+  const list = Object.values(st.presence);
+  const sig = list.map(p => p.email + (st.profiles[canonical(p.email)] || p).photo).sort().join(',');
+  byId('obx-online-l').classList.toggle('live', list.length > 0);
+  byId('obx-online-l').textContent = list.length ? `Online · ${list.length}` : 'Online';
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  const prev = new Set([...box.children].map(c => c.dataset.email));
+  box.innerHTML = list.map(p => avatarHTML(p.email)).join('');
+  [...box.children].forEach((c, i) => { c.dataset.email = list[i].email; if (prev.has(list[i].email)) c.style.animation = 'none'; });
 }
 
-// ---- writes (instant on screen, confirmed by the server, then by Notion) -------------------------
+// Founders' log-in goals for today, synced to work hours (Sun-Thu, 9:00-17:00 Riyadh).
+function renderToday() {
+  const box = byId('obx-people'); if (!box || !st.user) return;
+  const now = riyadhNow(), workday = WORK.days.includes(now.day);
+  const data = (st.today && st.today.day === todayStr() && st.today.people) || {};
+  const founders = st.people.length ? st.people : Object.keys(data).map(e => ({ email: e, name: data[e].name }));
+  const active = {}; allTasks().forEach(t => { if (bucket(t.status) === 'active') (t.assigneeEmails || []).forEach(e => { if (!active[e]) active[e] = t.name; }); });
+  let missing = 0, withGoal = 0;
+  const html = founders.map(p => {
+    const d = data[p.email] || {};
+    let goal;
+    if (!workday) goal = '<div class="goal muted">Weekend</div>';
+    else if (d.offNow) goal = `<div class="goal muted">${esc(d.offNow)}</div>`;
+    else if (d.goal) { goal = `<div class="goal" title="${esc(d.goal)}">${esc(d.goal)}</div>`; withGoal++; }
+    else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
+    else { goal = '<div class="goal missing">No goal yet</div>'; missing++; }
+    const tags = [d.loginAt ? `<small>IN ${esc(d.loginAt)}</small>` : '', d.loggedOut ? '<span class="obx-tag green">OUT</span>' : '', d.blocker ? `<span class="obx-tag red" title="${esc(d.blocker)}">BLOCKED</span>` : ''].join('');
+    const doing = active[p.email] ? `<div class="doing"><i class="ti ti-player-play-filled"></i>${esc(active[p.email])}</div>` : '';
+    return `<div class="obx-person" data-email="${esc(p.email)}" data-sig="${esc([d.goal, d.loginAt, d.loggedOut, d.blocker, active[p.email]].join('|'))}">
+      ${avatarHTML(p.email)}<div style="min-width:0"><div class="who">${esc(p.name)}${tags}</div>${goal}${doing}</div></div>`;
+  }).join('');
+  const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
+  if (box.dataset.html !== html) {
+    box.innerHTML = html; box.dataset.html = html;
+    [...box.children].forEach(c => { if (prev[c.dataset.email] !== undefined && prev[c.dataset.email] !== c.dataset.sig) c.classList.add('changed'); });
+  }
+  const pill = byId('obx-goal-count');
+  pill.textContent = workday ? `${withGoal}/${founders.length}` : 'OFF';
+  pill.classList.toggle('warn', missing > 0);
+  pill.title = missing ? `${missing} without a goal yet` : 'Everyone has a goal';
+}
+
+// Live feedback: when someone else changes a task, flash it and show who did it.
+function detectChanges(all) {
+  all.forEach(t => {
+    const sig = t.status + '|' + t.name, prev = st.seen.get(t.id);
+    st.seen.set(t.id, sig);
+    if (!st.ready || t._pending || prev === sig) return;
+    const by = String(t.updatedBy || '').replace(/^agent:/, '');
+    if (!by || isMeEmail(by)) return;
+    const becameBlocked = bucket(t.status) === 'blocked' && (!prev || bucket(prev.split('|')[0]) !== 'blocked');
+    if (becameBlocked) chime();
+    requestAnimationFrame(() => {
+      const el = st.rows.get(t.id); if (!el) return;
+      el.classList.remove('flash', 'flash-red'); void el.offsetWidth;
+      el.classList.add(becameBlocked ? 'flash-red' : 'flash');
+      const person = st.people.find(p => p.email === canonical(by));
+      const what = !prev ? 'ADDED' : prev.split('|')[0] !== t.status ? (bucket(t.status) === 'blocked' ? BLOCK_TYPES[t.status] : bucket(t.status).toUpperCase()) : 'RENAMED';
+      const tag = document.createElement('div'); tag.className = 'obx-by';
+      tag.innerHTML = `${avatarHTML(by, 'sm')}${esc((person && person.name) || by.split('@')[0])} · ${esc(what)}`;
+      el.appendChild(tag); setTimeout(() => tag.remove(), 2700);
+    });
+  });
+  if (st.loaded.open && st.loaded.closed) st.ready = true;
+}
+
+// ---- writes ---------------------------------------------------------------------------------------
 async function write(id, fields, dirtyFields) {
   try { await updateDoc(doc(db, 'tasks', id), { ...fields, updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: arrayUnion(...dirtyFields) }); }
   catch (e) { toast('Not saved: ' + (e.code === 'permission-denied' ? 'not allowed' : (e.code || e.message)) + '. Try again.'); console.warn(e); }
 }
-function setStatus(t, status, row) {
-  const closed = CLOSED.includes(status);
-  if (row && closed) row.classList.add('just-done');
+function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
+function setStatus(t, status, el) {
+  const closed = ['DONE', 'APPROVED', 'Cancelled'].includes(status);
+  if (el && (status === 'DONE')) { el.classList.remove('just-done'); void el.offsetWidth; el.classList.add('just-done'); }
   if (typeof haptic === 'function') haptic(closed ? 24 : 10);
   write(t.id, { status, open: !closed, closedDay: closed ? todayStr() : '' }, ['status']);
 }
-function startRename(id, row) {
+function startRename(id, el) {
   const t = find(id); if (!t || st.editing) return;
-  st.editing = id;
-  const cell = row.querySelector('.obx-text');
+  st.editing = id; setFocus(id);
+  const cell = el.querySelector('.obx-text');
   cell.innerHTML = `<input type="text" class="obx-name-input" maxlength="200" value="${esc(t.name)}">`;
   const inp = cell.querySelector('input'); inp.focus(); inp.select();
   let done = false;
   const finish = save => {
-    if (done) return; done = true; st.editing = null;
+    if (done) return; done = true; st.editing = null; el.dataset.sig = '';
     const v = inp.value.trim();
     if (save && v && v !== t.name) write(id, { name: v }, ['name']);
-    render();
+    setFocus(''); render();
   };
-  inp.onclick = e => e.stopPropagation();
   inp.onkeydown = e => { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); };
   inp.onblur = () => finish(true);
 }
@@ -264,29 +425,32 @@ function openMenu(id, anchor) {
   closeMenu();
   const t = find(id); if (!t) return;
   const m = document.createElement('div'); m.className = 'obx-menu'; m.id = 'obx-menu';
-  m.innerHTML = MENU.map(s => `<button type="button" data-s="${esc(s)}"><i class="sw" style="--s:${S[s]}"></i>${esc(s === 'Decision Needed' ? 'Decide' : s)}</button>`).join('')
+  const it = (s, label, color, cls) => `<button type="button" data-s="${esc(s)}" class="${cls || ''}"><i class="sw" style="--s:${color}"></i>${esc(label)}</button>`;
+  m.innerHTML = it('TODO', 'To do', COLOR.todo) + it('ACTIVE', 'Active', COLOR.active)
+    + `<button type="button" disabled style="opacity:.55;cursor:default"><i class="sw" style="--s:${COLOR.blocked}"></i>Blocked: what kind?</button>`
+    + Object.keys(BLOCK_TYPES).map(s => it(s, s === 'BLOCKED' ? 'Other blocker' : s === 'Decision Needed' ? 'Decision needed' : s === 'Changes Requested' ? 'Changes requested' : s, COLOR.blocked, 'sub')).join('')
+    + it('DONE', 'Done', COLOR.done) + '<hr>' + it('Cancelled', 'Cancel task', '#8A8F98', 'danger')
     + (t.notionUrl ? '<button type="button" data-a="notion"><i class="ti ti-external-link"></i>Open in Notion</button>' : '');
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect();
-  m.style.top = Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8) + 'px';
+  m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8)) + 'px';
   m.style.left = Math.min(Math.max(8, r.right - m.offsetWidth), window.innerWidth - m.offsetWidth - 8) + 'px';
+  setFocus(id);
   m.onclick = e => {
-    const b = e.target.closest('button'); if (!b) return;
-    const row = document.querySelector(`.obx-row[data-id="${CSS.escape(id)}"]`);
-    if (b.dataset.s) setStatus(t, b.dataset.s, row);
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    const el = st.rows.get(id);
+    if (b.dataset.s) { setStatus(t, b.dataset.s, el); if (b.dataset.s === 'Cancelled') toast('Cancelled. It stays in Notion as Cancelled.'); }
     if (b.dataset.a === 'notion') window.open(t.notionUrl, '_blank', 'noopener');
     closeMenu();
   };
   setTimeout(() => document.addEventListener('click', outside, true), 0);
 }
 function outside(e) { if (!e.target.closest('#obx-menu')) closeMenu(); }
-function closeMenu() { const m = document.getElementById('obx-menu'); if (m) m.remove(); document.removeEventListener('click', outside, true); }
+function closeMenu() { const m = byId('obx-menu'); if (m) m.remove(); document.removeEventListener('click', outside, true); setFocus(''); }
 
 async function addTask() {
-  const inp = document.getElementById('obx-new');
-  const name = inp.value.trim(); if (!name || !st.user) return;
-  const sel = document.getElementById('obx-parent');
-  const parent = st.objectives.find(o => o.id === sel.value);
+  const inp = byId('obx-new'); const name = inp.value.trim(); if (!name || !st.user) return;
+  const sel = byId('obx-parent'); const parent = st.objectives.find(o => o.id === sel.value);
   if (!parent) { toast('Pick where the task goes first.'); sel.focus(); return; }
   const me = st.people.find(p => p.email === st.me || (p.alt || []).includes(st.me));
   const rnd = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
@@ -300,9 +464,8 @@ async function addTask() {
     });
   } catch (e) { inp.value = name; toast('Not added: ' + (e.code || e.message)); console.warn(e); }
 }
-
 function paintParents() {
-  const sel = document.getElementById('obx-parent'); if (!sel) return;
+  const sel = byId('obx-parent'); if (!sel) return;
   const cur = sel.value || st.lastParent;
   let last = null, html = '<option value="">Goes under...</option>';
   st.objectives.forEach(o => {
@@ -314,48 +477,38 @@ function paintParents() {
   if (cur && st.objectives.some(o => o.id === cur)) sel.value = cur;
 }
 
-// ---- What got done: done tasks drop in by themselves; reopening takes them out ------------------
-// Tracks which lines this card added (per day) so it never touches lines the person typed or removed.
-function syncWhatGotDone(all) {
+// ---- What got done: done tasks drop in by themselves; reopening takes them out ---------------------
+function syncWhatGotDone() {
+  const all = (() => { const m = new Map(st.open); st.closedToday.forEach((v, k) => m.set(k, v)); return [...m.values()]; })();
   if (typeof state === 'undefined' || !Array.isArray(state.completed)) return;
-  const day = todayStr();
-  const key = 'obx_wgd_' + day;
-  const added = LS.get(key, {});          // taskId -> text it added
+  const day = todayStr(), key = 'obx_wgd_' + day, added = LS.get(key, {});
   let changed = false;
   all.filter(isMine).forEach(t => {
-    const isDone = (t.status === 'DONE' || t.status === 'APPROVED') && t.closedDay === day;
+    const isDone = bucket(t.status) === 'done' && t.closedDay === day;
     const has = Object.prototype.hasOwnProperty.call(added, t.id);
     if (isDone && !has) {
       const text = t.name.trim();
-      if (!state.completed.some(c => (c.text || '').trim().toLowerCase() === text.toLowerCase())) {
-        state.completed.push({ text, projectCostCenter: null, hoursSpentMinutes: null });
-        changed = true;
-      }
+      if (!state.completed.some(c => (c.text || '').trim().toLowerCase() === text.toLowerCase())) { state.completed.push({ text, projectCostCenter: null, hoursSpentMinutes: null }); changed = true; }
       added[t.id] = text;
     } else if (!isDone && has) {
-      const text = added[t.id];
-      const i = state.completed.findIndex(c => (c.text || '').trim() === text);
+      const text = added[t.id], i = state.completed.findIndex(c => (c.text || '').trim() === text);
       if (i >= 0 && !state.completed[i].hoursSpentMinutes && !state.completed[i].projectCostCenter) { state.completed.splice(i, 1); changed = true; }
       delete added[t.id];
     }
   });
   LS.set(key, added);
-  if (changed) {
-    try { renderCompletedList(); refreshCombo(); updateCard('completed', allTasksComplete()); updateTotalHoursDisplay(); updateSubmitState(); } catch (e) {}
-  }
+  if (changed) { try { renderCompletedList(); refreshCombo(); updateCard('completed', allTasksComplete()); updateTotalHoursDisplay(); updateSubmitState(); } catch (e) {} }
 }
 
-// ---- small helpers ----------------------------------------------------------------------------
-function paintList(msg) { const l = document.getElementById('obx-list'); if (l) l.innerHTML = `<div class="obx-empty">${esc(msg)}</div>`; }
+// ---- small helpers -------------------------------------------------------------------------------
 function paintMe() {
-  const el = document.getElementById('obx-me'); if (!el) return;
+  const el = byId('obx-me'); if (!el) return;
   if (!st.user) { el.innerHTML = '<i class="ti ti-user"></i>'; return; }
-  const p = st.profiles[st.me] || {};
-  const photo = p.photo || st.user.photoURL;
+  const photo = (st.profiles[st.me] || {}).photo || st.myPhoto || st.user.photoURL;
   el.innerHTML = photo ? `<img src="${esc(photo)}" alt="" referrerpolicy="no-referrer">` : esc((st.user.displayName || st.me)[0].toUpperCase());
 }
 function paintFoot() {
-  const f = document.getElementById('obx-foot'), txt = document.getElementById('obx-foot-txt'); if (!f || !txt) return;
+  const f = byId('obx-foot'), txt = byId('obx-foot-txt'); if (!f || !txt) return;
   let cls = '', msg = 'Connecting';
   if (!st.user) msg = 'Signed out';
   else if (!navigator.onLine) { cls = 'off'; msg = 'Offline. Changes are kept and sent when you are back'; }
@@ -364,19 +517,14 @@ function paintFoot() {
     const s = st.sync;
     if (s && s.lastTick) {
       const secs = Math.max(0, Math.round((Date.now() - new Date(s.lastTick).getTime()) / 1000));
-      msg += s.lastError ? ' · Notion sync retrying' : ' · Notion synced ' + (secs < 90 ? secs + 's' : Math.round(secs / 60) + 'm') + ' ago';
+      msg += s.lastError ? ' · Notion sync retrying' : ' · Notion ' + (secs < 90 ? secs + 's' : Math.round(secs / 60) + 'm') + ' ago';
     }
   }
   f.className = 'obx-foot ' + cls; txt.textContent = msg;
 }
 function toast(msg) { if (typeof showFormToast === 'function') showFormToast(msg); else console.log('[OBX]', msg); }
 
-// ---- hooks for the log page's Google sign-in -------------------------------------------------
-window.OBXTasks = {
-  onCredential: signInWithToken,
-  signOut: () => fbSignOut(auth).catch(() => {}),
-  show: () => setOpen(true)
-};
+window.OBXTasks = { onCredential: signInWithToken, signOut: () => fbSignOut(auth).catch(() => {}), show: () => setOpen(true) };
 mount();
 try {
   const a = JSON.parse(localStorage.getItem('offbox_auth_v1') || 'null');
