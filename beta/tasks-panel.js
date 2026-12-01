@@ -216,6 +216,11 @@ async function signInWithToken(idToken) {
 }
 onAuthStateChanged(auth, user => {
   st.unsubs.forEach(u => u()); st.unsubs = []; st.open.clear(); st.closedToday.clear(); st.ready = false; st.seen.clear(); st.loaded = { open: false, closed: false };
+  if (user) { // the log page's sign-in lasts until the 1st of next month; the tasks follow it
+    let a = null; try { a = JSON.parse(localStorage.getItem('offbox_auth_v1') || 'null'); } catch (e) {}
+    const month = new Date().toLocaleDateString('en-CA', tz).slice(0, 7);
+    if (!a || a.month !== month || String(a.email || '').toLowerCase() !== String(user.email || '').toLowerCase()) { fbSignOut(auth).catch(() => {}); return; }
+  }
   st.user = user; st.me = user ? String(user.email || '').toLowerCase() : '';
   if (!user) { clearRows(); showEmpty('SIGN IN TO SEE TASKS'); paintMe(); paintFoot(); renderOnline(); return; }
   st.myEmails = [st.me];

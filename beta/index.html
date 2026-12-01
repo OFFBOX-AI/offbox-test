@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="tasks-panel.css?v=27">
+<link rel="stylesheet" href="tasks-panel.css?v=28">
 <style>
   .auth-gate { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
     background: rgba(10,10,10,0.96); padding: 24px; }
@@ -4805,8 +4805,23 @@
     }).join(''));
     return JSON.parse(json);
   }
-  function authValid(marginSec) {
+  function tokenFresh(marginSec) {
     return !!(authState && authState.token && authState.exp * 1000 > Date.now() + (marginSec || 30) * 1000);
+  }
+  // One sign-in lasts until the 1st of next month (Riyadh time). The 1-hour Google token underneath is
+  // renewed silently whenever the page needs to talk to the server.
+  function curMonth() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }).slice(0, 7); }
+  function authValid() { return !!(authState && authState.token && authState.month === curMonth()); }
+  let _refreshWait = null;
+  function freshToken() {
+    if (tokenFresh(90)) return Promise.resolve(true);
+    if (_refreshWait) return _refreshWait.p;
+    let done; const p = new Promise(function(res) { done = res; });
+    _refreshWait = { p: p, done: done };
+    initGoogleSignIn();
+    try { google.accounts.id.prompt(); } catch (e) {}
+    setTimeout(function() { if (_refreshWait) { const w = _refreshWait; _refreshWait = null; w.done(tokenFresh(30)); } }, 9000);
+    return p;
   }
   function loadAuth() {
     try {
@@ -4853,6 +4868,7 @@
   function fetchOfficialName() {
     if (_officialBusy || !authState || !authState.token) return;
     _officialBusy = true;
+    if (!tokenFresh(60)) { freshToken().then(function(ok) { _officialBusy = false; if (ok) fetchOfficialName(); }); return; }
     const fd = new FormData(); fd.append('id_token', authState.token); fd.append('dry_run', '1');
     fetch(SCRIPT_URL, { method: 'POST', body: fd }).then(function(r) { return r.json(); }).then(function(res) {
       _officialBusy = false;
@@ -4868,7 +4884,10 @@
   function onGoogleCredential(resp) {
     try {
       const c = decodeJwtPayload(resp.credential);
-      authState = { token: resp.credential, email: String(c.email || '').toLowerCase(), name: c.name || '', picture: c.picture || '', exp: c.exp };
+      const prev = authState && authState.email === String(c.email || '').toLowerCase() ? authState : null;
+      authState = { token: resp.credential, email: String(c.email || '').toLowerCase(), name: c.name || '', picture: c.picture || '', exp: c.exp,
+        month: (prev && prev.month === curMonth()) ? prev.month : curMonth(), official: prev ? prev.official : '' };
+      if (_refreshWait) { const w = _refreshWait; _refreshWait = null; w.done(true); }
       try { localStorage.setItem(AUTH_KEY, JSON.stringify(authState)); } catch (e) {}
       applyAuthToPage();
       hideAuthGate();
@@ -4917,6 +4936,14 @@
     updateSubmitState();
   }
   function sendSubmission(params) {
+    if (!tokenFresh(60)) {
+      freshToken().then(function(ok) {
+        if (ok) { params.id_token = authState.token; sendSubmission(params); }
+        else { unlockSubmit(); showAuthGate('Confirm your Google account to send. Your answers are kept.'); }
+      });
+      return;
+    }
+    params.id_token = authState.token;
     const fd = new FormData();
     Object.keys(params).forEach(function(k) { fd.append(k, params[k]); });
     const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
@@ -9727,8 +9754,8 @@
     }
     const rawName = document.getElementById('name-input').value;
     const name = formatName(rawName) || (authState ? (authState.official || '') : '');
-    if (!authValid(60)) {
-      showAuthGate(authState ? 'Your sign-in expired. Sign in again; your answers are kept.' : '');
+    if (!authValid()) {
+      showAuthGate('Sign in to send. Your answers are kept.');
       return;
     }
     if (!name) {
@@ -10469,7 +10496,9 @@
 
   window.onload = function() {
     loadAuth();
-    if (authValid(60)) { applyAuthToPage(); } else { showAuthGate(authState ? 'Your sign-in expired. Sign in again.' : ''); }
+    if (authValid()) { applyAuthToPage(); setTimeout(function() { if (!tokenFresh(300)) freshToken(); }, 1500); }
+    else { if (authState) clearAuth(); showAuthGate(''); }
+    setInterval(function() { if (authValid() && !tokenFresh(600) && document.visibilityState === 'visible') freshToken(); }, 5 * 60 * 1000);
     startClock();
     updateDayDisplay();
     // Migrate any existing task data to new structure
@@ -10564,6 +10593,6 @@
   }
 </script>
 
-<script type="module" src="tasks-panel.js?v=27"></script>
+<script type="module" src="tasks-panel.js?v=28"></script>
 </body>
 </html>
