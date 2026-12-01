@@ -317,7 +317,7 @@ function render() {
   detectChanges(all);
   if (!st.filter) st.filter = canonical(st.me);
   paintFilter();
-  applyPlanToLog(); paintZones();
+  autoPlan(); cleanOldWgd(); applyPlanToLog(); paintZones();
   renderToday();
   if (!st.lastParent && st.objectives.length) paintParents();
   if (st.editing || st.dragging) return;
@@ -517,26 +517,23 @@ function activityOf(p) { const ids = [p.email, ...(p.alt || [])]; let best = nul
 function agoTxt(ts) { const sec = ts && (ts.seconds || (Date.parse(ts) / 1000)); if (!sec) return ''; const m = Math.max(0, Math.round((Date.now() / 1000 - sec) / 60)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + 'h ago'; }
 const HEAD_LBL = { blocked: 'BLOCKED', active: 'ACTIVE', plan: 'TODAY', tomorrow: 'TOMORROW', done: 'DONE' };
 // One person's day, most important first: blocked, active, planned, pushed to tomorrow, done (struck through).
-function dayItems(p, tday, active) {
-  const ids = new Set([p.email, ...(p.alt || [])]), act = activityOf(p), chk = (act && act.day === tday && act.check) || {};
-  const theirs = allTasks().filter(t => (t.assigneeEmails || []).some(e => ids.has(e)));
-  const plan = planOf(p, tday), seen = new Set(), out = [];
-  const push = (t, k) => { if (!t || seen.has(t.id)) return; seen.add(t.id); out.push({ t, k }); };
-  plan.filter(t => bucket(t.status) === 'blocked').forEach(t => push(t, 'blocked'));
-  const activeName = active && active[p.email];
-  theirs.filter(t => bucket(t.status) === 'active' && (t.name === activeName || plan.includes(t))).forEach(t => push(t, 'active'));
-  plan.filter(t => bucket(t.status) !== 'done').forEach(t => push(t, chk[t.id] && chk[t.id].level && chk[t.id].level !== 'fully' ? 'tomorrow' : 'plan'));
-  theirs.filter(t => bucket(t.status) === 'done' && t.closedDay === tday).forEach(t => push(t, 'done'));
-  plan.filter(t => bucket(t.status) === 'done').forEach(t => push(t, 'done'));
-  return out;
+function dayItems(p, tday) {
+  const act = activityOf(p), mine = [p.email, ...(p.alt || [])].some(e => isMeEmail(e));
+  const chk = mine ? (st.plan.check || {}) : ((act && act.day === tday && act.check) || {});
+  const order = { blocked: 0, active: 1, plan: 2, tomorrow: 3, done: 4 };
+  return planOf(p, tday).map(t => {
+    const b = bucket(t.status), c = chk[t.id];
+    const k = b === 'done' ? 'done' : b === 'blocked' ? 'blocked' : b === 'active' ? 'active' : (c && c.level && c.level !== 'fully' ? 'tomorrow' : 'plan');
+    return { t, k };
+  }).sort((a, b) => order[a.k] - order[b.k]);
 }
-function planOf(p, tday) { const a = activityOf(p); return a && a.day === tday ? (a.today || []).map(find).filter(Boolean) : []; }
+function planOf(p, tday) { if ([p.email, ...(p.alt || [])].some(e => isMeEmail(e)) && st.plan.day === tday) return planTasks(); const a = activityOf(p); return a && a.day === tday ? (a.today || []).map(find).filter(Boolean) : []; }
 function detailHTML(p, d, act, tday) {
-  const items = dayItems(p, tday, null), chk = (act && act.day === tday && act.check) || {};
+  const items = dayItems(p, tday), chk = (act && act.day === tday && act.check) || {};
   const wgd = act && act.day === tday ? (act.completed || []) : [];
   const row = ({ t, k }) => { const c = chk[t.id]; const why = c && c.reason ? ` title="${esc(c.reason)}"` : '';
     return `<li class="k-${k}"${why}><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? esc(BLOCK_TYPES[t.status] || 'BLOCKED') : HEAD_LBL[k]}</span></li>`; };
-  const extra = wgd.map(c => `<li class="k-extra"><i class="bar"></i><span class="tx">${esc(c.text || '')}</span><span class="kl">EXTRA</span></li>`).join('');
+  const extra = '';
   if (!items.length && !extra) return '<div class="obx-dnone">No tasks planned today</div>';
   return `<ul class="obx-dlist">${items.map(row).join('')}${extra}</ul>${d.blocker ? `<div class="obx-dblk">Blocker: ${esc(d.blocker)}</div>` : ''}`;
 }
@@ -558,7 +555,7 @@ function renderToday() {
   const data = (st.today && st.today.day === todayStr() && st.today.people) || {};
   const founders = st.people.length ? st.people : Object.keys(data).map(e => ({ email: e, name: data[e].name }));
   // "Working on" = a task the founder set to Active themselves, today, after logging in today. Never inferred from Notion.
-  const dayOf = ts => { try { const d = ts && (ts.toDate ? ts.toDate() : ts.seconds ? new Date(ts.seconds * 1000) : typeof ts === 'string' ? new Date(ts) : null); return d ? d.toLocaleDateString('en-CA', tz) : ''; } catch (e) { return ''; } };
+  const dayOf = dayOfTs; const _unused = ts => { try { const d = ts && (ts.toDate ? ts.toDate() : ts.seconds ? new Date(ts.seconds * 1000) : typeof ts === 'string' ? new Date(ts) : null); return d ? d.toLocaleDateString('en-CA', tz) : ''; } catch (e) { return ''; } };
   const tday = todayStr(), active = {}, activeAt = {};
   allTasks().forEach(t => {
     if (bucket(t.status) !== 'active' || !t.updatedBy || (dayOf(t.updatedAt) !== tday && !(t._pending && !t.updatedAt))) return;
@@ -576,8 +573,8 @@ function renderToday() {
     else if (off && off.kind === 'off') goal = off.full
       ? `<div class="obx-offblk"><span class="l">OFF TODAY</span><span class="r">${esc(off.reason || 'Full day')}</span></div>`
       : `<div class="obx-offblk"><span class="l">TIME OFF</span><span class="r">${esc(off.reason || '')}</span><span class="cd">BACK IN ${esc(dur(off.mins).toUpperCase())}</span><span class="at">${esc(off.to)}</span></div>`;
-    else if (dayItems(p, tday, active).length) {
-      const items = dayItems(p, tday, active), top = items[0], left = items.filter(i => i.k !== 'done').length;
+    else if (dayItems(p, tday).length) {
+      const items = dayItems(p, tday), top = items[0], left = items.filter(i => i.k !== 'done').length;
       goal = `<div class="goal head k-${top.k}" title="${esc(items.map(i => i.t.name).join('\n'))}"><i class="bar"></i><b>${HEAD_LBL[top.k]}</b><span class="tx">${esc(top.t.name)}</span>${items.length > 1 ? `<span class="more">+${items.length - 1}</span>` : ''}</div>`;
       withGoal++;
     }
@@ -589,8 +586,8 @@ function renderToday() {
     const doing = '';
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
-    return `<div class="obx-person${open ? ' open' : ''}" data-email="${esc(p.email)}" data-sig="${esc([d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, JSON.stringify(dayItems(p, tday, active).map(i => i.k + i.t.id))].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
-      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><span class="nm">${esc(p.name)}</span>${tags}${wgdN ? `<span class="obx-tag wgd" title="Extras written in What got done">${wgdN} EXTRA</span>` : ''}</div>${goal}${doing}</div>
+    return `<div class="obx-person${open ? ' open' : ''}" data-email="${esc(p.email)}" data-sig="${esc([d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id))].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
+      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><span class="nm">${esc(p.name)}</span>${tags}</div>${goal}${doing}</div>
       <i class="ti ti-chevron-down obx-pchev"></i>
       <div class="obx-pdetail"><div>${st.expanded.has(p.email) ? detailHTML(p, d, act, tday) : ''}</div></div></div>`;
   }).join('');
@@ -817,6 +814,32 @@ function pickOutside(e) { if (!e.target.closest('#obx-pick') && !e.target.closes
 function closePicker() { const p = byId('obx-pick'); if (p) { p.id = ''; p.classList.add('closing'); setTimeout(() => p.remove(), 140); } const b = byId('obx-parent'); if (b) b.classList.remove('open'); document.removeEventListener('mousedown', pickOutside, true); }
 
 // ---- What got done: done tasks drop in by themselves; reopening takes them out ---------------------
+function dayOfTs(ts) { try { const d = ts && (ts.toDate ? ts.toDate() : ts.seconds ? new Date(ts.seconds * 1000) : typeof ts === 'string' ? new Date(ts) : null); return d ? d.toLocaleDateString('en-CA', tz) : ''; } catch (e) { return ''; } }
+// Old bug: finished tasks were copied into What Got Done. Take those copies out once; extras are typed by hand only.
+function cleanOldWgd() {
+  if (typeof state === 'undefined' || !Array.isArray(state.completed)) return;
+  const key = 'obx_wgd_' + todayStr(), added = LS.get(key, null); if (!added || added.__cleaned) return;
+  const texts = new Set(Object.values(added).map(x => String(x).trim().toLowerCase()));
+  const before = state.completed.length;
+  state.completed = state.completed.filter(c => !texts.has(String(c.text || '').trim().toLowerCase()));
+  LS.set(key, { __cleaned: true });
+  if (state.completed.length !== before) { try { renderCompletedList(); refreshCombo(); updateCard('completed', allTasksComplete()); updateTotalHoursDisplay(); updateSubmitState(); saveDraft(); } catch (e) {} }
+}
+// My Today list follows what I actually do: tasks I finish today or set Active today join it by themselves
+// (unless I dragged them out), so Today's goals and my Goal check always show the same list.
+function autoPlan() {
+  if (!st.user) return;
+  const tday = todayStr();
+  if (st.plan.day !== tday) st.plan = { day: tday, ids: [], check: {}, removed: [] };
+  const removed = new Set(st.plan.removed || []), me = new Set(st.myEmails.map(e => String(e).toLowerCase()));
+  let changed = false;
+  allTasks().forEach(t => {
+    if (!isMine(t) || st.plan.ids.includes(t.id) || removed.has(t.id)) return;
+    const b = bucket(t.status), byMe = me.has(String(t.updatedBy || '').toLowerCase());
+    if ((b === 'done' && t.closedDay === tday) || ((b === 'active' || b === 'blocked') && byMe && dayOfTs(t.updatedAt) === tday)) { st.plan.ids.push(t.id); changed = true; }
+  });
+  if (changed) savePlan();
+}
 function syncWhatGotDone() {
   const all = (() => { const m = new Map(st.open); st.closedToday.forEach((v, k) => m.set(k, v)); return [...m.values()]; })();
   if (typeof state === 'undefined' || !Array.isArray(state.completed)) return;
@@ -877,7 +900,7 @@ const LEVELS = [['fully', 'Fully done'], ['mostly', 'Mostly'], ['partially', 'Pa
 const LV_NUM = { not: 0, partially: 1, mostly: 2, fully: 3 }, NUM_LV = ['not', 'partially', 'mostly', 'fully'];
 function loadPlan() {
   const p = LS.get('obx_plan_' + st.me, null);
-  st.plan = p && p.day === todayStr() ? { day: p.day, ids: p.ids || [], check: p.check || {} } : { day: todayStr(), ids: [], check: {} };
+  st.plan = p && p.day === todayStr() ? { day: p.day, ids: p.ids || [], check: p.check || {}, removed: p.removed || [] } : { day: todayStr(), ids: [], check: {}, removed: [] };
   paintZones(); applyPlanToLog();
 }
 function savePlan() {
@@ -887,10 +910,11 @@ function savePlan() {
 function addToday(id) {
   const t = find(id); if (!t || !isMine(t) || !['todo', 'active', 'blocked'].includes(bucket(t.status))) { toast('Only your own To do, Active or Blocked tasks can go into today.'); return; }
   if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {} };
+  st.plan.removed = (st.plan.removed || []).filter(x => x !== id);
   if (!st.plan.ids.includes(id)) { st.plan.ids.push(id); if (typeof haptic === 'function') haptic(14); }
   savePlan();
 }
-function removeToday(id) { st.plan.ids = st.plan.ids.filter(x => x !== id); delete st.plan.check[id]; savePlan(); }
+function removeToday(id) { st.plan.ids = st.plan.ids.filter(x => x !== id); delete st.plan.check[id]; st.plan.removed = [...new Set([...(st.plan.removed || []), id])]; savePlan(); }
 function planTasks() { return st.plan.day === todayStr() ? st.plan.ids.map(find).filter(Boolean) : []; }
 function applyPlanToLog() {
   if (typeof state === 'undefined' || !st.user) return;
