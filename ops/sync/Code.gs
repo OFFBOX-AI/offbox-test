@@ -468,8 +468,8 @@ var HELP = {
     'GET ?action=status&key=KEY               (last sync time)'
   ],
   write: [
-    'POST {"action":"add","key":KEY,"name":"...","parentId":"<objective or task id>","status":"TODO","deadline":"YYYY-MM-DD","assignee":"email"}',
-    'POST {"action":"update","key":KEY,"id":"<task id>","status":"ACTIVE","name":"...","deadline":"YYYY-MM-DD"}'
+    'POST {"action":"add","key":KEY,"name":"...","parentId":"<objective or task id>","status":"TODO","deadline":"YYYY-MM-DD"}  (always assigned to your own founder)',
+    'POST {"action":"update","key":KEY,"id":"<task id>","status":"ACTIVE","name":"...","deadline":"YYYY-MM-DD"}  (only tasks assigned to your founder)'
   ],
   statuses: CFG.STATUSES.filter(function (s) { return s !== 'ㅤ'; }),
   rules: 'Every task needs a parent (objective). Assignee defaults to the key owner. Every write is recorded with the agent owner.'
@@ -534,7 +534,7 @@ function addTask(args, who) {
   if (!parent) return { ok: false, error: 'parentId not found' };
   var parentNotionId = parent.notionId || (parent._id.indexOf('local_') === 0 ? '' : parent._id);
   if (!parentNotionId) return { ok: false, error: 'parent is not in Notion yet; try again in a minute' };
-  var assignee = personByEmail(args.assignee || who);
+  var assignee = personByEmail(who);   // agents can only add tasks for their own founder
   var status = cleanStatus(args.status, 'TODO');
   var id = 'local_' + Utilities.getUuid().replace(/-/g, '').slice(0, 20);
   var now = new Date();
@@ -556,6 +556,10 @@ function updateTask(args, who) {
   var id = String(args.id || '');
   var d = fsGet('tasks/' + id) || fsGet('tasks/' + nid(id));
   if (!d) return { ok: false, error: 'task not found' };
+  var me = personByEmail(who), mine = me ? [me.email].concat(me.alt || []) : [who];
+  if (!(d.assigneeEmails || []).some(function (e) { return mine.indexOf(String(e).toLowerCase()) >= 0; })) {
+    return { ok: false, error: 'not your task: agents can only change tasks assigned to their own founder' };
+  }
   var data = {}, fields = (d.dirtyFields || []).slice();
   if (args.name !== undefined) { var n = String(args.name).trim().slice(0, 200); if (n) { data.name = n; fields.push('name'); } }
   if (args.status !== undefined) { var s = cleanStatus(args.status, null); if (!s) return { ok: false, error: 'unknown status' }; data.status = s; data.open = !isClosed(s); data.closedDay = isClosed(s) ? today() : ''; fields.push('status'); }

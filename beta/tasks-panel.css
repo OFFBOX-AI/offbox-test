@@ -339,3 +339,10 @@ body.obx-dragging .obx-sec.collapsed .obx-sec-wrap { grid-template-rows: 1fr; op
 #obx-people .obx-person .doing i { font-size: 9px; margin-right: 5px; vertical-align: 1px; }
 #obx-people .obx-person .goal.missing { color: #FF5572; }
 #obx-people .obx-person .goal.muted { color: rgba(230,230,230,0.4); }
+
+/* Other founders' tasks: view only */
+.obx-row.ro, .obx-row.ro .obx-text, .obx-row.ro .obx-chip, .obx-row.ro .obx-who { cursor: default !important; }
+.obx-row.ro .obx-chip { pointer-events: none; }
+.obx-row.ro .obx-chip:hover { filter: none; }
+.obx-row.ro:hover { box-shadow: none; }
+.obx-row.ro .obx-text { opacity: 0.9; }

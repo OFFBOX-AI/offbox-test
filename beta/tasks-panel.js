@@ -343,7 +343,7 @@ function initDrag() {
     group: 'obx-tasks', animation: 260, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
     forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, delay: 140, delayOnTouchOnly: true,
     ghostClass: 'obx-ghost', chosenClass: 'obx-chosen', dragClass: 'obx-drag', fallbackClass: 'obx-drag',
-    filter: '.obx-name-input, .obx-leaving', preventOnFilter: false, swapThreshold: 0.6,
+    filter: '.obx-name-input, .obx-leaving, .ro', preventOnFilter: false, swapThreshold: 0.6,
     onStart: () => { st.dragging = true; closeMenu(); document.body.classList.add('obx-dragging'); if (typeof haptic === 'function') haptic(8); },
     onEnd: evt => {
       document.body.classList.remove('obx-dragging');
@@ -367,7 +367,7 @@ function initDrag() {
 
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
-const rowSig = t => [offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (st.profiles[(t.assigneeEmails || [])[0]] || {}).photo, onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
+const rowSig = t => [isMine(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (st.profiles[(t.assigneeEmails || [])[0]] || {}).photo, onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
 
 function avatarHTML(email, cls) {
   email = canonical(email || '');
@@ -384,6 +384,7 @@ const onlineSet = () => new Set(Object.keys(st.presence).map(canonical));
 function paintRow(el, t) {
   const b = bucket(t.status), today = todayStr();
   el.classList.toggle('closed', b === 'done');
+  el.classList.toggle('ro', !isMine(t));
   el.style.setProperty('--s', COLOR[b]);
   let due = '';
   if (b !== 'done' && t.deadline && t.deadline <= today) due = `<span class="obx-due ${t.deadline < today ? 'late' : ''}">${t.deadline < today ? 'LATE' : 'TODAY'}</span>`;
@@ -396,11 +397,12 @@ function paintRow(el, t) {
   if (off && off.kind === 'off') mark = `<span class="obx-off" title="${esc((off.reason ? off.reason + ' · ' : '') + offText(off))}">OFF · ${off.full ? 'TODAY' : esc(off.mins >= 60 ? dur(off.mins).replace(' ', '') : off.mins + 'M')}</span>` + mark;
   el.innerHTML = `<button type="button" class="obx-chip" title="Tap: ${b === 'todo' ? 'start' : b === 'active' ? 'done' : b === 'done' ? 'reopen' : 'unblock'}">${lbl}</button>
     <div class="obx-text" title="${esc(t.parentName || '')}"><span class="obx-name">${esc(t.name)}</span>${due}${mark}<span class="obx-viewers"></span></div>
-    <div class="obx-who" title="Status, blocker, cancel">${avatarHTML((t.assigneeEmails || [])[0])}</div>`;
+    <div class="obx-who" title="${isMine(t) ? 'Status, blocker, cancel' : 'View only: not your task'}">${avatarHTML((t.assigneeEmails || [])[0])}</div>`;
 }
 function bindRow(el) {
   el.addEventListener('click', e => {
     const id = el.dataset.id, t = find(id); if (!t) return;
+    if (!isMine(t)) { if (t.notionUrl && e.target.closest('.obx-who')) window.open(t.notionUrl, '_blank', 'noopener'); return; }
     if (e.target.closest('.obx-chip')) { setStatus(t, nextStatus(t.status), el); }
     else if (e.target.closest('.obx-who')) { openMenu(id, e.target.closest('.obx-who')); }
     else if (e.target.closest('.obx-text') && !e.target.closest('input')) { startRename(id, el); }
@@ -535,6 +537,7 @@ async function write(id, fields, dirtyFields) {
 }
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
 function setStatus(t, status, el) {
+  if (!isMine(t)) { toast('View only: you can only change your own tasks.'); scheduleRender(); return; }
   const closed = ['DONE', 'APPROVED', 'Cancelled'].includes(status);
   if (el) {
     const cls = status === 'DONE' ? 'just-done' : 'obx-bump';
@@ -545,6 +548,7 @@ function setStatus(t, status, el) {
   write(t.id, { status, open: !closed, closedDay: closed ? todayStr() : '' }, ['status']);
 }
 function startRename(id, el) {
+  { const t = find(id); if (!t || !isMine(t)) return; }
   const t = find(id); if (!t || st.editing) return;
   st.editing = id; setFocus(id);
   const cell = el.querySelector('.obx-text');
@@ -561,6 +565,7 @@ function startRename(id, el) {
   inp.onblur = () => finish(true);
 }
 function openMenu(id, anchor, blockOnly) {
+  { const t = find(id); if (!t || !isMine(t)) { scheduleRender(); return; } }
   closeMenu(true);
   const t = find(id); if (!t) return;
   const m = document.createElement('div'); m.className = 'obx-menu'; m.id = 'obx-menu';
