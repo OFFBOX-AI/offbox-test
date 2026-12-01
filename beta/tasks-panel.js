@@ -268,6 +268,8 @@ function allTasks() {
   const m = new Map(st.open); st.closedToday.forEach((v, k) => m.set(k, v));
   return [...m.values()].filter(t => !t.archived && (t.level === undefined || Number(t.level) >= 2) && bucket(t.status) !== 'hidden');
 }
+// Editable only when the task is yours alone. Shared (team) tasks are view-only here; change them in Notion.
+const canEdit = t => (t.assigneeEmails || []).length === 1 && isMine(t);
 const isMine = t => (t.assigneeEmails || []).some(e => st.myEmails.includes(e));
 const find = id => st.open.get(id) || st.closedToday.get(id);
 
@@ -367,7 +369,7 @@ function initDrag() {
 
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
-const rowSig = t => [isMine(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (st.profiles[(t.assigneeEmails || [])[0]] || {}).photo, onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
+const rowSig = t => [canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (st.profiles[(t.assigneeEmails || [])[0]] || {}).photo, onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
 
 function avatarHTML(email, cls) {
   email = canonical(email || '');
@@ -384,7 +386,7 @@ const onlineSet = () => new Set(Object.keys(st.presence).map(canonical));
 function paintRow(el, t) {
   const b = bucket(t.status), today = todayStr();
   el.classList.toggle('closed', b === 'done');
-  el.classList.toggle('ro', !isMine(t));
+  el.classList.toggle('ro', !canEdit(t));
   el.style.setProperty('--s', COLOR[b]);
   let due = '';
   if (b !== 'done' && t.deadline && t.deadline <= today) due = `<span class="obx-due ${t.deadline < today ? 'late' : ''}">${t.deadline < today ? 'LATE' : 'TODAY'}</span>`;
@@ -395,7 +397,7 @@ function paintRow(el, t) {
   const lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
   const off = b !== 'done' ? offState((t.assigneeEmails || [])[0] || '') : null;
   if (off && off.kind === 'off') mark = `<span class="obx-off" title="${esc((off.reason ? off.reason + ' · ' : '') + offText(off))}">OFF · ${off.full ? 'TODAY' : esc(off.mins >= 60 ? dur(off.mins).replace(' ', '') : off.mins + 'M')}</span>` + mark;
-  el.innerHTML = `<button type="button" class="obx-chip" title="${isMine(t) ? 'Change status' : 'View only: not your task'}">${lbl}${isMine(t) ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
+  el.innerHTML = `<button type="button" class="obx-chip" title="${canEdit(t) ? 'Change status' : (isMine(t) ? 'View only: shared team task, change it in Notion' : 'View only: not your task')}">${lbl}${canEdit(t) ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
     <div class="obx-text" title="${esc(t.parentName || '')}"><span class="obx-name">${esc(t.name)}</span>${due}${mark}<span class="obx-viewers"></span></div>
     <div class="obx-who">${avatarHTML((t.assigneeEmails || [])[0])}</div>
     <button type="button" class="obx-more" title="More"><i class="ti ti-dots"></i></button>`;
@@ -404,7 +406,7 @@ function bindRow(el) {
   el.addEventListener('click', e => {
     const id = el.dataset.id, t = find(id); if (!t) return;
     if (e.target.closest('.obx-more')) { openMore(id, e.target.closest('.obx-more')); return; }
-    if (!isMine(t)) return;
+    if (!canEdit(t)) return;
     if (e.target.closest('.obx-chip')) { openMenu(id, e.target.closest('.obx-chip')); }
     else if (e.target.closest('.obx-text') && !e.target.closest('input')) { startRename(id, el); }
   });
@@ -538,7 +540,7 @@ async function write(id, fields, dirtyFields) {
 }
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
 function setStatus(t, status, el) {
-  if (!isMine(t)) { toast('View only: you can only change your own tasks.'); scheduleRender(); return; }
+  if (!canEdit(t)) { toast('View only: you can only change tasks that are yours alone.'); scheduleRender(); return; }
   const closed = ['DONE', 'APPROVED', 'Cancelled'].includes(status);
   if (el) {
     const cls = status === 'DONE' ? 'just-done' : 'obx-bump';
@@ -549,7 +551,7 @@ function setStatus(t, status, el) {
   write(t.id, { status, open: !closed, closedDay: closed ? todayStr() : '' }, ['status']);
 }
 function startRename(id, el) {
-  { const t = find(id); if (!t || !isMine(t)) return; }
+  { const t = find(id); if (!t || !canEdit(t)) return; }
   const t = find(id); if (!t || st.editing) return;
   st.editing = id; setFocus(id);
   const cell = el.querySelector('.obx-text');
@@ -566,7 +568,7 @@ function startRename(id, el) {
   inp.onblur = () => finish(true);
 }
 function openMenu(id, anchor, blockOnly) {
-  { const t = find(id); if (!t || !isMine(t)) { scheduleRender(); return; } }
+  { const t = find(id); if (!t || !canEdit(t)) { scheduleRender(); return; } }
   closeMenu(true);
   const t = find(id); if (!t) return;
   const m = document.createElement('div'); m.className = 'obx-menu'; m.id = 'obx-menu';
@@ -597,7 +599,7 @@ function openMore(id, anchor) {
   closeMenu(true);
   const m = document.createElement('div'); m.className = 'obx-menu obx-more-menu'; m.id = 'obx-menu';
   m.innerHTML = (t.notionUrl ? '<button type="button" data-a="notion"><img src="notion-logo.png" alt="" width="16" height="16"><span>Open in Notion</span></button>' : '')
-    + (isMine(t) ? (t.notionUrl ? '<hr>' : '') + '<button type="button" data-a="cancel" class="danger"><i class="ti ti-circle-x"></i><span>Cancel task</span></button>' : '')
+    + (canEdit(t) ? (t.notionUrl ? '<hr>' : '') + '<button type="button" data-a="cancel" class="danger"><i class="ti ti-circle-x"></i><span>Cancel task</span></button>' : '')
     || '<div class="obx-menu-h">Not in Notion yet</div>';
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect();

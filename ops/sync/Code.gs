@@ -557,8 +557,8 @@ function updateTask(args, who) {
   var d = fsGet('tasks/' + id) || fsGet('tasks/' + nid(id));
   if (!d) return { ok: false, error: 'task not found' };
   var me = personByEmail(who), mine = me ? [me.email].concat(me.alt || []) : [who];
-  if (!(d.assigneeEmails || []).some(function (e) { return mine.indexOf(String(e).toLowerCase()) >= 0; })) {
-    return { ok: false, error: 'not your task: agents can only change tasks assigned to their own founder' };
+  if ((d.assigneeEmails || []).length !== 1 || mine.indexOf(String(d.assigneeEmails[0]).toLowerCase()) < 0) {
+    return { ok: false, error: 'not your task: agents can only change tasks assigned to their own founder alone (shared tasks are changed in Notion)' };
   }
   var data = {}, fields = (d.dirtyFields || []).slice();
   if (args.name !== undefined) { var n = String(args.name).trim().slice(0, 200); if (n) { data.name = n; fields.push('name'); } }
