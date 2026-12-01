@@ -194,6 +194,7 @@ function syncTick() {
   try {
     var pushed = pushDirty();
     var pulled = pullChanged();
+    try { pushToday(); } catch (eT) { console.error('pushToday', eT); }
     setMeta({ lastTick: new Date().toISOString(), lastPushed: pushed, lastPulled: pulled, lastError: '' });
   } catch (e) {
     console.error(e);
@@ -349,6 +350,57 @@ function pushDirty(onlyDocId) {
     }
   });
   return n;
+}
+
+// =====================================================================================
+// TODAY (founders' log-in goals, log-outs, time off) -> meta/today, written only when it changes
+// =====================================================================================
+function pushToday() {
+  var t = today();
+  var ss = SpreadsheetApp.openById(CFG.LOG_SHEET_ID);
+  function rowsFor(sheetName, dayHeader) {
+    var sh = ss.getSheetByName(sheetName); if (!sh) return [];
+    var v = sh.getDataRange().getValues(); if (v.length < 2) return [];
+    var h = v[0].map(String), iDay = h.indexOf(dayHeader);
+    return v.slice(1).filter(function (r) {
+      var d = r[iDay] instanceof Date ? Utilities.formatDate(r[iDay], CFG.TZ, 'yyyy-MM-dd') : String(r[iDay]).slice(0, 10);
+      return d === t;
+    }).map(function (r) { var o = {}; h.forEach(function (k, i) { o[k] = r[i]; }); return o; });
+  }
+  function who(row) {
+    var p = row.Email ? personByEmail(row.Email) : null;
+    if (p) return p;
+    var first = String(row.Name || '').trim().split(/\s+/)[0].toLowerCase();
+    var P = people();
+    for (var i = 0; i < P.length; i++) if (P[i].name.toLowerCase() === first) return P[i];
+    return null;
+  }
+  function hhmm(v) { return v instanceof Date ? Utilities.formatDate(v, CFG.TZ, 'HH:mm') : String(v || '').slice(0, 5); }
+  var out = {};
+  people().forEach(function (p) { out[p.email] = { name: p.name, goal: '', loginAt: '', blocker: '', loggedOut: false, logoutAt: '', offNow: '' }; });
+  rowsFor('Daily_Log_In', 'For_Day').forEach(function (r) {
+    var p = who(r); if (!p) return;
+    var o = out[p.email]; o.goal = String(r.Goal || '').slice(0, 200); o.loginAt = hhmm(r.Time);
+    o.blocker = String(r.Blocker).toUpperCase() === 'YES' ? String(r.Blocker_Detail || 'Blocked').slice(0, 160) : '';
+  });
+  rowsFor('Daily_Log_Out', 'For_Day').forEach(function (r) {
+    var p = who(r); if (!p) return;
+    out[p.email].loggedOut = true; out[p.email].logoutAt = hhmm(r.Time);
+  });
+  var nowMin = Number(Utilities.formatDate(new Date(), CFG.TZ, 'H')) * 60 + Number(Utilities.formatDate(new Date(), CFG.TZ, 'm'));
+  rowsFor('Daily_Log_Off', 'Off_Date').forEach(function (r) {
+    var p = who(r); if (!p) return;
+    var full = String(r.Is_Full_Day).toUpperCase() === 'YES';
+    var f = hhmm(r.From_Time), to = hhmm(r.To_Time);
+    var fm = f ? Number(f.split(':')[0]) * 60 + Number(f.split(':')[1]) : 0, tm = to ? Number(to.split(':')[0]) * 60 + Number(to.split(':')[1]) : 24 * 60;
+    if (full || (nowMin >= fm && nowMin < tm)) out[p.email].offNow = full ? 'Off today' : ('Off until ' + to);
+  });
+  var payload = { day: t, people: out };
+  var hash = sha256(JSON.stringify(payload));
+  var cache = CacheService.getScriptCache();
+  if (cache.get('today_hash') === hash) return;
+  fsCommit([{ path: 'meta/today', data: { day: t, people: out, updatedAt: new Date() } }]);
+  cache.put('today_hash', hash, 21600);
 }
 
 // =====================================================================================
