@@ -131,13 +131,22 @@ function mount() {
   setOpen(LS.get('obx_open', true), true);
 }
 const byId = id => document.getElementById(id);
+// When the column is hidden, a TASKS tab stays on the screen edge so it can always come back.
+function ensureTab() {
+  let tab = byId('obx-tab'); if (tab) return tab;
+  tab = document.createElement('button'); tab.type = 'button'; tab.id = 'obx-tab';
+  tab.innerHTML = '<i class="ti ti-layout-columns"></i><span>TASKS</span><b id="obx-tab-n"></b>';
+  tab.onclick = () => setOpen(true);
+  document.body.appendChild(tab); return tab;
+}
+function paintTab(n) { const b = byId('obx-tab-n'); if (b) { b.textContent = n ? String(n) : ''; b.hidden = !n; } }
 function applySide() { document.body.classList.toggle('obx-left', st.side === 'left'); document.body.classList.toggle('obx-right', st.side !== 'left'); }
 let _closeT = 0;
 function setOpen(on, silent) {
   LS.set('obx_open', !!on);
   const t = byId('obx-toggle');
   if (t) { t.classList.toggle('on', !!on); if (!silent) { t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 450); } }
-  clearTimeout(_closeT);
+  clearTimeout(_closeT); ensureTab();
   if (on) {
     document.body.classList.remove('obx-closing'); document.body.classList.add('obx-open');
     if (!silent) { if (typeof haptic === 'function') haptic(10); setTimeout(() => { if (typeof runScanEffect === 'function') runScanEffect(byId('obx-card'), '#43D9FF'); }, 260); }
@@ -301,6 +310,7 @@ function render() {
     setTimeout(() => el.remove(), 280);
   });
   flipPlay(first);
+  paintTab(all.filter(t => isMine(t) && ['todo', 'active', 'blocked'].includes(bucket(t.status))).length);
   showEmpty(shown ? '' : (st.fromCache && !all.length ? 'LOADING' : 'ALL CLEAR'));
   renderViewers();
 }

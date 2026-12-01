@@ -268,3 +268,25 @@ body.obx-dragging .obx-sec[id="obx-sec-blocked"] .obx-sec-rows { outline-color: 
 .obx-pick-item.sel { color: var(--p); }
 .obx-pick-item i { font-size: 13px; color: var(--p); }
 .obx-pick { border-color: rgba(230,230,230,0.16); }
+
+/* Hidden column: a TASKS tab on the screen edge brings it back */
+#obx-tab {
+  position: fixed; z-index: 980; display: flex; align-items: center; gap: 8px; cursor: pointer;
+  background: #43D9FF; color: #0F0F0F; border: none; font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 11px; letter-spacing: 2px;
+  padding: 12px 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease, filter 0.15s ease;
+  animation: obxTabIn 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+#obx-tab:hover { filter: brightness(1.1); }
+#obx-tab:active { transform: scale(0.94); }
+#obx-tab i { font-size: 15px; }
+#obx-tab b { background: #0F0F0F; color: #43D9FF; font-size: 10px; letter-spacing: 0; padding: 1px 6px; }
+#obx-tab b[hidden] { display: none; }
+body.obx-open:not(.obx-closing) #obx-tab { opacity: 0; pointer-events: none; transform: scale(0.8); animation: none; }
+@media (min-width: 1220px) {
+  #obx-tab { top: 50%; writing-mode: vertical-rl; padding: 14px 10px; }
+  #obx-tab i, #obx-tab b { writing-mode: horizontal-tb; }
+  body.obx-left #obx-tab { left: 0; translate: 0 -50%; }
+  body.obx-right #obx-tab { right: 0; translate: 0 -50%; }
+}
+@media (max-width: 1219px) { #obx-tab { left: 16px; bottom: 16px; } }
+@keyframes obxTabIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: none; } }
