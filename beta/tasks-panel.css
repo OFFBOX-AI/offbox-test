@@ -6,10 +6,11 @@
 body.obx-open #obx-col { display: block; }
 
 @media (min-width: 1220px) {
+  :root { --obx-w: min(760px, calc(100vw - 760px - 72px)); }
   .container { transition: left 0.42s cubic-bezier(0.22, 0.61, 0.36, 1); left: 0; }
-  body.obx-open.obx-left  .container { left: 198px; }
-  body.obx-open.obx-right .container { left: -198px; }
-  #obx-col { position: absolute; top: 20px; bottom: 0; width: 372px; z-index: 5; }
+  body.obx-open.obx-left  .container { left: calc((24px + var(--obx-w)) / 2); }
+  body.obx-open.obx-right .container { left: calc((24px + var(--obx-w)) / -2); }
+  #obx-col { position: absolute; top: 20px; bottom: 0; width: var(--obx-w); z-index: 5; }
   body.obx-left  #obx-col { right: calc(100% + 24px); }
   body.obx-right #obx-col { left: calc(100% + 24px); }
   body.obx-open #obx-col { animation: obxColIn 0.42s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
@@ -25,7 +26,8 @@ body.obx-open #obx-col { display: block; }
 #obx-card .num { padding: 0; overflow: hidden; }
 #obx-card .num img { width: 100%; height: 100%; object-fit: cover; display: block; }
 #obx-card .q-act i { font-size: 12px; }
-#obx-card .q-act.on { background: #0F0F0F; color: #43D9FF; }
+#obx-card .q-act.on { background: #0F0F0F; }
+#obx-card .q-act.on.q-copy-btn { color: #6FE3FF; box-shadow: inset 0 0 0 1px #43D9FF; }
 .obx-scope { font-size: 10px; letter-spacing: 1.5px; opacity: 0.6; margin-left: 6px; }
 
 /* ---- shared bits ---- */
@@ -70,11 +72,6 @@ body.obx-open #obx-col { display: block; }
 
 /* ---- add ---- */
 .obx-add { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-bottom: 1px solid rgba(230,230,230,0.08); }
-.obx-add select {
-  width: 100%; background: rgba(0,0,0,0.3); border: 1px solid rgba(230,230,230,0.1); color: rgba(230,230,230,0.7);
-  font-family: 'IBM Plex Mono', monospace; font-size: 11px; padding: 7px 8px; outline: none;
-}
-.obx-add select:focus { border-color: #43D9FF; }
 
 /* ---- task list ---- */
 .obx-list { overflow-y: auto; padding: 4px 14px 12px; flex: 1; min-height: 80px; }
@@ -153,3 +150,49 @@ body.obx-open #obx-col { display: block; }
 /* Toggle in the name strip: same square button family as reset / txt / copy / paste. */
 .name-export-btns .obx-toggle { color: #43D9FF; }
 .name-export-btns .obx-toggle.on { background: #43D9FF; color: #0F0F0F; }
+
+/* Thin dark scrollbars, like the rest of the site */
+#obx-card *, .obx-menu, .obx-pick { scrollbar-width: thin; scrollbar-color: rgba(230,230,230,0.18) transparent; }
+#obx-card *::-webkit-scrollbar, .obx-menu::-webkit-scrollbar, .obx-pick-list::-webkit-scrollbar { width: 4px; height: 4px; }
+#obx-card *::-webkit-scrollbar-track, .obx-menu::-webkit-scrollbar-track, .obx-pick-list::-webkit-scrollbar-track { background: transparent; }
+#obx-card *::-webkit-scrollbar-thumb, .obx-menu::-webkit-scrollbar-thumb, .obx-pick-list::-webkit-scrollbar-thumb { background: rgba(230,230,230,0.18); border-radius: 2px; }
+#obx-card *::-webkit-scrollbar-thumb:hover, .obx-pick-list::-webkit-scrollbar-thumb:hover { background: rgba(230,230,230,0.32); }
+
+/* 1) Status label instead of an icon */
+.obx-row .obx-chip {
+  width: 92px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+}
+
+/* 2) Founders: one line each (name + tags | goal | active task) */
+.obx-person { grid-template-columns: 26px 170px minmax(0, 1fr) minmax(0, 0.9fr); gap: 12px; }
+.obx-person .doing { text-align: right; }
+@media (max-width: 1219px) { .obx-person { grid-template-columns: 26px 1fr; } .obx-person .goal, .obx-person .doing { grid-column: 2; text-align: left; } }
+
+/* 4) "Goes under" picker: the site's own field, not the browser's dropdown */
+.obx-pick-btn {
+  width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer;
+  background: rgba(0,0,0,0.3); border: 1px solid rgba(230,230,230,0.1); color: rgba(230,230,230,0.75);
+  font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 1px; padding: 8px 10px; transition: border-color 0.15s ease;
+}
+.obx-pick-btn:hover, .obx-pick-btn.open { border-color: #43D9FF; }
+.obx-pick-btn .lbl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.obx-pick-btn .lbl.ph { color: rgba(230,230,230,0.4); }
+.obx-pick-btn small { color: rgba(230,230,230,0.4); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+.obx-pick-btn i { color: #43D9FF; font-size: 13px; transition: transform 0.2s ease; }
+.obx-pick-btn.open i { transform: rotate(180deg); }
+.obx-pick {
+  position: fixed; z-index: 990; background: #161616; border: 1px solid #43D9FF; box-shadow: 0 12px 36px rgba(0,0,0,0.6);
+  display: flex; flex-direction: column; animation: fadeInUp 0.16s ease both;
+}
+.obx-pick { padding: 6px; }
+.obx-pick input { margin: 0 0 6px; width: 100%; max-width: 100%; box-sizing: border-box; height: 32px; font-size: 12px; }
+.obx-pick-list { padding: 0 0 2px; }
+.obx-pick-list { overflow-y: auto; max-height: 280px; padding: 0 4px 6px; }
+.obx-pick-group { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(230,230,230,0.4); padding: 8px 6px 4px; }
+.obx-pick-item {
+  display: block; width: 100%; text-align: left; background: none; border: none; cursor: pointer; color: #E6E6E6;
+  font-size: 12.5px; padding: 7px 8px; border-left: 2px solid transparent;
+}
+.obx-pick-item:hover, .obx-pick-item.hi { background: rgba(67,217,255,0.1); border-left-color: #43D9FF; }
+.obx-pick-item.sel { color: #43D9FF; }
+.obx-pick-empty { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: rgba(230,230,230,0.4); padding: 10px 8px; letter-spacing: 1px; }

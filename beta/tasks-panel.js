@@ -32,6 +32,7 @@ const bucket = s => {
   return 'todo';                                    // TODO, no status
 };
 const COLOR = { active: '#43D9FF', blocked: '#FF5572', todo: '#E6E6E6', done: '#39D98A' };
+const LABEL = { active: 'ACTIVE', blocked: 'BLOCKED', todo: 'TO DO', done: 'DONE' };
 const ICON = { active: 'ti-player-play-filled', blocked: 'ti-lock', todo: 'ti-circle', done: 'ti-check' };
 const SECTIONS = [
   { key: 'active', title: 'Active' }, { key: 'blocked', title: 'Blocked' },
@@ -82,8 +83,8 @@ function mount() {
       <i class="ti ti-checklist q-icon" aria-hidden="true"></i>
       <div class="title">Tasks<span class="obx-scope" id="obx-scope">MINE</span></div>
       <div class="q-actions">
-        <button type="button" class="q-act" id="obx-team" title="Mine / all founders"><i class="ti ti-users"></i></button>
-        <button type="button" class="q-act" id="obx-side" title="Move to the other side"><i class="ti ti-arrows-left-right"></i></button>
+        <button type="button" class="q-act q-copy-btn" id="obx-team" title="Mine / all founders"><i class="ti ti-users"></i></button>
+        <button type="button" class="q-act q-paste-btn" id="obx-side" title="Move to the other side"><i class="ti ti-arrows-left-right"></i></button>
         <button type="button" class="q-act q-info-btn" data-tip="Tap the coloured square: to do, active, done. Use the photo for blocked (with its type) or cancel. Click a name to rename. Done tasks go into What got done by themselves. Notion updates within a minute." aria-label="How this works"><i class="ti ti-info-circle"></i></button>
         <button type="button" class="q-act q-reset-btn" id="obx-close" title="Hide"><i class="ti ti-x"></i></button>
       </div>
@@ -96,7 +97,7 @@ function mount() {
       </div>
       <form class="obx-add" id="obx-add" autocomplete="off">
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
-        <select id="obx-parent" aria-label="Goes under"></select>
+        <button type="button" class="obx-pick-btn" id="obx-parent"><span class="lbl ph">Goes under...</span><small></small><i class="ti ti-chevron-down"></i></button>
       </form>
       <div class="obx-list" id="obx-list">${SECTIONS.map(s => `<div class="obx-sec" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><div class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></div><div class="obx-sec-rows" id="obx-rows-${s.key}"></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
       <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
@@ -116,7 +117,7 @@ function mount() {
   byId('obx-team').onclick = () => { st.team = !st.team; LS.set('obx_team', st.team); render(); };
   byId('obx-today-h').onclick = () => { st.todayCollapsed = !st.todayCollapsed; LS.set('obx_today_collapsed', st.todayCollapsed); byId('obx-today').classList.toggle('collapsed', st.todayCollapsed); };
   byId('obx-add').onsubmit = e => { e.preventDefault(); addTask(); };
-  byId('obx-parent').onchange = e => { st.lastParent = e.target.value; LS.set('obx_last_parent', st.lastParent); };
+  byId('obx-parent').onclick = openPicker;
   byId('obx-sound').onclick = () => { st.sound = !st.sound; LS.set('obx_sound', st.sound); paintSound(); if (st.sound) chime(); };
   window.addEventListener('online', paintFoot); window.addEventListener('offline', paintFoot);
   document.addEventListener('pointerdown', unlockAudio, { once: true });
@@ -296,13 +297,13 @@ function paintRow(el, t) {
   el.style.setProperty('--s', COLOR[b]);
   let due = '';
   if (b !== 'done' && t.deadline && t.deadline <= today) due = `<span class="obx-due ${t.deadline < today ? 'late' : ''}">${t.deadline < today ? 'LATE' : 'TODAY'}</span>`;
-  const btag = b === 'blocked' ? `<span class="obx-btag">${BLOCK_TYPES[t.status]}</span>` : '';
   let mark = '';
   if (t._pending) mark = '<i class="obx-mark pending" title="Saving"></i>';
   else if (t.syncError) mark = `<i class="obx-mark err" title="${esc('Notion: ' + t.syncError + ' (retrying)')}"></i>`;
   else if (t.dirty) mark = '<i class="obx-mark live" title="Saved. Notion updates within a minute"></i>';
-  el.innerHTML = `<button type="button" class="obx-chip" title="Tap: ${b === 'todo' ? 'start' : b === 'active' ? 'done' : b === 'done' ? 'reopen' : 'unblock'}"><i class="ti ${ICON[b]}"></i></button>
-    <div class="obx-text" title="${esc(t.parentName || '')}"><span class="obx-name">${esc(t.name)}</span>${btag}${due}${mark}<span class="obx-viewers"></span></div>
+  const lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
+  el.innerHTML = `<button type="button" class="obx-chip" title="Tap: ${b === 'todo' ? 'start' : b === 'active' ? 'done' : b === 'done' ? 'reopen' : 'unblock'}">${lbl}</button>
+    <div class="obx-text" title="${esc(t.parentName || '')}"><span class="obx-name">${esc(t.name)}</span>${due}${mark}<span class="obx-viewers"></span></div>
     <div class="obx-who" title="Status, blocker, cancel">${avatarHTML((t.assigneeEmails || [])[0])}</div>`;
 }
 function bindRow(el) {
@@ -356,7 +357,7 @@ function renderToday() {
     const tags = [d.loginAt ? `<small>IN ${esc(d.loginAt)}</small>` : '', d.loggedOut ? '<span class="obx-tag green">OUT</span>' : '', d.blocker ? `<span class="obx-tag red" title="${esc(d.blocker)}">BLOCKED</span>` : ''].join('');
     const doing = active[p.email] ? `<div class="doing"><i class="ti ti-player-play-filled"></i>${esc(active[p.email])}</div>` : '';
     return `<div class="obx-person" data-email="${esc(p.email)}" data-sig="${esc([d.goal, d.loginAt, d.loggedOut, d.blocker, active[p.email]].join('|'))}">
-      ${avatarHTML(p.email)}<div style="min-width:0"><div class="who">${esc(p.name)}${tags}</div>${goal}${doing}</div></div>`;
+      ${avatarHTML(p.email)}<div class="who">${esc(p.name)}${tags}</div>${goal}${doing || '<div class="doing"></div>'}</div>`;
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
   if (box.dataset.html !== html) {
@@ -450,8 +451,8 @@ function closeMenu() { const m = byId('obx-menu'); if (m) m.remove(); document.r
 
 async function addTask() {
   const inp = byId('obx-new'); const name = inp.value.trim(); if (!name || !st.user) return;
-  const sel = byId('obx-parent'); const parent = st.objectives.find(o => o.id === sel.value);
-  if (!parent) { toast('Pick where the task goes first.'); sel.focus(); return; }
+  const parent = st.objectives.find(o => o.id === st.lastParent);
+  if (!parent) { toast('Pick where the task goes first.'); openPicker(); return; }
   const me = st.people.find(p => p.email === st.me || (p.alt || []).includes(st.me));
   const rnd = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
   inp.value = '';
@@ -465,17 +466,51 @@ async function addTask() {
   } catch (e) { inp.value = name; toast('Not added: ' + (e.code || e.message)); console.warn(e); }
 }
 function paintParents() {
-  const sel = byId('obx-parent'); if (!sel) return;
-  const cur = sel.value || st.lastParent;
-  let last = null, html = '<option value="">Goes under...</option>';
-  st.objectives.forEach(o => {
-    if (o.pillar !== last) { if (last !== null) html += '</optgroup>'; html += `<optgroup label="${esc(o.pillar || 'Other')}">`; last = o.pillar; }
-    html += `<option value="${esc(o.id)}">${esc(o.name)}</option>`;
-  });
-  if (last !== null) html += '</optgroup>';
-  sel.innerHTML = html;
-  if (cur && st.objectives.some(o => o.id === cur)) sel.value = cur;
+  const btn = byId('obx-parent'); if (!btn) return;
+  const o = st.objectives.find(x => x.id === st.lastParent);
+  btn.querySelector('.lbl').textContent = o ? o.name : 'Goes under...';
+  btn.querySelector('.lbl').classList.toggle('ph', !o);
+  btn.querySelector('small').textContent = o ? (o.pillar || '') : '';
 }
+function openPicker(e) {
+  if (e) e.preventDefault();
+  const old = byId('obx-pick'); if (old) { closePicker(); return; }
+  const btn = byId('obx-parent'); btn.classList.add('open');
+  const p = document.createElement('div'); p.className = 'obx-pick'; p.id = 'obx-pick';
+  p.innerHTML = '<input type="text" placeholder="Search objectives" autocomplete="off"><div class="obx-pick-list"></div>';
+  document.body.appendChild(p);
+  const r = btn.getBoundingClientRect();
+  p.style.left = r.left + 'px'; p.style.width = r.width + 'px';
+  const below = window.innerHeight - r.bottom;
+  if (below > 260) p.style.top = (r.bottom + 4) + 'px'; else p.style.bottom = (window.innerHeight - r.top + 4) + 'px';
+  const inp = p.querySelector('input'), list = p.querySelector('.obx-pick-list');
+  let hi = 0, items = [];
+  const draw = () => {
+    const q = inp.value.trim().toLowerCase();
+    items = st.objectives.filter(o => !q || (o.name + ' ' + (o.pillar || '')).toLowerCase().includes(q));
+    if (hi >= items.length) hi = 0;
+    let last = null, html = '';
+    items.forEach((o, i) => {
+      if (o.pillar !== last) { html += `<div class="obx-pick-group">${esc(o.pillar || 'Other')}</div>`; last = o.pillar; }
+      html += `<button type="button" class="obx-pick-item${i === hi ? ' hi' : ''}${o.id === st.lastParent ? ' sel' : ''}" data-i="${i}">${esc(o.name)}</button>`;
+    });
+    list.innerHTML = html || '<div class="obx-pick-empty">NO MATCH</div>';
+    const h = list.querySelector('.hi'); if (h) h.scrollIntoView({ block: 'nearest' });
+  };
+  const choose = i => { const o = items[i]; if (!o) return; st.lastParent = o.id; LS.set('obx_last_parent', o.id); paintParents(); closePicker(); byId('obx-new').focus(); };
+  list.onclick = ev => { const b = ev.target.closest('.obx-pick-item'); if (b) choose(Number(b.dataset.i)); };
+  inp.oninput = () => { hi = 0; draw(); };
+  inp.onkeydown = ev => {
+    if (ev.key === 'ArrowDown') { hi = Math.min(items.length - 1, hi + 1); draw(); ev.preventDefault(); }
+    if (ev.key === 'ArrowUp') { hi = Math.max(0, hi - 1); draw(); ev.preventDefault(); }
+    if (ev.key === 'Enter') { choose(hi); ev.preventDefault(); }
+    if (ev.key === 'Escape') closePicker();
+  };
+  draw(); inp.focus();
+  setTimeout(() => document.addEventListener('mousedown', pickOutside, true), 0);
+}
+function pickOutside(e) { if (!e.target.closest('#obx-pick') && !e.target.closest('#obx-parent')) closePicker(); }
+function closePicker() { const p = byId('obx-pick'); if (p) p.remove(); const b = byId('obx-parent'); if (b) b.classList.remove('open'); document.removeEventListener('mousedown', pickOutside, true); }
 
 // ---- What got done: done tasks drop in by themselves; reopening takes them out ---------------------
 function syncWhatGotDone() {
