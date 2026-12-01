@@ -60,7 +60,7 @@ const st = {
   presence: {}, myConn: null, focus: null,
   team: LS.get('obx_team', false), side: LS.get('obx_side', 'left'), lastParent: LS.get('obx_last_parent', ''),
   sound: LS.get('obx_sound', true), todayCollapsed: LS.get('obx_today_collapsed', false),
-  order: LS.get('obx_order', []), dragging: false, secClosed: LS.get('obx_sec_closed', {}),
+  order: LS.get('obx_order', []), dragging: false, activity: {}, expanded: new Set(LS.get('obx_expanded', [])), secClosed: LS.get('obx_sec_closed', {}),
   seen: new Map(), ready: false, loaded: { open: false, closed: false }, rows: new Map(), sections: {}
 };
 
@@ -133,6 +133,20 @@ function mount() {
   window.addEventListener('online', paintFoot); window.addEventListener('offline', paintFoot);
   document.addEventListener('pointerdown', unlockAudio, { once: true });
   setInterval(() => { paintFoot(); renderToday(); scheduleRender(); }, 20000);
+  setInterval(publishActivity, 2000);
+  byId('obx-people').addEventListener('click', e => {
+    const row = e.target.closest('.obx-person'); if (!row || e.target.closest('.obx-pdetail')) return;
+    const em = row.dataset.email; if (typeof haptic === 'function') haptic(6);
+    if (st.expanded.has(em)) {
+      st.expanded.delete(em); LS.set('obx_expanded', [...st.expanded]);
+      row.classList.remove('open'); setTimeout(() => { byId('obx-people').dataset.html = ''; renderToday(); }, 360);
+    } else {
+      st.expanded.add(em); LS.set('obx_expanded', [...st.expanded]);
+      st.justOpened = em; byId('obx-people').dataset.html = ''; renderToday(); st.justOpened = '';
+      const r2 = byId('obx-people').querySelector(`.obx-person[data-email="${CSS.escape(em)}"]`);
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (r2) r2.classList.add('open'); }));
+    }
+  });
   applySide(); paintSound();
   setOpen(LS.get('obx_open', true), true);
 }
@@ -245,6 +259,7 @@ function listen() {
   };
   st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('open', '==', true)), opts, apply(st.open, 'open'), onErr));
   st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('closedDay', '==', todayStr())), opts, apply(st.closedToday, 'closed'), onErr));
+  st.unsubs.push(onSnapshot(collection(db, 'activity'), s => { s.forEach(d => { st.activity[d.id] = d.data(); }); renderToday(); }, () => {}));
   st.unsubs.push(onSnapshot(collection(db, 'profiles'), s => { s.forEach(d => { st.profiles[d.id] = d.data(); }); scheduleRender(); paintMe(); renderOnline(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'objectives'), s => { st.objectives = (s.data() || {}).list || []; paintParents(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'people'), s => {
@@ -466,6 +481,36 @@ function offText(o) {
 }
 
 // Founders' log-in goals for today, synced to work hours (Sun-Thu, 9:00-17:00 Riyadh).
+// Founder detail (click a founder in Today's goals): log, tasks and What Got Done as they write it.
+function activityOf(p) { const ids = [p.email, ...(p.alt || [])]; let best = null; ids.forEach(e => { const a = st.activity[e]; if (a && (!best || ((a.updatedAt && a.updatedAt.seconds) || 0) > ((best.updatedAt && best.updatedAt.seconds) || 0))) best = a; }); return best; }
+function agoTxt(ts) { const sec = ts && (ts.seconds || (Date.parse(ts) / 1000)); if (!sec) return ''; const m = Math.max(0, Math.round((Date.now() / 1000 - sec) / 60)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + 'h ago'; }
+function detailHTML(p, d, act, tday) {
+  const ids = new Set([p.email, ...(p.alt || [])]);
+  const theirs = allTasks().filter(t => (t.assigneeEmails || []).some(e => ids.has(e)));
+  const list = (items, cls) => items.length ? `<ul class="${cls || ''}">${items.join('')}</ul>` : '<div class="none">Nothing</div>';
+  const li = (t, extra) => `<li><span class="sw" style="--s:${COLOR[bucket(t.status)]}"></span><span class="tx">${esc(t.name)}</span>${extra || ''}</li>`;
+  const activeT = theirs.filter(t => bucket(t.status) === 'active'), blockedT = theirs.filter(t => bucket(t.status) === 'blocked');
+  const doneT = theirs.filter(t => bucket(t.status) === 'done' && t.closedDay === tday), todoN = theirs.filter(t => bucket(t.status) === 'todo').length;
+  const wgd = act && act.day === tday ? (act.completed || []) : [];
+  const wgdHTML = wgd.length ? `<ul class="wgd">${wgd.map(c => `<li><span class="tx">${esc(c.text || '')}</span>${c.project ? `<span class="pj">${esc(c.project)}</span>` : ''}${c.minutes ? `<span class="mn">${esc(dur(c.minutes))}</span>` : ''}</li>`).join('')}</ul>` : '<div class="none">Nothing written yet</div>';
+  const log = [d.loginAt ? `<span><b>IN</b> ${esc(d.loginAt)}</span>` : '<span class="dim">Not logged in</span>', d.loggedOut ? `<span><b>OUT</b> ${esc(d.logoutAt || '')}</span>` : '', d.blocker ? `<span class="blk"><b>BLOCKER</b> ${esc(d.blocker)}</span>` : ''].join('');
+  return `<div class="obx-dlog">${log}</div>
+    <div class="obx-dsec"><div class="h">WHAT GOT DONE${act && act.day === tday ? ` <small>· live · ${esc(agoTxt(act.updatedAt))}</small>` : ''}</div>${wgdHTML}</div>
+    <div class="obx-dsec"><div class="h" style="color:${COLOR.active}">ACTIVE · ${activeT.length}</div>${list(activeT.map(t => li(t)))}</div>
+    ${blockedT.length ? `<div class="obx-dsec"><div class="h" style="color:${COLOR.blocked}">BLOCKED · ${blockedT.length}</div>${list(blockedT.map(t => li(t, `<span class="bt">${esc(BLOCK_TYPES[t.status] || '')}</span>`)))}</div>` : ''}
+    <div class="obx-dsec"><div class="h" style="color:${COLOR.done}">DONE TODAY · ${doneT.length}</div>${list(doneT.map(t => li(t)))}</div>
+    <div class="obx-dfoot">${todoN} to do</div>`;
+}
+// Publish my own What Got Done (as I write it) so the other founders see it live.
+let _actSig = '';
+function publishActivity() {
+  if (!st.user || typeof state === 'undefined' || !Array.isArray(state.completed)) return;
+  let name = ''; try { name = (JSON.parse(localStorage.getItem('offbox_auth_v1') || '{}').official) || ''; } catch (e) {}
+  const data = { name: name || st.user.displayName || '', day: todayStr(), mode: (typeof mode !== 'undefined' ? String(mode) : ''), goal: String(state.goal || '').slice(0, 300),
+    completed: state.completed.slice(0, 60).map(c => ({ text: String(c.text || '').slice(0, 200), project: String(c.projectCostCenter || ''), minutes: Number(c.hoursSpentMinutes) || 0 })) };
+  const sig = JSON.stringify(data); if (sig === _actSig) return; _actSig = sig;
+  setDoc(doc(db, 'activity', st.me), { ...data, updatedAt: serverTimestamp() }).catch(e => { _actSig = ''; console.warn('activity', e.code || e); });
+}
 function renderToday() {
   const box = byId('obx-people'); if (!box || !st.user) return;
   const now = riyadhNow(), workday = WORK.days.includes(now.day);
@@ -497,8 +542,12 @@ function renderToday() {
       off && off.kind === 'off' ? '<span class="obx-tag offg">OFF</span>' : off && off.kind === 'back' ? '<span class="obx-tag backw">BACK</span>' : off && off.kind === 'later' ? `<span class="obx-tag offg" title="${esc(off.reason || '')}">OFF ${esc(off.from)}–${esc(off.to)}</span>` : ''].join('');
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = active[p.email] ? `<div class="doing"><i class="ti ti-player-play-filled"></i>${esc(active[p.email])}</div>` : '';
-    return `<div class="obx-person" data-email="${esc(p.email)}" data-sig="${esc([d.goal, d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
-      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><span class="nm">${esc(p.name)}</span>${tags}</div>${goal}${doing}</div></div>`;
+    const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
+    const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
+    return `<div class="obx-person${open ? ' open' : ''}" data-email="${esc(p.email)}" data-sig="${esc([d.goal, d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
+      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><span class="nm">${esc(p.name)}</span>${tags}${wgdN ? `<span class="obx-tag wgd" title="What got done items so far">${wgdN} DONE</span>` : ''}</div>${goal}${doing}</div>
+      <i class="ti ti-chevron-down obx-pchev"></i>
+      <div class="obx-pdetail"><div>${st.expanded.has(p.email) ? detailHTML(p, d, act, tday) : ''}</div></div></div>`;
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
   if (box.dataset.html !== html) {
