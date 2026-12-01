@@ -653,3 +653,4 @@ img.obx-ic { object-fit: contain; }
 @keyframes obxLeave { 0% { opacity: 1; height: 48px; margin-bottom: 4px; transform: translateX(0); } 100% { opacity: 0; height: 0; margin-bottom: 0; transform: translateX(-14px); } }
 .obx-crumb span { max-width: 90px; }
 .obx-crumb span:last-child { max-width: none; flex: 0 1 auto; }
+.obx-ic.def { color: rgba(230,230,230,0.35); font-size: 15px; }

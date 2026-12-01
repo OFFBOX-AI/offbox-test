@@ -437,7 +437,7 @@ const onlineSet = () => new Set(Object.keys(st.presence).map(canonical));
 // Notion page icon (emoji or Notion's own icon image) and the breadcrumb: pillar logo > objective > parent.
 const PILLAR_IMG = n => { n = String(n || '').toLowerCase(); return /brand/.test(n) ? 'brand' : /experien/.test(n) ? 'experience' : /fund/.test(n) ? 'funding' : /infra/.test(n) ? 'infrastructure' : ''; };
 function iconHTML(ic) {
-  if (!ic) return '';
+  if (!ic) return '<i class="obx-ic def ti ti-file-text"></i>';   // Notion's default page icon
   if (ic.startsWith('emoji:')) return `<span class="obx-ic">${esc(ic.slice(6))}</span>`;
   if (/^https:\/\//.test(ic)) return `<img class="obx-ic" src="${esc(ic)}" alt="" loading="lazy">`;
   return '';
