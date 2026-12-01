@@ -175,6 +175,7 @@ onAuthStateChanged(auth, user => {
   st.user = user; st.me = user ? String(user.email || '').toLowerCase() : '';
   if (!user) { clearRows(); showEmpty('SIGN IN TO SEE TASKS'); paintMe(); paintFoot(); renderOnline(); return; }
   st.myEmails = [st.me];
+  st.lastParent = LS.get('obx_last_parent_' + st.me, '') || LS.get('obx_last_parent', ''); paintParents();
   saveProfile(user); listen(); joinPresence(); paintMe();
 });
 function saveProfile(user) {
@@ -268,6 +269,7 @@ function render() {
   byId('obx-scope').textContent = st.team ? 'FOUNDERS' : 'MINE';
   byId('obx-team').classList.toggle('on', st.team);
   renderToday();
+  if (!st.lastParent && st.objectives.length) paintParents();
   if (st.editing || st.dragging) return;
   const tasks = st.team ? all : all.filter(isMine);
   const idx = new Map(st.order.map((id, i) => [id, i]));
@@ -530,9 +532,32 @@ function closeMenu(instant) {
   scheduleRender();   // a dismissed drop into Blocked glides back
 }
 
+// Pillar colours: Brand pink, Experiences yellow, Funding green, Infrastructure blue.
+function pillarColor(n) {
+  n = String(n || '').toLowerCase();
+  if (/brand/.test(n)) return '#FF6B9D';
+  if (/experien/.test(n)) return '#FFB800';
+  if (/fund/.test(n)) return '#39D98A';
+  if (/infra/.test(n)) return '#43D9FF';
+  return '#E6E6E6';
+}
+// "Goes under" sticks: last pick on this device, else the objective of my newest task (works on any device).
+function currentParent() {
+  let o = st.objectives.find(x => x.id === st.lastParent);
+  if (o || !st.objectives.length) return o;
+  const ids = new Set(st.objectives.map(x => x.id));
+  const mine = allTasks().filter(t => ids.has(t.parentId) && (t.createdBy === st.me || isMine(t)))
+    .sort((a, b) => ((b.createdAt && b.createdAt.seconds) || 0) - ((a.createdAt && a.createdAt.seconds) || 0));
+  if (mine.length) { setParent(mine[0].parentId, true); o = st.objectives.find(x => x.id === st.lastParent); }
+  return o;
+}
+function setParent(id, quiet) {
+  st.lastParent = id; LS.set('obx_last_parent_' + st.me, id); LS.set('obx_last_parent', id);
+  if (!quiet) paintParents();
+}
 async function addTask() {
   const inp = byId('obx-new'); const name = inp.value.trim(); if (!name || !st.user) return;
-  const parent = st.objectives.find(o => o.id === st.lastParent);
+  const parent = currentParent();
   if (!parent) { toast('Pick where the task goes first.'); openPicker(); return; }
   const me = st.people.find(p => p.email === st.me || (p.alt || []).includes(st.me));
   const rnd = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
@@ -550,10 +575,12 @@ async function addTask() {
 }
 function paintParents() {
   const btn = byId('obx-parent'); if (!btn) return;
-  const o = st.objectives.find(x => x.id === st.lastParent);
+  const o = currentParent();
   btn.querySelector('.lbl').textContent = o ? o.name : 'Goes under...';
   btn.querySelector('.lbl').classList.toggle('ph', !o);
   btn.querySelector('small').textContent = o ? (o.pillar || '') : '';
+  btn.style.setProperty('--p', o ? pillarColor(o.pillar) : 'rgba(230,230,230,0.1)');
+  btn.classList.toggle('set', !!o);
 }
 function openPicker(e) {
   if (e) e.preventDefault();
@@ -575,13 +602,14 @@ function openPicker(e) {
     if (hi >= items.length) hi = 0;
     let last = null, html = '';
     items.forEach((o, i) => {
-      if (o.pillar !== last) { html += `<div class="obx-pick-group">${esc(o.pillar || 'Other')}</div>`; last = o.pillar; }
-      html += `<button type="button" class="obx-pick-item${i === hi ? ' hi' : ''}${o.id === st.lastParent ? ' sel' : ''}" data-i="${i}">${esc(o.name)}</button>`;
+      const c = pillarColor(o.pillar);
+      if (o.pillar !== last) { html += `<div class="obx-pick-group" style="--p:${c}"><i></i>${esc(o.pillar || 'Other')}</div>`; last = o.pillar; }
+      html += `<button type="button" class="obx-pick-item${i === hi ? ' hi' : ''}${o.id === st.lastParent ? ' sel' : ''}" style="--p:${c}" data-i="${i}">${esc(o.name)}${o.id === st.lastParent ? '<i class="ti ti-check"></i>' : ''}</button>`;
     });
     list.innerHTML = html || '<div class="obx-pick-empty">NO MATCH</div>';
     const h = list.querySelector('.hi'); if (h) h.scrollIntoView({ block: 'nearest' });
   };
-  const choose = i => { const o = items[i]; if (!o) return; st.lastParent = o.id; LS.set('obx_last_parent', o.id); paintParents(); closePicker(); byId('obx-new').focus(); };
+  const choose = i => { const o = items[i]; if (!o) return; setParent(o.id); closePicker(); byId('obx-new').focus(); };
   list.onclick = ev => { const b = ev.target.closest('.obx-pick-item'); if (b) choose(Number(b.dataset.i)); };
   inp.oninput = () => { hi = 0; draw(); };
   inp.onkeydown = ev => {

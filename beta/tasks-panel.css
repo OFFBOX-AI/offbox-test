@@ -251,3 +251,20 @@ body.obx-dragging .obx-sec[id="obx-sec-blocked"] .obx-sec-rows { outline-color: 
 .obx-menu.closing, .obx-pick.closing { animation: obxFadeOut 0.14s ease forwards; }
 @keyframes obxFadeOut { to { opacity: 0; transform: translateY(4px); } }
 .obx-sec-h.pop { animation: btnPop 0.42s ease; display: inline-block; }
+
+/* "Goes under": pillar colours + the site's real fonts everywhere (buttons and inputs don't inherit by default) */
+#obx-col button, #obx-col input, .obx-menu button, .obx-pick button, .obx-pick input { font-family: inherit; }
+#obx-col, .obx-pick, .obx-menu { font-family: 'Segoe UI', system-ui, sans-serif; }
+.obx-pick input { font-family: 'IBM Plex Mono', monospace !important; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; background: rgba(0,0,0,0.3); border: 1px solid rgba(230,230,230,0.1); color: #E6E6E6; padding: 0 10px; outline: none; }
+.obx-pick input:focus { border-color: #43D9FF; }
+.obx-pick-btn { border-left: 3px solid var(--p, rgba(230,230,230,0.1)); transition: border-color 0.2s ease, background 0.2s ease; }
+.obx-pick-btn.set { background: color-mix(in srgb, var(--p) 8%, rgba(0,0,0,0.3)); }
+.obx-pick-btn.set .lbl { color: #E6E6E6; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12.5px; letter-spacing: 0; }
+.obx-pick-btn.set small { color: #0F0F0F; background: var(--p); font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 9px; letter-spacing: 1.5px; padding: 2px 6px; }
+.obx-pick-group { display: flex; align-items: center; gap: 8px; color: var(--p) !important; }
+.obx-pick-group i { width: 8px; height: 8px; background: var(--p); display: inline-block; }
+.obx-pick-item { font-family: 'Segoe UI', system-ui, sans-serif; display: flex; align-items: center; justify-content: space-between; margin-left: 4px; width: calc(100% - 4px); }
+.obx-pick-item:hover, .obx-pick-item.hi { background: color-mix(in srgb, var(--p) 12%, transparent); border-left-color: var(--p); }
+.obx-pick-item.sel { color: var(--p); }
+.obx-pick-item i { font-size: 13px; color: var(--p); }
+.obx-pick { border-color: rgba(230,230,230,0.16); }
