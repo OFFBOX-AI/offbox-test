@@ -513,11 +513,13 @@ function offState(email) {
   return null;
 }
 const dur = m => m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m} min`;
+// Times shown as 12-hour clock: '17:20' -> '5:20 PM'.
+function t12(x) { const m = String(x || '').match(/(\d{1,2}):(\d{2})/); if (!m) return String(x || ''); let h = Number(m[1]); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${h}:${m[2]} ${ap}`; }
 function offText(o) {
   if (!o) return '';
-  if (o.kind === 'off') return o.full ? 'Off today' : `Back in ${dur(o.mins)} · ${o.to}`;
-  if (o.kind === 'back') return `Back since ${o.to}`;
-  return `Off ${o.from}-${o.to}`;
+  if (o.kind === 'off') return o.full ? 'Off today' : `Back in ${dur(o.mins)} · ${t12(o.to)}`;
+  if (o.kind === 'back') return `Back since ${t12(o.to)}`;
+  return `Off ${t12(o.from)}-${t12(o.to)}`;
 }
 
 // Founders' log-in goals for today, synced to work hours (Sun-Thu, 9:00-17:00 Riyadh).
@@ -581,7 +583,7 @@ function renderToday() {
     if (!workday) goal = '<div class="goal muted">Weekend</div>';
     else if (off && off.kind === 'off') goal = off.full
       ? `<div class="obx-offblk"><span class="l">OFF TODAY</span><span class="r">${esc(off.reason || 'Full day')}</span></div>`
-      : `<div class="obx-offblk"><span class="l">TIME OFF</span><span class="r">${esc(off.reason || '')}</span><span class="cd">BACK IN ${esc(dur(off.mins).toUpperCase())}</span><span class="at">${esc(off.to)}</span></div>`;
+      : `<div class="obx-offblk"><span class="l">TIME OFF</span><span class="r">${esc(off.reason || '')}</span><span class="cd">BACK IN ${esc(dur(off.mins).toUpperCase())}</span><span class="at">${esc(t12(off.to))}</span></div>`;
     else if (dayItems(p, tday).length) {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
@@ -593,11 +595,11 @@ function renderToday() {
     else { goal = '<div class="goal missing">No tasks planned</div>'; missing++; }
     // One clear status pill: time off, logged out, logged in, or not in yet.
     const pillS = off && off.kind === 'off' ? `<span class="obx-st off">${off.full ? 'OFF TODAY' : 'TIME OFF'}</span>`
-      : d.loggedOut ? `<span class="obx-st out">OUT ${esc(d.logoutAt || '')}</span>`
-      : d.loginAt ? `<span class="obx-st in">IN ${esc(d.loginAt)}</span>`
+      : d.loggedOut ? `<span class="obx-st out">OUT ${esc(t12(d.logoutAt))}</span>`
+      : d.loginAt ? `<span class="obx-st in">IN ${esc(t12(d.loginAt))}</span>`
       : workday && now.min >= WORK.start ? '<span class="obx-st none">NOT IN</span>' : '';
     const tags = [d.blocker ? `<span class="obx-tag blk" title="${esc(d.blocker)}">BLOCKED</span>` : '',
-      off && off.kind === 'back' ? '<span class="obx-tag backw">BACK</span>' : off && off.kind === 'later' ? `<span class="obx-tag offg" title="${esc(off.reason || '')}">OFF ${esc(off.from)}–${esc(off.to)}</span>` : ''].join('');
+      off && off.kind === 'back' ? '<span class="obx-tag backw">BACK</span>' : off && off.kind === 'later' ? `<span class="obx-tag offg" title="${esc(off.reason || '')}">OFF ${esc(t12(off.from))}–${esc(t12(off.to))}</span>` : ''].join('');
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = '';
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
