@@ -9,6 +9,26 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  .auth-gate { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
+    background: rgba(10,10,10,0.96); padding: 24px; }
+  .auth-gate[hidden] { display: none; }
+  .auth-card { width: 100%; max-width: 380px; background: #161616; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px; padding: 28px 24px; text-align: center; }
+  .auth-title { font-size: 15px; letter-spacing: 0.12em; color: #43D9FF; margin-bottom: 10px; }
+  .auth-sub { font-size: 14px; color: #E6E6E6; margin-bottom: 18px; }
+  .auth-msg { font-size: 13px; color: #FF5572; min-height: 18px; margin-bottom: 14px; }
+  .auth-msg:empty { display: none; }
+  #gsi-btn { display: flex; justify-content: center; min-height: 44px; }
+  .auth-foot { font-size: 12px; color: rgba(230,230,230,0.5); margin-top: 18px; }
+  .auth-who { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
+    font-size: 12px; color: rgba(230,230,230,0.6); margin: -6px 0 14px; }
+  .auth-who b { color: #39D98A; font-weight: 600; }
+  .auth-who .beta-tag { color: #0F0F0F; background: #FFB800; border-radius: 4px; padding: 1px 6px; font-weight: 700; }
+  .auth-who button { background: none; border: none; color: #43D9FF; cursor: pointer; font-size: 12px; text-decoration: underline; }
+  #name-input[readonly] { opacity: 0.85; cursor: default; }
+</style>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -4549,6 +4569,15 @@
 </style>
 </head>
 <body class="mode-in">
+<div id="auth-gate" class="auth-gate" hidden>
+  <div class="auth-card">
+    <div class="auth-title mono">OFF BOX &middot; DAILY LOG</div>
+    <div class="auth-sub">Sign in with your OFF BOX Google account to log.</div>
+    <div id="auth-msg" class="auth-msg"></div>
+    <div id="gsi-btn"></div>
+    <div class="auth-foot">Only approved team accounts can submit. Every log is tied to the account that sent it.</div>
+  </div>
+</div>
 
 <div class="colorbar"></div>
 <div class="hour-flash" id="hour-flash"></div>
@@ -4684,6 +4713,8 @@
     </div>
   </div>
 
+  <div class="auth-who" id="auth-who"></div>
+
   <div class="questions-grid" id="questions-grid"></div>
 
   <div class="timeoff-section" id="timeoff-section">
@@ -4752,7 +4783,141 @@
 </div>
 
 <script>
+  // Live backend: WRITE_LOG live deployment, version 33+ (Google sign-in required).
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw6jgMZjVC4zS9pCX-cB2kSXtRJdhG0_wZYGlr2upUoUspqS6vqu5yFz4KaPfd0lmOZ/exec';
+
+  // =========================================================================
+  // GOOGLE SIGN-IN. The server checks the token and the approved team list; this page only
+  // collects the token. The name in the Sheet/Telegram comes from the server's list.
+  // =========================================================================
+  const GOOGLE_CLIENT_ID = '44965388843-j9r8qiq2mema1d1012unqa0rtucs2m0s.apps.googleusercontent.com';
+  const AUTH_KEY = 'offbox_auth_v1';
+  let authState = null; // { token, email, name, exp }
+
+  function decodeJwtPayload(t) {
+    const p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(p + '==='.slice((p.length + 3) % 4));
+    const json = decodeURIComponent(bin.split('').map(function(c) {
+      return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+    }).join(''));
+    return JSON.parse(json);
+  }
+  function authValid(marginSec) {
+    return !!(authState && authState.token && authState.exp * 1000 > Date.now() + (marginSec || 30) * 1000);
+  }
+  function loadAuth() {
+    try {
+      const a = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
+      if (a && a.token) authState = a;
+    } catch (e) {}
+  }
+  function clearAuth() {
+    authState = null;
+    try { localStorage.removeItem(AUTH_KEY); } catch (e) {}
+  }
+  function showAuthGate(msg) {
+    const g = document.getElementById('auth-gate');
+    const m = document.getElementById('auth-msg');
+    if (m) m.textContent = msg || '';
+    if (g) g.hidden = false;
+    initGoogleSignIn();
+  }
+  function hideAuthGate() {
+    const g = document.getElementById('auth-gate');
+    if (g) g.hidden = true;
+  }
+  function applyAuthToPage() {
+    const who = document.getElementById('auth-who');
+    const nameInput = document.getElementById('name-input');
+    if (authState) {
+      if (nameInput) {
+        if (authState.name) nameInput.value = authState.name;
+        nameInput.readOnly = true;
+        nameInput.title = 'Your name comes from your Google account';
+      }
+      if (who) who.innerHTML = 'Signed in as <b>' + escapeHtml(authState.email) +
+        '</b> <button type="button" onclick="signOut()">Sign out</button>';
+    } else if (who) {
+      who.innerHTML = '';
+      if (nameInput) nameInput.readOnly = false;
+    }
+  }
+  function onGoogleCredential(resp) {
+    try {
+      const c = decodeJwtPayload(resp.credential);
+      authState = { token: resp.credential, email: String(c.email || '').toLowerCase(), name: c.name || '', exp: c.exp };
+      try { localStorage.setItem(AUTH_KEY, JSON.stringify(authState)); } catch (e) {}
+      applyAuthToPage();
+      hideAuthGate();
+      if (window.OBXTasks) OBXTasks.onCredential(resp.credential);
+    } catch (e) {
+      showAuthGate('Sign-in failed. Try again.');
+    }
+  }
+  let _gsiReady = false;
+  function initGoogleSignIn() {
+    if (!(window.google && google.accounts && google.accounts.id)) return;
+    if (!_gsiReady) {
+      google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: onGoogleCredential,
+        auto_select: true,
+        cancel_on_tap_outside: false
+      });
+      _gsiReady = true;
+    }
+    const btn = document.getElementById('gsi-btn');
+    if (btn && !btn.hasChildNodes()) {
+      google.accounts.id.renderButton(btn, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with' });
+    }
+  }
+  window.onGoogleLibraryLoad = function() {
+    const g = document.getElementById('auth-gate');
+    if (g && !g.hidden) initGoogleSignIn();
+  };
+  function signOut() {
+    clearAuth();
+    if (window.OBXTasks) OBXTasks.signOut();
+    try { google.accounts.id.disableAutoSelect(); } catch (e) {}
+    applyAuthToPage();
+    showAuthGate('Signed out.');
+  }
+
+  // Sends ONE request and waits for the server's real answer. Success is shown only when the
+  // row was actually written; otherwise the answers stay on the page and the user can retry.
+  function unlockSubmit() {
+    isSubmitting = false;
+    const b = document.getElementById('submit-btn');
+    if (b) { b.disabled = false; b.classList.remove('is-submitting'); }
+    const l = document.getElementById('submit-btn-late');
+    if (l) { l.disabled = false; l.classList.remove('is-submitting'); }
+    updateSubmitState();
+  }
+  function sendSubmission(params) {
+    const fd = new FormData();
+    Object.keys(params).forEach(function(k) { fd.append(k, params[k]); });
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = setTimeout(function() { if (ctrl) ctrl.abort(); }, 45000);
+    fetch(SCRIPT_URL, { method: 'POST', body: fd, signal: ctrl ? ctrl.signal : undefined })
+      .then(function(r) { return r.json(); })
+      .then(function(res) {
+        clearTimeout(timer);
+        if (res && (res.status === 'ok' || res.status === 'duplicate_ignored')) { showSuccess(); return; }
+        unlockSubmit();
+        if (res && res.status === 'unauthorized') {
+          clearAuth();
+          applyAuthToPage();
+          showAuthGate((res.message || 'Sign-in needed.') + ' Your answers are kept.');
+          return;
+        }
+        showFormToast('Not saved: ' + ((res && res.message) || 'server error') + ' Your answers are kept, try again.');
+      })
+      .catch(function() {
+        clearTimeout(timer);
+        unlockSubmit();
+        showFormToast('Not saved: could not reach the log server. Your answers are kept, try again.');
+      });
+  }
 
   // =========================================================================
   // WORK SCHEDULE CONFIG - edit these to change shifts and break times
@@ -9538,7 +9703,11 @@
       return;
     }
     const rawName = document.getElementById('name-input').value;
-    const name = formatName(rawName);
+    const name = formatName(rawName) || (authState ? (authState.name || authState.email) : '');
+    if (!authValid(60)) {
+      showAuthGate(authState ? 'Your sign-in expired. Sign in again; your answers are kept.' : '');
+      return;
+    }
     if (!name) {
       document.getElementById('name-warning').classList.add('show');
       document.getElementById('name-strip').classList.add('invalid');
@@ -9605,8 +9774,11 @@
       // Unique per submission (set at the top of submit()). All staggered send methods below share this
       // one id, so the server dedupe collapses THOSE into one row, while distinct logs stay distinct.
       submission_id: state.submissionId,
-      for_day: forDayValue
+      for_day: forDayValue,
+      id_token: authState.token
     };
+    // ?test=1 in the address: the server checks sign-in but writes nothing and posts nothing.
+    if (/[?&]test=1\b/.test(location.search)) params.dry_run = '1';
 
     if (mode === 'in') {
       params.goal = state.goal;
@@ -9679,8 +9851,8 @@
     }
 
     lastSubmitDate = new Date();
-    fireAllMethods(params);
-    console.log('[OFFBOX] SENT PARAMS:', JSON.stringify(params, null, 2));
+    sendSubmission(params);
+    console.log('[OFFBOX] SENT mode=' + params.mode + ' id=' + params.submission_id);
 
     // Clear morning goal after log-out submits so next day starts fresh
     if (mode === 'out') {
@@ -9688,7 +9860,7 @@
       localStorage.removeItem(key);
     }
 
-    setTimeout(showSuccess, 2500);
+    // showSuccess() now runs only after the server confirms the write (see sendSubmission).
   }
 
   // Disable both submit buttons + show "Submitting..." the instant a valid submit fires, so the
@@ -10273,6 +10445,8 @@
   }
 
   window.onload = function() {
+    loadAuth();
+    if (authValid(60)) { applyAuthToPage(); } else { showAuthGate(authState ? 'Your sign-in expired. Sign in again.' : ''); }
     startClock();
     updateDayDisplay();
     // Migrate any existing task data to new structure
@@ -10350,6 +10524,7 @@
     // Restore saved display mode preference (default = simple)
     const savedDM = localStorage.getItem('offbox_display_mode') || 'simple';
     setDisplayMode(savedDM, /* skipPersist */ true);
+    applyAuthToPage();
   };
 
   // Toggle between simple and advanced display modes for the time + day blocks.
