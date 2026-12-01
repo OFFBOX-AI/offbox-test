@@ -322,3 +322,20 @@ body.obx-dragging .obx-sec.collapsed .obx-sec-wrap { grid-template-rows: 1fr; op
 .obx-person .goal.off .cd { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; font-weight: 700; }
 .obx-person[data-off] .obx-avatar { filter: grayscale(0.7); opacity: 0.75; box-shadow: 0 0 0 2px #FFB800; }
 .obx-off { font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 1px; color: #0F0F0F; background: #FFB800; padding: 2px 5px; flex-shrink: 0; animation: obxPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* Today's goals, clean: photo left (centred), name + tags on top, goal below, optional "working on" line */
+#obx-people .obx-person { display: grid !important; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 10px 14px; }
+#obx-people .obx-person + .obx-person { border-top: 1px solid rgba(230,230,230,0.06); }
+#obx-people .obx-person > .obx-avatar { width: 32px; height: 32px; font-size: 11px; }
+.obx-pbody { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#obx-people .obx-person .who { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #E6E6E6; }
+#obx-people .obx-person .who .nm { white-space: nowrap; }
+#obx-people .obx-person .who small { font-size: 9.5px; font-weight: 600; letter-spacing: 0.5px; color: rgba(230,230,230,0.45); }
+#obx-people .obx-person .who .obx-tag { font-size: 8.5px; padding: 1px 5px; }
+#obx-people .obx-person .goal { grid-column: auto; text-align: left; margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; line-height: 1.35; color: rgba(230,230,230,0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#obx-people .obx-person .goal.missing, #obx-people .obx-person .goal.muted { font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 1px; }
+#obx-people .obx-person .goal.off { font-size: 12px; color: #FFB800; }
+#obx-people .obx-person .doing { grid-column: auto; margin: 0; text-align: left; font-size: 11.5px; color: #43D9FF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#obx-people .obx-person .doing i { font-size: 9px; margin-right: 5px; vertical-align: 1px; }
+#obx-people .obx-person .goal.missing { color: #FF5572; }
+#obx-people .obx-person .goal.muted { color: rgba(230,230,230,0.4); }

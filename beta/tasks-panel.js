@@ -466,7 +466,16 @@ function renderToday() {
   const now = riyadhNow(), workday = WORK.days.includes(now.day);
   const data = (st.today && st.today.day === todayStr() && st.today.people) || {};
   const founders = st.people.length ? st.people : Object.keys(data).map(e => ({ email: e, name: data[e].name }));
-  const active = {}; allTasks().forEach(t => { if (bucket(t.status) === 'active') (t.assigneeEmails || []).forEach(e => { if (!active[e]) active[e] = t.name; }); });
+  // "Working on" = a task the founder set to Active themselves, today, after logging in today. Never inferred from Notion.
+  const dayOf = ts => { try { const d = ts && (ts.toDate ? ts.toDate() : ts.seconds ? new Date(ts.seconds * 1000) : typeof ts === 'string' ? new Date(ts) : null); return d ? d.toLocaleDateString('en-CA', tz) : ''; } catch (e) { return ''; } };
+  const tday = todayStr(), active = {}, activeAt = {};
+  allTasks().forEach(t => {
+    if (bucket(t.status) !== 'active' || !t.updatedBy || (dayOf(t.updatedAt) !== tday && !(t._pending && !t.updatedAt))) return;
+    const by = canonical(String(t.updatedBy).toLowerCase());
+    if (!(t.assigneeEmails || []).some(e => canonical(e) === by)) return;
+    const at = t.updatedAt ? (t.updatedAt.seconds || Date.parse(t.updatedAt) / 1000 || 0) : Date.now() / 1000;
+    if (!active[by] || at > activeAt[by]) { active[by] = t.name; activeAt[by] = at; }
+  });
   let missing = 0, withGoal = 0;
   const html = founders.map(p => {
     const d = data[p.email] || {};
@@ -479,9 +488,10 @@ function renderToday() {
     else { goal = '<div class="goal missing">No goal yet</div>'; missing++; }
     const tags = [d.loginAt ? `<small>IN ${esc(d.loginAt)}</small>` : '', d.loggedOut ? '<span class="obx-tag green">OUT</span>' : '', d.blocker ? `<span class="obx-tag red" title="${esc(d.blocker)}">BLOCKED</span>` : '',
       off && off.kind === 'off' ? '<span class="obx-tag amber">OFF</span>' : off && off.kind === 'back' ? '<span class="obx-tag green">BACK</span>' : off && off.kind === 'later' ? `<span class="obx-tag" title="${esc(off.reason || '')}">OFF ${esc(off.from)}</span>` : ''].join('');
+    if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = active[p.email] ? `<div class="doing"><i class="ti ti-player-play-filled"></i>${esc(active[p.email])}</div>` : '';
     return `<div class="obx-person" data-email="${esc(p.email)}" data-sig="${esc([d.goal, d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
-      ${avatarHTML(p.email)}<div class="who">${esc(p.name)}${tags}</div>${goal}${doing || '<div class="doing"></div>'}</div>`;
+      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><span class="nm">${esc(p.name)}</span>${tags}</div>${goal}${doing}</div></div>`;
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
   if (box.dataset.html !== html) {
