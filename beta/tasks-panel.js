@@ -92,16 +92,22 @@ function mount() {
       </div>
     </div>
     <div class="q-content active">
-      <div class="obx-online"><span class="obx-label" id="obx-online-l">Online</span><div class="obx-stack" id="obx-online"></div></div>
-      <div class="obx-today ${st.todayCollapsed ? 'collapsed' : ''}" id="obx-today">
-        <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today's goals</span><button type="button" class="obx-allbtn" id="obx-allbtn" title="Show everyone's tasks">ALL TASKS</button><span class="obx-count-pill" id="obx-goal-count">-</span></div>
-        <div class="obx-people-wrap"><div id="obx-people"></div></div>
-      </div>
+      <div class="obx-cols">
+        <div class="obx-c-tasks">
       <form class="obx-add" id="obx-add" autocomplete="off">
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
         <button type="button" class="obx-pick-btn" id="obx-parent"><span class="lbl ph">Goes under...</span><small></small><i class="ti ti-chevron-down"></i></button>
       </form>
       <div class="obx-list" id="obx-list"><div class="obx-group-h">THIS WEEK</div>${SECTIONS.map(s => `${s.key === 'backlog' ? '<div class="obx-group-h back">BACKLOG <small>drag a task up to plan it for this week</small></div>' : ''}<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span></button><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
+        </div>
+        <div class="obx-c-team">
+      <div class="obx-online"><span class="obx-label" id="obx-online-l">Online</span><div class="obx-stack" id="obx-online"></div></div>
+      <div class="obx-today ${st.todayCollapsed ? 'collapsed' : ''}" id="obx-today">
+        <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today's goals</span><button type="button" class="obx-allbtn" id="obx-allbtn" title="Show everyone's tasks">ALL TASKS</button><span class="obx-count-pill" id="obx-goal-count">-</span></div>
+        <div class="obx-people-wrap"><div id="obx-people"></div></div>
+      </div>
+        </div>
+      </div>
       <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
     </div>
   </div>`;

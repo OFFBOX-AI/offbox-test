@@ -551,3 +551,18 @@ body.obx-pdrag, body.obx-pdrag * { cursor: grabbing !important; user-select: non
 .obx-dlist li.k-extra .tx { color: rgba(230,230,230,0.6); font-style: italic; }
 .obx-dnone { font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 1px; color: rgba(230,230,230,0.4); padding: 4px 2px; }
 .obx-dblk { margin-top: 4px; font-size: 11.5px; color: #FFB800; }
+
+/* ===== Panel = two columns side by side: tasks (left) and founders (right) ===== */
+.obx-cols { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.obx-c-team { order: 0; }
+.obx-c-tasks { order: 1; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+@media (min-width: 1580px) {
+  :root { --obx-w: min(880px, calc(100vw - 760px - 72px)); }
+  .obx-cols { flex-direction: row; }
+  .obx-c-tasks { order: 0; flex: 1 1 0; min-width: 0; border-right: 1px solid rgba(230,230,230,0.08); }
+  .obx-c-team { order: 1; flex: 1 1 0; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; }
+  .obx-c-team .obx-today { border-bottom: none; }
+  .obx-c-team .obx-today-h { position: sticky; top: 0; z-index: 2; background: #171717; }
+  #obx-card { height: calc(100vh - 40px); }
+  .obx-c-tasks .obx-add { padding: 12px; }
+}
