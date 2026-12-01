@@ -523,3 +523,31 @@ body.obx-dragging, body.obx-dragging * { user-select: none !important; -webkit-u
 #obx-people .obx-person.sel { background: rgba(67,217,255,0.07); box-shadow: inset 3px 0 0 #43D9FF, inset 0 0 0 1px rgba(67,217,255,0.35); }
 #obx-people .obx-person.sel > .obx-avatar { border-radius: 2px !important; box-shadow: 0 0 0 2px #43D9FF !important; }
 #obx-people .obx-person.sel > .obx-avatar img { border-radius: 2px; }
+
+/* Planned tasks: drag handle instead of a remove button */
+.obx-zchip { cursor: grab; }
+.obx-zchip .zg, .obx-chk .cgrip { width: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: rgba(230,230,230,0.3); font-size: 13px; cursor: grab; transition: color 0.15s ease; }
+.obx-zchip:hover .zg, .obx-chk:hover .cgrip { color: rgba(230,230,230,0.8); }
+.obx-chk .top { cursor: default; }
+body.obx-pdrag .obx-zone, body.obx-pdrag #obx-check { outline: 1px dashed rgba(255,85,114,0.45); outline-offset: 4px; }
+body.obx-pdrag, body.obx-pdrag * { cursor: grabbing !important; user-select: none !important; }
+
+/* Today's goals headline: blocked / active / today, with a colour bar */
+#obx-people .obx-person .goal.head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #E6E6E6; }
+#obx-people .obx-person .goal.head .bar { width: 3px; align-self: stretch; min-height: 14px; background: var(--k); flex-shrink: 0; }
+#obx-people .obx-person .goal.head b { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 1.2px; color: var(--k); flex-shrink: 0; }
+#obx-people .obx-person .goal.head .tx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#obx-people .obx-person .goal.head .more { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; color: rgba(230,230,230,0.45); flex-shrink: 0; }
+.k-blocked { --k: #FFB800; } .k-active { --k: #43D9FF; } .k-plan { --k: #E6E6E6; } .k-tomorrow { --k: #A78BFA; } .k-done { --k: #39D98A; } .k-extra { --k: rgba(230,230,230,0.35); }
+
+/* Founder dropdown: compact bullet rows, colour on the left, done struck through */
+.obx-person.open .obx-pdetail > div { padding: 6px; background: transparent; border: none; }
+.obx-dlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.obx-dlist li { display: flex; align-items: center; gap: 8px; height: 26px; padding-right: 6px; background: #181818; font-size: 12px; color: #E6E6E6; }
+.obx-dlist li .bar { width: 3px; align-self: stretch; background: var(--k); flex-shrink: 0; }
+.obx-dlist li .tx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obx-dlist li .kl { font-family: 'IBM Plex Mono', monospace; font-size: 8.5px; font-weight: 700; letter-spacing: 1px; color: var(--k); flex-shrink: 0; }
+.obx-dlist li.k-done .tx { text-decoration: line-through; text-decoration-color: rgba(57,217,138,0.7); color: rgba(230,230,230,0.5); }
+.obx-dlist li.k-extra .tx { color: rgba(230,230,230,0.6); font-style: italic; }
+.obx-dnone { font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 1px; color: rgba(230,230,230,0.4); padding: 4px 2px; }
+.obx-dblk { margin-top: 4px; font-size: 11.5px; color: #FFB800; }

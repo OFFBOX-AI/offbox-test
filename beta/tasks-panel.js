@@ -515,26 +515,30 @@ function offText(o) {
 // Founder detail (click a founder in Today's goals): log, tasks and What Got Done as they write it.
 function activityOf(p) { const ids = [p.email, ...(p.alt || [])]; let best = null; ids.forEach(e => { const a = st.activity[e]; if (a && (!best || ((a.updatedAt && a.updatedAt.seconds) || 0) > ((best.updatedAt && best.updatedAt.seconds) || 0))) best = a; }); return best; }
 function agoTxt(ts) { const sec = ts && (ts.seconds || (Date.parse(ts) / 1000)); if (!sec) return ''; const m = Math.max(0, Math.round((Date.now() / 1000 - sec) / 60)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + 'h ago'; }
+const HEAD_LBL = { blocked: 'BLOCKED', active: 'ACTIVE', plan: 'TODAY', tomorrow: 'TOMORROW', done: 'DONE' };
+// One person's day, most important first: blocked, active, planned, pushed to tomorrow, done (struck through).
+function dayItems(p, tday, active) {
+  const ids = new Set([p.email, ...(p.alt || [])]), act = activityOf(p), chk = (act && act.day === tday && act.check) || {};
+  const theirs = allTasks().filter(t => (t.assigneeEmails || []).some(e => ids.has(e)));
+  const plan = planOf(p, tday), seen = new Set(), out = [];
+  const push = (t, k) => { if (!t || seen.has(t.id)) return; seen.add(t.id); out.push({ t, k }); };
+  plan.filter(t => bucket(t.status) === 'blocked').forEach(t => push(t, 'blocked'));
+  const activeName = active && active[p.email];
+  theirs.filter(t => bucket(t.status) === 'active' && (t.name === activeName || plan.includes(t))).forEach(t => push(t, 'active'));
+  plan.filter(t => bucket(t.status) !== 'done').forEach(t => push(t, chk[t.id] && chk[t.id].level && chk[t.id].level !== 'fully' ? 'tomorrow' : 'plan'));
+  theirs.filter(t => bucket(t.status) === 'done' && t.closedDay === tday).forEach(t => push(t, 'done'));
+  plan.filter(t => bucket(t.status) === 'done').forEach(t => push(t, 'done'));
+  return out;
+}
 function planOf(p, tday) { const a = activityOf(p); return a && a.day === tday ? (a.today || []).map(find).filter(Boolean) : []; }
 function detailHTML(p, d, act, tday) {
-  const ids = new Set([p.email, ...(p.alt || [])]);
-  const theirs = allTasks().filter(t => (t.assigneeEmails || []).some(e => ids.has(e)));
-  const list = (items, cls) => items.length ? `<ul class="${cls || ''}">${items.join('')}</ul>` : '<div class="none">Nothing</div>';
-  const li = (t, extra) => `<li><span class="sw" style="--s:${COLOR[bucket(t.status)]}"></span><span class="tx">${esc(t.name)}</span>${extra || ''}</li>`;
-  const activeT = theirs.filter(t => bucket(t.status) === 'active'), blockedT = theirs.filter(t => bucket(t.status) === 'blocked');
-  const doneT = theirs.filter(t => bucket(t.status) === 'done' && t.closedDay === tday), todoN = theirs.filter(t => bucket(t.status) === 'todo').length;
+  const items = dayItems(p, tday, null), chk = (act && act.day === tday && act.check) || {};
   const wgd = act && act.day === tday ? (act.completed || []) : [];
-  const wgdHTML = wgd.length ? `<ul class="wgd">${wgd.map(c => `<li><span class="tx">${esc(c.text || '')}</span>${c.project ? `<span class="pj">${esc(c.project)}</span>` : ''}${c.minutes ? `<span class="mn">${esc(dur(c.minutes))}</span>` : ''}</li>`).join('')}</ul>` : '<div class="none">Nothing written yet</div>';
-  const log = [d.loginAt ? `<span><b>IN</b> ${esc(d.loginAt)}</span>` : '<span class="dim">Not logged in</span>', d.loggedOut ? `<span><b>OUT</b> ${esc(d.logoutAt || '')}</span>` : '', d.blocker ? `<span class="blk"><b>BLOCKER</b> ${esc(d.blocker)}</span>` : ''].join('');
-  const plan = planOf(p, tday), chk = (act && act.check) || {};
-  const lvTag = id => { const c = chk[id]; const l = c && LEVELS.find(x => x[0] === c.level); return l ? `<span class="lv ${c.level}" title="${esc(c.reason || '')}">${esc(l[1].toUpperCase())}</span>` : ''; };
-  return `<div class="obx-dlog">${log}</div>
-    <div class="obx-dsec"><div class="h" style="color:#43D9FF">TODAY'S TASKS · ${plan.length}</div>${list(plan.map(t => li(t, lvTag(t.id))))}</div>
-    <div class="obx-dsec"><div class="h">WHAT GOT DONE <small style="color:rgba(230,230,230,0.45)">extras</small>${act && act.day === tday ? ` <small>· live · ${esc(agoTxt(act.updatedAt))}</small>` : ''}</div>${wgdHTML}</div>
-    <div class="obx-dsec"><div class="h" style="color:${COLOR.active}">ACTIVE · ${activeT.length}</div>${list(activeT.map(t => li(t)))}</div>
-    ${blockedT.length ? `<div class="obx-dsec"><div class="h" style="color:${COLOR.blocked}">BLOCKED · ${blockedT.length}</div>${list(blockedT.map(t => li(t, `<span class="bt">${esc(BLOCK_TYPES[t.status] || '')}</span>`)))}</div>` : ''}
-    <div class="obx-dsec"><div class="h" style="color:${COLOR.done}">DONE TODAY · ${doneT.length}</div>${list(doneT.map(t => li(t)))}</div>
-    <div class="obx-dfoot">${todoN} to do</div>`;
+  const row = ({ t, k }) => { const c = chk[t.id]; const why = c && c.reason ? ` title="${esc(c.reason)}"` : '';
+    return `<li class="k-${k}"${why}><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? esc(BLOCK_TYPES[t.status] || 'BLOCKED') : HEAD_LBL[k]}</span></li>`; };
+  const extra = wgd.map(c => `<li class="k-extra"><i class="bar"></i><span class="tx">${esc(c.text || '')}</span><span class="kl">EXTRA</span></li>`).join('');
+  if (!items.length && !extra) return '<div class="obx-dnone">No tasks planned today</div>';
+  return `<ul class="obx-dlist">${items.map(row).join('')}${extra}</ul>${d.blocker ? `<div class="obx-dblk">Blocker: ${esc(d.blocker)}</div>` : ''}`;
 }
 // Publish my own What Got Done (as I write it) so the other founders see it live.
 let _actSig = '';
@@ -572,18 +576,21 @@ function renderToday() {
     else if (off && off.kind === 'off') goal = off.full
       ? `<div class="obx-offblk"><span class="l">OFF TODAY</span><span class="r">${esc(off.reason || 'Full day')}</span></div>`
       : `<div class="obx-offblk"><span class="l">TIME OFF</span><span class="r">${esc(off.reason || '')}</span><span class="cd">BACK IN ${esc(dur(off.mins).toUpperCase())}</span><span class="at">${esc(off.to)}</span></div>`;
-    else if (planOf(p, tday).length) { const ns = planOf(p, tday).map(t => t.name); goal = `<div class="goal plan" title="${esc(ns.join('\n'))}"><b>${ns.length} TASK${ns.length > 1 ? 'S' : ''}</b>${esc(ns.join(' · '))}</div>`; withGoal++; }
-    else if (d.goal) { goal = `<div class="goal" title="${esc(d.goal)}">${esc(d.goal)}</div>`; withGoal++; }
+    else if (dayItems(p, tday, active).length) {
+      const items = dayItems(p, tday, active), top = items[0], left = items.filter(i => i.k !== 'done').length;
+      goal = `<div class="goal head k-${top.k}" title="${esc(items.map(i => i.t.name).join('\n'))}"><i class="bar"></i><b>${HEAD_LBL[top.k]}</b><span class="tx">${esc(top.t.name)}</span>${items.length > 1 ? `<span class="more">+${items.length - 1}</span>` : ''}</div>`;
+      withGoal++;
+    }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
-    else { goal = '<div class="goal missing">No goal yet</div>'; missing++; }
+    else { goal = '<div class="goal missing">No tasks planned</div>'; missing++; }
     const tags = [d.loginAt ? `<small>IN ${esc(d.loginAt)}</small>` : '', d.loggedOut ? '<span class="obx-tag green">OUT</span>' : '', d.blocker ? `<span class="obx-tag blk" title="${esc(d.blocker)}">BLOCKED</span>` : '',
       off && off.kind === 'off' ? '<span class="obx-tag offg">OFF</span>' : off && off.kind === 'back' ? '<span class="obx-tag backw">BACK</span>' : off && off.kind === 'later' ? `<span class="obx-tag offg" title="${esc(off.reason || '')}">OFF ${esc(off.from)}–${esc(off.to)}</span>` : ''].join('');
     if (!d.loginAt || d.loggedOut) delete active[p.email];
-    const doing = active[p.email] ? `<div class="doing"><i class="ti ti-player-play-filled"></i>${esc(active[p.email])}</div>` : '';
+    const doing = '';
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
-    return `<div class="obx-person${open ? ' open' : ''}" data-email="${esc(p.email)}" data-sig="${esc([d.goal, d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
-      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><span class="nm">${esc(p.name)}</span>${tags}${wgdN ? `<span class="obx-tag wgd" title="What got done items so far">${wgdN} DONE</span>` : ''}</div>${goal}${doing}</div>
+    return `<div class="obx-person${open ? ' open' : ''}" data-email="${esc(p.email)}" data-sig="${esc([d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, JSON.stringify(dayItems(p, tday, active).map(i => i.k + i.t.id))].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
+      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><span class="nm">${esc(p.name)}</span>${tags}${wgdN ? `<span class="obx-tag wgd" title="Extras written in What got done">${wgdN} EXTRA</span>` : ''}</div>${goal}${doing}</div>
       <i class="ti ti-chevron-down obx-pchev"></i>
       <div class="obx-pdetail"><div>${st.expanded.has(p.email) ? detailHTML(p, d, act, tday) : ''}</div></div></div>`;
   }).join('');
@@ -629,6 +636,7 @@ async function write(id, fields, dirtyFields) {
 }
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
 function setStatus(t, status, el) {
+  if (status === 'DONE' && canEdit(t) && st.plan && !st.plan.ids.includes(t.id)) { if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {} }; st.plan.ids.push(t.id); setTimeout(savePlan, 0); }
   if (!canEdit(t)) { toast('View only: you can only change tasks that are yours alone.'); scheduleRender(); return; }
   const closed = ['DONE', 'APPROVED', 'Cancelled'].includes(status);
   if (el) {
@@ -910,9 +918,31 @@ function zoneSortable(el) {
   if (typeof Sortable === 'undefined' || el._obx) return; el._obx = true;
   Sortable.create(el, {
     group: { name: 'obx-tasks', pull: false, put: (to, from, dragEl) => { const t = find(dragEl.dataset.id); return !!t && isMine(t) && ['todo', 'active', 'blocked'].includes(bucket(t.status)); } },
-    sort: false, ghostClass: 'obx-zone-ghost',
-    onAdd: evt => { const id = evt.item.dataset.id; evt.item.remove(); addToday(id); }
+    sort: false, ghostClass: 'obx-zone-ghost', forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, delay: 140, delayOnTouchOnly: true,
+    draggable: '.obx-zchip', dragClass: 'obx-drag', fallbackClass: 'obx-drag',
+    onStart: () => document.body.classList.add('obx-pdrag'),
+    onAdd: evt => { const id = evt.item.dataset.id; evt.item.remove(); addToday(id); },
+    onEnd: planDragEnd
   });
+}
+// Drag a planned task out of Today's Goal / Goal check and let go anywhere else: it leaves today.
+function planDragEnd(evt) {
+  document.body.classList.remove('obx-pdrag');
+  // Sortable swallows the next click after a drop outside its list; spend it here so the next real tap works.
+  setTimeout(() => { try { document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } catch (e) {} }, 0);
+  const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
+  const z = pt && pt.clientX != null && document.elementFromPoint(pt.clientX, pt.clientY);
+  const inside = z && z.closest && (z.closest('.obx-zone') || z.closest('#obx-check'));
+  const id = evt.item.dataset.id;
+  if (!inside) { if (typeof haptic === 'function') haptic(14); removeToday(id); toast('Removed from today'); return; }
+  const box = evt.from; const order = [...box.querySelectorAll('[data-id]')].map(x => x.dataset.id);
+  st.plan.ids = order.concat(st.plan.ids.filter(x => !order.includes(x))); savePlan();
+}
+function checkSortable(el) {
+  if (typeof Sortable === 'undefined' || el._obx) return; el._obx = true;
+  Sortable.create(el, { group: { name: 'obx-check', pull: false, put: false }, handle: '.cgrip', draggable: '.obx-chk', animation: 220,
+    forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, dragClass: 'obx-drag', fallbackClass: 'obx-drag', ghostClass: 'obx-ghost',
+    onStart: () => document.body.classList.add('obx-pdrag'), onEnd: planDragEnd });
 }
 function enhanceCards() {
   const g = byId('content-goal');
@@ -920,7 +950,7 @@ function enhanceCards() {
     [...g.children].forEach(c => { c.style.display = 'none'; });
     const w = document.createElement('div'); w.className = 'obx-plan';
     w.innerHTML = `<div class="q-prompt">Which tasks are you doing today?</div><div class="obx-zone" data-zone="goal"></div>
-      <div class="obx-zone-hint">Drag them in from <b>This week</b> in the tasks column, or use a task's status menu: Add to today.</div>`;
+      <div class="obx-zone-hint">Drag them in from <b>This week</b>. To take one out, drag it out of the box.</div>`;
     g.appendChild(w); zoneSortable(w.querySelector('.obx-zone'));
   }
   const c = byId('content-completion');
@@ -928,9 +958,9 @@ function enhanceCards() {
     [...c.children].forEach(x => { x.style.display = 'none'; });
     const w = document.createElement('div'); w.className = 'obx-plan';
     w.innerHTML = `<div class="q-prompt">How did each of today's tasks go?</div><div class="obx-check" id="obx-check"></div>
-      <div class="obx-zone more" data-zone="more"></div><div class="obx-zone-hint">Finished early? Drag more tasks from <b>This week</b> into the box above.</div>`;
+      <div class="obx-zone more" data-zone="more"></div><div class="obx-zone-hint">Finished early? Drag more tasks from <b>This week</b> into the box above. Drag a task out of the list to remove it. Tasks you mark Done land here by themselves.</div>`;
     c.appendChild(w); zoneSortable(w.querySelector('.obx-zone'));
-    w.querySelector('#obx-check').addEventListener('click', onCheckClick);
+    w.querySelector('#obx-check').addEventListener('click', onCheckClick); checkSortable(w.querySelector('#obx-check'));
     w.querySelector('#obx-check').addEventListener('input', onCheckInput);
   }
   const wg = byId('content-completed'), wp = wg && wg.querySelector('.q-prompt');
@@ -939,14 +969,13 @@ function enhanceCards() {
 }
 function chipHTML(t, removable) {
   const b = bucket(t.status), lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
-  return `<div class="obx-zchip" data-id="${esc(t.id)}" style="--s:${COLOR[b]}"><span class="st">${esc(lbl)}</span><span class="nm">${esc(t.name)}</span>${removable ? '<button type="button" class="x" title="Remove from today"><i class="ti ti-x"></i></button>' : ''}</div>`;
+  return `<div class="obx-zchip" data-id="${esc(t.id)}" style="--s:${COLOR[b]}" title="Drag out to remove from today"><span class="zg"><i class="ti ti-grip-vertical"></i></span><span class="st">${esc(lbl)}</span><span class="nm">${esc(t.name)}</span></div>`;
 }
 function paintZones() {
   const tasks = planTasks();
   document.querySelectorAll('.obx-zone[data-zone="goal"]').forEach(z => {
     const html = tasks.length ? tasks.map(t => chipHTML(t, true)).join('') : '<div class="obx-zone-empty">Drop today\'s tasks here</div>';
     if (z.dataset.html !== html) { z.innerHTML = html; z.dataset.html = html; }
-    z.onclick = e => { const x = e.target.closest('.x'); if (x) removeToday(x.closest('.obx-zchip').dataset.id); };
   });
   document.querySelectorAll('.obx-zone[data-zone="more"]').forEach(z => {
     const html = '<div class="obx-zone-empty">+ Drop more tasks here</div>'; if (z.dataset.html !== html) { z.innerHTML = html; z.dataset.html = html; }
@@ -957,7 +986,7 @@ function paintZones() {
   box.innerHTML = tasks.length ? tasks.map(t => {
     const c = st.plan.check[t.id] || {}, b = bucket(t.status), lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
     return `<div class="obx-chk${c.level ? ' rated' : ''}" data-id="${esc(t.id)}">
-      <div class="top"><button type="button" class="obx-chip sm" style="--s:${COLOR[b]}" ${canEdit(t) ? '' : 'disabled'} title="Change status">${esc(lbl)}${canEdit(t) ? '<i class="ti ti-chevron-down"></i>' : ''}</button><span class="nm">${esc(t.name)}</span><button type="button" class="x" title="Remove from today"><i class="ti ti-x"></i></button></div>
+      <div class="top"><span class="cgrip" title="Drag out to remove from today"><i class="ti ti-grip-vertical"></i></span><button type="button" class="obx-chip sm" style="--s:${COLOR[b]}" ${canEdit(t) ? '' : 'disabled'} title="Change status">${esc(lbl)}${canEdit(t) ? '<i class="ti ti-chevron-down"></i>' : ''}</button><span class="nm">${esc(t.name)}</span></div>
       <div class="linear-row">${LEVELS.map(([k, l]) => `<button type="button" class="linear-btn ${k}${c.level === k ? ' active' : ''}" data-lv="${k}">${l}</button>`).join('')}</div>
       <textarea class="obx-reason" rows="1" placeholder="Reason (required)">${esc(c.reason || '')}</textarea></div>`;
   }).join('') : '<div class="obx-zone-empty solo">You did not plan tasks at log-in. Drag the tasks you worked on into the box below.</div>';
@@ -966,7 +995,6 @@ function onCheckClick(e) {
   const row = e.target.closest('.obx-chk'); if (!row) return; const id = row.dataset.id;
   const lv = e.target.closest('[data-lv]');
   if (lv) { const c = st.plan.check[id] = st.plan.check[id] || {}; c.level = c.level === lv.dataset.lv ? '' : lv.dataset.lv; if (typeof haptic === 'function') haptic(8); savePlan(); const ta = byId('obx-check').querySelector(`.obx-chk[data-id="${CSS.escape(id)}"] textarea`); if (ta && c.level) ta.focus(); return; }
-  if (e.target.closest('.x')) { removeToday(id); return; }
   const chip = e.target.closest('.obx-chip'); if (chip && !chip.disabled) openMenu(id, chip);
 }
 function onCheckInput(e) {
