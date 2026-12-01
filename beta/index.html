@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="tasks-panel.css?v=8">
+<link rel="stylesheet" href="tasks-panel.css?v=9">
 <style>
   .auth-gate { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
     background: rgba(10,10,10,0.96); padding: 24px; }
@@ -28,7 +28,8 @@
   .auth-who b { color: #39D98A; font-weight: 600; }
   .auth-who .beta-tag { color: #0F0F0F; background: #FFB800; border-radius: 4px; padding: 1px 6px; font-weight: 700; }
   .auth-who button { background: none; border: none; color: #43D9FF; cursor: pointer; font-size: 12px; text-decoration: underline; }
-  #name-input[readonly] { opacity: 0.85; cursor: default; }
+  #name-input[readonly] { cursor: default; }
+  .auth-who:empty { display: none; }
 </style>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -4703,6 +4704,7 @@
     <input type="text" id="name-input" placeholder="e.g. Abdullah Yousef" autocomplete="off" autocapitalize="words" enterkeyhint="done" spellcheck="false">
     <span class="name-saved-tag" id="name-saved-tag">Saved</span>
     <div class="name-export-btns">
+      <button type="button" class="icon-sq-btn reset-btn name-act-btn" id="btn-signout" onclick="signOut()" title="Sign out" aria-label="Sign out" hidden><i class="ti ti-logout"></i></button>
       <button type="button" class="icon-sq-btn reset-btn name-act-btn" id="btn-reset-log" onclick="resetPage(this)" title="Reset this page (double-click)" aria-label="Reset this page"><i class="ti ti-refresh"></i></button>
       <button type="button" class="icon-sq-btn txt-btn name-act-btn" id="btn-export-log" onclick="exportLogTxt(this)" title="Download the full log as a .txt file" aria-label="Download .txt"><i class="ti ti-download"></i></button>
       <button type="button" class="icon-sq-btn copy-btn name-act-btn" id="btn-copy-log" onclick="copyLogToClipboard(this)" title="Copy the full log to clipboard" aria-label="Copy log"><i class="ti ti-copy"></i></button>
@@ -4830,18 +4832,38 @@
   function applyAuthToPage() {
     const who = document.getElementById('auth-who');
     const nameInput = document.getElementById('name-input');
+    if (who) who.innerHTML = '';
     if (authState) {
       if (nameInput) {
-        if (authState.name) nameInput.value = authState.name;
+        // Locked to the team list name (the same name the server writes to the log sheet), never the Google name.
+        const official = authState.official || '';
+        if (nameInput.value !== official) { nameInput.value = official; try { nameInput.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {} }
         nameInput.readOnly = true;
-        nameInput.title = 'Your name comes from your Google account';
+        nameInput.placeholder = official ? '' : 'Loading your name...';
+        nameInput.title = 'Your name is set from the OFF BOX team list';
       }
-      if (who) who.innerHTML = '<span class="beta-tag">BETA</span> Signed in as <b>' + escapeHtml(authState.email) +
-        '</b> <button type="button" onclick="signOut()">Sign out</button>';
-    } else if (who) {
-      who.innerHTML = '';
-      if (nameInput) nameInput.readOnly = false;
+      if (!authState.official) fetchOfficialName();
+    } else if (nameInput) {
+      nameInput.readOnly = true; nameInput.value = '';
     }
+    const so = document.getElementById('btn-signout');
+    if (so) so.hidden = !authState;
+  }
+  let _officialBusy = false;
+  function fetchOfficialName() {
+    if (_officialBusy || !authState || !authState.token) return;
+    _officialBusy = true;
+    const fd = new FormData(); fd.append('id_token', authState.token); fd.append('dry_run', '1');
+    fetch(SCRIPT_URL, { method: 'POST', body: fd }).then(function(r) { return r.json(); }).then(function(res) {
+      _officialBusy = false;
+      if (res && res.status === 'ok' && res.name && authState) {
+        authState.official = res.name;
+        try { localStorage.setItem(AUTH_KEY, JSON.stringify(authState)); } catch (e) {}
+        applyAuthToPage();
+      } else if (res && res.status === 'unauthorized') {
+        clearAuth(); applyAuthToPage(); showAuthGate(res.message || 'Sign-in needed.');
+      }
+    }).catch(function() { _officialBusy = false; setTimeout(fetchOfficialName, 5000); });
   }
   function onGoogleCredential(resp) {
     try {
@@ -9704,7 +9726,7 @@
       return;
     }
     const rawName = document.getElementById('name-input').value;
-    const name = formatName(rawName) || (authState ? (authState.name || authState.email) : '');
+    const name = formatName(rawName) || (authState ? (authState.official || '') : '');
     if (!authValid(60)) {
       showAuthGate(authState ? 'Your sign-in expired. Sign in again; your answers are kept.' : '');
       return;
@@ -10542,6 +10564,6 @@
   }
 </script>
 
-<script type="module" src="tasks-panel.js?v=8"></script>
+<script type="module" src="tasks-panel.js?v=9"></script>
 </body>
 </html>

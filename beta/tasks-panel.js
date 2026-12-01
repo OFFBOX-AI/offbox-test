@@ -60,7 +60,7 @@ const st = {
   presence: {}, myConn: null, focus: null,
   team: LS.get('obx_team', false), side: LS.get('obx_side', 'left'), lastParent: LS.get('obx_last_parent', ''),
   sound: LS.get('obx_sound', true), todayCollapsed: LS.get('obx_today_collapsed', false),
-  order: LS.get('obx_order', []), dragging: false,
+  order: LS.get('obx_order', []), dragging: false, secClosed: LS.get('obx_sec_closed', {}),
   seen: new Map(), ready: false, loaded: { open: false, closed: false }, rows: new Map(), sections: {}
 };
 
@@ -100,7 +100,7 @@ function mount() {
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
         <button type="button" class="obx-pick-btn" id="obx-parent"><span class="lbl ph">Goes under...</span><small></small><i class="ti ti-chevron-down"></i></button>
       </form>
-      <div class="obx-list" id="obx-list">${SECTIONS.map(s => `<div class="obx-sec" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><div class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></div><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
+      <div class="obx-list" id="obx-list">${SECTIONS.map(s => `<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span></button><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
       <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
     </div>
   </div>`;
@@ -113,6 +113,12 @@ function mount() {
   });
   SECTIONS.forEach(s => { st.sections[s.key] = { sec: byId('obx-sec-' + s.key), head: byId('obx-sec-h-' + s.key), rows: byId('obx-rows-' + s.key) }; });
   initDrag();
+  byId('obx-list').addEventListener('click', e => {
+    const b = e.target.closest('.obx-sec-btn'); if (!b) return;
+    const k = b.dataset.sec; st.secClosed[k] = !st.secClosed[k]; LS.set('obx_sec_closed', st.secClosed);
+    st.sections[k].sec.classList.toggle('collapsed', st.secClosed[k]);
+    if (typeof haptic === 'function') haptic(6);
+  });
 
   byId('obx-close').onclick = () => setOpen(false);
   byId('obx-side').onclick = () => {

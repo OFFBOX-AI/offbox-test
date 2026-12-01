@@ -6,7 +6,7 @@
 body.obx-open #obx-col { display: block; }
 
 @media (min-width: 1220px) {
-  :root { --obx-w: min(760px, calc(100vw - 760px - 72px)); }
+  :root { --obx-w: clamp(420px, calc(100vw - 760px - 72px), 540px); }
   .container { transition: left 0.42s cubic-bezier(0.22, 0.61, 0.36, 1); left: 0; }
   body.obx-open.obx-left  .container { left: calc((24px + var(--obx-w)) / 2); }
   body.obx-open.obx-right .container { left: calc((24px + var(--obx-w)) / -2); }
@@ -290,3 +290,27 @@ body.obx-open:not(.obx-closing) #obx-tab { opacity: 0; pointer-events: none; tra
 }
 @media (max-width: 1219px) { #obx-tab { left: 16px; bottom: 16px; } }
 @keyframes obxTabIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: none; } }
+
+/* Collapsible sections (To do / Active / Blocked / Done) */
+.obx-sec-btn { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: none; padding: 2px 0 6px; cursor: pointer; text-align: left; color: var(--sec); }
+.obx-sec-btn .obx-sec-h { margin: 0; }
+.obx-sec-btn i { font-size: 12px; color: var(--sec); transition: transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1); }
+.obx-sec-btn:hover .obx-sec-h { filter: brightness(1.25); }
+.obx-sec.collapsed .obx-sec-btn i { transform: rotate(-90deg); }
+.obx-sec-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.36s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.28s ease; }
+.obx-sec-wrap > .obx-sec-rows { overflow: hidden; min-height: 0; }
+.obx-sec.collapsed .obx-sec-wrap { grid-template-rows: 0fr; opacity: 0; }
+.obx-sec { margin-top: 8px; }
+body.obx-dragging .obx-sec.collapsed .obx-sec-wrap { grid-template-rows: 1fr; opacity: 1; }
+
+/* Tighter column: same parts, less dead space */
+.obx-row { height: 40px; margin-bottom: 3px; }
+.obx-row .obx-chip { width: 74px; font-size: 9px; letter-spacing: 1px; }
+.obx-row .obx-who { width: 40px; }
+.obx-row .obx-text { padding: 0 10px; }
+.obx-add { padding: 10px 12px; }
+.obx-list { padding: 4px 12px 10px; }
+.obx-person { grid-template-columns: 22px 118px minmax(0, 1fr); gap: 8px; padding-top: 6px; padding-bottom: 6px; }
+.obx-person .doing { grid-column: 3; text-align: left; font-size: 10.5px; margin-top: -4px; }
+.obx-person .who { font-size: 10px; flex-wrap: wrap; row-gap: 2px; }
+@keyframes obxLeave { 0% { opacity: 1; height: 40px; margin-bottom: 3px; transform: translateX(0); } 100% { opacity: 0; height: 0; margin-bottom: 0; transform: translateX(-14px); } }
