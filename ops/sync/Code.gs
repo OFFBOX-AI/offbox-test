@@ -142,6 +142,14 @@ function notion(method, path, body) {
 function plain(rich) { return (rich || []).map(function (r) { return r.plain_text || ''; }).join(''); }
 
 // Notion page -> task fields (without hierarchy, added separately)
+// Page icon as text: 'emoji:📁' or an image URL (Notion's own icons and custom emoji). Uploaded files expire, so they are skipped.
+function pageIcon(ic) {
+  if (!ic) return '';
+  if (ic.type === 'emoji') return 'emoji:' + ic.emoji;
+  if (ic.type === 'external' && ic.external) return ic.external.url || '';
+  if (ic.type === 'custom_emoji' && ic.custom_emoji) return ic.custom_emoji.url || '';
+  return '';
+}
 function pageToTask(p) {
   var pr = p.properties || {};
   var status = pr['Status'] && pr['Status'].status ? pr['Status'].status.name : '';
@@ -165,6 +173,7 @@ function pageToTask(p) {
     department: dept.map(function (d) { return d.name; }),
     details: plain(pr['Task details'] && pr['Task details'].rich_text).slice(0, 600),
     notionId: nid(p.id),
+    icon: pageIcon(p.icon),
     notionUrl: p.url,
     notionEditedAt: p.last_edited_time,
     archived: !!p.archived || !!p.in_trash
@@ -250,6 +259,7 @@ function applyHierarchy(t, byId) {
   t.level = depth;                                         // 0 pillar, 1 objective, 2+ task
   t.parentName = t.parentId && byId[t.parentId] ? byId[t.parentId].name : '';
   t.pillarName = chain.length ? chain[chain.length - 1].name : '';
+  t.crumbs = chain.slice().reverse().map(function (c) { return c.name; });   // pillar > objective > ... > parent
   t.objectiveId = depth >= 2 ? nid(chain[chain.length - 2].notionId) : (depth === 1 ? t.notionId : '');
 }
 
@@ -260,6 +270,7 @@ function taskDoc(t, cur) {
     name: t.name, status: t.status, open: t.open, priority: t.priority, deadline: t.deadline,
     assigneeEmails: t.assigneeEmails, assigneeNames: t.assigneeNames,
     parentId: t.parentId, parentName: t.parentName || '', pillarName: t.pillarName || '',
+    crumbs: t.crumbs || [], icon: t.icon || '',
     objectiveId: t.objectiveId || '', level: t.level === undefined ? 2 : t.level,
     blockedByIds: t.blockedByIds, department: t.department, details: t.details,
     notionId: t.notionId, notionUrl: t.notionUrl, notionEditedAt: t.notionEditedAt,
@@ -301,6 +312,7 @@ function pullChanged() {
     t.level = parent ? (Number(parent.level) || 0) + 1 : 0;
     t.parentName = parent ? parent.name : '';
     t.pillarName = parent ? (parent.level === 0 ? parent.name : (parent.pillarName || '')) : '';
+    t.crumbs = parent ? (parent.crumbs || []).concat([parent.name]) : [];
     t.objectiveId = t.level === 1 ? t.notionId : (parent ? (parent.level === 1 ? parent._id : (parent.objectiveId || '')) : '');
     ops.push({ path: 'tasks/' + docId, data: taskDoc(t, cur) });
     count++;

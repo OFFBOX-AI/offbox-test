@@ -637,3 +637,19 @@ body.obx-dragging .obx-sec.collapsed .obx-sec-rows { border: 1px dashed rgba(67,
 .obx-chk .obx-reason { flex: 1 1 100%; }
 .obx-sec.empty .obx-sec-rows { min-height: 28px; }
 .obx-sec.empty .obx-sec-rows::before { line-height: 26px; }
+
+/* Task icon + breadcrumb (pillar logo > objective > parent), Notion style */
+#obx-list .obx-row { height: 48px; }
+#obx-list .obx-row .obx-text { gap: 8px; padding: 0 10px; }
+#obx-list .obx-row .obx-tx { display: flex; flex-direction: column; justify-content: center; min-width: 0; flex: 1; gap: 2px; }
+#obx-list .obx-row .obx-ic { width: 16px; height: 16px; flex-shrink: 0; font-size: 14px; line-height: 16px; text-align: center; opacity: 0.85; }
+img.obx-ic { object-fit: contain; }
+.obx-crumb { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 10.5px; color: rgba(230,230,230,0.42); line-height: 1.2; }
+.obx-crumb img { width: 12px; height: 12px; flex-shrink: 0; image-rendering: pixelated; }
+.obx-crumb span { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; padding: 0 3px; background: rgba(255,255,255,0.04); border: 1px solid rgba(230,230,230,0.08); }
+.obx-crumb span:last-child { flex-shrink: 1; }
+.obx-crumb i { font-style: normal; color: rgba(230,230,230,0.3); flex-shrink: 0; }
+#obx-list .obx-row.ro .obx-crumb { opacity: 0.8; }
+@keyframes obxLeave { 0% { opacity: 1; height: 48px; margin-bottom: 4px; transform: translateX(0); } 100% { opacity: 0; height: 0; margin-bottom: 0; transform: translateX(-14px); } }
+.obx-crumb span { max-width: 90px; }
+.obx-crumb span:last-child { max-width: none; flex: 0 1 auto; }

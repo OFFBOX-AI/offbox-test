@@ -420,7 +420,7 @@ function initDrag() {
 function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
-const rowSig = t => [canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (st.profiles[(t.assigneeEmails || [])[0]] || {}).photo, onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
+const rowSig = t => [t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (st.profiles[(t.assigneeEmails || [])[0]] || {}).photo, onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
 
 function avatarHTML(email, cls) {
   email = canonical(email || '');
@@ -434,6 +434,26 @@ function avatarHTML(email, cls) {
 }
 const onlineSet = () => new Set(Object.keys(st.presence).map(canonical));
 
+// Notion page icon (emoji or Notion's own icon image) and the breadcrumb: pillar logo > objective > parent.
+const PILLAR_IMG = n => { n = String(n || '').toLowerCase(); return /brand/.test(n) ? 'brand' : /experien/.test(n) ? 'experience' : /fund/.test(n) ? 'funding' : /infra/.test(n) ? 'infrastructure' : ''; };
+function iconHTML(ic) {
+  if (!ic) return '';
+  if (ic.startsWith('emoji:')) return `<span class="obx-ic">${esc(ic.slice(6))}</span>`;
+  if (/^https:\/\//.test(ic)) return `<img class="obx-ic" src="${esc(ic)}" alt="" loading="lazy">`;
+  return '';
+}
+function crumbsOf(t) {
+  let c = Array.isArray(t.crumbs) && t.crumbs.length ? t.crumbs.slice() : null;
+  if (!c) { c = []; let p = t.parentId ? find(t.parentId) : null, g = 0; while (p && g < 8) { c.unshift(p.name); p = p.parentId ? find(p.parentId) : null; g++; } if (!c.length && t.parentName) c = [t.parentName]; }
+  const pillar = t.pillarName || (c.length && PILLAR_IMG(c[0]) ? c[0] : '');
+  if (c.length && pillar && c[0] === pillar) c = c.slice(1);
+  return { pillar, list: c };
+}
+function crumbHTML(t) {
+  const { pillar, list } = crumbsOf(t), img = PILLAR_IMG(pillar);
+  if (!img && !list.length) return '';
+  return `<span class="obx-crumb" title="${esc([pillar, ...list].filter(Boolean).join(' > '))}">${img ? `<img src="pillars/${img}.png" alt="${esc(pillar)}">` : ''}${list.map(x => `<span>${esc(x)}</span>`).join('<i>›</i>')}</span>`;
+}
 function paintRow(el, t) {
   const b = bucket(t.status), today = todayStr();
   el.classList.toggle('closed', b === 'done');
@@ -452,7 +472,7 @@ function paintRow(el, t) {
   el.title = ed ? '' : (isMine(t) ? 'Shared team task: view only here, change it in Notion' : 'Not your task: view only');
   el.innerHTML = `<span class="obx-grip" title="${ed ? 'Drag to move' : ''}"><i class="ti ${ed ? 'ti-grip-vertical' : 'ti-lock'}"></i></span>
     <button type="button" class="obx-chip"${ed ? ' title="Change status"' : ' tabindex="-1"'}>${lbl}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
-    <div class="obx-text" title="${esc(t.parentName || '')}"><span class="obx-name">${esc(t.name)}</span></div>
+    <div class="obx-text">${iconHTML(t.icon)}<div class="obx-tx"><span class="obx-name">${esc(t.name)}</span>${crumbHTML(t)}</div></div>
     <div class="obx-meta">${due}${mark}<span class="obx-viewers"></span></div>
     <div class="obx-who">${avatarHTML((t.assigneeEmails || [])[0])}${n > 1 ? `<b class="obx-plus">+${n - 1}</b>` : ''}</div>
     <span class="obx-more-cell">${ed ? '<button type="button" class="obx-more" title="More"><i class="ti ti-dots"></i></button>' : ''}</span>`;
