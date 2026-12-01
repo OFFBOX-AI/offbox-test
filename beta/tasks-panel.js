@@ -60,6 +60,7 @@ const st = {
   presence: {}, myConn: null, focus: null,
   team: LS.get('obx_team', false), side: LS.get('obx_side', 'left'), lastParent: LS.get('obx_last_parent', ''),
   sound: LS.get('obx_sound', true), todayCollapsed: LS.get('obx_today_collapsed', false),
+  order: LS.get('obx_order', []), dragging: false,
   seen: new Map(), ready: false, loaded: { open: false, closed: false }, rows: new Map(), sections: {}
 };
 
@@ -93,13 +94,13 @@ function mount() {
       <div class="obx-online"><span class="obx-label" id="obx-online-l">Online</span><div class="obx-stack" id="obx-online"></div></div>
       <div class="obx-today ${st.todayCollapsed ? 'collapsed' : ''}" id="obx-today">
         <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today's goals</span><span class="obx-count-pill" id="obx-goal-count">-</span></div>
-        <div id="obx-people"></div>
+        <div class="obx-people-wrap"><div id="obx-people"></div></div>
       </div>
       <form class="obx-add" id="obx-add" autocomplete="off">
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
         <button type="button" class="obx-pick-btn" id="obx-parent"><span class="lbl ph">Goes under...</span><small></small><i class="ti ti-chevron-down"></i></button>
       </form>
-      <div class="obx-list" id="obx-list">${SECTIONS.map(s => `<div class="obx-sec" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><div class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></div><div class="obx-sec-rows" id="obx-rows-${s.key}"></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
+      <div class="obx-list" id="obx-list">${SECTIONS.map(s => `<div class="obx-sec" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><div class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></div><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
       <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
     </div>
   </div>`;
@@ -111,9 +112,13 @@ function mount() {
     if (e.matches && grid && grid.parentNode) grid.parentNode.insertBefore(col, grid); else container.appendChild(col);
   });
   SECTIONS.forEach(s => { st.sections[s.key] = { sec: byId('obx-sec-' + s.key), head: byId('obx-sec-h-' + s.key), rows: byId('obx-rows-' + s.key) }; });
+  initDrag();
 
   byId('obx-close').onclick = () => setOpen(false);
-  byId('obx-side').onclick = () => { st.side = st.side === 'left' ? 'right' : 'left'; LS.set('obx_side', st.side); applySide(); };
+  byId('obx-side').onclick = () => {
+    const col = byId('obx-col'); col.classList.add('obx-swap');
+    setTimeout(() => { st.side = st.side === 'left' ? 'right' : 'left'; LS.set('obx_side', st.side); applySide(); col.classList.remove('obx-swap'); col.classList.add('obx-swapin'); setTimeout(() => col.classList.remove('obx-swapin'), 420); }, 200);
+  };
   byId('obx-team').onclick = () => { st.team = !st.team; LS.set('obx_team', st.team); render(); };
   byId('obx-today-h').onclick = () => { st.todayCollapsed = !st.todayCollapsed; LS.set('obx_today_collapsed', st.todayCollapsed); byId('obx-today').classList.toggle('collapsed', st.todayCollapsed); };
   byId('obx-add').onsubmit = e => { e.preventDefault(); addTask(); };
@@ -127,10 +132,21 @@ function mount() {
 }
 const byId = id => document.getElementById(id);
 function applySide() { document.body.classList.toggle('obx-left', st.side === 'left'); document.body.classList.toggle('obx-right', st.side !== 'left'); }
+let _closeT = 0;
 function setOpen(on, silent) {
-  document.body.classList.toggle('obx-open', !!on); LS.set('obx_open', !!on);
-  const t = byId('obx-toggle'); if (t) t.classList.toggle('on', !!on);
-  if (on && !silent && typeof runScanEffect === 'function') runScanEffect(byId('obx-card'), '#43D9FF');
+  LS.set('obx_open', !!on);
+  const t = byId('obx-toggle');
+  if (t) { t.classList.toggle('on', !!on); if (!silent) { t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 450); } }
+  clearTimeout(_closeT);
+  if (on) {
+    document.body.classList.remove('obx-closing'); document.body.classList.add('obx-open');
+    if (!silent) { if (typeof haptic === 'function') haptic(10); setTimeout(() => { if (typeof runScanEffect === 'function') runScanEffect(byId('obx-card'), '#43D9FF'); }, 260); }
+  } else if (silent) { document.body.classList.remove('obx-open'); }
+  else {
+    if (typeof haptic === 'function') haptic(8);
+    document.body.classList.add('obx-closing');
+    _closeT = setTimeout(() => { document.body.classList.remove('obx-open', 'obx-closing'); }, 260);
+  }
 }
 
 // ---- sound (blockers only). Browsers allow sound after the first click on the page. ---------------
@@ -252,29 +268,85 @@ function render() {
   byId('obx-scope').textContent = st.team ? 'FOUNDERS' : 'MINE';
   byId('obx-team').classList.toggle('on', st.team);
   renderToday();
-  if (st.editing) return;
+  if (st.editing || st.dragging) return;
   const tasks = st.team ? all : all.filter(isMine);
-  const key = t => (t.deadline || '9999') + (t.name || '');
+  const idx = new Map(st.order.map((id, i) => [id, i]));
+  const key = t => [idx.has(t.id) ? String(idx.get(t.id)).padStart(6, '0') : '999999', t.deadline || '9999', t.name || ''].join('|');
+  const first = flipFirst();
   let shown = 0;
   SECTIONS.forEach(s => {
     const rows = tasks.filter(t => bucket(t.status) === s.key).sort((a, b) => key(a) < key(b) ? -1 : 1);
     const box = st.sections[s.key];
-    box.sec.hidden = !rows.length; box.head.textContent = `${s.title} · ${rows.length}`;
+    box.sec.hidden = !rows.length;
+    const head = `${s.title} · ${rows.length}`;
+    if (box.head.textContent !== head) { const had = box.head.textContent; box.head.textContent = head; if (had && st.ready) { box.head.classList.remove('pop'); void box.head.offsetWidth; box.head.classList.add('pop'); } }
+    const kids = () => [...box.rows.children].filter(c => !c.classList.contains('obx-leaving'));
     rows.forEach((t, i) => {
       let el = st.rows.get(t.id);
       const sig = rowSig(t);
-      if (!el) { el = document.createElement('div'); el.className = 'obx-row'; el.dataset.id = t.id; st.rows.set(t.id, el); bindRow(el); }
+      if (!el) { el = document.createElement('div'); el.className = 'obx-row'; el.dataset.id = t.id; st.rows.set(t.id, el); bindRow(el); el.addEventListener('animationend', () => el.classList.add('settled'), { once: true }); }
       if (el.dataset.sig !== sig) { el.dataset.sig = sig; paintRow(el, t); }
-      if (box.rows.children[i] !== el) box.rows.insertBefore(el, box.rows.children[i] || null);
+      const k = kids();
+      if (k[i] !== el) box.rows.insertBefore(el, k[i] || null);
     });
-    [...box.rows.children].slice(rows.length).forEach(x => { if (!rows.some(t => t.id === x.dataset.id)) x.remove(); });
     shown += rows.length;
   });
   const keep = new Set(tasks.map(t => t.id));
-  st.rows.forEach((el, id) => { if (!keep.has(id)) { el.remove(); st.rows.delete(id); } });
+  st.rows.forEach((el, id) => {
+    if (keep.has(id)) return;
+    st.rows.delete(id);
+    el.classList.add('obx-leaving');
+    setTimeout(() => el.remove(), 280);
+  });
+  flipPlay(first);
   showEmpty(shown ? '' : (st.fromCache && !all.length ? 'LOADING' : 'ALL CLEAR'));
   renderViewers();
 }
+// FLIP: rows glide to their new place (same section or another) instead of jumping.
+function flipFirst() { const m = new Map(); st.rows.forEach((el, id) => { if (el.isConnected && el.offsetParent) m.set(id, el.getBoundingClientRect()); }); return m; }
+function flipPlay(first) {
+  st.rows.forEach((el, id) => {
+    const a = first.get(id); if (!a || !el.isConnected) return;
+    const b = el.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    el.style.transition = 'none'; el.style.transform = `translate(${dx}px, ${dy}px)`;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      el.style.transition = 'transform 0.46s cubic-bezier(0.22, 0.61, 0.36, 1)'; el.style.transform = '';
+      el.addEventListener('transitionend', () => { el.style.transition = ''; }, { once: true });
+    }));
+  });
+}
+
+// ---- drag and drop (SortableJS, the same library the log uses for What got done) -------------------
+const SEC_STATUS = { todo: 'TODO', active: 'ACTIVE', done: 'DONE' };
+function initDrag() {
+  if (typeof Sortable === 'undefined') return;
+  Object.values(st.sections).forEach(box => Sortable.create(box.rows, {
+    group: 'obx-tasks', animation: 260, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+    forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, delay: 140, delayOnTouchOnly: true,
+    ghostClass: 'obx-ghost', chosenClass: 'obx-chosen', dragClass: 'obx-drag', fallbackClass: 'obx-drag',
+    filter: '.obx-name-input, .obx-leaving', preventOnFilter: false, swapThreshold: 0.6,
+    onStart: () => { st.dragging = true; closeMenu(); document.body.classList.add('obx-dragging'); if (typeof haptic === 'function') haptic(8); },
+    onEnd: evt => {
+      document.body.classList.remove('obx-dragging');
+      const el = evt.item, id = el.dataset.id, t = find(id), from = evt.from.dataset.sec, to = evt.to.dataset.sec;
+      // Save this founder's order (all sections, top to bottom).
+      const seen = new Set(), order = [];
+      SECTIONS.forEach(s => [...st.sections[s.key].rows.children].forEach(c => { if (c.dataset.id && !seen.has(c.dataset.id)) { seen.add(c.dataset.id); order.push(c.dataset.id); } }));
+      st.order.forEach(x => { if (!seen.has(x)) order.push(x); });
+      st.order = order.slice(0, 600); LS.set('obx_order', st.order);
+      el.classList.remove('obx-settle'); void el.offsetWidth; el.classList.add('obx-settle');
+      if (typeof haptic === 'function') haptic(18);
+      st.dragging = false;
+      if (t && from !== to) {
+        if (to === 'blocked') { openMenu(id, el.querySelector('.obx-who') || el, true); return; }
+        setStatus(t, SEC_STATUS[to], el);
+      }
+      scheduleRender();
+    }
+  }));
+}
+
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
 const rowSig = t => [t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (st.profiles[(t.assigneeEmails || [])[0]] || {}).photo, onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
@@ -402,7 +474,11 @@ async function write(id, fields, dirtyFields) {
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
 function setStatus(t, status, el) {
   const closed = ['DONE', 'APPROVED', 'Cancelled'].includes(status);
-  if (el && (status === 'DONE')) { el.classList.remove('just-done'); void el.offsetWidth; el.classList.add('just-done'); }
+  if (el) {
+    const cls = status === 'DONE' ? 'just-done' : 'obx-bump';
+    el.classList.remove('just-done', 'obx-bump'); void el.offsetWidth; el.classList.add(cls);
+    if (typeof runScanEffect === 'function' && status === 'DONE') runScanEffect(el, '#39D98A');
+  }
   if (typeof haptic === 'function') haptic(closed ? 24 : 10);
   write(t.id, { status, open: !closed, closedDay: closed ? todayStr() : '' }, ['status']);
 }
@@ -422,14 +498,14 @@ function startRename(id, el) {
   inp.onkeydown = e => { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); };
   inp.onblur = () => finish(true);
 }
-function openMenu(id, anchor) {
-  closeMenu();
+function openMenu(id, anchor, blockOnly) {
+  closeMenu(true);
   const t = find(id); if (!t) return;
   const m = document.createElement('div'); m.className = 'obx-menu'; m.id = 'obx-menu';
   const it = (s, label, color, cls) => `<button type="button" data-s="${esc(s)}" class="${cls || ''}"><i class="sw" style="--s:${color}"></i>${esc(label)}</button>`;
-  m.innerHTML = it('TODO', 'To do', COLOR.todo) + it('ACTIVE', 'Active', COLOR.active)
-    + `<button type="button" disabled style="opacity:.55;cursor:default"><i class="sw" style="--s:${COLOR.blocked}"></i>Blocked: what kind?</button>`
-    + Object.keys(BLOCK_TYPES).map(s => it(s, s === 'BLOCKED' ? 'Other blocker' : s === 'Decision Needed' ? 'Decision needed' : s === 'Changes Requested' ? 'Changes requested' : s, COLOR.blocked, 'sub')).join('')
+  const blockers = `<button type="button" disabled style="opacity:.55;cursor:default"><i class="sw" style="--s:${COLOR.blocked}"></i>Blocked: what kind?</button>`
+    + Object.keys(BLOCK_TYPES).map(s => it(s, s === 'BLOCKED' ? 'Other blocker' : s === 'Decision Needed' ? 'Decision needed' : s === 'Changes Requested' ? 'Changes requested' : s, COLOR.blocked, 'sub')).join('');
+  m.innerHTML = blockOnly ? blockers : it('TODO', 'To do', COLOR.todo) + it('ACTIVE', 'Active', COLOR.active) + blockers
     + it('DONE', 'Done', COLOR.done) + '<hr>' + it('Cancelled', 'Cancel task', '#8A8F98', 'danger')
     + (t.notionUrl ? '<button type="button" data-a="notion"><i class="ti ti-external-link"></i>Open in Notion</button>' : '');
   document.body.appendChild(m);
@@ -447,7 +523,12 @@ function openMenu(id, anchor) {
   setTimeout(() => document.addEventListener('click', outside, true), 0);
 }
 function outside(e) { if (!e.target.closest('#obx-menu')) closeMenu(); }
-function closeMenu() { const m = byId('obx-menu'); if (m) m.remove(); document.removeEventListener('click', outside, true); setFocus(''); }
+function closeMenu(instant) {
+  const m = byId('obx-menu');
+  if (m) { m.id = ''; if (instant) m.remove(); else { m.classList.add('closing'); setTimeout(() => m.remove(), 140); } }
+  document.removeEventListener('click', outside, true); setFocus('');
+  scheduleRender();   // a dismissed drop into Blocked glides back
+}
 
 async function addTask() {
   const inp = byId('obx-new'); const name = inp.value.trim(); if (!name || !st.user) return;
@@ -456,6 +537,8 @@ async function addTask() {
   const me = st.people.find(p => p.email === st.me || (p.alt || []).includes(st.me));
   const rnd = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
   inp.value = '';
+  st.order = ['local_' + rnd, ...st.order]; LS.set('obx_order', st.order);
+  if (typeof haptic === 'function') haptic(12);
   try {
     await setDoc(doc(db, 'tasks', 'local_' + rnd), {
       name, status: 'TODO', open: true, parentId: parent.id, parentName: parent.name, pillarName: parent.pillar || '',
@@ -475,6 +558,7 @@ function paintParents() {
 function openPicker(e) {
   if (e) e.preventDefault();
   const old = byId('obx-pick'); if (old) { closePicker(); return; }
+  if (typeof haptic === 'function') haptic(6);
   const btn = byId('obx-parent'); btn.classList.add('open');
   const p = document.createElement('div'); p.className = 'obx-pick'; p.id = 'obx-pick';
   p.innerHTML = '<input type="text" placeholder="Search objectives" autocomplete="off"><div class="obx-pick-list"></div>';
@@ -510,7 +594,7 @@ function openPicker(e) {
   setTimeout(() => document.addEventListener('mousedown', pickOutside, true), 0);
 }
 function pickOutside(e) { if (!e.target.closest('#obx-pick') && !e.target.closest('#obx-parent')) closePicker(); }
-function closePicker() { const p = byId('obx-pick'); if (p) p.remove(); const b = byId('obx-parent'); if (b) b.classList.remove('open'); document.removeEventListener('mousedown', pickOutside, true); }
+function closePicker() { const p = byId('obx-pick'); if (p) { p.id = ''; p.classList.add('closing'); setTimeout(() => p.remove(), 140); } const b = byId('obx-parent'); if (b) b.classList.remove('open'); document.removeEventListener('mousedown', pickOutside, true); }
 
 // ---- What got done: done tasks drop in by themselves; reopening takes them out ---------------------
 function syncWhatGotDone() {
