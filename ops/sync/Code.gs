@@ -148,6 +148,7 @@ function pageIcon(ic) {
   if (ic.type === 'emoji') return 'emoji:' + ic.emoji;
   if (ic.type === 'external' && ic.external) return ic.external.url || '';
   if (ic.type === 'custom_emoji' && ic.custom_emoji) return ic.custom_emoji.url || '';
+  if (ic.type === 'icon' && ic.icon && ic.icon.name) return 'https://www.notion.so/icons/' + ic.icon.name + '_' + (ic.icon.color || 'gray') + '.svg';  // Notion's own icon set
   return '';
 }
 function pageToTask(p) {
@@ -570,8 +571,8 @@ function updateTask(args, who) {
   var d = fsGet('tasks/' + id) || fsGet('tasks/' + nid(id));
   if (!d) return { ok: false, error: 'task not found' };
   var me = personByEmail(who), mine = me ? [me.email].concat(me.alt || []) : [who];
-  if ((d.assigneeEmails || []).length !== 1 || mine.indexOf(String(d.assigneeEmails[0]).toLowerCase()) < 0) {
-    return { ok: false, error: 'not your task: agents can only change tasks assigned to their own founder alone (shared tasks are changed in Notion)' };
+  if (!(d.assigneeEmails || []).length || mine.indexOf(String(d.assigneeEmails[0]).toLowerCase()) < 0) {
+    return { ok: false, error: 'not your task: agents can only change tasks their founder owns (first person assigned in Notion)' };
   }
   var data = {}, fields = (d.dirtyFields || []).slice();
   if (args.name !== undefined) { var n = String(args.name).trim().slice(0, 200); if (n) { data.name = n; fields.push('name'); } }

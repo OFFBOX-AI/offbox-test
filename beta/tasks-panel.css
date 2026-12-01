@@ -654,3 +654,11 @@ img.obx-ic { object-fit: contain; }
 .obx-crumb span { max-width: 90px; }
 .obx-crumb span:last-child { max-width: none; flex: 0 1 auto; }
 .obx-ic.def { color: rgba(230,230,230,0.35); font-size: 15px; }
+
+/* Owner (big) with helpers tucked behind */
+#obx-list .obx-row .obx-who { width: auto; min-width: 40px; padding: 0 6px 0 4px; justify-content: flex-end; }
+#obx-list .obx-row .obx-who .obx-avatar.owner { width: 28px; height: 28px; font-size: 10px; position: relative; z-index: 2; box-shadow: 0 0 0 2px #1B1B1B; }
+#obx-list .obx-row .obx-who .obx-avatar.help { width: 18px; height: 18px; font-size: 7px; margin-right: -7px; opacity: 0.85; position: relative; z-index: 1; box-shadow: 0 0 0 2px #1B1B1B; align-self: flex-end; margin-bottom: 6px; }
+#obx-list .obx-row .obx-who .obx-avatar.help + .obx-avatar.help { margin-right: -9px; }
+#obx-list .obx-row.ro .obx-who .obx-avatar.owner, #obx-list .obx-row.ro .obx-who .obx-avatar.help { box-shadow: 0 0 0 2px #121212; }
+#obx-list .obx-row { grid-template-columns: 18px 78px minmax(0, 1fr) auto auto 28px; }

@@ -300,7 +300,10 @@ function allTasks() {
   return [...m.values()].filter(t => !t.archived && (t.level === undefined || Number(t.level) >= 2) && bucket(t.status) !== 'hidden');
 }
 // Editable only when the task is yours alone. Shared (team) tasks are view-only here; change them in Notion.
-const canEdit = t => (t.assigneeEmails || []).length === 1 && isMine(t);
+// In Notion the first person assigned is the owner (responsible); everyone after is a helper.
+const ownerOf = t => (t.assigneeEmails || [])[0] || '';
+const isOwner = t => !!ownerOf(t) && st.myEmails.includes(ownerOf(t));
+const canEdit = t => isOwner(t);
 const isMine = t => (t.assigneeEmails || []).some(e => st.myEmails.includes(e));
 const find = id => st.open.get(id) || st.closedToday.get(id);
 
@@ -319,7 +322,7 @@ function render() {
   renderToday();
   if (!st.lastParent && st.objectives.length) paintParents();
   if (st.editing || st.dragging) return;
-  const tasks = st.filter === 'all' ? all : all.filter(t => (t.assigneeEmails || []).some(e => canonical(e) === st.filter));
+  const tasks = st.filter === 'all' ? all : all.filter(t => canonical(ownerOf(t)) === st.filter);
   const idx = new Map(st.order.map((id, i) => [id, i]));
   const key = t => [idx.has(t.id) ? String(idx.get(t.id)).padStart(6, '0') : '999999', t.deadline || '9999', t.name || ''].join('|');
   const first = flipFirst();
@@ -422,6 +425,7 @@ function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Obje
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
 const rowSig = t => [t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (st.profiles[(t.assigneeEmails || [])[0]] || {}).photo, onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
 
+function nameOf(email) { email = canonical(email || ''); const p = st.people.find(x => x.email === email); return (p && p.name) || (st.profiles[email] || {}).name || email; }
 function avatarHTML(email, cls) {
   email = canonical(email || '');
   const p = st.profiles[email] || Object.values(st.presence).find(x => canonical(x.email) === email) || {};
@@ -474,7 +478,7 @@ function paintRow(el, t) {
     <button type="button" class="obx-chip"${ed ? ' title="Change status"' : ' tabindex="-1"'}>${lbl}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
     <div class="obx-text">${iconHTML(t.icon)}<div class="obx-tx"><span class="obx-name">${esc(t.name)}</span>${crumbHTML(t)}</div></div>
     <div class="obx-meta">${due}${mark}<span class="obx-viewers"></span></div>
-    <div class="obx-who">${avatarHTML((t.assigneeEmails || [])[0])}${n > 1 ? `<b class="obx-plus">+${n - 1}</b>` : ''}</div>
+    <div class="obx-who" title="${esc(['Owner: ' + nameOf(ownerOf(t)), ...(t.assigneeEmails || []).slice(1).map(e => 'Helper: ' + nameOf(e))].join('\n'))}">${(t.assigneeEmails || []).slice(1, 4).reverse().map(e => avatarHTML(e, 'help')).join('')}${avatarHTML(ownerOf(t), 'owner')}</div>
     <span class="obx-more-cell">${ed ? '<button type="button" class="obx-more" title="More"><i class="ti ti-dots"></i></button>' : ''}</span>`;
 }
 function bindRow(el) {
@@ -870,7 +874,7 @@ function autoPlan() {
   const removed = new Set(st.plan.removed || []), me = new Set(st.myEmails.map(e => String(e).toLowerCase()));
   let changed = false;
   allTasks().forEach(t => {
-    if (!isMine(t) || st.plan.ids.includes(t.id) || removed.has(t.id)) return;
+    if (!isOwner(t) || st.plan.ids.includes(t.id) || removed.has(t.id)) return;
     const b = bucket(t.status), byMe = me.has(String(t.updatedBy || '').toLowerCase());
     if ((b === 'done' && t.closedDay === tday) || ((b === 'active' || b === 'blocked') && byMe && dayOfTs(t.updatedAt) === tday)) { st.plan.ids.push(t.id); changed = true; }
   });
@@ -944,7 +948,7 @@ function savePlan() {
   paintZones(); applyPlanToLog(); renderToday();
 }
 function addToday(id) {
-  const t = find(id); if (!t || !isMine(t) || !['todo', 'active', 'blocked'].includes(bucket(t.status))) { toast('Only your own To do, Active or Blocked tasks can go into today.'); return; }
+  const t = find(id); if (!t || !isOwner(t) || !['todo', 'active', 'blocked'].includes(bucket(t.status))) { toast('Only To do, Active or Blocked tasks you own can go into today.'); return; }
   if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {} };
   st.plan.removed = (st.plan.removed || []).filter(x => x !== id);
   if (!st.plan.ids.includes(id)) { st.plan.ids.push(id); if (typeof haptic === 'function') haptic(14); }
@@ -977,7 +981,7 @@ function applyPlanToLog() {
 function zoneSortable(el) {
   if (typeof Sortable === 'undefined' || el._obx) return; el._obx = true;
   Sortable.create(el, {
-    group: { name: 'obx-tasks', pull: false, put: (to, from, dragEl) => { const t = find(dragEl.dataset.id); return !!t && isMine(t) && ['todo', 'active', 'blocked'].includes(bucket(t.status)); } },
+    group: { name: 'obx-tasks', pull: false, put: (to, from, dragEl) => { const t = find(dragEl.dataset.id); return !!t && isOwner(t) && ['todo', 'active', 'blocked'].includes(bucket(t.status)); } },
     sort: false, ghostClass: 'obx-zone-ghost', forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, delay: 140, delayOnTouchOnly: true,
     draggable: '.obx-zchip', dragClass: 'obx-drag', fallbackClass: 'obx-drag',
     onStart: () => document.body.classList.add('obx-pdrag'),
