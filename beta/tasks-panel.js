@@ -93,9 +93,8 @@ function mount() {
     </div>
     <div class="q-content active">
       <div class="obx-online"><span class="obx-label" id="obx-online-l">Online</span><div class="obx-stack" id="obx-online"></div></div>
-      <div class="obx-filter" id="obx-filter"></div>
       <div class="obx-today ${st.todayCollapsed ? 'collapsed' : ''}" id="obx-today">
-        <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today's goals</span><span class="obx-count-pill" id="obx-goal-count">-</span></div>
+        <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today's goals</span><button type="button" class="obx-allbtn" id="obx-allbtn" title="Show everyone's tasks">ALL TASKS</button><span class="obx-count-pill" id="obx-goal-count">-</span></div>
         <div class="obx-people-wrap"><div id="obx-people"></div></div>
       </div>
       <form class="obx-add" id="obx-add" autocomplete="off">
@@ -128,7 +127,8 @@ function mount() {
     setTimeout(() => { st.side = st.side === 'left' ? 'right' : 'left'; LS.set('obx_side', st.side); applySide(); col.classList.remove('obx-swap'); col.classList.add('obx-swapin'); setTimeout(() => col.classList.remove('obx-swapin'), 420); }, 200);
   };
   byId('obx-team').onclick = () => { st.filter = st.filter === 'all' ? canonical(st.me) : 'all'; render(); };
-  byId('obx-filter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; st.filter = b.dataset.f; if (typeof haptic === 'function') haptic(6); render(); });
+
+  byId('obx-allbtn').onclick = e => { e.stopPropagation(); st.filter = 'all'; if (typeof haptic === 'function') haptic(6); render(); };
   byId('obx-today-h').onclick = () => { st.todayCollapsed = !st.todayCollapsed; LS.set('obx_today_collapsed', st.todayCollapsed); byId('obx-today').classList.toggle('collapsed', st.todayCollapsed); };
   byId('obx-add').onsubmit = e => { e.preventDefault(); addTask(); };
   byId('obx-parent').onclick = openPicker;
@@ -152,6 +152,8 @@ function mount() {
   byId('obx-people').addEventListener('click', e => {
     const row = e.target.closest('.obx-person'); if (!row || e.target.closest('.obx-pdetail')) return;
     const em = row.dataset.email; if (typeof haptic === 'function') haptic(6);
+    // Left side (photo + name) filters the tasks to this founder; the rest of the row opens their details.
+    if (e.target.closest('.obx-avatar') || e.target.closest('.who')) { st.filter = em; render(); return; }
     if (st.expanded.has(em)) {
       st.expanded.delete(em); LS.set('obx_expanded', [...st.expanded]);
       row.classList.remove('open'); setTimeout(() => { byId('obx-people').dataset.html = ''; renderToday(); }, 360);
@@ -376,11 +378,18 @@ function initDrag() {
     group: { name: 'obx-tasks', pull: to => (to && to.el && to.el.classList.contains('obx-zone')) ? 'clone' : true }, animation: 260, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
     forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, delay: 140, delayOnTouchOnly: true,
     ghostClass: 'obx-ghost', chosenClass: 'obx-chosen', dragClass: 'obx-drag', fallbackClass: 'obx-drag',
-    filter: '.obx-name-input, .obx-leaving, .ro', preventOnFilter: false, swapThreshold: 0.6,
+    handle: '.obx-grip', filter: '.obx-name-input, .obx-leaving, .ro', preventOnFilter: false, swapThreshold: 0.6,
     onStart: () => { try { window.getSelection().removeAllRanges(); } catch (e) {} st.dragging = true; closeMenu(); document.body.classList.add('obx-dragging'); if (typeof haptic === 'function') haptic(8); },
     onEnd: evt => {
       document.body.classList.remove('obx-dragging');
       if (evt.to && evt.to.classList.contains('obx-zone')) { st.dragging = false; cleanClones(); scheduleRender(); return; }
+      { // Released over a Today box without Sortable catching it: still add it to today.
+        const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
+        const z = pt && pt.clientX != null && document.elementFromPoint(pt.clientX, pt.clientY);
+        if (z && z.closest && z.closest('.obx-zone')) {
+          st.dragging = false; cleanClones(); addToday(evt.item.dataset.id); scheduleRender(); return;
+        }
+      }
       const el = evt.item, id = el.dataset.id, t = find(id), from = evt.from.dataset.sec, to = evt.to.dataset.sec;
       // Save this founder's order (all sections, top to bottom).
       const seen = new Set(), order = [];
@@ -430,10 +439,14 @@ function paintRow(el, t) {
   const lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
   const off = b !== 'done' ? offState((t.assigneeEmails || [])[0] || '') : null;
   if (off && off.kind === 'off') mark = `<span class="obx-off" title="${esc((off.reason ? off.reason + ' · ' : '') + offText(off))}">OFF · ${off.full ? 'TODAY' : esc(off.mins >= 60 ? dur(off.mins).replace(' ', '') : off.mins + 'M')}</span>` + mark;
-  el.innerHTML = `<button type="button" class="obx-chip" title="${canEdit(t) ? 'Change status' : (isMine(t) ? 'View only: shared team task, change it in Notion' : 'View only: not your task')}">${lbl}${canEdit(t) ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
-    <div class="obx-text" title="${esc(t.parentName || '')}"><span class="obx-name">${esc(t.name)}</span>${due}${mark}<span class="obx-viewers"></span></div>
-    <div class="obx-who">${avatarHTML((t.assigneeEmails || [])[0])}</div>
-    ${canEdit(t) ? '<button type="button" class="obx-more" title="More"><i class="ti ti-dots"></i></button>' : ''}`;
+  const ed = canEdit(t), n = (t.assigneeEmails || []).length;
+  el.title = ed ? '' : (isMine(t) ? 'Shared team task: view only here, change it in Notion' : 'Not your task: view only');
+  el.innerHTML = `<span class="obx-grip" title="${ed ? 'Drag to move' : ''}"><i class="ti ${ed ? 'ti-grip-vertical' : 'ti-lock'}"></i></span>
+    <button type="button" class="obx-chip"${ed ? ' title="Change status"' : ' tabindex="-1"'}>${lbl}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
+    <div class="obx-text" title="${esc(t.parentName || '')}"><span class="obx-name">${esc(t.name)}</span></div>
+    <div class="obx-meta">${due}${mark}<span class="obx-viewers"></span></div>
+    <div class="obx-who">${avatarHTML((t.assigneeEmails || [])[0])}${n > 1 ? `<b class="obx-plus">+${n - 1}</b>` : ''}</div>
+    <span class="obx-more-cell">${ed ? '<button type="button" class="obx-more" title="More"><i class="ti ti-dots"></i></button>' : ''}</span>`;
 }
 function bindRow(el) {
   el.addEventListener('click', e => {
@@ -576,7 +589,7 @@ function renderToday() {
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
   if (box.dataset.html !== html) {
-    box.innerHTML = html; box.dataset.html = html;
+    box.innerHTML = html; box.dataset.html = html; paintFilter();
     [...box.children].forEach(c => { if (prev[c.dataset.email] !== undefined && prev[c.dataset.email] !== c.dataset.sig) c.classList.add('changed'); });
   }
   const pill = byId('obx-goal-count');
@@ -845,12 +858,9 @@ function toast(msg) { if (typeof showFormToast === 'function') showFormToast(msg
 
 // ---- name filter: opens on my own name every time; chips switch to any founder or All -------------
 function paintFilter() {
-  const box = byId('obx-filter'); if (!box) return;
   const me = canonical(st.me);
-  const list = [...st.people].sort((a, b) => (a.email === me ? -1 : b.email === me ? 1 : 0));
-  const html = list.map(p => `<button type="button" data-f="${esc(p.email)}" class="${st.filter === p.email ? 'on' : ''}">${avatarHTML(p.email, 'sm')}<span>${esc(p.email === me ? 'Me' : (p.name || '').split(' ')[0])}</span></button>`).join('')
-    + `<button type="button" data-f="all" class="all${st.filter === 'all' ? ' on' : ''}"><span>All</span></button>`;
-  if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+  document.querySelectorAll('#obx-people .obx-person').forEach(r => r.classList.toggle('sel', r.dataset.email === st.filter));
+  const ab = byId('obx-allbtn'); if (ab) ab.classList.toggle('on', st.filter === 'all');
   const sc = byId('obx-scope'); if (sc) { const p = st.people.find(x => x.email === st.filter); sc.textContent = st.filter === 'all' ? 'ALL FOUNDERS' : st.filter === me ? 'MINE' : (p ? p.name : '').toUpperCase(); }
 }
 
