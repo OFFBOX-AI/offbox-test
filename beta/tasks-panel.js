@@ -385,7 +385,7 @@ function initDrag() {
     forceFallback: true, fallbackOnBody: true, fallbackTolerance: 6, delay: 160, delayOnTouchOnly: true, touchStartThreshold: 4,
     scroll: true, scrollSensitivity: 70, scrollSpeed: 14, bubbleScroll: true, emptyInsertThreshold: 6,
     ghostClass: 'obx-ghost', chosenClass: 'obx-chosen', dragClass: 'obx-drag', fallbackClass: 'obx-drag',
-    filter: '.obx-name-input, .obx-leaving, .ro, .obx-more, .obx-chip', preventOnFilter: false, swapThreshold: 0.65,
+    filter: '.obx-name-input, .obx-leaving, .ro', preventOnFilter: false, swapThreshold: 0.65,
     onStart: () => { try { window.getSelection().removeAllRanges(); } catch (e) {} st.dragging = true; closeMenu(); document.body.classList.add('obx-dragging'); if (typeof haptic === 'function') haptic(8); },
     onEnd: evt => {
       document.body.classList.remove('obx-dragging');
@@ -1029,8 +1029,10 @@ function enhanceCards() {
   if (c && !c.querySelector('.obx-plan')) {
     [...c.children].forEach(x => { x.style.display = 'none'; });
     const w = document.createElement('div'); w.className = 'obx-plan';
-    w.innerHTML = `<div class="q-prompt">How did each of today's tasks go?</div><div class="obx-check" id="obx-check"></div>
-      <div class="obx-zone more" data-zone="more"></div><div class="obx-zone-hint">Finished early? Drag more tasks from <b>This week</b> into the box above. Drag a task out of the list to remove it. Tasks you mark Done land here by themselves.</div>`;
+    // One box: today's tasks, and dropping more tasks anywhere on it adds them.
+    w.innerHTML = `<div class="q-prompt">How did each of today's tasks go?</div>
+      <div class="obx-zone checkbox" data-zone="more"><div class="obx-check" id="obx-check"></div><div class="obx-zone-empty more-hint"></div></div>
+      <div class="obx-zone-hint">Finished early? Drag more tasks onto the box. Drag a task out to remove it. Tasks you mark Done join by themselves.</div>`;
     c.appendChild(w); zoneSortable(w.querySelector('.obx-zone'));
     w.querySelector('#obx-check').addEventListener('click', onCheckClick); checkSortable(w.querySelector('#obx-check'));
     w.querySelector('#obx-check').addEventListener('input', onCheckInput);
@@ -1049,8 +1051,10 @@ function paintZones() {
     const html = tasks.length ? tasks.map(t => chipHTML(t, true)).join('') : '<div class="obx-zone-empty">Drop today\'s tasks here</div>';
     if (z.dataset.html !== html) { z.innerHTML = html; z.dataset.html = html; }
   });
-  document.querySelectorAll('.obx-zone[data-zone="more"]').forEach(z => {
-    const html = '<div class="obx-zone-empty">+ Drop more tasks here</div>'; if (z.dataset.html !== html) { z.innerHTML = html; z.dataset.html = html; }
+  document.querySelectorAll('.obx-zone[data-zone="more"] .more-hint').forEach(h => {
+    const txt = tasks.length ? '+ Drop more tasks here' : 'Drag the tasks you worked on today here';
+    if (h.textContent !== txt) h.textContent = txt;   // only touch the DOM on change (a MutationObserver watches this card)
+    h.closest('.obx-zone').classList.toggle('has', !!tasks.length);
   });
   const box = byId('obx-check'); if (!box) return;
   const sig = JSON.stringify(tasks.map(t => [t.id, t.name, t.status, (st.plan.check[t.id] || {}).level]));
@@ -1062,7 +1066,7 @@ function paintZones() {
     return `<div class="obx-chk${c.level && String(c.reason || '').trim() ? ' rated' : ''}" data-id="${esc(t.id)}">
       <div class="top"><span class="cgrip" title="Drag out to remove from today"><i class="ti ti-grip-vertical"></i></span><button type="button" class="obx-tick" ${ed ? '' : 'disabled'} title="Mark done"><i class="ti ti-check"></i></button><span class="nm">${esc(t.name)}</span><button type="button" class="obx-chip sm" style="--s:${COLOR[b]}" ${ed ? '' : 'disabled'} title="Status it stays in">${esc(lbl)}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button></div>
       <div class="prog"><div class="seg">${LEVELS.filter(l => l[0] !== 'fully').map(([k, l]) => `<button type="button" class="${k}${c.level === k ? ' on' : ''}" data-lv="${k}">${l}</button>`).join('')}</div><input type="text" class="obx-reason" maxlength="300" placeholder="Where is it at?" value="${esc(c.reason || '')}"></div></div>`;
-  }).join('') : '<div class="obx-zone-empty solo">No tasks planned today. Drag the tasks you worked on into the box below.</div>';
+  }).join('') : '';
 }
 function onCheckClick(e) {
   const row = e.target.closest('.obx-chk'); if (!row) return; const id = row.dataset.id, t = find(id); if (!t) return;
