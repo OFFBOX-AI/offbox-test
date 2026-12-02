@@ -883,3 +883,22 @@ body.obx-right.obx-open:not(.obx-closing) .obx-tab-chev { transform: none; }
 .obx-tree-min { flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; background: none; border: none; color: rgba(230,230,230,0.45); cursor: pointer; font-size: 15px; }
 .obx-tree-min:hover { color: #43D9FF; background: rgba(67,217,255,0.08); }
 .obx-c-tree:not(.min) .obx-tree-h { padding-right: 12px; } .obx-tree-grip { top: 46px; }
+
+/* ===== v40: cleaner Notion rail + collapse button on the left ===== */
+.obx-c-tree.min { flex-basis: 40px !important; background: #141414; border-right: 1px solid rgba(230,230,230,0.08); }
+.obx-c-tree.min .obx-tree-rail { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; height: 100%; padding: 12px 0; background: none; border: none; color: rgba(230,230,230,0.6); cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.obx-rail-btn { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: rgba(230,230,230,0.06); border: 1px solid rgba(230,230,230,0.12); color: #E6E6E6; font-size: 15px; transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
+.obx-rail-lbl { writing-mode: vertical-rl; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 3px; }
+.obx-rail-dots { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
+.obx-rail-dots i { width: 6px; height: 6px; background: var(--c); opacity: 0.75; }
+.obx-tree-rail:hover { background: rgba(67,217,255,0.06) !important; color: #43D9FF !important; }
+.obx-tree-rail:hover .obx-rail-btn { background: #43D9FF; border-color: #43D9FF; color: #111; }
+.obx-tree-rail:hover .obx-rail-dots i { opacity: 1; }
+.obx-tree-rail span:not(.obx-rail-btn):not(.obx-rail-lbl):not(.obx-rail-dots) { display: none; }
+/* Open header: [<<] NOTION  hint */
+.obx-tree-h { display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 10px 14px 10px 8px !important; min-width: 0; }
+.obx-tree-h .obx-label { flex: none; margin: 0; }
+.obx-tree-hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.obx-tree-min { flex: none; display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; background: rgba(230,230,230,0.06); border: 1px solid rgba(230,230,230,0.12); color: #E6E6E6; cursor: pointer; font-size: 15px; transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
+.obx-tree-min:hover { background: #43D9FF; border-color: #43D9FF; color: #111; }
+.obx-rail-dots, .obx-rail-btn { writing-mode: horizontal-tb !important; }

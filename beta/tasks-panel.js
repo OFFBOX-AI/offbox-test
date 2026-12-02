@@ -92,7 +92,7 @@ function mount() {
     </div>
     <div class="q-content active">
       <div class="obx-cols">
-        <div class="obx-c-tree" id="obx-tree"><button type="button" class="obx-tree-rail" id="obx-tree-rail" title="Open the Notion tree"><i class="ti ti-sitemap"></i><span>NOTION</span></button><div class="obx-tree-h"><span class="obx-label">Notion</span><span class="obx-tree-hint">drag into This week</span><button type="button" class="obx-tree-min" id="obx-tree-min" title="Minimize"><i class="ti ti-layout-sidebar-left-collapse"></i></button></div><div class="obx-tree-body" id="obx-tree-body"></div><div class="obx-tree-grip" id="obx-tree-grip" title="Drag to resize. Double-click to reset."></div></div>
+        <div class="obx-c-tree" id="obx-tree"><button type="button" class="obx-tree-rail" id="obx-tree-rail" title="Open the Notion tree"><span class="obx-rail-btn"><i class="ti ti-chevrons-right"></i></span><span class="obx-rail-lbl">NOTION</span><span class="obx-rail-dots"><i style="--c:#FFDD43"></i><i style="--c:#FF4483"></i><i style="--c:#48FFA2"></i><i style="--c:#47D7FF"></i></span></button><div class="obx-tree-h"><button type="button" class="obx-tree-min" id="obx-tree-min" title="Minimize the Notion tree"><i class="ti ti-chevrons-left"></i></button><span class="obx-label">Notion</span><span class="obx-tree-hint">drag into This week</span></div><div class="obx-tree-body" id="obx-tree-body"></div><div class="obx-tree-grip" id="obx-tree-grip" title="Drag to resize. Double-click to reset."></div></div>
         <div class="obx-c-tasks">
       <form class="obx-add" id="obx-add" autocomplete="off">
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
