@@ -1386,3 +1386,24 @@ img.obx-avatar, #obx-me img, .obx-person img, #obx-online img { background: #000
 /* v70: the bar sits flush with the card: no gap at the top, left or right */
 #obx-card > .q-header-block.obx-hdr { margin: 0 !important; border-radius: 0 !important; box-shadow: inset 0 -1px 0 rgba(255,255,255,0.07); }
 @keyframes hdrFlash { 0% { box-shadow: inset 0 -2px 0 var(--c); } 100% { box-shadow: inset 0 -1px 0 rgba(255,255,255,0.07); } }
+/* v71: names become photos, task names sit in a box, and the bar's background slowly breathes */
+.obx-isl-tx em.tk { display: inline-flex; align-items: center; gap: 4px; max-width: 220px; vertical-align: middle; padding: 1px 7px 1px 5px; margin: 0 1px; border-radius: 4px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.13); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 16px; }
+.obx-isl-tx em.tk i { font-size: 11px; color: rgba(230,230,230,0.55); flex: 0 0 auto; }
+.obx-isl-to { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
+.obx-isl-to .obx-avatar { width: 18px !important; height: 18px !important; font-size: 8px; display: block; box-shadow: 0 0 0 1.5px var(--c) !important; }
+.obx-isl-to span { color: rgba(230,230,230,0.6); }
+#obx-isl-log .r em.tk { max-width: 170px; }
+#obx-isl-log .r .obx-isl-tx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* living background: blobs wander the whole bar, the dot grid drifts, a soft light follows the pointer */
+.obx-hdr .obx-isl-bg i { width: 220px; height: 150px; filter: blur(40px); }
+.obx-hdr .obx-isl-bg i:nth-child(1) { animation: hdrWander1 26s ease-in-out infinite alternate; }
+.obx-hdr .obx-isl-bg i:nth-child(2) { animation: hdrWander2 31s ease-in-out infinite alternate; }
+.obx-hdr .obx-isl-bg i:nth-child(3) { animation: hdrWander1 37s ease-in-out infinite alternate-reverse; }
+.obx-hdr .obx-isl-bg i:nth-child(4) { animation: hdrWander2 29s ease-in-out infinite alternate-reverse; }
+@keyframes hdrWander1 { 0% { transform: translate(0, 0) scale(1); } 33% { transform: translate(180px, 25px) scale(1.2); } 66% { transform: translate(360px, -10px) scale(0.9); } 100% { transform: translate(520px, 20px) scale(1.15); } }
+@keyframes hdrWander2 { 0% { transform: translate(0, 0) scale(1.1); } 40% { transform: translate(-200px, 20px) scale(0.9); } 100% { transform: translate(-420px, -5px) scale(1.2); } }
+.obx-hdr .obx-isl-bg::after { animation: hdrGrid 60s linear infinite; }
+@keyframes hdrGrid { to { background-position: 60px 30px; } }
+.obx-hdr .obx-isl-glow { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 0.6s ease; background: radial-gradient(160px 90px at var(--mx, 50%) var(--my, 50%), rgba(67,217,255,0.10), transparent 70%); }
+.obx-hdr.lit .obx-isl-glow { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .obx-hdr .obx-isl-bg i, .obx-hdr .obx-isl-bg::after { animation: none !important; } }

@@ -80,7 +80,7 @@ function mount() {
   const col = document.createElement('div'); col.id = 'obx-col';
   col.innerHTML = `
   <div id="obx-card" class="question-card" style="--q-color:#43D9FF">
-    <div class="q-header-block obx-hdr"><span class="obx-isl-bg"><i></i><i></i><i></i><i></i></span><span class="obx-isl-shine"></span>
+    <div class="q-header-block obx-hdr"><span class="obx-isl-bg"><i></i><i></i><i></i><i></i></span><span class="obx-isl-shine"></span><span class="obx-isl-glow"></span>
       <i class="ti ti-checklist q-icon" aria-hidden="true"></i>
       <div class="title">Tasks<span class="obx-scope" id="obx-scope">MINE</span></div>
       <div class="obx-undo-btns"><button type="button" class="obx-ur" id="obx-undo" title="Undo (Ctrl+Z)" disabled><i class="ti ti-arrow-back-up"></i></button><button type="button" class="obx-ur" id="obx-redo" title="Redo (Ctrl+Y)" disabled><i class="ti ti-arrow-forward-up"></i></button></div>
@@ -613,7 +613,7 @@ function ddStart(src, item) {
   closeMenu();
   const t = find(item.dataset.id);
   markAction('Moving ' + (t ? t.name : 'a task'));
-  emit({ live: 'dd:' + item.dataset.id, i: 'ti-hand-grab', c: '#43D9FF', v: 'picked up', o: t ? t.name : 'a task' });
+  emit({ tk: 1, live: 'dd:' + item.dataset.id, i: 'ti-hand-grab', c: '#43D9FF', v: 'picked up', o: t ? t.name : 'a task' });
   st.dd = { id: item.dataset.id, src, item, name: t ? t.name : '', tgt: null, slot: null, x: 0, y: 0, raf: 0, styles: snapStyles(item), styled: false };
   requestAnimationFrame(() => ddStyleGhost(st.dd));
   st.dragging = true; if (src === 'tree') st.treeDrag = true;
@@ -806,7 +806,7 @@ function ddEnd(evt) {
   const landToday = () => [...document.querySelectorAll(`.obx-zone[data-zone="goal"] .obx-zchip[data-id="${CSS.escape(id)}"], #obx-check .obx-chk[data-id="${CSS.escape(id)}"], #obx-people .obx-dlist li[data-id="${CSS.escape(id)}"]`)]
     .filter(x => x.offsetParent && (!x.closest('.obx-person') || isMeEmail(x.closest('.obx-person').dataset.email)))
     .sort((a, b) => (tg && tg.list && b.parentNode === tg.list ? 1 : 0) - (tg && tg.list && a.parentNode === tg.list ? 1 : 0))[0];
-  const nm = t ? t.name : 'a task', fin = (v, to, i, c) => { st._ddEndAt = Date.now(); emit({ live: 'dd:' + id, fin: 1, v, o: nm, to: to || '', i: i || 'ti-check', c: c || '#43D9FF' }); };
+  const nm = t ? t.name : 'a task', fin = (v, to, i, c, te) => { st._ddEndAt = Date.now(); emit({ tk: 1, live: 'dd:' + id, fin: 1, v, o: nm, to: to || '', te: te || '', i: i || 'ti-check', c: c || '#43D9FF' }); };
   const back = () => { fin('put back', '', 'ti-arrow-back-up', '#8a8f98'); finish(); ddFly(d, item.offsetParent ? item : null, 'back'); };
   if (!t) { finish(); ddFly(d, null, 'vanish'); return; }
   if (tg && tg.kind === 'sec') {
@@ -833,7 +833,7 @@ function ddEnd(evt) {
   }
   if (tg && tg.kind === 'give') {   // into another founder's day: they own it now, it sits where you dropped it
     const email = canonical(tg.email), before = tg.before || '', moved = canonical(ownerOf(t)) !== email;
-    fin(moved ? 'handed' : 'reordered', moved ? nameOf(email) : nameOf(email) + '\'s day', moved ? 'ti-arrow-big-right-lines' : 'ti-arrows-sort', '#FFDD43');
+    fin(moved ? 'handed' : 'reordered', moved ? '' : 'day', moved ? 'ti-arrow-big-right-lines' : 'ti-arrows-sort', '#FFDD43', email);
     if (bucket(t.status) === 'backlog') setStatus(t, 'TODO');
     if (moved) handoff(t, email);
     // One task, one day: take it out of every other founder's day (yours included) before it lands here.
@@ -1008,7 +1008,7 @@ const _content = new Map();   // notion id -> { at, blocks, error }
 function selectTask(id) {
   if (st.sel === id) { paintInfo(); return; }
   st.sel = id; LS.set('obx_sel', id);
-  { const t0 = find(id); if (t0) emitOnce('sel:' + id, 8000, { i: 'ti-file-text', c: '#43D9FF', v: 'opened', o: t0.name }); }
+  { const t0 = find(id); if (t0) emitOnce('sel:' + id, 8000, { tk: 1, i: 'ti-file-text', c: '#43D9FF', v: 'opened', o: t0.name }); }
   st.rows.forEach((el, rid) => el.classList.toggle('sel', rid === id));
   document.querySelectorAll('#obx-tree-body .obx-tn.task').forEach(x => x.classList.toggle('sel', x.dataset.id === id));
   paintInfo(true);
@@ -1197,8 +1197,8 @@ function ddTip(d, tgt) {
   else if (tgt.kind === 'remove') { txt = 'Take out of today'; cls = 'rm'; }
   else if (tgt.kind === 'no') { txt = tgt.why || 'Can\'t drop here'; cls = 'no'; }
   if (tip.textContent !== txt) tip.textContent = txt;
-  if (d.isl !== txt) { d.isl = txt; const to = !tgt ? 'back where it was' : tgt.kind === 'sec' ? secName(tgt.key).charAt(0) + secName(tgt.key).slice(1).toLowerCase() : tgt.kind === 'today' ? 'my today' : tgt.kind === 'give' ? nameOf(canonical(tgt.email)) + '\'s day' : tgt.kind === 'remove' ? 'out of today' : 'nowhere (not allowed)';
-    emit({ live: 'dd:' + d.id, i: 'ti-arrows-move', c: tgt && tgt.kind === 'remove' ? '#FF4483' : tgt && tgt.kind === 'give' ? '#FFDD43' : '#43D9FF', v: 'is moving', o: t ? t.name : 'a task', to }); }
+  if (d.isl !== txt) { d.isl = txt; const to = !tgt ? 'back where it was' : tgt.kind === 'sec' ? secName(tgt.key).charAt(0) + secName(tgt.key).slice(1).toLowerCase() : tgt.kind === 'today' ? 'my today' : tgt.kind === 'give' ? 'day' : tgt.kind === 'remove' ? 'out of today' : 'nowhere (not allowed)';
+    emit({ tk: 1, live: 'dd:' + d.id, i: 'ti-arrows-move', c: tgt && tgt.kind === 'remove' ? '#FF4483' : tgt && tgt.kind === 'give' ? '#FFDD43' : '#43D9FF', v: 'is moving', o: t ? t.name : 'a task', to, te: tgt && tgt.kind === 'give' ? canonical(tgt.email) : '' }); }
   tip.className = 'on ' + cls;
   tip.style.transform = `translate(${Math.round(d.x + 18)}px, ${Math.round(d.y + 22)}px)`;
 }
@@ -1314,7 +1314,7 @@ function openDescEditor(box) {
     const val = ta.value.replace(/\s+$/, '');
     if (val === last) return;
     if (busy) { again = true; return; }
-    emitOnce('desc:' + id, 20000, { i: 'ti-writing', c: '#A78BFA', v: 'writing the description of', o: t.name || '' });
+    emitOnce('desc:' + id, 20000, { tk: 1, i: 'ti-writing', c: '#A78BFA', v: 'writing the description of', o: t.name || '' });
     busy = true; saveState('Saving…', 'busy'); markAction('Writing the description of "' + (t.name || '').slice(0, 40) + '"');
     const tt = find(id), nid = tt && (tt.notionId || (/^local_/.test(tt.id) ? '' : tt.id));
     if (!nid) { saveState('Not in Notion yet', 'err'); busy = false; return; }
@@ -1715,11 +1715,11 @@ async function write(id, fields, dirtyFields, quiet) {
   if (!quiet) recordWrite(id, fields, dirtyFields);
   { const t = find(id), nm = t ? (fields.name || t.name) : 'a task';
     if (!UNDO.busy && !(Date.now() - (st._ddEndAt || 0) < 900)) {
-      if (fields.status) emit({ i: 'ti-circle-check', c: COLOR[bucket(fields.status)] || '#43D9FF', v: 'marked', o: nm, to: LABEL[bucket(fields.status)] || fields.status });
-      else if (fields.name) emit({ i: 'ti-cursor-text', c: '#A78BFA', v: 'renamed a task to', o: nm });
-      else if (fields.assigneeEmails) { const ow = fields.assigneeEmails[0], was = t && ownerOf(t); emit(ow && was && canonical(ow) !== canonical(was) ? { i: 'ti-arrow-big-right-lines', c: '#FFDD43', v: 'handed', o: nm, to: nameOf(ow) } : { i: 'ti-users', c: '#FFDD43', v: 'changed helpers on', o: nm }); }
-      else if ('deadline' in fields) emit({ i: 'ti-calendar', c: '#43D9FF', v: 'moved the date of', o: nm, to: fields.deadline ? fields.deadline.slice(5).replace('-', '/') : 'no date' });
-      else emit({ i: 'ti-pencil', c: '#43D9FF', v: 'edited', o: nm });
+      if (fields.status) emit({ tk: 1, i: 'ti-circle-check', c: COLOR[bucket(fields.status)] || '#43D9FF', v: 'marked', o: nm, to: LABEL[bucket(fields.status)] || fields.status });
+      else if (fields.name) emit({ tk: 1, i: 'ti-cursor-text', c: '#A78BFA', v: 'renamed a task to', o: nm });
+      else if (fields.assigneeEmails) { const ow = fields.assigneeEmails[0], was = t && ownerOf(t); emit(ow && was && canonical(ow) !== canonical(was) ? { tk: 1, i: 'ti-arrow-big-right-lines', c: '#FFDD43', v: 'handed', o: nm, to: '', te: canonical(ow) } : { tk: 1, i: 'ti-users', c: '#FFDD43', v: 'changed helpers on', o: nm }); }
+      else if ('deadline' in fields) emit({ tk: 1, i: 'ti-calendar', c: '#43D9FF', v: 'moved the date of', o: nm, to: fields.deadline ? fields.deadline.slice(5).replace('-', '/') : 'no date' });
+      else emit({ tk: 1, i: 'ti-pencil', c: '#43D9FF', v: 'edited', o: nm });
     } }
   { const t = find(id); markAction((fields.status ? 'Set ' + (LABEL[bucket(fields.status)] || fields.status).toLowerCase() + ': ' : fields.name ? 'Renamed: ' : fields.assigneeEmails ? 'Handed over: ' : 'Edited: ') + (t ? (fields.name || t.name) : '')); }
   try { await updateDoc(doc(db, 'tasks', id), { ...fields, updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: arrayUnion(...dirtyFields) }); }
@@ -1739,7 +1739,7 @@ function setStatus(t, status, el) {
   write(t.id, { status, open: !closed, closedDay: closed ? todayStr() : '' }, ['status']);
 }
 function startRename(id, el) {
-  { const t0 = find(id); if (t0) { markAction('Renaming ' + t0.name); emit({ i: 'ti-cursor-text', c: '#A78BFA', v: 'renaming', o: t0.name }); } }
+  { const t0 = find(id); if (t0) { markAction('Renaming ' + t0.name); emit({ tk: 1, i: 'ti-cursor-text', c: '#A78BFA', v: 'renaming', o: t0.name }); } }
   { const t = find(id); if (!t || !canEdit(t)) return; }
   const t = find(id); if (!t || st.editing) return;
   st.editing = id; setFocus(id);
@@ -1853,7 +1853,7 @@ async function addTask() {
 // Creates a task (or an objective, when the parent is a pillar) under any parent. The sync pushes it to Notion.
 async function createTask({ name, parent, status }) {
   if (!st.user || !parent) return false;
-  emit({ i: 'ti-square-plus', c: '#48FFA2', v: 'added', o: name, to: parent.name ? 'under ' + String(parent.name).replace(/^\s*OBJ\s*[:\-]\s*/i, '') : '' });
+  emit({ tk: 1, i: 'ti-square-plus', c: '#48FFA2', v: 'added', o: name, to: parent.name ? 'under ' + String(parent.name).replace(/^\s*OBJ\s*[:\-]\s*/i, '') : '' });
   const pid = parent.notionId || parent.id;
   if (!pid || /^local_/.test(pid)) { toast('That parent is not in Notion yet. Try again in a minute.'); return false; }
   const plevel = parent.level === undefined || parent.level === '' ? 1 : Number(parent.level);
@@ -2283,7 +2283,7 @@ function initSelfUpdate() {
 var ISL = { q: [], cur: null, seen: {}, born: Date.now(), hist: [], amb: 0, ambAt: 0, once: {} };
 function emit(e) {
   if (!e || !st.user || !st.me) return;
-  const ev = { id: Math.random().toString(36).slice(2, 9), at: rtNow(), ct: Date.now(), i: e.i || 'ti-point', c: e.c || '#43D9FF', v: String(e.v || '').slice(0, 40), o: String(e.o || '').slice(0, 70), to: String(e.to || '').slice(0, 40), live: e.live || '', fin: e.fin ? 1 : 0 };
+  const ev = { id: Math.random().toString(36).slice(2, 9), at: rtNow(), ct: Date.now(), i: e.i || 'ti-point', c: e.c || '#43D9FF', v: String(e.v || '').slice(0, 40), o: String(e.o || '').slice(0, 70), to: String(e.to || '').slice(0, 40), te: String(e.te || ''), tk: e.tk ? 1 : 0, live: e.live || '', fin: e.fin ? 1 : 0 };
   try { markAction([ev.v, ev.o, ev.to ? '→ ' + ev.to : ''].filter(Boolean).join(' ')); } catch (x) {}
   islPush({ ...ev, at: Date.now(), who: st.me || '' });
   if (st.myConn) {
@@ -2341,18 +2341,25 @@ function islAmbient() {
     ISL.amb = (ISL.amb + 1) % others.length;
     const x = others[ISL.amb], i = x.i, act = String(i.act || '').replace(/^!/, '');
     const what = act ? esc(act.length > 60 ? act.slice(0, 59) + '…' : act) : esc(i.line.charAt(0).toLowerCase() + i.line.slice(1));
-    line = { who: x.e, i: PRES_ICON[i.state] || 'ti-point', c: { drag: '#43D9FF', type: '#A78BFA', active: '#48FFA2', watch: '#43D9FF' }[i.state] || '#8a8f98', html: `<b>${esc(firstName(x.e))}</b> ${what}<span class="dim"> · ${here.length} here</span>` };
+    line = { who: x.e, i: PRES_ICON[i.state] || 'ti-point', c: { drag: '#43D9FF', type: '#A78BFA', active: '#48FFA2', watch: '#43D9FF' }[i.state] || '#8a8f98', html: `${what}<span class="dim"> · ${here.length} here</span>` };
   }
   const sig = JSON.stringify(line);
   if (ISL.cur && ISL.cur.kind === 'amb' && ISL.cur.sig === sig) { ISL.cur.at = Date.now(); return; }
   islShow({ kind: 'amb', line, sig, at: Date.now() });
 }
-function youify(t, me) { t = String(t || ''); return me ? t.replace(/^is /, 'are ').replace(/\btheir\b/g, 'your') : t; }
+function youify(t, me) { t = String(t || ''); return me ? t.replace(/^(is|are) /, '').replace(/\btheir\b/g, 'your') : t; }
+// one sentence for the bar and the history: [photo] verb [task box] → [photo or place]
+function evHTML(e) {
+  const me = isMeEmail(e.who);
+  const obj = e.o ? (e.tk ? ` <em class="tk"><i class="ti ti-file-text"></i>${esc(e.o)}</em>` : ` <em>${esc(youify(e.o, me))}</em>`) : '';
+  const dest = e.te ? ` <i class="ti ti-arrow-narrow-right obx-isl-ar"></i> <span class="obx-isl-to">${avatarHTML(e.te)}${e.to ? `<span>${esc(e.to)}</span>` : ''}</span>` : e.to ? ` <i class="ti ti-arrow-narrow-right obx-isl-ar"></i> <u>${esc(e.to)}</u>` : '';
+  return `${esc(youify(e.v, me))}${obj}${dest}`;
+}
 function firstName(email) { return isMeEmail(email) ? 'You' : String(nameOf(email) || '').split(/\s+/)[0]; }
 function islHTML(c) {
   if (c.kind === 'amb') { const l = c.line; return `${l.who ? `<span class="obx-isl-av">${avatarHTML(l.who)}</span>` : ''}<i class="ti ${l.i} obx-isl-ic"></i><span class="obx-isl-tx">${l.html}</span>`; }
   const e = c.ev, me = isMeEmail(e.who);
-  return `<span class="obx-isl-av">${avatarHTML(e.who)}</span><i class="ti ${esc(e.i)} obx-isl-ic"></i><span class="obx-isl-tx"><b>${esc(me ? 'You' : firstName(e.who))}</b> ${esc(youify(e.v, me))}${e.o ? ` <em>${esc(youify(e.o, me))}</em>` : ''}${e.to ? ` <i class="ti ti-arrow-narrow-right obx-isl-ar"></i> <u>${esc(e.to)}</u>` : ''}</span>${e.live && !e.fin ? '<span class="obx-isl-live"></span>' : ''}`;
+  return `<span class="obx-isl-av">${avatarHTML(e.who)}</span><i class="ti ${esc(e.i)} obx-isl-ic"></i><span class="obx-isl-tx">${evHTML(e)}</span>${e.live && !e.fin ? '<span class="obx-isl-live"></span>' : ''}`;
 }
 function islShow(c) {
   const feed = byId('obx-isl-feed'); if (!feed) return;
@@ -2385,10 +2392,15 @@ function islResize(cap, w0) { return;   // fixed width now: the strip never grow
 function paintIslLog() {
   const m = byId('obx-isl-log'); if (!m || !m.classList.contains('on')) return;
   const ago = at => presAgo(Number(at) || Date.now());
-  m.innerHTML = `<div class="h">Live feed <span>${ISL.hist.length ? 'since you opened the page' : ''}</span></div>` + (ISL.hist.length ? ISL.hist.map(e => `<div class="r" style="--c:${esc(e.c)}">${avatarHTML(e.who)}<i class="ti ${esc(e.i)}"></i><span><b>${esc(firstName(e.who))}</b> ${esc(youify(e.v, isMeEmail(e.who)))}${e.o ? ` <em>${esc(youify(e.o, isMeEmail(e.who)))}</em>` : ''}${e.to ? ` → <u>${esc(e.to)}</u>` : ''}</span><small>${ago(e.at)}</small></div>`).join('') : '<div class="none">Nothing yet. Things show up here the moment anyone does something.</div>');
+  m.innerHTML = `<div class="h">Live feed <span>${ISL.hist.length ? 'since you opened the page' : ''}</span></div>` + (ISL.hist.length ? ISL.hist.map(e => `<div class="r" style="--c:${esc(e.c)}">${avatarHTML(e.who)}<i class="ti ${esc(e.i)}"></i><span class="obx-isl-tx">${evHTML(e)}</span><small>${ago(e.at)}</small></div>`).join('') : '<div class="none">Nothing yet. Things show up here the moment anyone does something.</div>');
 }
 function initIsland() {
   const cap = byId('obx-isl-cap'); if (!cap) return;
+  { // a soft light follows your pointer across the bar
+    const h = document.querySelector('#obx-card .obx-hdr');
+    if (h) { let raf = 0; h.addEventListener('pointermove', e => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const r = h.getBoundingClientRect(); h.style.setProperty('--mx', (e.clientX - r.left) + 'px'); h.style.setProperty('--my', (e.clientY - r.top) + 'px'); h.classList.add('lit'); }); });
+      h.addEventListener('pointerleave', () => h.classList.remove('lit')); }
+  }
   setTimeout(() => { setInterval(islTick, 300); islAmbient(); }, 0);   // ISL is set further down this file
   cap.addEventListener('click', e => {
     if (e.target.closest('.obx-pres')) return;
@@ -2430,6 +2442,13 @@ function initIsland() {
   // Panel: All tasks sidebar and the info panel.
   document.addEventListener('click', e => {
     const el = e.target; if (!el || !el.closest) return;
+    const flip = (v, o) => emit({ v, o, i: v === 'expanded' ? 'ti-chevron-down' : 'ti-chevron-right', c: '#8a8f98' });
+    const sb = el.closest('.obx-sec-btn');
+    if (sb && !el.closest('.obx-sec-add')) { const k = sb.dataset.sec, nm = ((SECTIONS.find(x => x.key === k) || {}).title || k); setTimeout(() => { const sec = byId('obx-sec-' + k); flip(sec && sec.classList.contains('collapsed') ? 'collapsed' : 'expanded', nm.charAt(0) + nm.slice(1).toLowerCase()); }, 60); return; }
+    if (el.closest('#obx-today-h') && !el.closest('#obx-allbtn')) { setTimeout(() => { const t = byId('obx-today'); flip(t && t.classList.contains('collapsed') ? 'collapsed' : 'expanded', 'Today\'s goals'); }, 60); return; }
+    if (el.closest('#obx-tree-min')) { emit({ v: 'closed', o: 'All tasks', i: 'ti-layout-sidebar-left-collapse', c: '#8a8f98' }); return; }
+    const tog = el.closest('#obx-tree-body .obx-tn');
+    if (tog && el.closest('.obx-tn-tog')) { const nid = tog.dataset.node, n = (tog.querySelector('.obx-tn-name') || tog).textContent.trim().replace(/^\s*OBJ\s*[:\-]\s*/i, ''); setTimeout(() => { const now = document.querySelector(`#obx-tree-body .obx-tn[data-node="${CSS.escape(nid || '')}"]`); const open = now && (now.classList.contains('open') || !!now.querySelector('.obx-tn-tog.open')); flip(open ? 'expanded' : 'collapsed', n); }, 60); return; }
     if (el.closest('#obx-tree-rail')) { emit({ v: 'opened', o: 'All tasks', i: 'ti-list-tree', c: '#43D9FF' }); return; }
     const tn = el.closest('#obx-tree-body .obx-tn');
     if (tn && !tn.classList.contains('task')) { const n = (tn.querySelector('.obx-tn-name') || tn).textContent.trim(); emitOnce('tree:' + n, 6000, { v: 'is browsing', o: n.replace(/^\s*OBJ\s*[:\-]\s*/i, ''), to: 'All tasks', i: 'ti-list-tree', c: '#43D9FF' }); }
