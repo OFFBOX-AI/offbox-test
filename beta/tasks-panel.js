@@ -93,12 +93,13 @@ function mount() {
     </div>
     <div class="q-content active">
       <div class="obx-cols">
+        <div class="obx-c-tree" id="obx-tree"><div class="obx-tree-h"><span class="obx-label">Notion</span><span class="obx-tree-hint">drag into This week</span></div><div class="obx-tree-body" id="obx-tree-body"></div></div>
         <div class="obx-c-tasks">
       <form class="obx-add" id="obx-add" autocomplete="off">
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
         <button type="button" class="obx-pick-btn" id="obx-parent"><span class="lbl ph">Goes under...</span><small></small><i class="ti ti-chevron-down"></i></button>
       </form>
-      <div class="obx-list" id="obx-list"><div class="obx-group-h">THIS WEEK</div>${SECTIONS.map(s => `${s.key === 'backlog' ? '<div class="obx-group-h back">BACKLOG <small>drag a task up to plan it for this week</small></div>' : ''}<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span></button><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
+      <div class="obx-list" id="obx-list"><div class="obx-group-h">THIS WEEK</div>${SECTIONS.map(s => `${s.key === 'backlog' ? '<div class="obx-group-h back">BACKLOG <small>drag a task up to plan it for this week</small></div>' : ''}<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span><span class="obx-sec-n" id="obx-sec-n-${s.key}"></span></button><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
         </div>
         <div class="obx-c-team">
       <div class="obx-online"><span class="obx-label" id="obx-online-l">Online</span><div class="obx-stack" id="obx-online"></div></div>
@@ -118,8 +119,8 @@ function mount() {
   window.matchMedia('(max-width: 1219px)').addEventListener('change', e => {
     if (e.matches && grid && grid.parentNode) grid.parentNode.insertBefore(col, grid); else container.appendChild(col);
   });
-  SECTIONS.forEach(s => { st.sections[s.key] = { sec: byId('obx-sec-' + s.key), head: byId('obx-sec-h-' + s.key), rows: byId('obx-rows-' + s.key) }; });
-  initDrag();
+  SECTIONS.forEach(s => { st.sections[s.key] = { sec: byId('obx-sec-' + s.key), head: byId('obx-sec-h-' + s.key), num: byId('obx-sec-n-' + s.key), rows: byId('obx-rows-' + s.key) }; });
+  initDrag(); initTree();
   byId('obx-list').addEventListener('click', e => {
     const b = e.target.closest('.obx-sec-btn'); if (!b) return;
     const k = b.dataset.sec; st.secClosed[k] = !st.secClosed[k]; LS.set('obx_sec_closed', st.secClosed);
@@ -326,6 +327,7 @@ function render() {
   autoPlan(); cleanOldWgd(); applyPlanToLog(); paintZones();
   renderToday();
   if (!st.lastParent && st.objectives.length) paintParents();
+  renderTree();
   if (st.editing || st.dragging) return;
   const tasks = st.filter === 'all' ? all : all.filter(t => canonical(ownerOf(t)) === st.filter);
   const idx = new Map(st.order.map((id, i) => [id, i]));
@@ -336,14 +338,17 @@ function render() {
     const rows = tasks.filter(t => bucket(t.status) === s.key).sort((a, b) => key(a) < key(b) ? -1 : 1);
     const box = st.sections[s.key];
     box.sec.hidden = false; box.sec.classList.toggle('empty', !rows.length);
-    const head = `${s.title} · ${rows.length}`;
-    if (box.head.textContent !== head) { const had = box.head.textContent; box.head.textContent = head; if (had && st.ready) { box.head.classList.remove('pop'); void box.head.offsetWidth; box.head.classList.add('pop'); } }
+    const head = s.title, cnt = `${rows.length} ${rows.length === 1 ? 'TASK' : 'TASKS'}`;
+    if (box.head.textContent !== head) box.head.textContent = head;
+    if (box.num.textContent !== cnt) { const had = box.num.textContent; box.num.textContent = cnt; if (had && st.ready) { box.num.classList.remove('pop'); void box.num.offsetWidth; box.num.classList.add('pop'); } }
     const kids = () => [...box.rows.children].filter(c => !c.classList.contains('obx-leaving'));
     rows.forEach((t, i) => {
       let el = st.rows.get(t.id);
       const sig = rowSig(t);
       if (!el) { el = document.createElement('div'); el.className = 'obx-row'; el.dataset.id = t.id; st.rows.set(t.id, el); bindRow(el); el.addEventListener('animationend', () => el.classList.add('settled'), { once: true }); }
-      if (el.dataset.sig !== sig) { el.dataset.sig = sig; paintRow(el, t); }
+      if (el.dataset.sig !== sig) { el.dataset.sig = sig; paintRow(el, t); el.dataset.n = ''; }
+      const n = String(i + 1).padStart(2, '0');
+      if (el.dataset.n !== n) { el.dataset.n = n; const g = el.querySelector('.obx-grip'); if (g) g.textContent = n; }
       const k = kids();
       if (k[i] !== el) box.rows.insertBefore(el, k[i] || null);
     });
@@ -429,6 +434,111 @@ function initDrag() {
   }));
 }
 
+// ---- Notion tree (far left): pillars > objectives > tasks, nested. Drag a task into This week. ---------
+const PILLARS = [['experience', 'Experiences', '#FFDD43'], ['brand', 'Brand', '#FF4483'], ['funding', 'Funding', '#48FFA2'], ['infrastructure', 'Infrastructure', '#47D7FF']];
+st.treeOpen = new Set(LS.get('obx_tree_open', []));
+let _treeSig = '';
+const stripObj = n => String(n || '').replace(/^\s*OBJ\s*[:\-]\s*/i, '');
+function treeData() {
+  const m = new Map(st.open); st.closedToday.forEach((v, k) => m.set(k, v));
+  const docs = [...m.values()].filter(t => !t.archived);
+  const pillars = PILLARS.map(([key, name, color]) => ({ id: 'p:' + key, key, name, color, kids: [], lvl: 0 }));
+  const pBy = k => pillars.find(p => p.key === k);
+  const nodes = new Map();
+  docs.filter(t => Number(t.level) === 0).forEach(t => { const p = pBy(PILLAR_IMG(t.name)); if (p) nodes.set(t.id, p); });
+  // Objectives: from the task docs, plus the objectives list (some objectives are closed or not synced as docs).
+  const objs = new Map();
+  docs.filter(t => Number(t.level) === 1).forEach(t => objs.set(t.id, { id: t.id, name: stripObj(t.name), pillar: t.pillarName, kids: [], lvl: 1 }));
+  (st.objectives || []).forEach(o => { if (!objs.has(o.id)) objs.set(o.id, { id: o.id, name: stripObj(o.name), pillar: o.pillar, kids: [], lvl: 1 }); });
+  objs.forEach(o => nodes.set(o.id, o));
+  const tasks = docs.filter(t => (t.level === undefined || Number(t.level) >= 2) && bucket(t.status) !== 'hidden' && bucket(t.status) !== 'done');
+  tasks.forEach(t => nodes.set(t.id, { id: t.id, t, kids: [], lvl: 2 }));
+  const other = { id: 'p:other', key: '', name: 'Other', color: '#8A8F98', kids: [], lvl: 0 };
+  objs.forEach(o => (pBy(PILLAR_IMG(o.pillar)) || other).kids.push(o));
+  tasks.forEach(t => {
+    const n = nodes.get(t.id);
+    const par = (t.parentId && nodes.get(t.parentId)) || (t.objectiveId && nodes.get(t.objectiveId)) || pBy(PILLAR_IMG(t.pillarName)) || other;
+    (par === n ? other : par).kids.push(n);
+  });
+  const count = n => n.kids.reduce((a, k) => a + (k.lvl >= 2 ? 1 : 0) + count(k), 0);
+  const idx = new Map(st.order.map((id, i) => [id, i]));
+  const sortK = n => n.lvl >= 2 ? [({ active: 0, blocked: 1, todo: 2, backlog: 3 })[bucket(n.t.status)] ?? 4, idx.has(n.id) ? idx.get(n.id) : 1e6, n.t.name || ''] : [0, 0, n.name || ''];
+  const sortAll = n => { n.kids.sort((a, b) => { const x = sortK(a), y = sortK(b); return x[0] - y[0] || x[1] - y[1] || String(x[2]).localeCompare(String(y[2])); }); n.kids.forEach(sortAll); };
+  const out = pillars.concat(other.kids.length ? [other] : []);
+  out.forEach(sortAll);
+  return { out, count };
+}
+function renderTree() {
+  const body = byId('obx-tree-body'); if (!body || st.treeDrag) return;
+  if (getComputedStyle(byId('obx-tree')).display === 'none') return;
+  const { out, count } = treeData();
+  const rows = [];
+  const walk = (n, depth, color) => {
+    const open = st.treeOpen.has(n.id), has = n.kids.length > 0;
+    const tog = has ? `<i class="ti ti-chevron-right obx-tn-tog${open ? ' open' : ''}"></i>` : '<i class="obx-tn-tog sp"></i>';
+    if (n.lvl === 0) {
+      const objN = n.kids.filter(k => k.lvl === 1).length;
+      rows.push(`<div class="obx-tn pil${open ? ' open' : ''}" data-node="${esc(n.id)}" style="--pc:${n.color}">${n.key ? `<img class="obx-tn-logo" src="pillars/${n.key}.png" alt="">` : '<i class="ti ti-folder obx-tn-logo"></i>'}<span class="obx-tn-name">${esc(n.name)}</span><span class="obx-tn-n" title="${count(n)} open tasks">${objN} OBJ</span>${tog}</div>`);
+    } else if (n.lvl === 1) {
+      rows.push(`<div class="obx-tn obj" data-node="${esc(n.id)}" style="--d:${depth};--pc:${color}">${tog}<span class="obx-tn-name" title="${esc(n.name)}">${esc(n.name)}</span><span class="obx-tn-n">${count(n) || ''}</span></div>`);
+    } else {
+      const t = n.t, b = bucket(t.status);
+      rows.push(`<div class="obx-tn task${canEdit(t) ? '' : ' ro'}" data-node="${esc(n.id)}" data-id="${esc(t.id)}" style="--d:${depth};--pc:${color};--sc:${COLOR[b] || '#8A8F98'}" title="${esc(t.name + '\n' + (SECTIONS.find(s => s.key === b) || { title: '' }).title + ' · ' + nameOf(ownerOf(t)))}">${tog}<i class="obx-tn-dot"></i><span class="obx-tn-name">${esc(t.name)}</span></div>`);
+    }
+    if (open) n.kids.forEach(k => walk(k, depth + 1, color));
+  };
+  out.forEach(p => walk(p, 0, p.color));
+  const html = rows.join('');
+  if (html === _treeSig) return;
+  _treeSig = html; body.innerHTML = html;
+}
+function initTree() {
+  const body = byId('obx-tree-body'); if (!body) return;
+  body.addEventListener('click', e => {
+    const r = e.target.closest('.obx-tn'); if (!r) return;
+    const id = r.dataset.node, isTask = r.classList.contains('task');
+    if (isTask && !e.target.closest('.obx-tn-tog')) {   // a task: jump to it in the list
+      const row = st.rows.get(r.dataset.id);
+      if (row && row.isConnected) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('obx-flash'); void row.offsetWidth; row.classList.add('obx-flash'); }
+      return;
+    }
+    if (st.treeOpen.has(id)) st.treeOpen.delete(id); else st.treeOpen.add(id);
+    LS.set('obx_tree_open', [...st.treeOpen]);
+    if (typeof haptic === 'function') haptic(6);
+    _treeSig = ''; renderTree();
+  });
+  if (typeof Sortable === 'undefined') return;
+  Sortable.create(body, {
+    group: { name: 'obx-tree', pull: 'clone', put: false }, sort: false, draggable: '.obx-tn.task',
+    forceFallback: true, fallbackOnBody: true, fallbackTolerance: 5, delay: 140, delayOnTouchOnly: true,
+    scroll: true, bubbleScroll: true, dragClass: 'obx-tn-drag', fallbackClass: 'obx-tn-drag', ghostClass: 'obx-tn-ghost',
+    onStart: () => { st.treeDrag = true; document.body.classList.add('obx-tdrag'); closeMenu(); if (typeof haptic === 'function') haptic(8); },
+    onEnd: evt => {
+      st.treeDrag = false; document.body.classList.remove('obx-tdrag');
+      setTimeout(() => { try { document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } catch (e) {} }, 0);
+      if (evt.clone && evt.clone !== evt.item && evt.clone.parentNode) evt.clone.remove();
+      const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
+      const z = pt && pt.clientX != null && document.elementFromPoint(pt.clientX, pt.clientY);
+      const id = evt.item.dataset.id, t = find(id);
+      _treeSig = ''; renderTree();
+      if (!z || !z.closest || !t) return;
+      if (z.closest('.obx-zone') || z.closest('#obx-check')) {
+        if (bucket(t.status) === 'backlog') { if (!canEdit(t)) { toast('Only the owner can plan this task.'); return; } setStatus(t, 'TODO'); setTimeout(() => addToday(id), 0); return; }
+        addToday(id); return;
+      }
+      const sec = z.closest('.obx-sec'), key = sec && sec.querySelector('.obx-sec-rows') && sec.querySelector('.obx-sec-rows').dataset.sec;
+      const inWeek = z.closest('#obx-list');
+      const to = key || (inWeek ? 'todo' : '');
+      if (!to || to === bucket(t.status)) return;
+      if (!canEdit(t)) { toast('Only the owner can move this task.'); return; }
+      const row = st.rows.get(id);
+      if (to === 'blocked') { setStatus(t, 'BLOCKED', row); scheduleRender(); setTimeout(() => { const r2 = st.rows.get(id); openMenu(id, (r2 && r2.querySelector('.obx-chip')) || r2, true); }, 120); return; }
+      setStatus(t, SEC_STATUS[to], row); scheduleRender();
+      if (typeof haptic === 'function') haptic(16);
+    }
+  });
+}
+
 function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
@@ -487,7 +597,7 @@ function paintRow(el, t) {
   if (off && off.kind === 'off') mark = `<span class="obx-off" title="${esc((off.reason ? off.reason + ' · ' : '') + offText(off))}">OFF · ${off.full ? 'TODAY' : esc(off.mins >= 60 ? dur(off.mins).replace(' ', '') : off.mins + 'M')}</span>` + mark;
   const ed = canEdit(t), n = (t.assigneeEmails || []).length;
   el.title = ed ? '' : (isMine(t) ? 'Shared team task: view only here, change it in Notion' : 'Not your task: view only');
-  el.innerHTML = `<span class="obx-grip" title="${ed ? 'Drag to move' : ''}"><i class="ti ${ed ? 'ti-grip-vertical' : 'ti-lock'}"></i></span>
+  el.innerHTML = `<span class="obx-grip" title="${ed ? 'Drag to move' : 'View only'}">${esc(el.dataset.n || '')}</span>
     <button type="button" class="obx-chip"${ed ? ' title="Change status"' : ' tabindex="-1"'}>${lbl}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
     <div class="obx-text">${iconHTML(t.icon)}<div class="obx-tx"><span class="obx-name">${esc(t.name)}</span>${crumbHTML(t)}</div></div>
     <div class="obx-meta">${due}${mark}<span class="obx-viewers"></span></div>
