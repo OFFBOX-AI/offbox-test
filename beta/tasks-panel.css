@@ -902,3 +902,12 @@ body.obx-right.obx-open:not(.obx-closing) .obx-tab-chev { transform: none; }
 .obx-tree-min { flex: none; display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; background: rgba(230,230,230,0.06); border: 1px solid rgba(230,230,230,0.12); color: #E6E6E6; cursor: pointer; font-size: 15px; transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
 .obx-tree-min:hover { background: #43D9FF; border-color: #43D9FF; color: #111; }
 .obx-rail-dots, .obx-rail-btn { writing-mode: horizontal-tb !important; }
+
+/* ===== v42: calmer This week headers: dark bar, coloured label + count, thin accent ===== */
+#obx-list .obx-sec-btn { background: color-mix(in srgb, var(--sec) 7%, #161616) !important; color: var(--sec) !important; box-shadow: inset 3px 0 0 var(--sec); }
+#obx-list .obx-sec-btn i { color: var(--sec) !important; opacity: 0.8; }
+#obx-list .obx-sec-btn .obx-sec-h { color: var(--sec) !important; }
+#obx-list .obx-sec-btn:hover { filter: none !important; background: color-mix(in srgb, var(--sec) 12%, #161616) !important; }
+#obx-list .obx-sec-n { background: color-mix(in srgb, var(--sec) 14%, #111) !important; color: var(--sec) !important; }
+#obx-list .obx-sec-add { color: var(--sec) !important; }
+.obx-sec.obx-dd-over .obx-sec-btn { filter: none !important; background: color-mix(in srgb, var(--sec) 16%, #161616) !important; box-shadow: inset 3px 0 0 var(--sec), 0 0 0 1px var(--sec); }
