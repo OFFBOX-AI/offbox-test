@@ -1055,3 +1055,34 @@ body > .obx-drag.obx-tn { background: #1C1C1C !important; padding-right: 12px !i
   .obx-c-team .obx-today { flex: 0 1 auto; max-height: 50%; }
   .obx-c-team .obx-info { flex: 1 1 auto; min-height: 45%; }
 }
+
+/* ===== v55: full trail in task details; live presence ===== */
+.obx-ix-trail { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 2px; margin-top: 12px; }
+.obx-tr { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 6px; background: none; border: 1px solid transparent; color: rgba(230,230,230,0.6); font: inherit; font-size: 11.5px; cursor: pointer; transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease; }
+.obx-tr span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.obx-tr img { width: 14px; height: 14px; object-fit: contain; }
+.obx-tr.p { color: rgba(230,230,230,0.75); font-weight: 600; }
+.obx-tr:hover { background: rgba(67,217,255,0.08); border-color: rgba(67,217,255,0.35); color: #E6E6E6; }
+.obx-ix-trail .sep { font-size: 10px; color: rgba(230,230,230,0.25); }
+/* Presence: ring + dot by state, and what someone is doing right now */
+.obx-online { flex-wrap: wrap; row-gap: 6px; }
+#obx-online-l.busy::before { background: #39D98A; box-shadow: 0 0 0 0 rgba(57,217,138,0.6); animation: obxPresPulse 1.6s ease-out infinite; }
+#obx-online { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.obx-pres { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.obx-pres .obx-avatar { box-shadow: 0 0 0 2px #141414, 0 0 0 3.5px var(--ring, rgba(230,230,230,0.25)) !important; transition: box-shadow 0.3s ease, opacity 0.3s ease, filter 0.3s ease; }
+.obx-pres-dot { position: absolute; left: 22px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--ring, #777); box-shadow: 0 0 0 2px #141414; }
+.obx-pres.s-work { --ring: #39D98A; }
+.obx-pres.s-work .obx-pres-dot { animation: obxPresPulse 1.4s ease-out infinite; }
+.obx-pres.s-look { --ring: #43D9FF; }
+.obx-pres.s-idle { --ring: rgba(230,230,230,0.35); }
+.obx-pres.s-idle .obx-avatar { opacity: 0.7; }
+.obx-pres.s-away { --ring: rgba(230,230,230,0.18); }
+.obx-pres.s-away .obx-avatar { opacity: 0.45; filter: grayscale(1); }
+.obx-pres.s-away .obx-pres-dot { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(230,230,230,0.4), 0 0 0 2px #141414; }
+.obx-pres-act { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 7px; background: rgba(57,217,138,0.1); border: 1px solid rgba(57,217,138,0.35); color: #7FF0B8; font-size: 10.5px; animation: obxInfoIn 0.2s ease both; }
+@keyframes obxPresPulse { 0% { box-shadow: 0 0 0 2px #141414, 0 0 0 2px rgba(57,217,138,0.7); } 100% { box-shadow: 0 0 0 2px #141414, 0 0 0 9px rgba(57,217,138,0); } }
+#obx-people .obx-person[data-pres] .obx-avatar { transition: box-shadow 0.3s ease, opacity 0.3s ease; }
+#obx-people .obx-person[data-pres="work"] > .obx-avatar, #obx-people .obx-person[data-pres="work"] > img { box-shadow: 0 0 0 2px #39D98A !important; }
+#obx-people .obx-person[data-pres="look"] > .obx-avatar, #obx-people .obx-person[data-pres="look"] > img { box-shadow: 0 0 0 2px #43D9FF !important; }
+#obx-people .obx-person[data-pres="idle"] > .obx-avatar, #obx-people .obx-person[data-pres="idle"] > img { box-shadow: 0 0 0 2px rgba(230,230,230,0.35) !important; }
+#obx-people .obx-person[data-pres="away"] > .obx-avatar, #obx-people .obx-person[data-pres="away"] > img { box-shadow: 0 0 0 2px rgba(230,230,230,0.15) !important; opacity: 0.6; }

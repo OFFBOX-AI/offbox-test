@@ -121,7 +121,7 @@ function mount() {
     if (e.matches && grid && grid.parentNode) grid.parentNode.insertBefore(col, grid); else container.appendChild(col);
   });
   SECTIONS.forEach(s => { st.sections[s.key] = { sec: byId('obx-sec-' + s.key), head: byId('obx-sec-h-' + s.key), num: byId('obx-sec-n-' + s.key), rows: byId('obx-rows-' + s.key) }; });
-  initDrag(); initTree(); initUndo();
+  initDrag(); initTree(); initUndo(); initInfo(); initPresence();
   byId('obx-list').addEventListener('click', e => {
     const ad = e.target.closest('.obx-sec-add'); if (ad) { e.stopPropagation(); openSecAdd(ad.dataset.add); return; }
     const cr = e.target.closest('.obx-crumb');
@@ -254,7 +254,7 @@ function joinPresence() {
   st.unsubs.push(onValue(ref(rtdb, '.info/connected'), s => {
     if (s.val() !== true) return;
     onDisconnect(st.myConn).remove().then(() => set(st.myConn, {
-      email: st.me, name: (auth.currentUser.displayName || ''), photo: st.myPhoto || '', focus: st.focus || '', at: rtNow()
+      email: st.me, name: (auth.currentUser.displayName || ''), photo: st.myPhoto || '', focus: st.focus || '', at: rtNow(), state: PRES.state || 'look', act: PRES.sentAct || ''
     })).catch(e => console.warn('[OBX] presence', e.code || e));
   }));
   st.unsubs.push(onValue(ref(rtdb, 'presence'), s => {
@@ -262,8 +262,10 @@ function joinPresence() {
     const all = s.val() || {};
     Object.values(all).forEach(conns => Object.values(conns || {}).forEach(c => {
       if (!c || !c.email) return;
-      const cur = byEmail[c.email] || { email: c.email, name: c.name, photo: c.photo, focus: '' };
+      const cur = byEmail[c.email] || { email: c.email, name: c.name, photo: c.photo, focus: '', state: 'away', act: '', since: 0 };
       if (c.focus) cur.focus = c.focus;
+      const stt = c.state || 'look';
+      if (PRES_RANK[stt] > PRES_RANK[cur.state]) { cur.state = stt; cur.act = c.act || ''; cur.since = c.at || 0; }
       byEmail[c.email] = cur;
     }));
     st.presence = byEmail; renderOnline(); renderViewers(); renderToday();
@@ -586,6 +588,7 @@ function ddStart(src, item) {
   try { window.getSelection().removeAllRanges(); } catch (e) {}
   closeMenu();
   const t = find(item.dataset.id);
+  markAction('Moving ' + (t ? t.name : 'a task'));
   st.dd = { id: item.dataset.id, src, item, name: t ? t.name : '', tgt: null, slot: null, x: 0, y: 0, raf: 0, styles: snapStyles(item), styled: false };
   requestAnimationFrame(() => ddStyleGhost(st.dd));
   st.dragging = true; if (src === 'tree') st.treeDrag = true;
@@ -794,6 +797,7 @@ function ddEnd(evt) {
   }
   if (tg && tg.kind === 'today') {
     if (bucket(t.status) === 'backlog' && !st.plan.ids.includes(id)) { if (!canEdit(t)) { toast('Only the owner can plan this task.'); back(); return; } setStatus(t, 'TODO'); }
+    daysWith(id, st.me).forEach(em => { if (!isMeEmail(em)) giveToday(em, id, '', false, 'take'); });
     planInsert(id, tg.before || '');
     finish(); ddFly(d, landToday() || (tg.el || null), 'today');
     if (typeof haptic === 'function') haptic(14);
@@ -803,9 +807,11 @@ function ddEnd(evt) {
     const email = canonical(tg.email), before = tg.before || '';
     if (bucket(t.status) === 'backlog') setStatus(t, 'TODO');
     if (canonical(ownerOf(t)) !== email) handoff(t, email);
-    if (st.plan.ids.includes(id)) removeToday(id);
+    // One task, one day: take it out of every other founder's day (yours included) before it lands here.
+    daysWith(id, email).forEach(em => { if (isMeEmail(em)) removeToday(id); else giveToday(em, id, '', false, 'take'); });
     giveToday(email, id, before);
     finish();
+    renderToday();
     const per = byId('obx-people').querySelector(`.obx-person[data-email="${CSS.escape(tg.email)}"]`);
     const li = per && per.querySelector(`li[data-id="${CSS.escape(id)}"]`);
     ddFly(d, li || per, li ? 'today' : 'into');
@@ -861,6 +867,7 @@ function saveOrderFromDom() {
   if (prevOrder.join() !== st.order.join()) { const next = st.order.slice(); record({ label: 'Move', undo: () => setOrder(prevOrder), redo: () => setOrder(next) }); }
 }
 function planInsert(id, beforeId) {
+  { const t0 = find(id); markAction('Planning today: ' + (t0 ? t0.name : '')); }
   if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {}, removed: [] };
   st.plan.removed = (st.plan.removed || []).filter(x => x !== id);
   const ids = st.plan.ids.filter(x => x !== id), i = beforeId ? ids.indexOf(beforeId) : -1;
@@ -915,6 +922,10 @@ function paintUndo() {
   u.disabled = !a; r.disabled = !b;
   u.title = a ? `Undo: ${a.label} (Ctrl+Z)` : 'Nothing to undo';
   r.title = b ? `Redo: ${b.label} (Ctrl+Y)` : 'Nothing to redo';
+}
+function initInfo() {
+  const b = byId('obx-info-body'); if (!b) return;
+  b.addEventListener('click', e => { const tr = e.target.closest('.obx-tr'); if (tr && tr.dataset.node) revealNode(tr.dataset.node, find(st.sel)); });
 }
 function initUndo() {
   UNDO.planSnap = planCopy(st.plan || { day: '', ids: [], check: {}, removed: [] });
@@ -1016,6 +1027,19 @@ function notesHTML(txt) {
     return `<p>${esc(x)}</p>`;
   }).join('');
 }
+// Full path of a task: pillar > objective > every parent. Each step opens that spot in All tasks.
+function trailHTML(t) {
+  // Walk the real parents first (ids + names); fall back to the synced crumb names.
+  const chain = []; { let p = t.parentId, g = 0; while (p && g++ < 10) { const x = find(p) || (st.objectives || []).find(o => o.id === p); if (!x) { chain.unshift({ id: p, name: '', level: '' }); break; } chain.unshift({ id: p, name: x.name, level: x.level === undefined ? (x.pillar ? 1 : '') : Number(x.level) }); p = x.parentId; } }
+  const { pillar, list } = crumbsOf(t), img = PILLAR_IMG(pillar);
+  let steps = chain.filter(c => c.level !== 0 && c.name);
+  if (!steps.length) steps = list.map((nm, i) => ({ id: i === 0 ? (t.objectiveId || '') : '', name: nm }));
+  const out = [];
+  if (pillar) out.push(`<button type="button" class="obx-tr p" data-node="p:${esc(img || '')}">${img ? `<img src="pillars/${img}.png" alt="">` : ''}<span>${esc(pillar)}</span></button>`);
+  steps.forEach((c, i) => out.push(`<button type="button" class="obx-tr${i === 0 ? ' o' : ''}" data-node="${esc(c.id || '')}" title="${esc(c.name)}"><span>${esc(i === 0 ? stripObj(c.name) : c.name)}</span></button>`));
+  if (!out.length) return '';
+  return `<div class="obx-ix-trail">${out.join('<i class="ti ti-chevron-right sep"></i>')}</div>`;
+}
 function fmtDay(d) { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } catch (e) { return d; } }
 async function paintInfo(fresh) {
   const body = byId('obx-info-body'), open = byId('obx-info-open'); if (!body) return;
@@ -1038,7 +1062,7 @@ async function paintInfo(fresh) {
         ${t.deadline ? `<span class="obx-ix-due${late ? ' late' : due ? ' today' : ''}"><i class="ti ti-calendar"></i>${late ? 'Late · ' : due ? 'Today · ' : ''}${esc(fmtDay(t.deadline))}</span>` : ''}
         ${owner ? `<span class="obx-ix-who">${avatarHTML(owner, 'sm')}<span>${esc(nameOf(owner))}</span>${helpers.length ? `<em>+${helpers.length}</em>` : ''}</span>` : ''}
       </div>
-      ${img || obj ? `<div class="obx-ix-where">${img ? `<img src="pillars/${img}.png" alt="">` : ''}<span>${esc(pillar || '')}</span>${obj ? `<i class="ti ti-chevron-right"></i><span>${esc(obj)}</span>` : ''}</div>` : ''}
+      ${trailHTML(t)}
       <div class="obx-ix-sec"><span class="obx-ix-lbl">Description</span></div>
       <div class="obx-info-content" id="obx-info-content">${keepHTML || '<div class="obx-info-load"><i></i><i></i><i></i></div>'}</div>
       ${t.details ? `<details class="obx-ix-notes"><summary><span class="obx-ix-lbl">Notes</span><i class="ti ti-chevron-down"></i></summary><div class="obx-ix-notes-b">${notesHTML(t.details)}</div></details>` : ''}
@@ -1064,13 +1088,38 @@ function ddTip(d, tgt) {
   if (!tgt) txt = 'Let go to put it back';
   else if (tgt.kind === 'sec') txt = t && bucket(t.status) === tgt.key ? 'Reorder' : 'Move to ' + secName(tgt.key);
   else if (tgt.kind === 'today') txt = st.plan.ids.includes(d.id) ? 'Reorder today' : 'Add to my today';
-  else if (tgt.kind === 'give') txt = `Give to ${nameOf(canonical(tgt.email))}: their task, in their day`;
+  else if (tgt.kind === 'give') txt = daysWith(d.id).map(canonical).includes(canonical(tgt.email)) && daysWith(d.id).length === 1 ? `Reorder ${nameOf(canonical(tgt.email))}'s day` : `Move to ${nameOf(canonical(tgt.email))}'s day`;
   else if (tgt.kind === 'remove') { txt = 'Take out of today'; cls = 'rm'; }
   else if (tgt.kind === 'no') { txt = tgt.why || 'Can\'t drop here'; cls = 'no'; }
   if (tip.textContent !== txt) tip.textContent = txt;
   tip.className = 'on ' + cls;
   tip.style.transform = `translate(${Math.round(d.x + 18)}px, ${Math.round(d.y + 22)}px)`;
 }
+
+// ---- Live presence: open but away / open and idle / looking / working (moving things right now) ----------
+const PRES_RANK = { away: 1, idle: 2, look: 3, work: 4 };
+const PRES = { state: 'look', act: '', sentAct: '', lastInput: Date.now(), lastAction: 0, sent: '' };
+const PRES_TXT = { work: 'Working', look: 'Looking', idle: 'Idle', away: 'Away' };
+function presTick() {
+  const now = Date.now();
+  const s = document.hidden ? 'away' : now - PRES.lastAction < 20000 ? 'work' : now - PRES.lastInput < 90000 ? 'look' : 'idle';
+  const act = s === 'work' ? PRES.act : '';
+  const key = s + '|' + act;
+  PRES.state = s; PRES.sentAct = act;
+  if (key === PRES.sent || !st.myConn) return;
+  PRES.sent = key;
+  update(st.myConn, { state: s, act, at: rtNow() }).catch(() => { PRES.sent = ''; });
+}
+function markAction(label) { PRES.lastAction = PRES.lastInput = Date.now(); PRES.act = String(label || '').slice(0, 80); presTick(); }
+let _inputT = 0;
+function initPresence() {
+  const bump = () => { PRES.lastInput = Date.now(); if (PRES.state === 'idle' || PRES.state === 'away') presTick(); };
+  ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { if (_inputT) return; _inputT = setTimeout(() => { _inputT = 0; }, 800); bump(); }, { passive: true, capture: true }));
+  document.addEventListener('visibilitychange', presTick);
+  window.addEventListener('blur', () => setTimeout(presTick, 50)); window.addEventListener('focus', bump);
+  setInterval(presTick, 3000);
+}
+function presAgo(at) { const s = Math.max(0, Math.round((Date.now() - (Number(at) || Date.now())) / 1000)); return s < 10 ? 'now' : s < 60 ? s + 's ago' : Math.round(s / 60) + 'm ago'; }
 
 function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
@@ -1176,14 +1225,32 @@ function renderViewers() {
 }
 function renderOnline() {
   const box = byId('obx-online'); if (!box) return;
-  const list = Object.values(st.presence);
-  const sig = list.map(p => p.email + (st.profiles[canonical(p.email)] || p).photo).sort().join(',');
-  byId('obx-online-l').classList.toggle('live', list.length > 0);
-  byId('obx-online-l').textContent = list.length ? `Online · ${list.length}` : 'Online';
+  const list = Object.values(st.presence).sort((a, b) => (PRES_RANK[b.state] || 0) - (PRES_RANK[a.state] || 0));
+  const n = s => list.filter(p => p.state === s).length;
+  const parts = [n('work') && `${n('work')} working`, n('look') && `${n('look')} looking`, (n('idle') + n('away')) && `${n('idle') + n('away')} idle`].filter(Boolean);
+  applyPresRings();
+  const l = byId('obx-online-l');
+  l.classList.toggle('live', list.length > 0); l.classList.toggle('busy', n('work') > 0);
+  const lt = list.length ? `Online · ${parts.join(' · ')}` : 'Online';
+  if (l.textContent !== lt) l.textContent = lt;
+  const sig = list.map(p => [p.email, p.state, p.act, (st.profiles[canonical(p.email)] || p).photo].join('~')).join(',');
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   const prev = new Set([...box.children].map(c => c.dataset.email));
-  box.innerHTML = list.map(p => avatarHTML(p.email)).join('');
-  [...box.children].forEach((c, i) => { c.dataset.email = list[i].email; if (prev.has(list[i].email)) c.style.animation = 'none'; });
+  box.innerHTML = list.map(p => {
+    const nm = nameOf(p.email), stt = p.state || 'look';
+    const tip = `${nm}: ${PRES_TXT[stt]}${p.act ? ' · ' + p.act : ''}${stt === 'away' ? ' (tab in background)' : stt === 'idle' ? ' (page open, not touched for a while)' : ''}`;
+    return `<span class="obx-pres s-${stt}" data-email="${esc(p.email)}" title="${esc(tip)}">${avatarHTML(p.email)}<i class="obx-pres-dot"></i>${stt === 'work' && p.act ? `<span class="obx-pres-act">${esc(p.act)}</span>` : ''}</span>`;
+  }).join('');
+  [...box.children].forEach(c => { if (prev.has(c.dataset.email)) c.style.animation = 'none'; });
+}
+// Same live ring on the founders in Today's goals.
+function applyPresRings() {
+  document.querySelectorAll('#obx-people .obx-person').forEach(r => {
+    const k = Object.keys(st.presence).find(x => canonical(x) === canonical(r.dataset.email)), p = k && st.presence[k];
+    const v = p ? p.state || 'look' : ''; if (r.dataset.pres !== v) r.dataset.pres = v;
+    const t = p ? `${PRES_TXT[v]}${p.act ? ' · ' + p.act : ''}` : 'Not on the page';
+    const av = r.querySelector('.obx-avatar, img, .av'); if (av && av.title !== t) av.title = t;
+  });
 }
 
 // Time off, live: off now (with a "back in" countdown), off later today, or just back.
@@ -1237,18 +1304,31 @@ function dayItems(p, tday) {
 function planOf(p, tday) {
   if ([p.email, ...(p.alt || [])].some(e => isMeEmail(e)) && st.plan.day === tday) return planTasks();
   const a = activityOf(p), ids = a && a.day === tday ? (a.today || []).slice() : [];
-  givenTo(p.email, tday).forEach(g => { if (ids.includes(g.id)) return; const i = g.before ? ids.indexOf(g.before) : -1; if (i >= 0) ids.splice(i, 0, g.id); else ids.push(g.id); });
-  return ids.map(find).filter(Boolean);
+  applyGiven(ids, givenTo(p.email, tday));
+  return [...new Set(ids)].map(find).filter(Boolean);
+}
+// Apply queued moves to a day list: "take" removes, "add" puts the task exactly where it was dropped.
+function applyGiven(ids, items) {
+  (items || []).forEach(g => {
+    const at = ids.indexOf(g.id); if (at >= 0) ids.splice(at, 1);
+    if (g.op === 'take') return;
+    const i = g.before ? ids.indexOf(g.before) : -1; if (i >= 0) ids.splice(i, 0, g.id); else ids.push(g.id);
+  });
+  return ids;
 }
 // Tasks someone dropped into another founder's day wait here until that founder's panel takes them in.
 function givenTo(email, tday) { const h = (st.handoffs || {})[canonical(email)]; return h && h.day === (tday || todayStr()) ? (h.items || []) : []; }
-async function giveToday(email, id, before, quiet) {
+async function giveToday(email, id, before, quiet, op) {
   email = canonical(email);
   const prevItems = givenTo(email).slice();
-  const items = givenTo(email).filter(g => g.id !== id); items.push({ id, before: before || '', by: st.me });
-  if (!quiet) record({ label: `Add to ${nameOf(email)}'s day`, undo: () => setGiven(email, prevItems), redo: () => setGiven(email, items) });
+  const items = givenTo(email).filter(g => g.id !== id); items.push({ id, before: before || '', by: st.me, op: op || 'add' });
+  if (!quiet) record({ label: op === 'take' ? `Take from ${nameOf(email)}'s day` : `Add to ${nameOf(email)}'s day`, undo: () => setGiven(email, prevItems), redo: () => setGiven(email, items) });
   st.handoffs = st.handoffs || {}; st.handoffs[email] = { day: todayStr(), items };
   try { await setDoc(doc(db, 'handoffs', email), { day: todayStr(), items: items.slice(-30), updatedAt: serverTimestamp() }); } catch (e) { console.warn('handoff', e.code || e); toast('Could not add it to their day: ' + (e.code || e.message)); }
+}
+function daysWith(id, except) {
+  const tday = todayStr();
+  return st.people.filter(p => canonical(p.email) !== canonical(except || '') && planOf(p, tday).some(t => t.id === id)).map(p => p.email);
 }
 function setGiven(email, items) {
   st.handoffs = st.handoffs || {}; st.handoffs[email] = { day: todayStr(), items };
@@ -1260,8 +1340,17 @@ function mergeGiven() {
   const mine = givenTo(st.me); if (!mine.length) return;
   if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {}, removed: [] };
   let changed = false;
-  mine.forEach(g => { if (st.plan.ids.includes(g.id) || !find(g.id)) return; st.plan.removed = (st.plan.removed || []).filter(x => x !== g.id); const i = g.before ? st.plan.ids.indexOf(g.before) : -1; if (i >= 0) st.plan.ids.splice(i, 0, g.id); else st.plan.ids.push(g.id); changed = true; });
-  if (changed) { UNDO.quiet++; try { savePlan(); } finally { UNDO.quiet--; } toast('A teammate added a task to your day.'); }
+  const before = st.plan.ids.join();
+  let added = 0;
+  mine.forEach(g => {
+    if (!find(g.id)) return;
+    if (g.op === 'take') { if (st.plan.ids.includes(g.id)) { st.plan.ids = st.plan.ids.filter(x => x !== g.id); st.plan.removed = [...new Set([...(st.plan.removed || []), g.id])]; } return; }
+    st.plan.removed = (st.plan.removed || []).filter(x => x !== g.id);
+    if (!st.plan.ids.includes(g.id)) added++;
+    applyGiven(st.plan.ids, [g]);
+  });
+  changed = st.plan.ids.join() !== before;
+  if (changed) { UNDO.quiet++; try { savePlan(); } finally { UNDO.quiet--; } if (added) toast('A teammate added a task to your day.'); }
   setDoc(doc(db, 'handoffs', canonical(st.me)), { day: todayStr(), items: [], updatedAt: serverTimestamp() }).catch(() => {});
 }
 function detailHTML(p, d, act, tday) {
@@ -1334,7 +1423,7 @@ function renderToday() {
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
   if (box.dataset.html !== html) {
-    box.innerHTML = html; box.dataset.html = html; paintFilter();
+    box.innerHTML = html; box.dataset.html = html; paintFilter(); applyPresRings();
     box.querySelectorAll('.obx-dlist').forEach(peopleListSortable);
     [...box.children].forEach(c => { if (prev[c.dataset.email] !== undefined && prev[c.dataset.email] !== c.dataset.sig) c.classList.add('changed'); });
   }
@@ -1371,6 +1460,7 @@ function detectChanges(all) {
 // ---- writes ---------------------------------------------------------------------------------------
 async function write(id, fields, dirtyFields, quiet) {
   if (!quiet) recordWrite(id, fields, dirtyFields);
+  { const t = find(id); markAction((fields.status ? 'Set ' + (LABEL[bucket(fields.status)] || fields.status).toLowerCase() + ': ' : fields.name ? 'Renamed: ' : fields.assigneeEmails ? 'Handed over: ' : 'Edited: ') + (t ? (fields.name || t.name) : '')); }
   try { await updateDoc(doc(db, 'tasks', id), { ...fields, updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: arrayUnion(...dirtyFields) }); }
   catch (e) { toast('Not saved: ' + (e.code === 'permission-denied' ? 'not allowed' : (e.code || e.message)) + '. Try again.'); console.warn(e); }
 }
@@ -1388,6 +1478,7 @@ function setStatus(t, status, el) {
   write(t.id, { status, open: !closed, closedDay: closed ? todayStr() : '' }, ['status']);
 }
 function startRename(id, el) {
+  { const t0 = find(id); if (t0) markAction('Renaming ' + t0.name); }
   { const t = find(id); if (!t || !canEdit(t)) return; }
   const t = find(id); if (!t || st.editing) return;
   st.editing = id; setFocus(id);
