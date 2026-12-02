@@ -1440,7 +1440,7 @@ function presInfo(email) {
   return { state: stt, line: PRES_TXT[stt] + (quiet && !live ? ' · ' + quiet : ''), act, doing: doing && !!act, ping: p.ping || 0 };
 }
 // "Moving TP1", "Set active: CRM", "Renaming Batch 3": a few words, never a sentence.
-function shortAct(a) { a = String(a || '').replace(/^Set (\w+): /, '→ $1 · ').replace(/^Planning today: /, 'Planning · ').replace(/^Writing the description of /, 'Writing · ').replace(/"/g, ''); return a.length > 26 ? a.slice(0, 25) + '…' : a; }
+function shortAct(a) { a = String(a || '').replace(/^Set (\w+): /, '→ $1 · ').replace(/^Planning today: /, 'Planning · ').replace(/^Writing the description of /, 'Writing · ').replace(/"/g, ''); return a.length > 22 ? a.slice(0, 21) + '…' : a; }
 function presDur(ms) { const m = Math.round(ms / 60e3); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60 ? (m % 60) + 'm' : ''); }
 const _pings = {};
 function renderOnline(tick) {
@@ -1463,8 +1463,9 @@ function renderOnline(tick) {
     const bi = el.querySelector('.obx-pres-b'), bc = 'obx-pres-b ti ' + (PRES_ICON[p.state] || '');
     if (bi.className !== bc) bi.className = bc;
     bi.style.display = PRES_ICON[p.state] ? '' : 'none';
-    const at = el.querySelector('.obx-pres-act'), txt = p.doing ? shortAct(p.act) : '';
-    if (at.textContent !== txt) at.textContent = txt;
+    const txt = p.doing ? shortAct(p.act) : '';
+    if ((bi.dataset.act || '') !== txt) bi.dataset.act = txt;
+    { const mr = p.doing && txt ? Math.max(0, bi.offsetWidth - 12) + 'px' : '0px'; if (el.style.marginRight !== mr) el.style.marginRight = mr; }   // room for the tag, only while it shows
     if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
   });
   [...box.children].forEach(c => { if (!seen.has(c.dataset.key)) c.remove(); });
