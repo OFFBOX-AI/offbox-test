@@ -110,7 +110,7 @@ function mount() {
       <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion" aria-label="Open in Notion"><img src="notion-logo.png" alt="" width="18" height="18"></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
         </div>
       </div>
-      <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
+      <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><span class="obx-ver" id="obx-ver"></span><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
     </div>
   </div>`;
   const container = document.querySelector('.container') || document.body;
@@ -121,7 +121,7 @@ function mount() {
     if (e.matches && grid && grid.parentNode) grid.parentNode.insertBefore(col, grid); else container.appendChild(col);
   });
   SECTIONS.forEach(s => { st.sections[s.key] = { sec: byId('obx-sec-' + s.key), head: byId('obx-sec-h-' + s.key), num: byId('obx-sec-n-' + s.key), rows: byId('obx-rows-' + s.key) }; });
-  initDrag(); initTree(); initUndo(); initInfo(); initPresence(); initAvatarEdit();
+  initDrag(); initTree(); initUndo(); initInfo(); initPresence(); initAvatarEdit(); initSelfUpdate();
   byId('obx-list').addEventListener('click', e => {
     const ad = e.target.closest('.obx-sec-add'); if (ad) { e.stopPropagation(); openSecAdd(ad.dataset.add); return; }
     const cr = e.target.closest('.obx-crumb');
@@ -2229,3 +2229,26 @@ try {
   const a = JSON.parse(localStorage.getItem('offbox_auth_v1') || 'null');
   if (a && a.token && a.exp * 1000 > Date.now() + 30000) signInWithToken(a.token);
 } catch (e) {}
+
+// ---- Stay current: the page checks for a newer build and swaps itself in, so nobody runs an old version.
+const PANEL_V = (new URL(import.meta.url).searchParams.get('v')) || '?';
+function initSelfUpdate() {
+  const v = byId('obx-ver'); if (v) v.textContent = 'v' + PANEL_V;
+  let pending = false;
+  const check = async () => {
+    try {
+      const t = await fetch(location.pathname.replace(/[^/]*$/, '') + 'index.html?x=' + Date.now(), { cache: 'no-store' }).then(r => r.text());
+      const m = t.match(/tasks-panel\.js\?v=(\d+)/); if (!m || m[1] === PANEL_V) return;
+      pending = true; tryReload();
+    } catch (e) {}
+  };
+  const busy = () => st.dd || st.editing || (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) || (document.activeElement && document.activeElement.isContentEditable);
+  const tryReload = () => {
+    if (!pending) return;
+    if (busy()) { setTimeout(tryReload, 4000); return; }
+    toast('Updating to the newest version…');
+    setTimeout(() => { if (!busy()) location.reload(); else setTimeout(tryReload, 4000); }, 1200);
+  };
+  setTimeout(check, 5000); setInterval(check, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+}
