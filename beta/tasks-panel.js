@@ -121,7 +121,7 @@ function mount() {
     if (e.matches && grid && grid.parentNode) grid.parentNode.insertBefore(col, grid); else container.appendChild(col);
   });
   SECTIONS.forEach(s => { st.sections[s.key] = { sec: byId('obx-sec-' + s.key), head: byId('obx-sec-h-' + s.key), num: byId('obx-sec-n-' + s.key), rows: byId('obx-rows-' + s.key) }; });
-  initDrag(); initTree(); initUndo(); initInfo(); initPresence();
+  initDrag(); initTree(); initUndo(); initInfo(); initPresence(); initAvatarEdit();
   byId('obx-list').addEventListener('click', e => {
     const ad = e.target.closest('.obx-sec-add'); if (ad) { e.stopPropagation(); openSecAdd(ad.dataset.add); return; }
     const cr = e.target.closest('.obx-crumb');
@@ -244,7 +244,7 @@ function saveProfile(user) {
   let picture = user.photoURL || '';
   try { const a = JSON.parse(localStorage.getItem('offbox_auth_v1') || 'null'); if (a && a.picture) picture = a.picture; } catch (e) {}
   st.myPhoto = picture;
-  setDoc(doc(db, 'profiles', st.me), { name: user.displayName || '', photo: picture, updatedAt: serverTimestamp() }).catch(() => {});
+  setDoc(doc(db, 'profiles', st.me), { name: user.displayName || '', photo: picture, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
 }
 
 // ---- presence -------------------------------------------------------------------------------------
@@ -1192,7 +1192,7 @@ function presAgo(at) { const s = Math.max(0, Math.round((Date.now() - (Number(at
 function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
-const rowSig = t => [t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (st.profiles[(t.assigneeEmails || [])[0]] || {}).photo, onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
+const rowSig = t => [t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
 
 function nameOf(email) {
   const raw = String(email || '').toLowerCase(); email = canonical(raw);
@@ -1208,7 +1208,8 @@ function avatarHTML(email, cls) {
   const person = st.people.find(x => x.email === email) || {};
   const nm = person.name || p.name || email || '?';
   const on = onlineSet().has(email) ? ' on' : '';
-  if (p.photo) return `<img class="obx-avatar ${cls || ''}${on}" src="${esc(p.photo)}" alt="${esc(nm)}" title="${esc(nm)}" referrerpolicy="no-referrer">`;
+  const ph = (st.profiles[email] || {}).custom || p.photo;
+  if (ph) return `<img class="obx-avatar ${cls || ''}${on}" src="${esc(ph)}" alt="${esc(nm)}" title="${esc(nm)}" referrerpolicy="no-referrer">`;
   const ini = nm.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
   return `<span class="obx-avatar ${cls || ''}${on}" title="${esc(nm)}">${esc(ini)}</span>`;
 }
@@ -1301,7 +1302,7 @@ function renderOnline() {
   l.classList.toggle('live', list.length > 0); l.classList.toggle('busy', n('work') > 0);
   const lt = list.length ? `Online · ${parts.join(' · ')}` : 'Online';
   if (l.textContent !== lt) l.textContent = lt;
-  const sig = list.map(p => [p.email, p.state, p.act, (st.profiles[canonical(p.email)] || p).photo].join('~')).join(',');
+  const sig = list.map(p => { const pr = st.profiles[canonical(p.email)] || p; return [p.email, p.state, p.act, (pr.custom || pr.photo || '').slice(-40)].join('~'); }).join(',');
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   const prev = new Set([...box.children].map(c => c.dataset.email));
   box.innerHTML = list.map(p => {
@@ -1842,8 +1843,59 @@ function syncWhatGotDone() {
 function paintMe() {
   const el = byId('obx-me'); if (!el) return;
   if (!st.user) { el.innerHTML = '<i class="ti ti-user"></i>'; return; }
-  const photo = (st.profiles[st.me] || {}).photo || st.myPhoto || st.user.photoURL;
-  el.innerHTML = photo ? `<img src="${esc(photo)}" alt="" referrerpolicy="no-referrer">` : esc((st.user.displayName || st.me)[0].toUpperCase());
+  const pr = st.profiles[st.me] || {}, photo = pr.custom || pr.photo || st.myPhoto || st.user.photoURL;
+  el.innerHTML = (photo ? `<img src="${esc(photo)}" alt="" referrerpolicy="no-referrer">` : esc((st.user.displayName || st.me)[0].toUpperCase())) + '<span class="obx-me-edit"><i class="ti ti-camera"></i></span>';
+  el.title = 'Change your picture';
+}
+// ---- Custom profile picture: pick an image, crop it square, shrink it, save it on your profile -------------
+function initAvatarEdit() {
+  const el = byId('obx-me'); if (!el || el._pfp) return; el._pfp = true;
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true; document.body.appendChild(inp);
+  el.style.cursor = 'pointer';
+  el.addEventListener('click', e => {
+    if (!st.user) return;
+    e.stopPropagation();
+    const old = byId('obx-pfp-menu'); if (old) { old.remove(); return; }
+    const has = !!(st.profiles[st.me] || {}).custom;
+    const m = document.createElement('div'); m.id = 'obx-pfp-menu';
+    m.innerHTML = `<button type="button" data-a="up"><i class="ti ti-upload"></i>Upload a picture</button>${has ? '<button type="button" data-a="g"><i class="ti ti-brand-google"></i>Use my Google picture</button>' : ''}`;
+    document.body.appendChild(m);
+    const r = el.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = (r.bottom + 6) + 'px';
+    m.addEventListener('click', ev => {
+      const b = ev.target.closest('button'); if (!b) return; m.remove();
+      if (b.dataset.a === 'up') inp.click();
+      else saveCustomPhoto('');
+    });
+    setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!ev.target.closest('#obx-pfp-menu')) { m.remove(); document.removeEventListener('pointerdown', off, true); } }, true), 0);
+  });
+  inp.addEventListener('change', async () => {
+    const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+    if (!/^image\//.test(f.type)) { toast('Pick an image file.'); return; }
+    try { saveCustomPhoto(await squareThumb(f, 160)); } catch (e) { toast('Could not read that image.'); }
+  });
+}
+function squareThumb(file, size) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas'); c.width = c.height = size;
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+      g.fillStyle = '#000'; g.fillRect(0, 0, size, size);   // transparent PNGs sit on black
+      g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      let q = 0.85, out = c.toDataURL('image/jpeg', q); while (out.length > 60000 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+      res(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+    img.src = url;
+  });
+}
+function saveCustomPhoto(dataUrl) {
+  st.profiles[st.me] = { ...(st.profiles[st.me] || {}), custom: dataUrl };
+  paintMe(); scheduleRender(); renderToday(); const o = byId('obx-online'); if (o) o.dataset.sig = ''; renderOnline();
+  setDoc(doc(db, 'profiles', st.me), { custom: dataUrl, updatedAt: serverTimestamp() }, { merge: true })
+    .then(() => toast(dataUrl ? 'Picture updated for everyone.' : 'Back to your Google picture.'))
+    .catch(e => toast('Could not save the picture: ' + (e.code || e.message)));
 }
 function paintFoot() {
   const f = byId('obx-foot'), txt = byId('obx-foot-txt'); if (!f || !txt) return;

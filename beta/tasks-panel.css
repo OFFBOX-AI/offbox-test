@@ -1159,3 +1159,15 @@ body > .obx-drag.obx-tn { background: #1C1C1C !important; padding-right: 12px !i
 .obx-info-content h3, .obx-info-content h4, .obx-info-content h5 { margin: 12px 0 4px; }
 .obx-ix-notes { margin-top: 10px; padding-top: 8px; }
 .obx-ix-foot { margin-top: 10px; }
+
+/* ===== v58: custom profile picture ===== */
+#obx-me { position: relative; overflow: hidden; }
+#obx-me img { width: 100%; height: 100%; object-fit: cover; }
+.obx-me-edit { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); color: #fff; font-size: 14px; opacity: 0; transition: opacity 0.15s ease; }
+#obx-me:hover .obx-me-edit { opacity: 1; }
+#obx-pfp-menu { position: fixed; z-index: 100002; min-width: 220px; padding: 4px; background: #1C1C1C; border: 1px solid rgba(230,230,230,0.14); box-shadow: 0 14px 34px rgba(0,0,0,0.55); animation: obxInfoIn 0.14s ease both; }
+#obx-pfp-menu button { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 10px; border: none; background: none; color: #E6E6E6; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+#obx-pfp-menu button:hover { background: rgba(67,217,255,0.1); }
+#obx-pfp-menu i { font-size: 15px; opacity: 0.8; }
+.obx-avatar { object-fit: cover; }
+img.obx-avatar, #obx-me img, .obx-person img, #obx-online img { background: #000; }
