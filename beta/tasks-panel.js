@@ -2271,7 +2271,8 @@ function initSelfUpdate() {
     if (!pending) return;
     if (busy()) { setTimeout(tryReload, 4000); return; }
     toast('Updating to the newest version…');
-    setTimeout(() => { if (!busy()) location.reload(); else setTimeout(tryReload, 4000); }, 1200);
+    try { if (typeof window.saveDraft === 'function') window.saveDraft(); } catch (e) {}   // your answers are kept and come back after the reload
+    setTimeout(() => { if (!busy()) { window.__obxUpdating = true; location.reload(); } else setTimeout(tryReload, 4000); }, 1200);
   };
   setTimeout(check, 5000); setInterval(check, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
