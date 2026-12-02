@@ -1240,3 +1240,26 @@ img.obx-avatar, #obx-me img, .obx-person img, #obx-online img { background: #000
 
 .obx-tn.task .obx-tn-dot { box-shadow: 0 0 0 2px #141414; }
 .obx-tn.obj .obx-tn-name::before { box-shadow: 0 0 0 2px #141414; }
+
+/* ===== v61: tree rows rebuilt around the lines: bullet on the line, chevron on the right ===== */
+.obx-tn.v2 { height: 27px; min-height: 27px; padding: 0 6px 0 calc(8px + var(--d, 0) * 14px) !important; gap: 0; }
+.obx-tn.v2 .obx-tn-b { flex: none; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--sc, #8A8F98); box-shadow: none !important; }
+.obx-tn.v2 .obx-tn-b.sq { border-radius: 1px; background: var(--pc); }
+.obx-tn.v2 .obx-tn-b.ghost { background: transparent; border: 1px dashed color-mix(in srgb, var(--pc) 70%, transparent); width: 7px; height: 7px; box-sizing: border-box; }
+.obx-tn.v2.obj .obx-tn-name::before { display: none !important; }
+.obx-tn.v2 .obx-tn-name { margin-right: 4px; }
+.obx-tn.v2 .obx-tn-n { margin-left: auto; padding-left: 6px; }
+.obx-tn.v2 .obx-tn-tog.r { flex: none; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; margin-left: 2px; font-size: 11px; color: rgba(230,230,230,0.35); border-radius: 3px; transition: transform 0.2s cubic-bezier(0.22,0.61,0.36,1), color 0.15s ease, background 0.15s ease; }
+.obx-tn.v2 .obx-tn-n + .obx-tn-tog.r, .obx-tn.v2 .obx-tn-add + .obx-tn-tog.r { margin-left: 2px; }
+.obx-tn.v2 .obx-tn-name + .obx-tn-tog.r { margin-left: auto; }
+.obx-tn.v2 .obx-tn-tog.r:hover { color: #E6E6E6; background: rgba(230,230,230,0.08); }
+.obx-tn.v2 .obx-tn-tog.r.open { transform: rotate(90deg); color: rgba(230,230,230,0.55); }
+.obx-tn.v2:hover .obx-tn-add + .obx-tn-tog.r { display: flex; }
+/* lines: 1px, pixel-snapped to the bullet centres */
+.obx-tn.v2 .obx-tn-g .v { top: 0; bottom: 0; }
+.obx-tn.v2 .obx-tn-g .up { top: 0; height: 14px; }
+.obx-tn.v2 .obx-tn-g .dn { top: 13px; bottom: 0; }
+.obx-tn.v2 .obx-tn-g .h { top: 13px; height: 1px; }
+.obx-tn.v2 .obx-tn-g .st { top: 17px; bottom: 0; }
+.obx-tn-g { --ln: color-mix(in srgb, var(--pc, #8A8F98) 34%, transparent); }
+.obx-tn.v2.sel, .obx-tn.v2.hl { background: rgba(67,217,255,0.09); }

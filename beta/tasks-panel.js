@@ -450,32 +450,35 @@ function renderTree() {
   const rows = []; st.treeIndex = new Map();
   const add = n => n.doc ? '<span class="obx-tn-add" title="New task under this"><i class="ti ti-plus"></i></span>' : '';
   // Branch lines: every row is joined to its parent's bullet; the pillar's left bar is the root of them all.
-  const TX = j => j === 1 ? 1.5 : 29 + (j - 1) * 10, BX = d => 29 + d * 10;
-  const lines = (d, guides, last, stem, hasTog) => {
+  // Geometry (px): bullet of depth d starts at XB(d) and is 7 wide, so its centre line is XB(d)+3.
+  // Children hang off that centre line; objectives hang off the pillar's left bar (x = 1).
+  const XB = d => 8 + d * 14, CX = d => XB(d) + 3, TX = j => j === 1 ? 1 : CX(j - 1);
+  const lines = (d, guides, last, stem) => {
     if (!d) return '';
     let h = '';
     for (let j = 1; j < d; j++) if (guides[j]) h += `<i class="v" style="left:${TX(j)}px"></i>`;
-    const x = TX(d), end = (hasTog ? 8 + d * 10 - 2 : 26 + d * 10) - x;
-    h += `<i class="up" style="left:${x}px"></i>${last ? '' : `<i class="dn" style="left:${x}px"></i>`}<i class="h" style="left:${x}px;width:${Math.max(4, end)}px"></i>`;
-    if (stem) h += `<i class="st" style="left:${BX(d)}px"></i>`;
-    return `<span class="obx-tn-g${last ? ' last' : ''}">${h}</span>`;
+    const x = TX(d);
+    h += `<i class="up" style="left:${x}px"></i>${last ? '' : `<i class="dn" style="left:${x}px"></i>`}<i class="h" style="left:${x}px;width:${XB(d) - x}px"></i>`;
+    if (stem) h += `<i class="st" style="left:${CX(d)}px"></i>`;
+    return `<span class="obx-tn-g">${h}</span>`;
   };
   const walk = (n, depth, color, guides = [], last = true) => {
     const open = st.treeOpen.has(n.id) || st.treeAdd === n.id, has = n.kids.length > 0 || st.treeAdd === n.id;
     st.treeIndex.set(n.id, n);
-    const g = lines(depth, guides, last, open && has, has);
+    const g = lines(depth, guides, last, open && has);
+    const togR = has ? `<i class="ti ti-chevron-right obx-tn-tog r${open ? ' open' : ''}"></i>` : '';
     const tog = has ? `<i class="ti ti-chevron-right obx-tn-tog${open ? ' open' : ''}"></i>` : '<i class="obx-tn-tog sp"></i>';
     if (n.lvl === 0) {
       const objN = n.kids.filter(k => k.lvl === 1).length;
       rows.push(`<div class="obx-tn pil${open ? ' open' : ''}" data-node="${esc(n.id)}" style="--pc:${n.color}">${n.key ? `<img class="obx-tn-logo" src="pillars/${n.key}.png" alt="">` : '<i class="ti ti-folder obx-tn-logo"></i>'}<span class="obx-tn-name">${esc(n.name)}</span><span class="obx-tn-n" title="${count(n)} open tasks">${objN} OBJ</span>${add(n)}${tog}</div>`);
     } else if (n.lvl === 1) {
-      rows.push(`<div class="obx-tn obj" data-node="${esc(n.id)}" style="--d:${depth};--pc:${color}">${g}${tog}<span class="obx-tn-name" title="${esc(n.name)}">${esc(n.name)}</span><span class="obx-tn-n">${count(n) || ''}</span>${add(n)}</div>`);
+      rows.push(`<div class="obx-tn obj v2" data-node="${esc(n.id)}" style="--d:${depth};--pc:${color}">${g}<i class="obx-tn-b sq"></i><span class="obx-tn-name" title="${esc(n.name)}">${esc(n.name)}</span><span class="obx-tn-n">${count(n) || ''}</span>${add(n)}${togR}</div>`);
     } else {
       const t = n.t, b = bucket(t.status);
-      rows.push(`<div class="obx-tn task${canEdit(t) ? '' : ' ro'}${t.id === st.sel ? ' sel' : ''}" data-node="${esc(n.id)}" data-id="${esc(t.id)}" style="--d:${depth};--pc:${color};--sc:${COLOR[b] || '#8A8F98'}" title="${esc(t.name + '\n' + (SECTIONS.find(s => s.key === b) || { title: '' }).title + ' · ' + nameOf(ownerOf(t)))}">${g}${tog}<i class="obx-tn-dot"></i><span class="obx-tn-name">${esc(t.name)}</span>${add(n)}</div>`);
+      rows.push(`<div class="obx-tn task v2${canEdit(t) ? '' : ' ro'}${t.id === st.sel ? ' sel' : ''}" data-node="${esc(n.id)}" data-id="${esc(t.id)}" style="--d:${depth};--pc:${color};--sc:${COLOR[b] || '#8A8F98'}" title="${esc(t.name + '\n' + (SECTIONS.find(s => s.key === b) || { title: '' }).title + ' · ' + nameOf(ownerOf(t)))}">${g}<i class="obx-tn-b"></i><span class="obx-tn-name">${esc(t.name)}</span>${add(n)}${togR}</div>`);
     }
     const kg = guides.slice(); kg[depth] = !last;
-    if (st.treeAdd === n.id) rows.push(`<div class="obx-tn adding" style="--d:${depth + 1};--pc:${color}">${lines(depth + 1, kg, !(open && n.kids.length), false, false)}<i class="obx-tn-tog sp"></i><input class="obx-tn-input" maxlength="200" placeholder="${n.lvl === 0 ? 'New objective' : 'New task'}, Enter" data-parent="${esc(n.id)}"></div>`);
+    if (st.treeAdd === n.id) rows.push(`<div class="obx-tn adding v2" style="--d:${depth + 1};--pc:${color}">${lines(depth + 1, kg, !(open && n.kids.length), false)}<i class="obx-tn-b ghost"></i><input class="obx-tn-input" maxlength="200" placeholder="${n.lvl === 0 ? 'New objective' : 'New task'}, Enter" data-parent="${esc(n.id)}"></div>`);
     if (open) n.kids.forEach((k, i) => walk(k, depth + 1, color, kg, i === n.kids.length - 1));
   };
   out.forEach(p => walk(p, 0, p.color));
