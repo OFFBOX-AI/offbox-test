@@ -93,7 +93,7 @@ function mount() {
     </div>
     <div class="q-content active">
       <div class="obx-cols">
-        <div class="obx-c-tree" id="obx-tree"><div class="obx-tree-h"><span class="obx-label">Notion</span><span class="obx-tree-hint">drag into This week</span></div><div class="obx-tree-body" id="obx-tree-body"></div></div>
+        <div class="obx-c-tree" id="obx-tree"><div class="obx-tree-h"><span class="obx-label">Notion</span><span class="obx-tree-hint">drag into This week</span></div><div class="obx-tree-body" id="obx-tree-body"></div><div class="obx-tree-grip" id="obx-tree-grip" title="Drag to resize. Double-click to reset."></div></div>
         <div class="obx-c-tasks">
       <form class="obx-add" id="obx-add" autocomplete="off">
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
@@ -526,7 +526,23 @@ function revealInTree(id) {
   void el.offsetWidth; el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 2600);
   if (typeof haptic === 'function') haptic(8);
 }
+function initTreeResize() {
+  const tree = byId('obx-tree'), grip = byId('obx-tree-grip'); if (!tree || !grip) return;
+  const MIN = 160, MAX = 520, DEF = 196;
+  const setW = w => { w = Math.max(MIN, Math.min(MAX, Math.round(w))); tree.style.flexBasis = w + 'px'; return w; };
+  setW(LS.get('obx_tree_w', DEF));
+  grip.addEventListener('pointerdown', e => {
+    e.preventDefault(); grip.setPointerCapture(e.pointerId);
+    const x0 = e.clientX, w0 = tree.getBoundingClientRect().width; let w = w0;
+    document.body.classList.add('obx-resizing');
+    const mv = ev => { w = setW(w0 + ev.clientX - x0); };
+    const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing'); LS.set('obx_tree_w', w); };
+    grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+  });
+  grip.addEventListener('dblclick', () => { setW(DEF); LS.set('obx_tree_w', DEF); });
+}
 function initTree() {
+  initTreeResize();
   const body = byId('obx-tree-body'); if (!body) return;
   body.addEventListener('click', e => {
     const r = e.target.closest('.obx-tn'); if (!r || r.classList.contains('adding')) return;
