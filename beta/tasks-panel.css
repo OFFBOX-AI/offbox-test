@@ -855,3 +855,31 @@ body.obx-hdrag #obx-people .obx-person:hover::after { content: none; }
 .obx-zchip:hover { border-color: rgba(67,217,255,0.45); }
 .obx-chk:hover { border-color: rgba(67,217,255,0.35); }
 .obx-tn.task:hover { background: rgba(67,217,255,0.08); }
+
+/* ===== v39: TASKS tab is the one toggle; Notion tree minimized by default ===== */
+body.obx-open:not(.obx-closing) #obx-tab { opacity: 1; pointer-events: auto; transform: none; }
+#obx-tab { animation: none; }
+.obx-tab-chev { transition: transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1); }
+body.obx-open:not(.obx-closing) .obx-tab-chev { transform: rotate(180deg); }
+body.obx-right .obx-tab-chev { transform: rotate(180deg); }
+body.obx-right.obx-open:not(.obx-closing) .obx-tab-chev { transform: none; }
+@media (min-width: 1220px) {
+  :root { --obx-w: clamp(420px, calc(100vw - 760px - 112px), 540px); }
+  #obx-tab { width: 34px; padding: 14px 0; justify-content: center; }
+}
+@media (min-width: 1580px) {
+  :root { --obx-w: min(1080px, calc(100vw - 760px - 112px)); }
+}
+/* Tree: a slim rail when minimized */
+.obx-tree-rail { display: none; }
+.obx-c-tree.min { flex-basis: 30px !important; }
+.obx-c-tree.min > :not(.obx-tree-rail) { display: none !important; }
+.obx-c-tree.min .obx-tree-rail { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; height: 100%; padding: 14px 0; background: none; border: none; color: rgba(230,230,230,0.55); cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.obx-tree-rail span { writing-mode: vertical-rl; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 600; letter-spacing: 2.5px; }
+.obx-tree-rail i { font-size: 15px; }
+.obx-tree-rail:hover { background: rgba(67,217,255,0.08); color: #43D9FF; }
+.obx-tree-h { align-items: center; }
+.obx-tree-hint { flex: 1; text-align: right; }
+.obx-tree-min { flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; background: none; border: none; color: rgba(230,230,230,0.45); cursor: pointer; font-size: 15px; }
+.obx-tree-min:hover { color: #43D9FF; background: rgba(67,217,255,0.08); }
+.obx-c-tree:not(.min) .obx-tree-h { padding-right: 12px; } .obx-tree-grip { top: 46px; }

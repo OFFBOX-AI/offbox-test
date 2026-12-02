@@ -88,12 +88,11 @@ function mount() {
         <button type="button" class="q-act q-copy-btn" id="obx-team" title="Mine / all founders"><i class="ti ti-users"></i></button>
         <button type="button" class="q-act q-paste-btn" id="obx-side" title="Move to the other side"><i class="ti ti-arrows-left-right"></i></button>
         <button type="button" class="q-act q-info-btn" data-tip="Plan: drag tasks from Backlog (bottom) up into This week. Log in: drag today's tasks into Today's Goal. Log out: rate each one with a reason. Tap a status label to change it; ⋯ for Notion or cancel. You can only change tasks that are yours alone." aria-label="How this works"><i class="ti ti-info-circle"></i></button>
-        <button type="button" class="q-act q-reset-btn" id="obx-close" title="Hide"><i class="ti ti-x"></i></button>
       </div>
     </div>
     <div class="q-content active">
       <div class="obx-cols">
-        <div class="obx-c-tree" id="obx-tree"><div class="obx-tree-h"><span class="obx-label">Notion</span><span class="obx-tree-hint">drag into This week</span></div><div class="obx-tree-body" id="obx-tree-body"></div><div class="obx-tree-grip" id="obx-tree-grip" title="Drag to resize. Double-click to reset."></div></div>
+        <div class="obx-c-tree" id="obx-tree"><button type="button" class="obx-tree-rail" id="obx-tree-rail" title="Open the Notion tree"><i class="ti ti-sitemap"></i><span>NOTION</span></button><div class="obx-tree-h"><span class="obx-label">Notion</span><span class="obx-tree-hint">drag into This week</span><button type="button" class="obx-tree-min" id="obx-tree-min" title="Minimize"><i class="ti ti-layout-sidebar-left-collapse"></i></button></div><div class="obx-tree-body" id="obx-tree-body"></div><div class="obx-tree-grip" id="obx-tree-grip" title="Drag to resize. Double-click to reset."></div></div>
         <div class="obx-c-tasks">
       <form class="obx-add" id="obx-add" autocomplete="off">
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
@@ -130,7 +129,6 @@ function mount() {
     if (typeof haptic === 'function') haptic(6);
   });
 
-  byId('obx-close').onclick = () => setOpen(false);
   byId('obx-side').onclick = () => {
     const col = byId('obx-col'); col.classList.add('obx-swap');
     setTimeout(() => { st.side = st.side === 'left' ? 'right' : 'left'; LS.set('obx_side', st.side); applySide(); col.classList.remove('obx-swap'); col.classList.add('obx-swapin'); setTimeout(() => col.classList.remove('obx-swapin'), 420); }, 200);
@@ -173,8 +171,9 @@ const byId = id => document.getElementById(id);
 function ensureTab() {
   let tab = byId('obx-tab'); if (tab) return tab;
   tab = document.createElement('button'); tab.type = 'button'; tab.id = 'obx-tab';
-  tab.innerHTML = '<i class="ti ti-layout-columns"></i><span>TASKS</span><b id="obx-tab-n"></b>';
-  tab.onclick = () => setOpen(true);
+  tab.innerHTML = '<i class="ti ti-chevron-right obx-tab-chev"></i><span>TASKS</span><b id="obx-tab-n"></b>';
+  tab.title = 'Show or hide tasks';
+  tab.onclick = () => setOpen(!document.body.classList.contains('obx-open') || document.body.classList.contains('obx-closing'));
   document.body.appendChild(tab); return tab;
 }
 function paintTab(n) { const b = byId('obx-tab-n'); if (b) { b.textContent = n ? String(n) : ''; b.hidden = !n; } }
@@ -424,7 +423,7 @@ function treeData() {
 function renderTree() {
   const body = byId('obx-tree-body'); if (!body || st.treeDrag) return;
   const ae = document.activeElement; if (ae && ae.classList && ae.classList.contains('obx-tn-input')) return;   // don't wipe what you're typing
-  if (getComputedStyle(byId('obx-tree')).display === 'none') return;
+  if (getComputedStyle(byId('obx-tree')).display === 'none' || !st.treeShow) return;
   const { out, count } = treeData();
   const rows = []; st.treeIndex = new Map();
   const add = n => n.doc ? '<span class="obx-tn-add" title="New task under this"><i class="ti ti-plus"></i></span>' : '';
@@ -466,6 +465,7 @@ function revealInTree(id) {
   const t = find(id); if (!t) return;
   const tree = byId('obx-tree');
   if (!tree || getComputedStyle(tree).display === 'none') { toast('Make the window wider to see the Notion tree.'); return; }
+  if (!st.treeShow) setTreeOpen(true);
   const key = PILLAR_IMG(t.pillarName || (t.crumbs || [])[0]); if (key) st.treeOpen.add('p:' + key);
   if (t.objectiveId) st.treeOpen.add(t.objectiveId);
   let p = t.parentId, g = 0; while (p && g++ < 10) { st.treeOpen.add(p); const x = find(p); p = x && x.parentId; }
@@ -493,8 +493,19 @@ function initTreeResize() {
   });
   grip.addEventListener('dblclick', () => { setW(DEF); LS.set('obx_tree_w', DEF); });
 }
+function setTreeOpen(on) {
+  st.treeShow = !!on; LS.set('obx_tree_show', st.treeShow);
+  const tree = byId('obx-tree'); if (!tree) return;
+  tree.classList.toggle('min', !st.treeShow);
+  if (st.treeShow) { _treeSig = ''; renderTree(); }
+  if (typeof haptic === 'function') haptic(8);
+}
 function initTree() {
   initTreeResize();
+  st.treeShow = LS.get('obx_tree_show', false);
+  byId('obx-tree').classList.toggle('min', !st.treeShow);
+  byId('obx-tree-rail').onclick = () => setTreeOpen(true);
+  byId('obx-tree-min').onclick = () => setTreeOpen(false);
   const body = byId('obx-tree-body'); if (!body) return;
   body.addEventListener('click', e => {
     const r = e.target.closest('.obx-tn'); if (!r || r.classList.contains('adding')) return;
