@@ -107,7 +107,7 @@ function mount() {
         <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today's goals</span><button type="button" class="obx-allbtn" id="obx-allbtn" title="Show everyone's tasks">ALL TASKS</button><span class="obx-count-pill" id="obx-goal-count">-</span></div>
         <div class="obx-people-wrap"><div id="obx-people"></div></div>
       </div>
-      <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion"><img src="notion-logo.png" alt="" width="14" height="14"><span>Open in Notion</span></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
+      <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion" aria-label="Open in Notion"><img src="notion-logo.png" alt="" width="18" height="18"></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
         </div>
       </div>
       <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
@@ -295,7 +295,7 @@ function listen() {
   st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('open', '==', true)), opts, apply(st.open, 'open'), onErr));
   st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('closedDay', '==', todayStr())), opts, apply(st.closedToday, 'closed'), onErr));
   st.unsubs.push(onSnapshot(collection(db, 'activity'), s => { s.forEach(d => { st.activity[d.id] = d.data(); }); renderToday(); }, () => {}));
-  st.unsubs.push(onSnapshot(collection(db, 'handoffs'), s => { st.handoffs = {}; s.forEach(d => { st.handoffs[d.id] = d.data(); }); mergeGiven(); renderToday(); }, () => {}));
+  st.unsubs.push(onSnapshot(collection(db, 'days'), s => { st.days = st.days || {}; s.docChanges().forEach(c => { if (c.type === 'removed') delete st.days[c.doc.id]; else st.days[c.doc.id] = c.doc.data(); }); syncMyDay(); renderToday(); }, e => console.warn('[OBX] days', e.code || e)));
   st.unsubs.push(onSnapshot(collection(db, 'profiles'), s => { s.forEach(d => { st.profiles[d.id] = d.data(); }); scheduleRender(); paintMe(); renderOnline(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'objectives'), s => { st.objectives = (s.data() || {}).list || []; paintParents(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'people'), s => {
@@ -797,25 +797,24 @@ function ddEnd(evt) {
   }
   if (tg && tg.kind === 'today') {
     if (bucket(t.status) === 'backlog' && !st.plan.ids.includes(id)) { if (!canEdit(t)) { toast('Only the owner can plan this task.'); back(); return; } setStatus(t, 'TODO'); }
-    daysWith(id, st.me).forEach(em => { if (!isMeEmail(em)) giveToday(em, id, '', false, 'take'); });
+    daysWith(id, st.me).forEach(em => { if (!isMeEmail(em)) writeDay(em, dayIdsOf(em).filter(x => x !== id)); });
     planInsert(id, tg.before || '');
     finish(); ddFly(d, landToday() || (tg.el || null), 'today');
     if (typeof haptic === 'function') haptic(14);
     return;
   }
   if (tg && tg.kind === 'give') {   // into another founder's day: they own it now, it sits where you dropped it
-    const email = canonical(tg.email), before = tg.before || '';
+    const email = canonical(tg.email), before = tg.before || '', moved = canonical(ownerOf(t)) !== email;
     if (bucket(t.status) === 'backlog') setStatus(t, 'TODO');
-    if (canonical(ownerOf(t)) !== email) handoff(t, email);
+    if (moved) handoff(t, email);
     // One task, one day: take it out of every other founder's day (yours included) before it lands here.
-    daysWith(id, email).forEach(em => { if (isMeEmail(em)) removeToday(id); else giveToday(em, id, '', false, 'take'); });
-    giveToday(email, id, before);
+    placeInDay(email, id, before);
     finish();
     renderToday();
     const per = byId('obx-people').querySelector(`.obx-person[data-email="${CSS.escape(tg.email)}"]`);
     const li = per && per.querySelector(`li[data-id="${CSS.escape(id)}"]`);
     ddFly(d, li || per, li ? 'today' : 'into');
-    toast(`${nameOf(email)} owns it now, it is in their day. Ctrl+Z to undo.`);
+    if (moved) toast(`${nameOf(email)} owns it now, it is in their day. Ctrl+Z to undo.`);
     if (typeof haptic === 'function') haptic(16);
     return;
   }
@@ -925,7 +924,35 @@ function paintUndo() {
 }
 function initInfo() {
   const b = byId('obx-info-body'); if (!b) return;
-  b.addEventListener('click', e => { const tr = e.target.closest('.obx-tr'); if (tr && tr.dataset.node) revealNode(tr.dataset.node, find(st.sel)); });
+  b.addEventListener('click', e => {
+    const node = e.target.closest('.obx-ix-path .obx-tn, .obx-tr'); if (node && node.dataset.node) { revealNode(node.dataset.node, find(st.sel)); return; }
+    const t = find(st.sel); if (!t) return;
+    const el = e.target.closest('[data-act]'); if (!el) return;
+    const act = el.dataset.act;
+    if (act === 'status') openMenu(t.id, el);
+    else if (act === 'nodate') write(t.id, { deadline: '' }, ['deadline']);
+    else if (act === 'owner') openPeoplePick(el, [ownerOf(t)], em => setPeople(t, [em, ...(t.assigneeEmails || []).slice(1).filter(x => canonical(x) !== canonical(em))]));
+    else if (act === 'addhelper') openPeoplePick(el, t.assigneeEmails || [], em => setPeople(t, [...(t.assigneeEmails || []), em]));
+    else if (act === 'rmhelper') setPeople(t, (t.assigneeEmails || []).filter(x => canonical(x) !== canonical(el.dataset.email)));
+  });
+  b.addEventListener('change', e => { const t = find(st.sel); if (t && e.target.dataset.act === 'date') { const v = e.target.value || ''; if (v !== (t.deadline || '')) write(t.id, { deadline: v }, ['deadline']); e.target.blur(); } });
+  // Click the date label anywhere: open the browser's date picker.
+  b.addEventListener('pointerdown', e => { const lab = e.target.closest('.obx-ix-date'); if (!lab) return; const inp = lab.querySelector('input'); if (inp && inp.showPicker) { e.preventDefault(); try { inp.showPicker(); } catch (x) { inp.focus(); } } });
+  // The title: type to rename, Enter or click away saves, Esc cancels.
+  b.addEventListener('keydown', e => {
+    const n = e.target.closest('.obx-ix-name'); if (!n) return;
+    if (e.key === 'Enter') { e.preventDefault(); n.blur(); }
+    if (e.key === 'Escape') { const t = find(st.sel); n.textContent = t ? t.name : ''; n.blur(); }
+  });
+  b.addEventListener('focusin', e => { if (e.target.closest('.obx-ix-name')) { const t = find(st.sel); if (t) markAction('Renaming ' + t.name); } });
+  b.addEventListener('focusout', e => {
+    const n = e.target.closest('.obx-ix-name'); if (!n) return;
+    const t = find(st.sel); if (!t) return;
+    const v = n.textContent.replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (!v) { n.textContent = t.name; return; }
+    if (v !== t.name) write(t.id, { name: v }, ['name']);
+    setTimeout(() => paintInfo(), 0);
+  });
 }
 function initUndo() {
   UNDO.planSnap = planCopy(st.plan || { day: '', ids: [], check: {}, removed: [] });
@@ -1043,26 +1070,28 @@ function trailHTML(t) {
 function fmtDay(d) { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } catch (e) { return d; } }
 async function paintInfo(fresh) {
   const body = byId('obx-info-body'), open = byId('obx-info-open'); if (!body) return;
+  const ae = document.activeElement; if (ae && body.contains(ae) && (ae.isContentEditable || ae.tagName === 'INPUT')) return;   // don't repaint under your cursor
   const t = st.sel && find(st.sel);
-  if (!t) { if (body.dataset.sig !== 'none') { body.dataset.sig = 'none'; body.innerHTML = '<div class="obx-info-empty"><i class="ti ti-hand-click"></i><b>No task selected</b><span>Click any task to see what it is about.</span></div>'; } open.hidden = true; return; }
+  if (!t) { if (body.dataset.sig !== 'none') { body.dataset.sig = 'none'; body.innerHTML = '<div class="obx-info-empty"><i class="ti ti-hand-click"></i><b>No task selected</b><span>Click any task to see and edit it here.</span></div>'; } open.hidden = true; return; }
   if (t.notionUrl) { open.href = t.notionUrl; open.hidden = false; } else open.hidden = true;
   const b = bucket(t.status), today = todayStr();
   const owner = ownerOf(t), helpers = (t.assigneeEmails || []).slice(1);
-  const sig = [t.id, t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon].join('|');
+  const sig = [t.id, t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId].join('|');
   if (body.dataset.sig !== sig || fresh) {
     const lbl = b === 'blocked' ? (BLOCK_TYPES[t.status] || 'BLOCKED') : LABEL[b] || t.status;
     const late = b !== 'done' && t.deadline && t.deadline < today, due = b !== 'done' && t.deadline === today;
-    const { pillar, list } = crumbsOf(t), img = PILLAR_IMG(pillar), obj = list.length ? stripObj(list[0]) : '';
     const keep = body.querySelector('.obx-info-content'), keepHTML = keep && body.dataset.sig && body.dataset.sig.split('|')[0] === t.id ? keep.innerHTML : '';
     body.dataset.sig = sig;
+    const person = (em, cls) => `<span class="obx-ix-person ${cls || ''}" data-email="${esc(em)}">${avatarHTML(em, 'sm')}<span>${esc(nameOf(em))}</span>${cls === 'h' ? `<button type="button" class="x" data-act="rmhelper" data-email="${esc(em)}" title="Remove helper"><i class="ti ti-x"></i></button>` : ''}</span>`;
     body.innerHTML = `
-      <div class="obx-ix-title">${iconHTML(t.icon)}<h2>${esc(t.name)}</h2></div>
-      <div class="obx-ix-meta">
-        <span class="obx-ix-pill" style="--s:${COLOR[b]}">${esc(lbl)}</span>
-        ${t.deadline ? `<span class="obx-ix-due${late ? ' late' : due ? ' today' : ''}"><i class="ti ti-calendar"></i>${late ? 'Late · ' : due ? 'Today · ' : ''}${esc(fmtDay(t.deadline))}</span>` : ''}
-        ${owner ? `<span class="obx-ix-who">${avatarHTML(owner, 'sm')}<span>${esc(nameOf(owner))}</span>${helpers.length ? `<em>+${helpers.length}</em>` : ''}</span>` : ''}
+      <div class="obx-ix-title">${iconHTML(t.icon)}<div class="obx-ix-name" contenteditable="plaintext-only" spellcheck="false" data-ph="Untitled">${esc(t.name)}</div></div>
+      <div class="obx-ix-props">
+        <div class="obx-ix-row"><span class="k"><i class="ti ti-progress"></i>Status</span><span class="v"><button type="button" class="obx-ix-pill" data-act="status" style="--s:${COLOR[b]}">${esc(lbl)}<i class="ti ti-chevron-down"></i></button></span></div>
+        <div class="obx-ix-row"><span class="k"><i class="ti ti-calendar"></i>Due</span><span class="v"><label class="obx-ix-date${late ? ' late' : due ? ' today' : ''}${t.deadline ? '' : ' empty'}"><span>${t.deadline ? (late ? 'Late · ' : due ? 'Today · ' : '') + esc(fmtDay(t.deadline)) : 'Add a date'}</span><input type="date" data-act="date" value="${esc(t.deadline || '')}"></label>${t.deadline ? '<button type="button" class="obx-ix-clr" data-act="nodate" title="Clear date"><i class="ti ti-x"></i></button>' : ''}</span></div>
+        <div class="obx-ix-row"><span class="k"><i class="ti ti-user"></i>Owner</span><span class="v"><button type="button" class="obx-ix-pick" data-act="owner">${owner ? person(owner) : '<span class="ph">Pick an owner</span>'}<i class="ti ti-chevron-down"></i></button></span></div>
+        <div class="obx-ix-row"><span class="k"><i class="ti ti-users"></i>Helpers</span><span class="v wrap">${helpers.map(h => person(h, 'h')).join('')}<button type="button" class="obx-ix-add" data-act="addhelper"><i class="ti ti-plus"></i>${helpers.length ? '' : 'Add'}</button></span></div>
       </div>
-      ${trailHTML(t)}
+      ${pathHTML(t)}
       <div class="obx-ix-sec"><span class="obx-ix-lbl">Description</span></div>
       <div class="obx-info-content" id="obx-info-content">${keepHTML || '<div class="obx-info-load"><i></i><i></i><i></i></div>'}</div>
       ${t.details ? `<details class="obx-ix-notes"><summary><span class="obx-ix-lbl">Notes</span><i class="ti ti-chevron-down"></i></summary><div class="obx-ix-notes-b">${notesHTML(t.details)}</div></details>` : ''}
@@ -1078,6 +1107,44 @@ async function paintInfo(fresh) {
   if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; box.classList.remove('in'); void box.offsetWidth; box.classList.add('in'); }
   const foot = byId('obx-ix-foot'); if (foot) { const f = c && c.id ? `ID ${esc(c.id)}` : ''; if (foot.innerHTML !== f) foot.innerHTML = f; }
 }
+// Where the task lives, drawn exactly like the All tasks sidebar (same rows, colours and indents).
+function pathHTML(t) {
+  const chain = []; { let p = t.parentId, g = 0; while (p && g++ < 10) { const x = find(p) || (st.objectives || []).find(o => o.id === p); if (!x) break; chain.unshift({ id: p, name: x.name, level: x.level === undefined ? (x.pillar ? 1 : 2) : Number(x.level) }); p = x.parentId; } }
+  const { pillar } = crumbsOf(t), key = PILLAR_IMG(pillar), P = PILLARS.find(x => x[0] === key), color = P ? P[2] : '#8A8F98';
+  const rows = [];
+  if (pillar) rows.push(`<div class="obx-tn pil" data-node="p:${esc(key || '')}" style="--pc:${color}">${key ? `<img class="obx-tn-logo" src="pillars/${key}.png" alt="">` : '<i class="ti ti-folder obx-tn-logo"></i>'}<span class="obx-tn-name">${esc(P ? P[1] : pillar)}</span></div>`);
+  let d = 0;
+  chain.filter(c => c.level !== 0).forEach(c => {
+    d++;
+    if (c.level === 1) rows.push(`<div class="obx-tn obj" data-node="${esc(c.id)}" style="--d:${d};--pc:${color}"><i class="obx-tn-tog sp"></i><span class="obx-tn-name">${esc(stripObj(c.name))}</span></div>`);
+    else { const x = find(c.id); rows.push(`<div class="obx-tn task" data-node="${esc(c.id)}" style="--d:${d};--pc:${color};--sc:${x ? COLOR[bucket(x.status)] || '#8A8F98' : '#8A8F98'}"><i class="obx-tn-tog sp"></i><i class="obx-tn-dot"></i><span class="obx-tn-name">${esc(c.name)}</span></div>`); }
+  });
+  d++;
+  rows.push(`<div class="obx-tn task cur" data-node="${esc(t.id)}" style="--d:${d};--pc:${color};--sc:${COLOR[bucket(t.status)]}"><i class="obx-tn-tog sp"></i><i class="obx-tn-dot"></i><span class="obx-tn-name">${esc(t.name)}</span></div>`);
+  return `<div class="obx-ix-sec"><span class="obx-ix-lbl">Lives in</span></div><div class="obx-ix-path">${rows.join('')}</div>`;
+}
+// Pick a founder (owner / helper) from a small list under the button.
+function openPeoplePick(anchor, exclude, onPick) {
+  closePeoplePick();
+  const ex = new Set((exclude || []).map(canonical));
+  const list = st.people.filter(p => !ex.has(canonical(p.email)));
+  if (!list.length) { toast('Everyone is already on it.'); return; }
+  const m = document.createElement('div'); m.id = 'obx-ppick';
+  m.innerHTML = list.map(p => `<button type="button" data-email="${esc(p.email)}">${avatarHTML(p.email, 'sm')}<span>${esc(p.name)}</span></button>`).join('');
+  document.body.appendChild(m);
+  const r = anchor.getBoundingClientRect();
+  m.style.left = Math.min(r.left, window.innerWidth - 230) + 'px';
+  m.style.top = (r.bottom + 4 + 260 > window.innerHeight ? Math.max(8, r.top - 4 - m.offsetHeight) : r.bottom + 4) + 'px';
+  m.addEventListener('click', e => { const bt = e.target.closest('button[data-email]'); if (!bt) return; closePeoplePick(); onPick(bt.dataset.email); });
+  setTimeout(() => document.addEventListener('pointerdown', _ppOutside, true), 0);
+}
+function _ppOutside(e) { if (!e.target.closest('#obx-ppick')) closePeoplePick(); }
+function closePeoplePick() { const m = byId('obx-ppick'); if (m) m.remove(); document.removeEventListener('pointerdown', _ppOutside, true); }
+function setPeople(t, emails) {
+  emails = [...new Set(emails.map(canonical))].filter(Boolean).slice(0, 6);
+  if (!emails.length) { toast('A task needs an owner.'); return; }
+  write(t.id, { assigneeEmails: emails, assigneeNames: emails.map(nameOf) }, ['assignee']);
+}
 
 // A small label next to the dragged card says what will happen if you let go right here.
 function ddTip(d, tgt) {
@@ -1088,7 +1155,7 @@ function ddTip(d, tgt) {
   if (!tgt) txt = 'Let go to put it back';
   else if (tgt.kind === 'sec') txt = t && bucket(t.status) === tgt.key ? 'Reorder' : 'Move to ' + secName(tgt.key);
   else if (tgt.kind === 'today') txt = st.plan.ids.includes(d.id) ? 'Reorder today' : 'Add to my today';
-  else if (tgt.kind === 'give') txt = daysWith(d.id).map(canonical).includes(canonical(tgt.email)) && daysWith(d.id).length === 1 ? `Reorder ${nameOf(canonical(tgt.email))}'s day` : `Move to ${nameOf(canonical(tgt.email))}'s day`;
+  else if (tgt.kind === 'give') txt = daysWith(d.id).length === 1 && canonical(daysWith(d.id)[0]) === canonical(tgt.email) ? `Reorder ${nameOf(canonical(tgt.email))}'s day` : `Move to ${nameOf(canonical(tgt.email))}'s day`;
   else if (tgt.kind === 'remove') { txt = 'Take out of today'; cls = 'rm'; }
   else if (tgt.kind === 'no') { txt = tgt.why || 'Can\'t drop here'; cls = 'no'; }
   if (tip.textContent !== txt) tip.textContent = txt;
@@ -1303,66 +1370,61 @@ function dayItems(p, tday) {
 }
 function planOf(p, tday) {
   if ([p.email, ...(p.alt || [])].some(e => isMeEmail(e)) && st.plan.day === tday) return planTasks();
-  const a = activityOf(p), ids = a && a.day === tday ? (a.today || []).slice() : [];
-  applyGiven(ids, givenTo(p.email, tday));
-  return [...new Set(ids)].map(find).filter(Boolean);
+  return [...new Set(dayIdsOf(p.email, tday))].map(find).filter(Boolean);
 }
-// Apply queued moves to a day list: "take" removes, "add" puts the task exactly where it was dropped.
-function applyGiven(ids, items) {
-  (items || []).forEach(g => {
-    const at = ids.indexOf(g.id); if (at >= 0) ids.splice(at, 1);
-    if (g.op === 'take') return;
-    const i = g.before ? ids.indexOf(g.before) : -1; if (i >= 0) ids.splice(i, 0, g.id); else ids.push(g.id);
-  });
-  return ids;
+// ---- Shared days: every founder's today list lives in days/{email}, and anyone can change it -------------
+// (moving a task from Rakan's day to yours writes both lists, so it can never sit in two days at once)
+function dayIdsOf(email, tday) {
+  tday = tday || todayStr();
+  const k = canonical(email), d = (st.days || {})[k];
+  if (isMeEmail(k) && st.plan.day === tday) return st.plan.ids.slice();
+  if (d && d.day === tday) return (d.ids || []).slice();
+  const p = st.people.find(x => x.email === k) || { email: k }, a = activityOf(p);
+  return a && a.day === tday ? (a.today || []).slice() : [];
 }
-// Tasks someone dropped into another founder's day wait here until that founder's panel takes them in.
-function givenTo(email, tday) { const h = (st.handoffs || {})[canonical(email)]; return h && h.day === (tday || todayStr()) ? (h.items || []) : []; }
-async function giveToday(email, id, before, quiet, op) {
+function writeDay(email, ids, quiet) {
   email = canonical(email);
-  const prevItems = givenTo(email).slice();
-  const items = givenTo(email).filter(g => g.id !== id); items.push({ id, before: before || '', by: st.me, op: op || 'add' });
-  if (!quiet) record({ label: op === 'take' ? `Take from ${nameOf(email)}'s day` : `Add to ${nameOf(email)}'s day`, undo: () => setGiven(email, prevItems), redo: () => setGiven(email, items) });
-  st.handoffs = st.handoffs || {}; st.handoffs[email] = { day: todayStr(), items };
-  try { await setDoc(doc(db, 'handoffs', email), { day: todayStr(), items: items.slice(-30), updatedAt: serverTimestamp() }); } catch (e) { console.warn('handoff', e.code || e); toast('Could not add it to their day: ' + (e.code || e.message)); }
+  if (isMeEmail(email)) { // my own day is my plan
+    const prev = st.plan.ids.slice();
+    if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {}, removed: [] };
+    const gone = prev.filter(x => !ids.includes(x));
+    st.plan.ids = [...new Set(ids)];
+    st.plan.removed = [...new Set([...(st.plan.removed || []).filter(x => !ids.includes(x)), ...gone])];
+    savePlan(); return;
+  }
+  const prev = dayIdsOf(email);
+  const data = { day: todayStr(), ids: [...new Set(ids)].slice(0, 40), by: st.me, updatedAt: serverTimestamp() };
+  st.days = st.days || {}; st.days[email] = { ...data, updatedAt: null };
+  if (!quiet && prev.join() !== data.ids.join()) record({ key: 'day:' + email, label: `${nameOf(email)}'s day`, undo: () => writeDay(email, prev, true), redo: () => writeDay(email, data.ids, true) });
+  setDoc(doc(db, 'days', email), data).catch(e => { console.warn('[OBX] day', e.code || e); toast('Could not change their day: ' + (e.code || e.message)); });
+  renderToday();
 }
 function daysWith(id, except) {
   const tday = todayStr();
-  return st.people.filter(p => canonical(p.email) !== canonical(except || '') && planOf(p, tday).some(t => t.id === id)).map(p => p.email);
+  return st.people.filter(p => canonical(p.email) !== canonical(except || '') && dayIdsOf(p.email, tday).includes(id)).map(p => p.email);
 }
-function setGiven(email, items) {
-  st.handoffs = st.handoffs || {}; st.handoffs[email] = { day: todayStr(), items };
-  setDoc(doc(db, 'handoffs', email), { day: todayStr(), items: items.slice(-30), updatedAt: serverTimestamp() }).catch(() => {});
-  renderToday();
+// Put a task into one founder's day at a spot, and take it out of everyone else's.
+function placeInDay(email, id, before) {
+  email = canonical(email);
+  daysWith(id, email).forEach(em => writeDay(em, dayIdsOf(em).filter(x => x !== id)));
+  const ids = dayIdsOf(email).filter(x => x !== id), i = before ? ids.indexOf(before) : -1;
+  if (i >= 0) ids.splice(i, 0, id); else ids.push(id);
+  writeDay(email, ids);
 }
-function mergeGiven() {
+// My own day changed by someone else (they moved a task in or out): take their version.
+function syncMyDay() {
   if (!st.user || !st.plan) return;
-  const mine = givenTo(st.me); if (!mine.length) return;
+  const d = (st.days || {})[canonical(st.me)];
+  if (!d || d.day !== todayStr() || !d.by || isMeEmail(d.by)) return;
+  if ((d.ids || []).join() === st.plan.ids.join()) return;
+  const added = (d.ids || []).filter(x => !st.plan.ids.includes(x)).length;
   if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {}, removed: [] };
-  let changed = false;
-  const before = st.plan.ids.join();
-  let added = 0;
-  mine.forEach(g => {
-    if (!find(g.id)) return;
-    if (g.op === 'take') { if (st.plan.ids.includes(g.id)) { st.plan.ids = st.plan.ids.filter(x => x !== g.id); st.plan.removed = [...new Set([...(st.plan.removed || []), g.id])]; } return; }
-    st.plan.removed = (st.plan.removed || []).filter(x => x !== g.id);
-    if (!st.plan.ids.includes(g.id)) added++;
-    applyGiven(st.plan.ids, [g]);
-  });
-  changed = st.plan.ids.join() !== before;
-  if (changed) { UNDO.quiet++; try { savePlan(); } finally { UNDO.quiet--; } if (added) toast('A teammate added a task to your day.'); }
-  setDoc(doc(db, 'handoffs', canonical(st.me)), { day: todayStr(), items: [], updatedAt: serverTimestamp() }).catch(() => {});
+  const gone = st.plan.ids.filter(x => !(d.ids || []).includes(x));
+  st.plan.ids = (d.ids || []).slice();
+  st.plan.removed = [...new Set([...(st.plan.removed || []).filter(x => !st.plan.ids.includes(x)), ...gone])];
+  UNDO.quiet++; try { savePlan(); } finally { UNDO.quiet--; }
+  toast(`${nameOf(d.by)} ${added ? 'added a task to' : 'changed'} your day.`);
 }
-function detailHTML(p, d, act, tday) {
-  const items = dayItems(p, tday), chk = (act && act.day === tday && act.check) || {};
-  const wgd = act && act.day === tday ? (act.completed || []) : [];
-  const row = ({ t, k }) => { const c = chk[t.id]; const why = c && c.reason ? ` title="${esc(c.reason)}"` : '';
-    return `<li class="k-${k}"${why}><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? esc(BLOCK_TYPES[t.status] || 'BLOCKED') : HEAD_LBL[k]}</span></li>`; };
-  const extra = '';
-  if (!items.length && !extra) return '<div class="obx-dnone">No tasks planned today</div>';
-  return `<ul class="obx-dlist">${items.map(row).join('')}${extra}</ul>${d.blocker ? `<div class="obx-dblk">Blocker: ${esc(d.blocker)}</div>` : ''}`;
-}
-// Publish my own What Got Done (as I write it) so the other founders see it live.
 let _actSig = '';
 function publishActivity() {
   if (!st.user || typeof state === 'undefined' || !Array.isArray(state.completed)) return;
@@ -1819,6 +1881,11 @@ function loadPlan() {
 }
 function savePlan() {
   st.plan.day = todayStr(); LS.set('obx_plan_' + st.me, st.plan);
+  { const k = canonical(st.me), cur = (st.days || {})[k], ids = st.plan.ids.slice(0, 40);
+    if (st.user && (!cur || cur.day !== st.plan.day || (cur.ids || []).join() !== ids.join() || !isMeEmail(cur.by || ''))) {
+      st.days = st.days || {}; st.days[k] = { day: st.plan.day, ids, by: st.me };
+      setDoc(doc(db, 'days', k), { day: st.plan.day, ids, by: st.me, updatedAt: serverTimestamp() }).catch(e => console.warn('[OBX] my day', e.code || e));
+    } }
   recordPlan();
   paintZones(); applyPlanToLog(); renderToday();
 }

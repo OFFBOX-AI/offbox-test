@@ -1086,3 +1086,48 @@ body > .obx-drag.obx-tn { background: #1C1C1C !important; padding-right: 12px !i
 #obx-people .obx-person[data-pres="look"] > .obx-avatar, #obx-people .obx-person[data-pres="look"] > img { box-shadow: 0 0 0 2px #43D9FF !important; }
 #obx-people .obx-person[data-pres="idle"] > .obx-avatar, #obx-people .obx-person[data-pres="idle"] > img { box-shadow: 0 0 0 2px rgba(230,230,230,0.35) !important; }
 #obx-people .obx-person[data-pres="away"] > .obx-avatar, #obx-people .obx-person[data-pres="away"] > img { box-shadow: 0 0 0 2px rgba(230,230,230,0.15) !important; opacity: 0.6; }
+
+/* ===== v56: Task details you can edit, like Notion ===== */
+.obx-info-open { padding: 0 !important; width: 28px; height: 28px; justify-content: center; border: 1px solid transparent !important; background: none !important; opacity: 0.8; }
+.obx-info-open:hover { opacity: 1; background: rgba(230,230,230,0.08) !important; border-color: rgba(230,230,230,0.15) !important; }
+.obx-info-open img { width: 18px; height: 18px; display: block; }
+.obx-ix-name { flex: 1; min-width: 0; margin: -3px -6px; padding: 3px 6px; font-size: 17px; font-weight: 600; line-height: 1.35; color: #F4F4F4; outline: none; border: 1px solid transparent; cursor: text; transition: background 0.12s ease, border-color 0.12s ease; word-break: break-word; }
+.obx-ix-name:hover { background: rgba(230,230,230,0.04); }
+.obx-ix-name:focus { background: #0F0F0F; border-color: rgba(67,217,255,0.6); }
+.obx-ix-name:empty::before { content: attr(data-ph); color: rgba(230,230,230,0.3); }
+.obx-ix-props { margin: 14px 0 0; display: grid; gap: 2px; }
+.obx-ix-row { display: grid; grid-template-columns: 92px minmax(0,1fr); align-items: center; min-height: 32px; }
+.obx-ix-row .k { display: flex; align-items: center; gap: 7px; color: rgba(230,230,230,0.45); font-size: 12px; }
+.obx-ix-row .k i { font-size: 14px; }
+.obx-ix-row .v { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.obx-ix-row .v.wrap { flex-wrap: wrap; padding: 3px 0; }
+.obx-ix-pill { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px 0 9px; border: none; background: var(--s); color: #0F0F0F; font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; font-weight: 700; letter-spacing: 1.2px; cursor: pointer; }
+.obx-ix-pill i { font-size: 12px; opacity: 0.6; }
+.obx-ix-pill:hover { filter: brightness(1.08); }
+.obx-ix-date { position: relative; display: inline-flex; align-items: center; height: 26px; padding: 0 8px; border: 1px solid transparent; color: #E6E6E6; font-size: 12.5px; cursor: pointer; transition: background 0.12s ease, border-color 0.12s ease; }
+.obx-ix-date:hover { background: rgba(230,230,230,0.05); border-color: rgba(230,230,230,0.12); }
+.obx-ix-date.empty span { color: rgba(230,230,230,0.35); }
+.obx-ix-date.late span { color: #FF5572; } .obx-ix-date.today span { color: #FFB800; }
+.obx-ix-date input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; color-scheme: dark; }
+.obx-ix-clr, .obx-ix-person .x { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: none; background: none; color: rgba(230,230,230,0.35); cursor: pointer; font-size: 12px; opacity: 0; transition: opacity 0.12s ease, color 0.12s ease; }
+.obx-ix-row:hover .obx-ix-clr, .obx-ix-person:hover .x { opacity: 1; }
+.obx-ix-clr:hover, .obx-ix-person .x:hover { color: #FF5572; }
+.obx-ix-pick { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 2px; border: 1px solid transparent; background: none; color: #E6E6E6; cursor: pointer; font: inherit; }
+.obx-ix-pick:hover { background: rgba(230,230,230,0.05); border-color: rgba(230,230,230,0.12); }
+.obx-ix-pick > i { font-size: 12px; color: rgba(230,230,230,0.4); }
+.obx-ix-pick .ph { color: rgba(230,230,230,0.35); font-size: 12.5px; padding-left: 6px; }
+.obx-ix-person { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 2px; font-size: 12.5px; color: #E6E6E6; }
+.obx-ix-person.h { border: 1px solid rgba(230,230,230,0.1); padding-right: 0; }
+.obx-ix-person .obx-avatar { width: 20px !important; height: 20px !important; }
+.obx-ix-add { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 1px dashed rgba(230,230,230,0.18); background: none; color: rgba(230,230,230,0.5); font: inherit; font-size: 12px; cursor: pointer; }
+.obx-ix-add:hover { border-color: #43D9FF; color: #43D9FF; }
+.obx-ix-path { margin: 0 -6px; }
+.obx-ix-path .obx-tn { min-height: 26px; cursor: pointer; }
+.obx-ix-path .obx-tn.pil { margin-top: 0; min-height: 30px; }
+.obx-ix-path .obx-tn.cur { background: rgba(67,217,255,0.08); color: #F2F2F2; box-shadow: inset 0 0 0 1px rgba(67,217,255,0.35); }
+.obx-ix-path .obx-tn.task { cursor: pointer; }
+#obx-ppick { position: fixed; z-index: 100002; min-width: 210px; padding: 4px; background: #1C1C1C; border: 1px solid rgba(230,230,230,0.14); box-shadow: 0 14px 34px rgba(0,0,0,0.55); animation: obxInfoIn 0.14s ease both; }
+#obx-ppick button { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 8px; border: none; background: none; color: #E6E6E6; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+#obx-ppick button:hover { background: rgba(67,217,255,0.1); }
+#obx-ppick .obx-avatar { width: 22px !important; height: 22px !important; }
+.obx-ix-pill:focus, .obx-ix-pick:focus, .obx-ix-add:focus { outline: none; } .obx-ix-pill:focus-visible { box-shadow: 0 0 0 2px rgba(67,217,255,0.6); }
