@@ -1281,3 +1281,69 @@ img.obx-avatar, #obx-me img, .obx-person img, #obx-online img { background: #000
 .obx-pres.doing .obx-pres-b::after { content: attr(data-act); max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 8.5px; font-weight: 600; line-height: 15px; letter-spacing: 0; color: #0F0F0F; }
 .obx-pres { transition: margin-right 0.2s ease; }
 .obx-ver { margin-left: 8px; font-family: "IBM Plex Mono", monospace; font-size: 9px; color: rgba(230,230,230,0.28); letter-spacing: 0.5px; }
+
+/* ---- v65: The Island (live strip in the Tasks header) ------------------------------------------------ */
+#obx-card .obx-undo-btns { margin-right: 0 !important; }
+.obx-isl { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; margin: -5px 2px; }
+.obx-isl-cap { position: relative; isolation: isolate; display: inline-flex; align-items: center; height: 36px; max-width: 100%; min-width: 0; padding: 0 14px 0 7px; border-radius: 18px; background: #06080b; color: #E6E6E6; overflow: hidden; cursor: pointer; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.1px; text-transform: none;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07), 0 6px 18px -6px rgba(0,0,0,0.55); transition: width 0.5s cubic-bezier(0.32, 1.25, 0.5, 1), box-shadow 0.4s ease; --c: #43D9FF; }
+.obx-isl-cap:hover { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14), 0 6px 18px -6px rgba(0,0,0,0.55); }
+.obx-isl-bg { position: absolute; inset: 0; z-index: -2; overflow: hidden; border-radius: inherit; }
+.obx-isl-bg i { position: absolute; width: 90px; height: 90px; border-radius: 50%; filter: blur(22px); opacity: 0.28; mix-blend-mode: screen; }
+.obx-isl-bg i:nth-child(1) { background: #43D9FF; left: -20px; top: -40px; animation: islDrift1 14s ease-in-out infinite alternate; }
+.obx-isl-bg i:nth-child(2) { background: #FF4483; left: 30%; top: -30px; animation: islDrift2 17s ease-in-out infinite alternate; opacity: 0.2; }
+.obx-isl-bg i:nth-child(3) { background: #48FFA2; left: 60%; top: -45px; animation: islDrift1 19s ease-in-out infinite alternate-reverse; opacity: 0.16; }
+.obx-isl-bg i:nth-child(4) { background: #FFDD43; right: -30px; top: -35px; animation: islDrift2 15s ease-in-out infinite alternate-reverse; opacity: 0.14; }
+.obx-isl-bg::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,0.11) 0.7px, transparent 0.8px); background-size: 5px 5px; mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); }
+@keyframes islDrift1 { from { transform: translate(0, 0) scale(1); } to { transform: translate(120px, 18px) scale(1.3); } }
+@keyframes islDrift2 { from { transform: translate(0, 0) scale(1.1); } to { transform: translate(-110px, 22px) scale(0.85); } }
+.obx-isl-shine { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--c) 45%, transparent) 50%, transparent 80%); background-size: 220% 100%; }
+.obx-isl-cap.pop { animation: islPop 0.55s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.obx-isl-cap.pop .obx-isl-shine { animation: islShine 0.9s ease-out; }
+@keyframes islPop { 0% { transform: scale(1); box-shadow: inset 0 0 0 1px var(--c), 0 0 0 0 color-mix(in srgb, var(--c) 60%, transparent); } 35% { transform: scale(1.035); box-shadow: inset 0 0 0 1px var(--c), 0 0 22px 2px color-mix(in srgb, var(--c) 45%, transparent); } 100% { transform: scale(1); } }
+@keyframes islShine { 0% { opacity: 1; background-position: 120% 0; } 100% { opacity: 0; background-position: -60% 0; } }
+/* photos inside the island */
+.obx-isl #obx-online { display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; flex: 0 0 auto; padding-right: 11px; margin-right: 11px; border-right: 1px solid rgba(255,255,255,0.1); height: 22px; }
+.obx-isl .obx-pres { width: 24px !important; height: 24px !important; margin-right: 0 !important; }
+.obx-isl .obx-pres .obx-avatar { width: 24px !important; height: 24px !important; font-size: 9px; box-shadow: 0 0 0 1.5px #06080b, 0 0 0 3px var(--ring) !important; }
+.obx-isl .obx-pres-b { width: 12px; height: 12px; right: -4px; bottom: -4px; font-size: 8px; box-shadow: 0 0 0 1.5px #06080b; }
+.obx-isl .obx-pres-b::after { display: none !important; }
+.obx-isl .obx-pres.s-off .obx-avatar, .obx-isl .obx-pres.s-afk .obx-avatar { opacity: 0.35; filter: grayscale(1); }
+/* the feed */
+.obx-isl-feed { position: relative; display: flex; align-items: center; min-width: 0; height: 100%; overflow: hidden; }
+.obx-isl-ev { display: flex; align-items: center; gap: 7px; white-space: nowrap; min-width: 0; max-width: 100%; }
+.obx-isl-ev.in { animation: islIn 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.15) both; }
+.obx-isl-ev.out { position: absolute; left: 0; top: 0; bottom: 0; animation: islOut 0.36s ease-in forwards; pointer-events: none; }
+@keyframes islIn { from { opacity: 0; transform: translateY(70%); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes islOut { to { opacity: 0; transform: translateY(-70%); filter: blur(3px); } }
+.obx-isl-av .obx-avatar { width: 18px !important; height: 18px !important; font-size: 8px; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c) 70%, transparent) !important; display: block; }
+.obx-isl-ic { color: var(--c); font-size: 14px; flex: 0 0 auto; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 55%, transparent)); }
+.obx-isl-tx { overflow: hidden; text-overflow: ellipsis; min-width: 0; color: rgba(230,230,230,0.72); }
+.obx-isl-tx b { color: #fff; font-weight: 700; }
+.obx-isl-tx em { font-style: normal; color: #fff; }
+.obx-isl-tx u { text-decoration: none; color: var(--c); font-weight: 600; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--c) 16%, transparent); }
+.obx-isl-tx .dim { opacity: 0.5; }
+.obx-isl-ar { color: var(--c); font-size: 13px; vertical-align: -2px; }
+.obx-isl-live { width: 6px; height: 6px; border-radius: 50%; background: var(--c); flex: 0 0 auto; box-shadow: 0 0 8px var(--c); animation: obxBlink 0.9s ease-in-out infinite; }
+.obx-isl-ev.amb .obx-isl-ic { filter: none; }
+/* the history drop-down */
+#obx-isl-log { position: fixed; z-index: 100001; width: 390px; max-height: 420px; overflow: auto; background: #0b0d11; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; box-shadow: 0 18px 40px rgba(0,0,0,0.6); padding: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: rgba(230,230,230,0.75); opacity: 0; transform: translateY(-6px) scale(0.98); pointer-events: none; transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+#obx-isl-log.on { opacity: 1; transform: none; pointer-events: auto; }
+#obx-isl-log .h { padding: 6px 8px 8px; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: #fff; font-weight: 700; }
+#obx-isl-log .h span { color: rgba(230,230,230,0.4); font-weight: 500; letter-spacing: 0.5px; text-transform: none; margin-left: 6px; }
+#obx-isl-log .r { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; animation: islIn 0.3s ease both; }
+#obx-isl-log .r:hover { background: rgba(255,255,255,0.04); }
+#obx-isl-log .r .obx-avatar { width: 18px !important; height: 18px !important; font-size: 8px; flex: 0 0 auto; }
+#obx-isl-log .r > i { color: var(--c); font-size: 13px; }
+#obx-isl-log .r span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#obx-isl-log .r b, #obx-isl-log .r em { color: #fff; font-style: normal; }
+#obx-isl-log .r u { text-decoration: none; color: var(--c); }
+#obx-isl-log .r small { color: rgba(230,230,230,0.35); font-size: 10px; }
+#obx-isl-log .none { padding: 14px 8px; color: rgba(230,230,230,0.45); }
+/* your picture moves next to your name */
+#name-saved-tag { display: none !important; }
+.obx-me-pfp { flex: 0 0 var(--ctl-h, 36px); width: var(--ctl-h, 36px); height: var(--ctl-h, 36px); position: relative; overflow: hidden; background: #000; border: 1px solid rgba(230,230,230,0.15); display: flex; align-items: center; justify-content: center; color: rgba(230,230,230,0.6); font-weight: 700; cursor: pointer; box-sizing: border-box; transition: border-color 0.2s ease; }
+.obx-me-pfp:hover { border-color: #43D9FF; }
+.obx-me-pfp img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.obx-me-pfp .obx-me-edit { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); color: #fff; font-size: 15px; opacity: 0; transition: opacity 0.18s ease; }
+.obx-me-pfp:hover .obx-me-edit { opacity: 1; }

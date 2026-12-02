@@ -81,10 +81,10 @@ function mount() {
   col.innerHTML = `
   <div id="obx-card" class="question-card" style="--q-color:#43D9FF">
     <div class="q-header-block" style="background:#43D9FF">
-      <div class="num" id="obx-me"><i class="ti ti-user"></i></div>
       <i class="ti ti-checklist q-icon" aria-hidden="true"></i>
       <div class="title">Tasks<span class="obx-scope" id="obx-scope">MINE</span></div>
       <div class="obx-undo-btns"><button type="button" class="obx-ur" id="obx-undo" title="Undo (Ctrl+Z)" disabled><i class="ti ti-arrow-back-up"></i></button><button type="button" class="obx-ur" id="obx-redo" title="Redo (Ctrl+Y)" disabled><i class="ti ti-arrow-forward-up"></i></button></div>
+      <div class="obx-isl" id="obx-isl"><div class="obx-isl-cap" id="obx-isl-cap"><span class="obx-isl-bg"><i></i><i></i><i></i><i></i></span><span class="obx-isl-shine"></span><div class="obx-stack" id="obx-online"></div><div class="obx-isl-feed" id="obx-isl-feed"></div></div></div>
       <div class="q-actions">
         <button type="button" class="q-act q-copy-btn" id="obx-team" title="Mine / all founders"><i class="ti ti-users"></i></button>
         <button type="button" class="q-act q-paste-btn" id="obx-side" title="Move to the other side"><i class="ti ti-arrows-left-right"></i></button>
@@ -102,7 +102,6 @@ function mount() {
       <div class="obx-list" id="obx-list"><div class="obx-group-h">THIS WEEK</div>${SECTIONS.map(s => `${s.key === 'backlog' ? '<div class="obx-group-h back">BACKLOG <small>drag a task up to plan it for this week</small></div>' : ''}<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span><span class="obx-sec-add" data-add="${s.key}" title="Add a task here"><i class="ti ti-plus"></i></span><span class="obx-sec-n" id="obx-sec-n-${s.key}"></span></button><div class="obx-secadd-slot" id="obx-secadd-${s.key}"></div><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
         </div>
         <div class="obx-c-team">
-      <div class="obx-online"><span class="obx-label" id="obx-online-l">Online</span><div class="obx-stack" id="obx-online"></div></div>
       <div class="obx-today ${st.todayCollapsed ? 'collapsed' : ''}" id="obx-today">
         <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today's goals</span><button type="button" class="obx-allbtn" id="obx-allbtn" title="Show everyone's tasks">ALL TASKS</button><span class="obx-count-pill" id="obx-goal-count">-</span></div>
         <div class="obx-people-wrap"><div id="obx-people"></div></div>
@@ -121,7 +120,9 @@ function mount() {
     if (e.matches && grid && grid.parentNode) grid.parentNode.insertBefore(col, grid); else container.appendChild(col);
   });
   SECTIONS.forEach(s => { st.sections[s.key] = { sec: byId('obx-sec-' + s.key), head: byId('obx-sec-h-' + s.key), num: byId('obx-sec-n-' + s.key), rows: byId('obx-rows-' + s.key) }; });
-  initDrag(); initTree(); initUndo(); initInfo(); initPresence(); initAvatarEdit(); initSelfUpdate();
+  { const tag = byId('name-saved-tag'), me = document.createElement('div'); me.id = 'obx-me'; me.className = 'obx-me-pfp'; me.innerHTML = '<i class="ti ti-user"></i>';
+    if (tag && tag.parentNode) tag.parentNode.insertBefore(me, tag); else { const ns = byId('name-strip'); if (ns) ns.appendChild(me); } }
+  initDrag(); initTree(); initUndo(); initInfo(); initPresence(); initAvatarEdit(); initSelfUpdate(); initIsland();
   byId('obx-list').addEventListener('click', e => {
     const ad = e.target.closest('.obx-sec-add'); if (ad) { e.stopPropagation(); openSecAdd(ad.dataset.add); return; }
     const cr = e.target.closest('.obx-crumb');
@@ -272,9 +273,10 @@ function joinPresence() {
       const stt = PRES_OLD[c.state] || c.state || 'active';
       if (!cur.state || (PRES_RANK[stt] || 0) > (PRES_RANK[cur.state] || 0)) { cur.state = stt; cur.act = c.act || ''; cur.since = c.at || 0; cur.idle = c.idle || 0; }
       cur.ping = (cur.ping || 0) + (Number(c.ping) || 0);
+      if (c.ev && c.ev.id && (!cur.ev || (Number(c.ev.at) || 0) > (Number(cur.ev.at) || 0))) cur.ev = c.ev;
       byEmail[c.email] = cur;
     }));
-    st.presence = byEmail; renderOnline(); renderViewers(); renderToday();
+    st.presence = byEmail; renderOnline(); renderViewers(); renderToday(); islIngest();
   }, e => console.warn('[OBX] presence read', e.code || e)));
 }
 let _focusT = 0;
@@ -611,6 +613,7 @@ function ddStart(src, item) {
   closeMenu();
   const t = find(item.dataset.id);
   markAction('Moving ' + (t ? t.name : 'a task'));
+  emit({ live: 'dd:' + item.dataset.id, i: 'ti-hand-grab', c: '#43D9FF', v: 'picked up', o: t ? t.name : 'a task' });
   st.dd = { id: item.dataset.id, src, item, name: t ? t.name : '', tgt: null, slot: null, x: 0, y: 0, raf: 0, styles: snapStyles(item), styled: false };
   requestAnimationFrame(() => ddStyleGhost(st.dd));
   st.dragging = true; if (src === 'tree') st.treeDrag = true;
@@ -803,13 +806,15 @@ function ddEnd(evt) {
   const landToday = () => [...document.querySelectorAll(`.obx-zone[data-zone="goal"] .obx-zchip[data-id="${CSS.escape(id)}"], #obx-check .obx-chk[data-id="${CSS.escape(id)}"], #obx-people .obx-dlist li[data-id="${CSS.escape(id)}"]`)]
     .filter(x => x.offsetParent && (!x.closest('.obx-person') || isMeEmail(x.closest('.obx-person').dataset.email)))
     .sort((a, b) => (tg && tg.list && b.parentNode === tg.list ? 1 : 0) - (tg && tg.list && a.parentNode === tg.list ? 1 : 0))[0];
-  const back = () => { finish(); ddFly(d, item.offsetParent ? item : null, 'back'); };
+  const nm = t ? t.name : 'a task', fin = (v, to, i, c) => { st._ddEndAt = Date.now(); emit({ live: 'dd:' + id, fin: 1, v, o: nm, to: to || '', i: i || 'ti-check', c: c || '#43D9FF' }); };
+  const back = () => { fin('put back', '', 'ti-arrow-back-up', '#8a8f98'); finish(); ddFly(d, item.offsetParent ? item : null, 'back'); };
   if (!t) { finish(); ddFly(d, null, 'vanish'); return; }
   if (tg && tg.kind === 'sec') {
     const from = bucket(t.status), row = st.rows.get(id);
     if (tg.key !== from && !canEdit(t)) { toast('Only the owner can move this task.'); back(); return; }
     if (row && slot && slot.parentNode === tg.list) { slot.replaceWith(row); row.classList.remove('obx-dd-hide', 'obx-dd-src', 'obx-chosen'); }
     saveOrderFromDom();
+    if (tg.key !== from) fin('moved', (SECTIONS.find(x => x.key === tg.key) || {}).title || tg.key, 'ti-arrow-right', COLOR[tg.key]); else fin('reordered', '', 'ti-arrows-sort');
     if (tg.key !== from) setStatus(t, tg.key === 'blocked' ? 'BLOCKED' : SEC_STATUS[tg.key]);
     finish();
     const land = row && row.offsetParent ? row : tg.el && tg.el.querySelector('.obx-sec-btn');
@@ -820,6 +825,7 @@ function ddEnd(evt) {
   if (tg && tg.kind === 'today') {
     if (bucket(t.status) === 'backlog' && !st.plan.ids.includes(id)) { if (!canEdit(t)) { toast('Only the owner can plan this task.'); back(); return; } setStatus(t, 'TODO'); }
     daysWith(id, st.me).forEach(em => { if (!isMeEmail(em)) writeDay(em, dayIdsOf(em).filter(x => x !== id)); });
+    fin(st.plan.ids.includes(id) ? 'reordered' : 'planned', st.plan.ids.includes(id) ? 'in today' : 'for today', 'ti-target', '#48FFA2');
     planInsert(id, tg.before || '');
     finish(); ddFly(d, landToday() || (tg.el || null), 'today');
     if (typeof haptic === 'function') haptic(14);
@@ -827,6 +833,7 @@ function ddEnd(evt) {
   }
   if (tg && tg.kind === 'give') {   // into another founder's day: they own it now, it sits where you dropped it
     const email = canonical(tg.email), before = tg.before || '', moved = canonical(ownerOf(t)) !== email;
+    fin(moved ? 'handed' : 'reordered', moved ? nameOf(email) : nameOf(email) + '\'s day', moved ? 'ti-arrow-big-right-lines' : 'ti-arrows-sort', '#FFDD43');
     if (bucket(t.status) === 'backlog') setStatus(t, 'TODO');
     if (moved) handoff(t, email);
     // One task, one day: take it out of every other founder's day (yours included) before it lands here.
@@ -841,6 +848,7 @@ function ddEnd(evt) {
     return;
   }
   if (tg && tg.kind === 'remove') {
+    fin('took out of today', '', 'ti-circle-minus', '#FF4483');
     finish(); removeToday(id);
     ddFly(d, null, 'vanish');
     toast('Taken out of today. Ctrl+Z to bring it back.'); if (typeof haptic === 'function') haptic(14);
@@ -933,6 +941,7 @@ function undoRedo(dir) {
   try { (dir < 0 ? e.parts.slice().reverse() : e.parts).forEach(p => { try { (dir < 0 ? p.undo : p.redo)(); } catch (x) { console.warn(x); } }); }
   finally { UNDO.busy--; }
   e.t = 0; to.push(e); paintUndo();
+  emit({ i: dir < 0 ? 'ti-arrow-back-up' : 'ti-arrow-forward-up', c: '#8a8f98', v: dir < 0 ? 'undid' : 'redid', o: String(e.label || 'a change').toLowerCase() });
   closeMenu(); scheduleRender();
   if (typeof haptic === 'function') haptic(10);
   toast((dir < 0 ? 'Undone: ' : 'Redone: ') + e.label);
@@ -999,6 +1008,7 @@ const _content = new Map();   // notion id -> { at, blocks, error }
 function selectTask(id) {
   if (st.sel === id) { paintInfo(); return; }
   st.sel = id; LS.set('obx_sel', id);
+  { const t0 = find(id); if (t0) emitOnce('sel:' + id, 8000, { i: 'ti-file-text', c: '#43D9FF', v: 'opened', o: t0.name }); }
   st.rows.forEach((el, rid) => el.classList.toggle('sel', rid === id));
   document.querySelectorAll('#obx-tree-body .obx-tn.task').forEach(x => x.classList.toggle('sel', x.dataset.id === id));
   paintInfo(true);
@@ -1187,6 +1197,8 @@ function ddTip(d, tgt) {
   else if (tgt.kind === 'remove') { txt = 'Take out of today'; cls = 'rm'; }
   else if (tgt.kind === 'no') { txt = tgt.why || 'Can\'t drop here'; cls = 'no'; }
   if (tip.textContent !== txt) tip.textContent = txt;
+  if (d.isl !== txt) { d.isl = txt; const to = !tgt ? 'back where it was' : tgt.kind === 'sec' ? secName(tgt.key).charAt(0) + secName(tgt.key).slice(1).toLowerCase() : tgt.kind === 'today' ? 'my today' : tgt.kind === 'give' ? nameOf(canonical(tgt.email)) + '\'s day' : tgt.kind === 'remove' ? 'out of today' : 'nowhere (not allowed)';
+    emit({ live: 'dd:' + d.id, i: 'ti-arrows-move', c: tgt && tgt.kind === 'remove' ? '#FF4483' : tgt && tgt.kind === 'give' ? '#FFDD43' : '#43D9FF', v: 'is moving', o: t ? t.name : 'a task', to }); }
   tip.className = 'on ' + cls;
   tip.style.transform = `translate(${Math.round(d.x + 18)}px, ${Math.round(d.y + 22)}px)`;
 }
@@ -1302,6 +1314,7 @@ function openDescEditor(box) {
     const val = ta.value.replace(/\s+$/, '');
     if (val === last) return;
     if (busy) { again = true; return; }
+    emitOnce('desc:' + id, 20000, { i: 'ti-writing', c: '#A78BFA', v: 'writing the description of', o: t.name || '' });
     busy = true; saveState('Saving…', 'busy'); markAction('Writing the description of "' + (t.name || '').slice(0, 40) + '"');
     const tt = find(id), nid = tt && (tt.notionId || (/^local_/.test(tt.id) ? '' : tt.id));
     if (!nid) { saveState('Not in Notion yet', 'err'); busy = false; return; }
@@ -1700,6 +1713,14 @@ function detectChanges(all) {
 // ---- writes ---------------------------------------------------------------------------------------
 async function write(id, fields, dirtyFields, quiet) {
   if (!quiet) recordWrite(id, fields, dirtyFields);
+  { const t = find(id), nm = t ? (fields.name || t.name) : 'a task';
+    if (!UNDO.busy && !(Date.now() - (st._ddEndAt || 0) < 900)) {
+      if (fields.status) emit({ i: 'ti-circle-check', c: COLOR[bucket(fields.status)] || '#43D9FF', v: 'marked', o: nm, to: LABEL[bucket(fields.status)] || fields.status });
+      else if (fields.name) emit({ i: 'ti-cursor-text', c: '#A78BFA', v: 'renamed a task to', o: nm });
+      else if (fields.assigneeEmails) { const ow = fields.assigneeEmails[0], was = t && ownerOf(t); emit(ow && was && canonical(ow) !== canonical(was) ? { i: 'ti-arrow-big-right-lines', c: '#FFDD43', v: 'handed', o: nm, to: nameOf(ow) } : { i: 'ti-users', c: '#FFDD43', v: 'changed helpers on', o: nm }); }
+      else if ('deadline' in fields) emit({ i: 'ti-calendar', c: '#43D9FF', v: 'moved the date of', o: nm, to: fields.deadline ? fields.deadline.slice(5).replace('-', '/') : 'no date' });
+      else emit({ i: 'ti-pencil', c: '#43D9FF', v: 'edited', o: nm });
+    } }
   { const t = find(id); markAction((fields.status ? 'Set ' + (LABEL[bucket(fields.status)] || fields.status).toLowerCase() + ': ' : fields.name ? 'Renamed: ' : fields.assigneeEmails ? 'Handed over: ' : 'Edited: ') + (t ? (fields.name || t.name) : '')); }
   try { await updateDoc(doc(db, 'tasks', id), { ...fields, updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: arrayUnion(...dirtyFields) }); }
   catch (e) { toast('Not saved: ' + (e.code === 'permission-denied' ? 'not allowed' : (e.code || e.message)) + '. Try again.'); console.warn(e); }
@@ -1718,7 +1739,7 @@ function setStatus(t, status, el) {
   write(t.id, { status, open: !closed, closedDay: closed ? todayStr() : '' }, ['status']);
 }
 function startRename(id, el) {
-  { const t0 = find(id); if (t0) markAction('Renaming ' + t0.name); }
+  { const t0 = find(id); if (t0) { markAction('Renaming ' + t0.name); emit({ i: 'ti-cursor-text', c: '#A78BFA', v: 'renaming', o: t0.name }); } }
   { const t = find(id); if (!t || !canEdit(t)) return; }
   const t = find(id); if (!t || st.editing) return;
   st.editing = id; setFocus(id);
@@ -1832,6 +1853,7 @@ async function addTask() {
 // Creates a task (or an objective, when the parent is a pillar) under any parent. The sync pushes it to Notion.
 async function createTask({ name, parent, status }) {
   if (!st.user || !parent) return false;
+  emit({ i: 'ti-square-plus', c: '#48FFA2', v: 'added', o: name, to: parent.name ? 'under ' + String(parent.name).replace(/^\s*OBJ\s*[:\-]\s*/i, '') : '' });
   const pid = parent.notionId || parent.id;
   if (!pid || /^local_/.test(pid)) { toast('That parent is not in Notion yet. Try again in a minute.'); return false; }
   const plevel = parent.level === undefined || parent.level === '' ? 1 : Number(parent.level);
@@ -2067,6 +2089,7 @@ function squareThumb(file, size) {
   });
 }
 function saveCustomPhoto(dataUrl) {
+  emit({ i: 'ti-camera', c: '#FF4483', v: 'changed their picture', o: '' });
   st.profiles[st.me] = { ...(st.profiles[st.me] || {}), custom: dataUrl };
   paintMe(); scheduleRender(); renderToday(); const o = byId('obx-online'); if (o) o.dataset.sig = ''; renderOnline();
   setDoc(doc(db, 'profiles', st.me), { custom: dataUrl, updatedAt: serverTimestamp() }, { merge: true })
@@ -2252,4 +2275,159 @@ function initSelfUpdate() {
   };
   setTimeout(check, 5000); setInterval(check, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+}
+
+// ---- The Island: a live strip in the Tasks header. Everyone's photo on the left; on the right, what just
+// happened ("Rakan moved CRM → Ammar"), live while someone drags, then a calm rotation of what each person is up to.
+var ISL = { q: [], cur: null, seen: {}, born: Date.now(), hist: [], amb: 0, ambAt: 0, once: {} };
+function emit(e) {
+  if (!e) return;
+  const ev = { id: Math.random().toString(36).slice(2, 9), at: rtNow(), ct: Date.now(), i: e.i || 'ti-point', c: e.c || '#43D9FF', v: String(e.v || '').slice(0, 40), o: String(e.o || '').slice(0, 70), to: String(e.to || '').slice(0, 40), live: e.live || '', fin: e.fin ? 1 : 0 };
+  try { markAction([ev.v, ev.o, ev.to ? '→ ' + ev.to : ''].filter(Boolean).join(' ')); } catch (x) {}
+  islPush({ ...ev, at: Date.now(), who: st.me || '' });
+  if (st.myConn) {
+    const now = Date.now();
+    if (ev.live && !ev.fin && now - (ISL.sentLive || 0) < 160) { clearTimeout(ISL.liveT); ISL.liveT = setTimeout(() => emit(e), 170); return; }
+    if (ev.live) ISL.sentLive = now;
+    update(st.myConn, { ev }).catch(() => {});
+  }
+}
+function emitOnce(key, ms, e) { const now = Date.now(); if (now - (ISL.once[key] || 0) < ms) return; ISL.once[key] = now; emit(e); }
+function islIngest() {
+  Object.values(st.presence || {}).forEach(p => {
+    const ev = p.ev; if (!ev || !ev.id) return;
+    const k = canonical(p.email); if (isMeEmail(k)) return;
+    const prev = ISL.seen[k]; ISL.seen[k] = ev.id;
+    if (prev === ev.id) return;
+    if (prev === undefined && !(Math.abs(Date.now() - (Number(ev.ct || ev.at) || 0)) < 15000)) return;   // old news from before you opened the page
+    islPush({ ...ev, who: k });
+  });
+}
+function islPush(ev) {
+  if (!ev.live || ev.fin) { ISL.hist.unshift(ev); ISL.hist = ISL.hist.slice(0, 30); paintIslLog(); }
+  const c = ISL.cur;
+  if (ev.live && c && c.kind === 'ev' && c.ev.live === ev.live && canonical(c.ev.who) === canonical(ev.who)) { c.ev = ev; c.at = Date.now(); islPaint(c, true); return; }
+  if (ev.live) { const i = ISL.q.findIndex(x => x.live === ev.live && canonical(x.who) === canonical(ev.who)); if (i >= 0) { ISL.q[i] = ev; return; } }
+  if (isMeEmail(ev.who)) {   // your own actions answer you right away, no waiting in line
+    ISL.q = ISL.q.filter(x => !isMeEmail(x.who));
+    const c2 = ISL.cur, fresh = c2 && c2.kind === 'ev' && !isMeEmail(c2.ev.who) && Date.now() - c2.at < 700;
+    if (fresh) { ISL.q.unshift(ev); return; }
+    islShow({ kind: 'ev', ev, at: Date.now() }); return;
+  }
+  ISL.q.push(ev); if (ISL.q.length > 8) ISL.q.splice(0, ISL.q.length - 8);
+  islTick();
+}
+function islTick() {
+  const now = Date.now(), c = ISL.cur;
+  const holding = c && c.kind === 'ev' && c.ev.live && !c.ev.fin && isMeEmail(c.ev.who) && st.dd;
+  if (ISL.q.length) {
+    const min = ISL.q.length > 2 ? 900 : 1700;
+    if (!c || c.kind !== 'ev' || (!holding && now - c.at > min)) { islShow({ kind: 'ev', ev: ISL.q.shift(), at: now }); return; }
+    return;
+  }
+  if (holding) return;
+  if (!c || (c.kind === 'ev' && now - c.at > 5200) || (c.kind === 'amb' && now - c.at > 4800)) islAmbient();
+}
+function islAmbient() {
+  const all = (st.people || []).map(p => p.email);
+  Object.values(st.presence || {}).forEach(p => { if (!all.some(e => canonical(e) === canonical(p.email))) all.push(p.email); });
+  const here = all.map(e => ({ e, i: presInfo(e) })).filter(x => x.i.state !== 'off');
+  const others = here.filter(x => !isMeEmail(x.e));
+  let line;
+  if (!st.user) line = { i: 'ti-lock', c: '#8a8f98', html: 'Sign in to see your team live' };
+  else if (!others.length) line = { i: 'ti-armchair', c: '#8a8f98', html: `<b>Just you</b> here right now <span class="dim">· ${Math.max(0, all.length - 1)} away</span>` };
+  else {
+    ISL.amb = (ISL.amb + 1) % others.length;
+    const x = others[ISL.amb], i = x.i, act = String(i.act || '').replace(/^!/, '');
+    const what = act ? esc(act.length > 60 ? act.slice(0, 59) + '…' : act) : esc(i.line.charAt(0).toLowerCase() + i.line.slice(1));
+    line = { who: x.e, i: PRES_ICON[i.state] || 'ti-point', c: { drag: '#43D9FF', type: '#A78BFA', active: '#48FFA2', watch: '#43D9FF' }[i.state] || '#8a8f98', html: `<b>${esc(firstName(x.e))}</b> ${what}<span class="dim"> · ${here.length} here</span>` };
+  }
+  const sig = JSON.stringify(line);
+  if (ISL.cur && ISL.cur.kind === 'amb' && ISL.cur.sig === sig) { ISL.cur.at = Date.now(); return; }
+  islShow({ kind: 'amb', line, sig, at: Date.now() });
+}
+function youify(t, me) { t = String(t || ''); return me ? t.replace(/^is /, 'are ').replace(/\btheir\b/g, 'your') : t; }
+function firstName(email) { return isMeEmail(email) ? 'You' : String(nameOf(email) || '').split(/\s+/)[0]; }
+function islHTML(c) {
+  if (c.kind === 'amb') { const l = c.line; return `${l.who ? `<span class="obx-isl-av">${avatarHTML(l.who)}</span>` : ''}<i class="ti ${l.i} obx-isl-ic"></i><span class="obx-isl-tx">${l.html}</span>`; }
+  const e = c.ev, me = isMeEmail(e.who);
+  return `<span class="obx-isl-av">${avatarHTML(e.who)}</span><i class="ti ${esc(e.i)} obx-isl-ic"></i><span class="obx-isl-tx"><b>${esc(me ? 'You' : firstName(e.who))}</b> ${esc(youify(e.v, me))}${e.o ? ` <em>${esc(youify(e.o, me))}</em>` : ''}${e.to ? ` <i class="ti ti-arrow-narrow-right obx-isl-ar"></i> <u>${esc(e.to)}</u>` : ''}</span>${e.live && !e.fin ? '<span class="obx-isl-live"></span>' : ''}`;
+}
+function islShow(c) {
+  const feed = byId('obx-isl-feed'); if (!feed) return;
+  const cap = byId('obx-isl-cap'), w0 = cap.getBoundingClientRect().width;
+  ISL.cur = c;
+  [...feed.children].forEach(o => { if (o.classList.contains('out')) return; o.classList.add('out'); setTimeout(() => o.remove(), 380); });
+  const el = document.createElement('div'); el.className = 'obx-isl-ev in ' + c.kind; el.style.setProperty('--c', c.kind === 'ev' ? c.ev.c : c.line.c);
+  el.innerHTML = islHTML(c); feed.appendChild(el); c.el = el;
+  islResize(cap, w0);
+  if (c.kind === 'ev') { cap.style.setProperty('--c', c.ev.c); cap.classList.remove('pop'); void cap.offsetWidth; cap.classList.add('pop'); }
+}
+function islPaint(c, flash) {
+  if (!c.el) return; const cap = byId('obx-isl-cap'), w0 = cap.getBoundingClientRect().width;
+  c.el.style.setProperty('--c', c.ev.c); c.el.innerHTML = islHTML(c); cap.style.setProperty('--c', c.ev.c);
+  islResize(cap, w0);
+  if (flash && c.ev.fin) { cap.classList.remove('pop'); void cap.offsetWidth; cap.classList.add('pop'); }
+}
+function islResize(cap, w0) {
+  cap.style.transition = 'none'; cap.style.width = ''; const w1 = cap.getBoundingClientRect().width;
+  if (Math.abs(w1 - w0) < 1 || !w0) { cap.style.transition = ''; return; }
+  cap.style.width = w0 + 'px'; void cap.offsetWidth; cap.style.transition = ''; cap.style.width = w1 + 'px';
+  clearTimeout(cap._t); cap._t = setTimeout(() => { cap.style.transition = 'none'; cap.style.width = ''; void cap.offsetWidth; cap.style.transition = ''; }, 520);
+}
+// Click the strip: the last 30 things that happened, newest first.
+function paintIslLog() {
+  const m = byId('obx-isl-log'); if (!m || !m.classList.contains('on')) return;
+  const ago = at => presAgo(Number(at) || Date.now());
+  m.innerHTML = `<div class="h">Live feed <span>${ISL.hist.length ? 'since you opened the page' : ''}</span></div>` + (ISL.hist.length ? ISL.hist.map(e => `<div class="r" style="--c:${esc(e.c)}">${avatarHTML(e.who)}<i class="ti ${esc(e.i)}"></i><span><b>${esc(firstName(e.who))}</b> ${esc(youify(e.v, isMeEmail(e.who)))}${e.o ? ` <em>${esc(youify(e.o, isMeEmail(e.who)))}</em>` : ''}${e.to ? ` → <u>${esc(e.to)}</u>` : ''}</span><small>${ago(e.at)}</small></div>`).join('') : '<div class="none">Nothing yet. Things show up here the moment anyone does something.</div>');
+}
+function initIsland() {
+  const cap = byId('obx-isl-cap'); if (!cap) return;
+  setTimeout(() => { setInterval(islTick, 300); islAmbient(); }, 0);   // ISL is set further down this file
+  cap.addEventListener('click', e => {
+    if (e.target.closest('.obx-pres')) return;
+    let m = byId('obx-isl-log');
+    if (!m) { m = document.createElement('div'); m.id = 'obx-isl-log'; document.body.appendChild(m); }
+    if (m.classList.contains('on')) { m.classList.remove('on'); return; }
+    const r = cap.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 400)) + 'px'; m.style.top = (r.bottom + 8) + 'px';
+    m.classList.add('on'); paintIslLog();
+    setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!ev.target.closest('#obx-isl-log, #obx-isl-cap')) { m.classList.remove('on'); document.removeEventListener('pointerdown', off, true); } }, true), 0);
+  });
+  // The daily log side: modes, answers, writing, submitting.
+  const cardTitle = el => { if (el.closest('#notes-section')) return ((byId('notes-title') || {}).textContent || 'Notes').trim(); if (el.closest('#timeoff-section')) return 'Time off'; const c = el.closest('.question-card'); const t = c && c.querySelector('.q-header-block .title'); return t ? t.textContent.replace(/\s+/g, ' ').trim() : ''; };
+  const MODE = { 'btn-in': ['switched to', 'Log in', 'ti-login', '#48FFA2'], 'btn-off': ['opened', 'Time off', 'ti-calendar-off', '#FFDD43'], 'btn-out': ['switched to', 'Log out', 'ti-logout', '#FF4483'] };
+  document.addEventListener('click', e => {
+    const el = e.target; if (!el || !el.closest || el.closest('#obx-col')) return;
+    const mb = el.closest('.mode-btn'); if (mb && MODE[mb.id]) { const m = MODE[mb.id]; emit({ v: m[0], o: m[1], i: m[2], c: m[3] }); return; }
+    if (el.closest('#submit-btn-late')) { emit({ v: 'submitted', o: 'yesterday\'s log', i: 'ti-send', c: '#48FFA2' }); return; }
+    if (el.closest('#submit-btn')) { const m = document.querySelector('.mode-btn.active-out') ? 'their log out' : document.querySelector('.mode-btn.active-off') ? 'time off' : 'their log in'; emit({ v: 'submitted', o: m, i: 'ti-send', c: '#48FFA2' }); return; }
+    if (el.closest('#name-prefix')) { emitOnce('prefix', 6000, { v: 'is changing their title', o: '', i: 'ti-id-badge-2', c: '#A78BFA' }); return; }
+    const nb = el.closest('.name-act-btn'); if (nb) { emit({ v: (nb.getAttribute('aria-label') || 'used a tool').toLowerCase(), o: '', i: 'ti-tool', c: '#8a8f98' }); return; }
+    const b = el.closest('button'); if (!b || !b.closest('.question-card')) return;
+    const title = cardTitle(b); if (!title) return;
+    if (b.classList.contains('q-info-btn')) return;
+    if (b.classList.contains('q-reset-btn')) { emit({ v: 'reset', o: title, i: 'ti-refresh', c: '#FF4483' }); return; }
+    if (b.classList.contains('q-copy-btn')) { emit({ v: 'copied', o: title, i: 'ti-copy', c: '#8a8f98' }); return; }
+    if (b.classList.contains('q-paste-btn')) { emit({ v: 'pasted into', o: title, i: 'ti-clipboard', c: '#8a8f98' }); return; }
+    const card = b.closest('.question-card'), val = (b.textContent || '').replace(/\s+/g, ' ').trim();
+    const col = getComputedStyle(card).getPropertyValue('--q-color').trim() || '#43D9FF';
+    if (/energy/i.test(card.id)) { emit({ v: 'rated', o: title, i: 'ti-bolt', c: col }); return; }   // how someone feels stays private
+    if (val && val.length <= 18) emit({ v: 'answered', o: title, to: val.charAt(0) + val.slice(1).toLowerCase(), i: 'ti-circle-check', c: col });
+    else emitOnce('btn:' + title, 4000, { v: 'is working on', o: title, i: 'ti-pointer', c: col });
+  }, true);
+  document.addEventListener('input', e => {
+    const el = e.target; if (!el || !el.closest || el.closest('#obx-col')) return;
+    if (el.id === 'name-input') { emitOnce('name', 15000, { v: 'is editing their name', o: '', i: 'ti-user-edit', c: '#A78BFA' }); return; }
+    const title = cardTitle(el); if (!title) return;
+    emitOnce('w:' + title, 25000, { v: 'is writing', o: title, i: 'ti-pencil', c: '#A78BFA' });   // never what they type
+  }, true);
+  // Panel: All tasks sidebar and the info panel.
+  document.addEventListener('click', e => {
+    const el = e.target; if (!el || !el.closest) return;
+    if (el.closest('#obx-tree-rail')) { emit({ v: 'opened', o: 'All tasks', i: 'ti-list-tree', c: '#43D9FF' }); return; }
+    const tn = el.closest('#obx-tree-body .obx-tn');
+    if (tn && !tn.classList.contains('task')) { const n = (tn.querySelector('.obx-tn-name') || tn).textContent.trim(); emitOnce('tree:' + n, 6000, { v: 'is browsing', o: n.replace(/^\s*OBJ\s*[:\-]\s*/i, ''), to: 'All tasks', i: 'ti-list-tree', c: '#43D9FF' }); }
+    if (el.closest('#obx-team')) setTimeout(() => emit({ v: 'is looking at', o: (byId('obx-scope') || {}).textContent === 'MINE' ? 'their own tasks' : 'everyone\'s tasks', i: 'ti-users', c: '#43D9FF' }), 50);
+    if (el.closest('#obx-allbtn')) emit({ v: 'is checking', o: 'everyone\'s day', i: 'ti-users-group', c: '#43D9FF' });
+  }, true);
 }
