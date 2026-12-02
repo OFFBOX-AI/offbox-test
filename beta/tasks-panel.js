@@ -1077,7 +1077,14 @@ function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Obje
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
 const rowSig = t => [t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (st.profiles[(t.assigneeEmails || [])[0]] || {}).photo, onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
 
-function nameOf(email) { email = canonical(email || ''); const p = st.people.find(x => x.email === email); return (p && p.name) || (st.profiles[email] || {}).name || email; }
+function nameOf(email) {
+  const raw = String(email || '').toLowerCase(); email = canonical(raw);
+  const p = st.people.find(x => x.email === email || x.email === raw || (x.alt || []).map(a => String(a).toLowerCase()).includes(raw));
+  if (p && p.name) return p.name;
+  const pr = st.profiles[email] || st.profiles[raw]; if (pr && pr.name) return pr.name;
+  if (isMeEmail(raw) && st.user && st.user.displayName) return st.user.displayName;
+  const loc = raw.split('@')[0] || raw; return loc.charAt(0).toUpperCase() + loc.slice(1);
+}
 function avatarHTML(email, cls) {
   email = canonical(email || '');
   const p = st.profiles[email] || Object.values(st.presence).find(x => canonical(x.email) === email) || {};
