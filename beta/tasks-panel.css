@@ -709,3 +709,10 @@ body.obx-dragging .obx-zone:hover .obx-zone-empty { visibility: hidden; }
 .obx-zone.checkbox { padding: 4px; }
 /* No jumping while dragging: an emptied section keeps a full row of height */
 body.obx-dragging #obx-list .obx-sec-rows { min-height: 48px; }
+
+/* Every card can be picked up from anywhere */
+#obx-list .obx-row.ro { pointer-events: auto; cursor: grab; }
+#obx-list .obx-row.ro .obx-chip, #obx-list .obx-row.ro .obx-text, #obx-list .obx-row.ro .obx-who { cursor: grab !important; }
+.obx-chk { cursor: grab; }
+.obx-chk button, .obx-chk input { cursor: pointer; }
+.obx-chk input { cursor: text; }

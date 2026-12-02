@@ -385,7 +385,7 @@ function initDrag() {
     forceFallback: true, fallbackOnBody: true, fallbackTolerance: 6, delay: 160, delayOnTouchOnly: true, touchStartThreshold: 4,
     scroll: true, scrollSensitivity: 70, scrollSpeed: 14, bubbleScroll: true, emptyInsertThreshold: 6,
     ghostClass: 'obx-ghost', chosenClass: 'obx-chosen', dragClass: 'obx-drag', fallbackClass: 'obx-drag',
-    filter: '.obx-name-input, .obx-leaving, .ro:not(.helper)', preventOnFilter: false, swapThreshold: 0.65,
+    filter: '.obx-name-input, .obx-leaving', preventOnFilter: false, swapThreshold: 0.65,
     onStart: () => { try { window.getSelection().removeAllRanges(); } catch (e) {} st.dragging = true; closeMenu();
       // Freeze every section's height while dragging so nothing slides under the pointer.
       Object.values(st.sections).forEach(b => { b.rows.style.minHeight = b.rows.offsetHeight + 'px'; }); document.body.classList.add('obx-dragging'); if (typeof haptic === 'function') haptic(8); },
@@ -402,7 +402,7 @@ function initDrag() {
       }
       const el = evt.item, id = el.dataset.id, t = find(id), from = evt.from.dataset.sec;
       let to = evt.to.dataset.sec;
-      if (t && !canEdit(t)) { st.dragging = false; cleanClones(); scheduleRender(); toast('You help on this task: drag it into Today to plan it. Only the owner changes its status.'); return; }
+      if (t && !canEdit(t)) { st.dragging = false; cleanClones(); scheduleRender(); toast('Not your task: drag it into your Today to plan it. Only the owner changes its status.'); return; }
       { // Trust where the pointer was let go: if it is over another section, the task goes there.
         const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
         const z = pt && pt.clientX != null && document.elementFromPoint(pt.clientX, pt.clientY);
@@ -962,7 +962,7 @@ function savePlan() {
   paintZones(); applyPlanToLog(); renderToday();
 }
 function addToday(id) {
-  const t = find(id); if (!t || !isMine(t) || !['todo', 'active', 'blocked'].includes(bucket(t.status))) { toast('Only To do, Active or Blocked tasks you own or help with can go into today.'); return; }
+  const t = find(id); if (!t || !['todo', 'active', 'blocked'].includes(bucket(t.status))) { toast('Only To do, Active or Blocked tasks can go into today.'); return; }
   if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {} };
   st.plan.removed = (st.plan.removed || []).filter(x => x !== id);
   if (!st.plan.ids.includes(id)) { st.plan.ids.push(id); if (typeof haptic === 'function') haptic(14); }
@@ -995,7 +995,7 @@ function applyPlanToLog() {
 function zoneSortable(el) {
   if (typeof Sortable === 'undefined' || el._obx) return; el._obx = true;
   Sortable.create(el, {
-    group: { name: 'obx-tasks', pull: false, put: (to, from, dragEl) => { const t = find(dragEl.dataset.id); return !!t && isMine(t) && ['todo', 'active', 'blocked'].includes(bucket(t.status)); } },
+    group: { name: 'obx-tasks', pull: false, put: (to, from, dragEl) => { const t = find(dragEl.dataset.id); return !!t && ['todo', 'active', 'blocked'].includes(bucket(t.status)); } },
     sort: false, ghostClass: 'obx-zone-ghost', forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, delay: 140, delayOnTouchOnly: true,
     draggable: '.obx-zchip', dragClass: 'obx-drag', fallbackClass: 'obx-drag',
     onStart: () => document.body.classList.add('obx-pdrag'),
@@ -1044,7 +1044,7 @@ function peopleListSortable(ul) {
 }
 function checkSortable(el) {
   if (typeof Sortable === 'undefined' || el._obx) return; el._obx = true;
-  Sortable.create(el, { group: { name: 'obx-check', pull: false, put: false }, handle: '.cgrip', draggable: '.obx-chk', animation: 220,
+  Sortable.create(el, { group: { name: 'obx-check', pull: false, put: false }, draggable: '.obx-chk', filter: 'input, textarea, .seg button, .obx-tick', preventOnFilter: false, animation: 220,
     forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, dragClass: 'obx-drag', fallbackClass: 'obx-drag', ghostClass: 'obx-ghost',
     onStart: () => document.body.classList.add('obx-pdrag'), onEnd: planDragEnd });
 }
