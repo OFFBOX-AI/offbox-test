@@ -927,3 +927,12 @@ body.obx-dd .obx-sec.collapsed .obx-sec-rows { min-height: 0 !important; border:
 .obx-ur:active:not(:disabled) { transform: scale(0.92); }
 .obx-ur:disabled { opacity: 0.3; cursor: default; }
 #obx-card .q-header-block .title { flex: 0 1 auto; } #obx-card .obx-undo-btns { margin-right: auto; }
+
+/* v46: the dragged copy looks exactly like the card: solid, same size icons */
+body > .obx-drag { opacity: 1 !important; overflow: hidden; }
+body > .obx-drag img, body > .obx-drag svg { max-width: 64px; max-height: 64px; }
+body > .obx-drag:not(.obx-ghost-ok) { background: #1C1C1C !important; }
+body > .obx-drag, body > .obx-drag * { pointer-events: none !important; }
+/* v47: tree rows drag as a solid card; the flying card */
+body > .obx-drag.obx-tn { background: #1C1C1C !important; padding-right: 12px !important; }
+.obx-flyer { box-shadow: 0 12px 30px rgba(0,0,0,0.5), 0 0 0 1px #43D9FF; will-change: transform, opacity; }

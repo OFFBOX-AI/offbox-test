@@ -529,7 +529,7 @@ function initTree() {
   });
   body.addEventListener('focusout', e => { if (e.target.classList && e.target.classList.contains('obx-tn-input') && !e.target.value.trim()) setTimeout(() => { if (st.treeAdd && !(document.activeElement && document.activeElement.classList.contains('obx-tn-input'))) closeTreeAdd(); }, 150); });
   if (typeof Sortable === 'undefined') return;
-  ddSortable(body, 'tree', { draggable: '.obx-tn.task', filter: '.obx-tn-add, input', dragClass: 'obx-tn-drag', fallbackClass: 'obx-tn-drag' });
+  ddSortable(body, 'tree', { draggable: '.obx-tn.task', filter: '.obx-tn-add, input' });
 }
 
 // ---- Drag and drop: one controller for every list ----------------------------------------------------
@@ -542,7 +542,7 @@ function ddSortable(el, src, opts) {
   Sortable.create(el, Object.assign({
     group: { name: 'obx-dd-' + src, pull: true, put: false }, sort: false, animation: 0,
     forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, delay: 140, delayOnTouchOnly: true, touchStartThreshold: 4,
-    scroll: true, scrollSensitivity: 80, scrollSpeed: 16, bubbleScroll: true,
+    scroll: false,
     ghostClass: 'obx-dd-src', chosenClass: 'obx-chosen', dragClass: 'obx-drag', fallbackClass: 'obx-drag', preventOnFilter: false,
     onStart: evt => ddStart(src, evt.item), onEnd: ddEnd
   }, opts));
@@ -552,23 +552,80 @@ function ddStart(src, item) {
   try { window.getSelection().removeAllRanges(); } catch (e) {}
   closeMenu();
   const t = find(item.dataset.id);
-  st.dd = { id: item.dataset.id, src, item, name: t ? t.name : '', tgt: null, slot: null, x: 0, y: 0, raf: 0 };
+  st.dd = { id: item.dataset.id, src, item, name: t ? t.name : '', tgt: null, slot: null, x: 0, y: 0, raf: 0, styles: snapStyles(item), styled: false };
+  requestAnimationFrame(() => ddStyleGhost(st.dd));
   st.dragging = true; if (src === 'tree') st.treeDrag = true;
   document.body.classList.add('obx-dd', 'obx-dd-' + src);
   // Moving cards leave their place; copies (tree, founders' lists) stay put.
-  const myMini = src === 'mini' && !!item.closest('.obx-person') && isMeEmail(item.closest('.obx-person').dataset.email);
-  if (src === 'plan' || myMini) {   // it is one of my today tasks: hide its other copies so only the slot shows where it goes
-    const sel = `.obx-zone .obx-zchip[data-id="${CSS.escape(st.dd.id)}"], #obx-check .obx-chk[data-id="${CSS.escape(st.dd.id)}"], #obx-people .obx-dlist li[data-id="${CSS.escape(st.dd.id)}"]`;
-    document.querySelectorAll(sel).forEach(x => { const per = x.closest('.obx-person'); if (!per || isMeEmail(per.dataset.email)) x.classList.add('obx-dd-hide'); });
-  }
-  if (src === 'row' || src === 'plan' || myMini) {
-    const slot = ddSlot(src === 'row' ? 'sec' : myMini ? 'mini' : item.classList.contains('obx-chk') ? 'check' : 'goal', item.offsetHeight);
-    item.parentNode.insertBefore(slot, item); item.classList.add('obx-dd-hide');
-    st.dd.slot = slot; st.dd.home = { list: item.parentNode, before: item.nextElementSibling };
-    st.dd.tgt = ddHomeTarget(item);
-  }
+  // Lift the card out of its list only once Sortable has measured it and made the floating copy;
+  // hiding it earlier made the copy start in the wrong place.
+  const d = st.dd;
+  d.lift = () => {
+    if (d.lifted) return; d.lifted = true;
+    const myMini = src === 'mini' && !!item.closest('.obx-person') && isMeEmail(item.closest('.obx-person').dataset.email);
+    if (src === 'plan' || myMini) {   // it is one of my today tasks: hide its other copies so only the slot shows where it goes
+      const sel = `.obx-zone .obx-zchip[data-id="${CSS.escape(d.id)}"], #obx-check .obx-chk[data-id="${CSS.escape(d.id)}"], #obx-people .obx-dlist li[data-id="${CSS.escape(d.id)}"]`;
+      document.querySelectorAll(sel).forEach(x => { const per = x.closest('.obx-person'); if (!per || isMeEmail(per.dataset.email)) x.classList.add('obx-dd-hide'); });
+    }
+    if (src === 'row' || src === 'plan' || myMini) {
+      const slot = ddSlot(src === 'row' ? 'sec' : myMini ? 'mini' : item.classList.contains('obx-chk') ? 'check' : 'goal', item.offsetHeight);
+      item.parentNode.insertBefore(slot, item); item.classList.add('obx-dd-hide');
+      d.slot = slot; d.home = { list: item.parentNode, before: item.nextElementSibling };
+      d.tgt = ddHomeTarget(item);
+    }
+  };
   document.addEventListener('pointermove', ddMove, true); document.addEventListener('touchmove', ddMove, { capture: true, passive: true });
+  d.sy0 = null; d.scrollRaf = requestAnimationFrame(() => ddAutoScroll(d));
   if (typeof haptic === 'function') haptic(8);
+}
+// Edge scrolling, our own: it only starts once you deliberately move toward an edge (Sortable's version
+// scrolled the moment you picked up a card that sat near the top or bottom, so the list ran away from you).
+function ddScroller(el) {
+  for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    if (/(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 2) return n;
+  }
+  return null;
+}
+function ddAutoScroll(d) {
+  if (st.dd !== d) return;
+  d.scrollRaf = requestAnimationFrame(() => ddAutoScroll(d));
+  if (!d.x && !d.y) return;
+  const z = document.elementFromPoint(d.x, d.y), sc = z && ddScroller(z);
+  const top = sc ? sc.getBoundingClientRect().top : 0, bot = sc ? sc.getBoundingClientRect().bottom : window.innerHeight;
+  const EDGE = 48, dTop = d.y - top, dBot = bot - d.y;
+  if (d.sy0 === null) d.sy0 = { top: dTop > EDGE * 1.5, bot: dBot > EDGE * 1.5 };   // where you started
+  if (dTop > EDGE * 1.5) d.sy0.top = true;    // armed once you have been away from that edge
+  if (dBot > EDGE * 1.5) d.sy0.bot = true;
+  let v = 0;
+  if (dTop < EDGE && d.sy0.top) v = -Math.ceil((1 - Math.max(dTop, 0) / EDGE) * 14);
+  else if (dBot < EDGE && d.sy0.bot) v = Math.ceil((1 - Math.max(dBot, 0) / EDGE) * 14);
+  if (!v) return;
+  const before = sc ? sc.scrollTop : window.scrollY;
+  if (sc) sc.scrollTop += v; else window.scrollBy(0, v);
+  if ((sc ? sc.scrollTop : window.scrollY) !== before) ddUpdate(d);
+}
+// The card under the pointer is a copy that lives on <body>, outside the panel, so the panel's styles
+// don't reach it (icons blew up, the card went see-through). Copy the real card's look onto it, node by node.
+const DD_SKIP_ROOT = /^(position|top|left|right|bottom|inset|transform|translate|rotate|scale|width|height|min-|max-|margin|opacity|transition|animation|z-index|pointer-events|will-change|box-shadow|cursor)/;
+const DD_SKIP = /^(transition|animation|will-change|cursor|pointer-events)/;
+function snapStyles(el) {
+  try {
+    return [el, ...el.querySelectorAll('*')].map((n, i) => {
+      const cs = getComputedStyle(n); let txt = '';
+      for (let j = 0; j < cs.length; j++) { const pr = cs[j]; if ((i === 0 ? DD_SKIP_ROOT : DD_SKIP).test(pr)) continue; txt += pr + ':' + cs.getPropertyValue(pr) + ';'; }
+      return txt;
+    });
+  } catch (e) { return null; }
+}
+function ddStyleGhost(d) {
+  if (!d || d.styled) return;
+  const g = document.querySelector('body > .obx-drag'); if (!g) return;
+  d.styled = true; d.ghost = g; if (d.lift) d.lift(); if (!d.styles) return;
+  const nodes = [g, ...g.querySelectorAll('*')];
+  if (nodes.length !== d.styles.length) return;
+  nodes.forEach((n, i) => { if (i === 0) n.style.cssText += ';' + d.styles[0]; else n.style.cssText = d.styles[i]; });
+  g.classList.add('obx-ghost-ok');
 }
 function ddHomeTarget(item) {
   const rows = item.closest('.obx-sec-rows');
@@ -587,7 +644,9 @@ function ddMove(e) {
   const d = st.dd; if (!d) return;
   const p = e.touches ? e.touches[0] : e; if (!p) return;
   d.x = p.clientX; d.y = p.clientY;
-  if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (st.dd === d) ddUpdate(d); });
+  if (!d.styled) ddStyleGhost(d);
+  if (!d.lifted && d.lift && d.ghost) d.lift();
+  if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (st.dd === d) { ddUpdate(d); ddTrack(d); } });
 }
 function ddUpdate(d) {
   const z = document.elementFromPoint(d.x, d.y);
@@ -622,7 +681,14 @@ function ddUpdate(d) {
   }
   d.tgt = tgt;
   // Place the slot.
-  if (!tgt || !tgt.list) { if (d.slot && d.slot.parentNode) d.slot.remove(); return; }
+  if (!tgt || !tgt.list) {
+    if (d.slot && d.slot.parentNode) {
+      const l = d.slot.parentNode, sibs = [...l.children].filter(x => x !== d.slot && x.offsetParent), b0 = new Map(sibs.map(x => [x, x.getBoundingClientRect().top]));
+      d.slot.remove();
+      sibs.forEach(x => { const dy = b0.get(x) - x.getBoundingClientRect().top; if (Math.abs(dy) > 1 && Math.abs(dy) < 400) { try { x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 150, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }); } catch (e) {} } });
+    }
+    return;
+  }
   let before = null;
   if (!tgt.end) {
     const items = [...tgt.list.querySelectorAll(':scope > ' + tgt.sel)].filter(x => x !== d.item && !x.classList.contains('obx-dd-hide') && !x.classList.contains('obx-leaving') && x.offsetParent);
@@ -632,13 +698,19 @@ function ddUpdate(d) {
   if (!d.slot || !d.slot.classList.contains('k-' + tgt.h)) { if (d.slot) d.slot.remove(); d.slot = ddSlot(tgt.h); }
   if (d.slot.parentNode !== tgt.list || d.slot.nextElementSibling !== before) {
     const empty = tgt.list.querySelector(':scope > .obx-zone-empty'); if (empty) empty.style.display = 'none';
+    // Slide the neighbours out of the way instead of letting them jump.
+    const lists = [tgt.list, d.slot.parentNode].filter((x, i, a) => x && a.indexOf(x) === i);
+    const sibs = lists.flatMap(l => [...l.children].filter(x => x !== d.slot && x.offsetParent));
+    const before0 = new Map(sibs.map(x => [x, x.getBoundingClientRect().top]));
     tgt.list.insertBefore(d.slot, before);
+    sibs.forEach(x => { const dy = before0.get(x) - x.getBoundingClientRect().top; if (Math.abs(dy) > 1 && Math.abs(dy) < 400) { try { x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 150, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }); } catch (e) {} } });
   }
   tgt.before = before && before.dataset ? before.dataset.id || '' : '';
 }
 function ddEnd(evt) {
   const d = st.dd; if (!d) return;
   if (d.raf) cancelAnimationFrame(d.raf);
+  if (d.scrollRaf) cancelAnimationFrame(d.scrollRaf);
   document.removeEventListener('pointermove', ddMove, true); document.removeEventListener('touchmove', ddMove, true);
   // Sortable swallows the next click after a drop outside its list; spend it so the next real tap works.
   setTimeout(() => { try { document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } catch (e) {} }, 0);
@@ -646,36 +718,73 @@ function ddEnd(evt) {
     const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
     if (pt && pt.clientX != null) { d.x = pt.clientX; d.y = pt.clientY; ddUpdate(d); }
   }
+  ddTrack(d);
   st.dd = null; st.dragging = false; st.treeDrag = false;
   document.body.classList.remove('obx-dd', 'obx-dd-' + d.src);
   document.querySelectorAll('.obx-dd-over, .obx-dd-no').forEach(x => x.classList.remove('obx-dd-over', 'obx-dd-no'));
   document.querySelectorAll('.obx-zone-empty').forEach(x => { x.style.display = ''; });
   const id = d.id, t = find(id), tg = d.tgt, slot = d.slot, item = d.item;
+  window.__obxLastDrop = { id, src: d.src, kind: tg && tg.kind, key: tg && tg.key, at: [d.x, d.y] };
   const finish = () => { if (slot && slot.parentNode) slot.remove(); item.classList.remove('obx-dd-hide', 'obx-dd-src', 'obx-chosen'); document.querySelectorAll('.obx-dd-hide').forEach(x => x.classList.remove('obx-dd-hide')); scheduleRender(); renderToday(); if (d.src === 'tree') { _treeSig = ''; renderTree(); } };
-  if (!t) { finish(); return; }
+  // Where did it land? Fly the card there so you can see it.
+  const landToday = () => [...document.querySelectorAll(`.obx-zone[data-zone="goal"] .obx-zchip[data-id="${CSS.escape(id)}"], #obx-check .obx-chk[data-id="${CSS.escape(id)}"], #obx-people .obx-dlist li[data-id="${CSS.escape(id)}"]`)]
+    .filter(x => x.offsetParent && (!x.closest('.obx-person') || isMeEmail(x.closest('.obx-person').dataset.email)))
+    .sort((a, b) => (tg && tg.list && b.parentNode === tg.list ? 1 : 0) - (tg && tg.list && a.parentNode === tg.list ? 1 : 0))[0];
+  const back = () => { finish(); ddFly(d, item.offsetParent ? item : null, 'back'); };
+  if (!t) { finish(); ddFly(d, null, 'vanish'); return; }
   if (tg && tg.kind === 'sec') {
     const from = bucket(t.status), row = st.rows.get(id);
+    if (tg.key !== from && !canEdit(t)) { toast('Only the owner can move this task.'); back(); return; }
     if (row && slot && slot.parentNode === tg.list) { slot.replaceWith(row); row.classList.remove('obx-dd-hide', 'obx-dd-src', 'obx-chosen'); }
     saveOrderFromDom();
-    if (tg.key !== from) {
-      if (!canEdit(t)) { toast('Only the owner can move this task.'); finish(); return; }
-      if (tg.key === 'blocked') { setStatus(t, 'BLOCKED'); finish(); setTimeout(() => { const r2 = st.rows.get(id); openMenu(id, (r2 && r2.querySelector('.obx-chip')) || r2, true); }, 80); return; }
-      setStatus(t, SEC_STATUS[tg.key]);
-    }
+    if (tg.key !== from) setStatus(t, tg.key === 'blocked' ? 'BLOCKED' : SEC_STATUS[tg.key]);
+    finish();
+    const land = row && row.offsetParent ? row : tg.el && tg.el.querySelector('.obx-sec-btn');
+    ddFly(d, land, row && row.offsetParent ? 'row' : 'into', () => { if (tg.key === 'blocked' && tg.key !== from) { const r2 = st.rows.get(id); openMenu(id, (r2 && r2.querySelector('.obx-chip')) || r2, true); } });
     if (typeof haptic === 'function') haptic(14);
-    finish(); return;
+    return;
   }
   if (tg && tg.kind === 'today') {
-    if (bucket(t.status) === 'backlog' && !st.plan.ids.includes(id)) { if (!canEdit(t)) { toast('Only the owner can plan this task.'); finish(); return; } setStatus(t, 'TODO'); }
+    if (bucket(t.status) === 'backlog' && !st.plan.ids.includes(id)) { if (!canEdit(t)) { toast('Only the owner can plan this task.'); back(); return; } setStatus(t, 'TODO'); }
     planInsert(id, tg.before || '');
+    finish(); ddFly(d, landToday() || (tg.el || null), 'today');
     if (typeof haptic === 'function') haptic(14);
-    finish(); return;
+    return;
   }
-  if (tg && tg.kind === 'person') { finish(); handoff(t, tg.email); return; }
-  if (tg && tg.kind === 'no') { toast(tg.el && tg.el.closest('.obx-sec') ? 'Only the owner can move this task.' : 'Only To do, Active or Blocked tasks can go into today.'); finish(); return; }
-  // Dropped nowhere: a card dragged out of today leaves today.
-  if (d.src === 'plan') { finish(); removeToday(id); toast('Removed from today'); if (typeof haptic === 'function') haptic(14); return; }
-  finish();
+  if (tg && tg.kind === 'person') { finish(); const per = tg.el; ddFly(d, per && (per.querySelector('.obx-av, img, .av') || per), 'person', () => per && ddPulse(per)); handoff(t, tg.email); return; }
+  if (tg && tg.kind === 'no') { toast(tg.el && tg.el.closest('.obx-sec') ? 'Only the owner can move this task.' : 'Only To do, Active or Blocked tasks can go into today.'); back(); return; }
+  // Dropped nowhere: a card dragged out of today leaves today; anything else goes back where it came from.
+  if (d.src === 'plan') { finish(); removeToday(id); ddFly(d, null, 'vanish'); toast('Removed from today'); if (typeof haptic === 'function') haptic(14); return; }
+  back();
+}
+// ---- landing animation: the dragged card flies from where you let go to where it ended up, then glows -----
+function ddTrack(d) { const g = d && d.ghost; if (g && g.isConnected) { const r = g.getBoundingClientRect(); if (r.width) d.gRect = r; } }
+function ddPulse(el) {
+  try { el.animate([{ boxShadow: '0 0 0 2px #43D9FF, 0 0 22px rgba(67,217,255,0.55)' }, { boxShadow: '0 0 0 2px rgba(67,217,255,0.6), 0 0 10px rgba(67,217,255,0.25)', offset: 0.45 }, { boxShadow: '0 0 0 0 rgba(67,217,255,0)' }], { duration: 900, easing: 'ease-out' }); } catch (e) {}
+}
+function ddFly(d, el, mode, done) {
+  const from = d.gRect, g = d.ghost, end = () => { if (done) try { done(); } catch (e) {} };
+  if (!from || !g) { if (el) ddPulse(el); end(); return; }
+  const fl = g.cloneNode(true);
+  fl.classList.remove('obx-drag', 'sortable-fallback', 'obx-chosen'); fl.classList.add('obx-flyer');
+  fl.style.cssText += `;position:fixed;left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px;margin:0;transform:none;translate:none;rotate:none;scale:none;transform-origin:0 0;z-index:100000;pointer-events:none;opacity:1;transition:none;`;
+  document.body.appendChild(fl);
+  if (!el) {
+    fl.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.9) translateY(6px)' }], { duration: 240, easing: 'ease-out' }).onfinish = () => { fl.remove(); end(); };
+    return;
+  }
+  let r = el.getBoundingClientRect();
+  if (r.bottom < 0 || r.top > window.innerHeight) { el.scrollIntoView({ block: 'center' }); r = el.getBoundingClientRect(); }
+  const hide = mode !== 'person' && mode !== 'into';
+  if (hide) el.style.visibility = 'hidden';
+  const safety = setTimeout(() => { el.style.visibility = ''; }, 900);
+  const dx = r.left - from.left, dy = r.top - from.top;
+  const sx = mode === 'person' ? 0.2 : r.width / from.width, sy = mode === 'person' ? 0.2 : r.height / from.height;
+  const dur = Math.round(Math.min(420, 200 + Math.hypot(dx, dy) * 0.22));
+  const last = mode === 'person' || mode === 'into' ? { transform: `translate(${dx + (mode === 'person' ? r.width / 2 - from.width * 0.1 : 0)}px, ${dy + (mode === 'person' ? r.height / 2 - from.height * 0.1 : 0)}px) scale(${mode === 'into' ? Math.min(1, sx) : sx}, ${mode === 'into' ? 0.5 : sy})`, opacity: 0 }
+    : { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: 1 };
+  const a = fl.animate([{ transform: 'translate(0px, 0px) scale(1, 1)', opacity: 1 }, last], { duration: dur, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+  a.onfinish = () => { clearTimeout(safety); fl.remove(); el.style.visibility = ''; if (mode !== 'person') ddPulse(mode === 'into' ? (el.closest('.obx-sec') || el) : el); end(); };
 }
 function saveOrderFromDom() {
   const prevOrder = st.order.slice();
