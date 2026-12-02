@@ -80,11 +80,11 @@ function mount() {
   const col = document.createElement('div'); col.id = 'obx-col';
   col.innerHTML = `
   <div id="obx-card" class="question-card" style="--q-color:#43D9FF">
-    <div class="q-header-block" style="background:#43D9FF">
+    <div class="q-header-block obx-hdr"><span class="obx-isl-bg"><i></i><i></i><i></i><i></i></span><span class="obx-isl-shine"></span>
       <i class="ti ti-checklist q-icon" aria-hidden="true"></i>
       <div class="title">Tasks<span class="obx-scope" id="obx-scope">MINE</span></div>
       <div class="obx-undo-btns"><button type="button" class="obx-ur" id="obx-undo" title="Undo (Ctrl+Z)" disabled><i class="ti ti-arrow-back-up"></i></button><button type="button" class="obx-ur" id="obx-redo" title="Redo (Ctrl+Y)" disabled><i class="ti ti-arrow-forward-up"></i></button></div>
-      <div class="obx-isl" id="obx-isl"><div class="obx-isl-cap" id="obx-isl-cap"><span class="obx-isl-bg"><i></i><i></i><i></i><i></i></span><span class="obx-isl-shine"></span><div class="obx-stack" id="obx-online"></div><div class="obx-isl-feed" id="obx-isl-feed"></div></div></div>
+      <div class="obx-isl" id="obx-isl"><div class="obx-isl-cap" id="obx-isl-cap"><div class="obx-stack" id="obx-online"></div><div class="obx-isl-feed" id="obx-isl-feed"></div></div></div>
       <div class="q-actions">
         <button type="button" class="q-act q-copy-btn" id="obx-team" title="Mine / all founders"><i class="ti ti-users"></i></button>
         <button type="button" class="q-act q-paste-btn" id="obx-side" title="Move to the other side"><i class="ti ti-arrows-left-right"></i></button>
@@ -2361,15 +2361,20 @@ function islShow(c) {
   const el = document.createElement('div'); el.className = 'obx-isl-ev in ' + c.kind; el.style.setProperty('--c', c.kind === 'ev' ? c.ev.c : c.line.c);
   el.innerHTML = islHTML(c); feed.appendChild(el); c.el = el;
   islResize(cap, w0);
-  if (c.kind === 'ev') { cap.style.setProperty('--c', c.ev.c); cap.classList.remove('pop'); void cap.offsetWidth; cap.classList.add('pop'); }
+  if (c.kind === 'ev') islFlash(c.ev.c);
+}
+function islFlash(col) {
+  const h = document.querySelector('#obx-card .obx-hdr'); if (!h) return;
+  h.style.setProperty('--c', col); h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop');
 }
 function islPaint(c, flash) {
   if (!c.el) return; const cap = byId('obx-isl-cap'), w0 = cap.getBoundingClientRect().width;
   c.el.style.setProperty('--c', c.ev.c); c.el.innerHTML = islHTML(c); cap.style.setProperty('--c', c.ev.c);
   islResize(cap, w0);
-  if (flash && c.ev.fin) { cap.classList.remove('pop'); void cap.offsetWidth; cap.classList.add('pop'); }
+  if (flash && c.ev.fin) islFlash(c.ev.c);
 }
-function islResize(cap, w0) {
+function islResize(cap, w0) { return;   // fixed width now: the strip never grows or shrinks
+
   cap.style.transition = 'none'; cap.style.width = ''; const w1 = cap.getBoundingClientRect().width;
   if (Math.abs(w1 - w0) < 1 || !w0) { cap.style.transition = ''; return; }
   cap.style.width = w0 + 'px'; void cap.offsetWidth; cap.style.transition = ''; cap.style.width = w1 + 'px';
