@@ -671,3 +671,8 @@ img.obx-ic { object-fit: contain; }
 #obx-list .obx-row .obx-who .obx-avatar.help:nth-child(3) { z-index: 2; }
 #obx-list .obx-row .obx-who .obx-avatar.help:nth-child(4) { z-index: 1; }
 #obx-list .obx-row .obx-who .obx-avatar.help + .obx-avatar.help { margin: 0 0 0 -6px; }
+
+/* Balanced row: no empty action column; photos in a fixed slot so owners line up */
+#obx-list .obx-row { grid-template-columns: 18px 78px minmax(0, 1fr) auto 56px !important; }
+#obx-list .obx-row .obx-who { width: 56px; padding: 0 10px 0 4px; box-sizing: border-box; justify-content: flex-start; }
+#obx-list .obx-row .obx-meta { padding-right: 6px; }

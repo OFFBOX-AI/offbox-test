@@ -483,8 +483,7 @@ function paintRow(el, t) {
     <button type="button" class="obx-chip"${ed ? ' title="Change status"' : ' tabindex="-1"'}>${lbl}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
     <div class="obx-text">${iconHTML(t.icon)}<div class="obx-tx"><span class="obx-name">${esc(t.name)}</span>${crumbHTML(t)}</div></div>
     <div class="obx-meta">${due}${mark}<span class="obx-viewers"></span></div>
-    <div class="obx-who" title="${esc(['Owner: ' + nameOf(ownerOf(t)), ...(t.assigneeEmails || []).slice(1).map(e => 'Helper: ' + nameOf(e))].join('\n'))}">${avatarHTML(ownerOf(t), 'owner')}${(t.assigneeEmails || []).slice(1, 4).map(e => avatarHTML(e, 'help')).join('')}</div>
-    <span class="obx-more-cell">${ed ? '<button type="button" class="obx-more" title="More"><i class="ti ti-dots"></i></button>' : ''}</span>`;
+    <div class="obx-who" title="${esc(['Owner: ' + nameOf(ownerOf(t)), ...(t.assigneeEmails || []).slice(1).map(e => 'Helper: ' + nameOf(e))].join('\n'))}">${avatarHTML(ownerOf(t), 'owner')}${(t.assigneeEmails || []).slice(1, 4).map(e => avatarHTML(e, 'help')).join('')}</div>`;
 }
 function bindRow(el) {
   el.addEventListener('click', e => {
@@ -719,7 +718,9 @@ function openMenu(id, anchor, blockOnly) {
   const inToday = st.plan.ids.includes(id), canPlan = ['todo', 'active', 'blocked'].includes(bucket(t.status));
   m.innerHTML = blockOnly ? blockers : it('TODO', 'To do', COLOR.todo) + it('ACTIVE', 'Active', COLOR.active) + blockers + it('DONE', 'Done', COLOR.done)
     + '<hr>' + it('Backlog', 'Back to backlog', COLOR.backlog)
-    + (inToday ? '<button type="button" data-a="untoday"><i class="ti ti-calendar-minus"></i><span>Remove from today</span></button>' : canPlan ? '<button type="button" data-a="today"><i class="ti ti-calendar-plus"></i><span>Add to today</span></button>' : '');
+    + (inToday ? '<button type="button" data-a="untoday"><i class="ti ti-calendar-minus"></i><span>Remove from today</span></button>' : canPlan ? '<button type="button" data-a="today"><i class="ti ti-calendar-plus"></i><span>Add to today</span></button>' : '')
+    + '<hr>' + (t.notionUrl ? '<button type="button" data-a="notion"><img src="notion-logo.png" alt="" width="16" height="16"><span>Open in Notion</span></button>' : '')
+    + '<button type="button" data-a="cancel" class="danger"><i class="ti ti-circle-x"></i><span>Cancel task</span></button>';
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect();
   m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8)) + 'px';
@@ -731,6 +732,8 @@ function openMenu(id, anchor, blockOnly) {
     const el = st.rows.get(id);
     if (b.dataset.s && b.dataset.s !== cur) setStatus(t, b.dataset.s, el);
     if (b.dataset.a === 'today') addToday(id);
+    if (b.dataset.a === 'notion') window.open(t.notionUrl, '_blank', 'noopener');
+    if (b.dataset.a === 'cancel') { setStatus(t, 'Cancelled', el); toast('Cancelled. It stays in Notion as Cancelled.'); }
     if (b.dataset.a === 'untoday') removeToday(id);
     closeMenu();
   };
