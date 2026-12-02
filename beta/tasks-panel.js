@@ -2282,7 +2282,7 @@ function initSelfUpdate() {
 // happened ("Rakan moved CRM → Ammar"), live while someone drags, then a calm rotation of what each person is up to.
 var ISL = { q: [], cur: null, seen: {}, born: Date.now(), hist: [], amb: 0, ambAt: 0, once: {} };
 function emit(e) {
-  if (!e) return;
+  if (!e || !st.user || !st.me) return;
   const ev = { id: Math.random().toString(36).slice(2, 9), at: rtNow(), ct: Date.now(), i: e.i || 'ti-point', c: e.c || '#43D9FF', v: String(e.v || '').slice(0, 40), o: String(e.o || '').slice(0, 70), to: String(e.to || '').slice(0, 40), live: e.live || '', fin: e.fin ? 1 : 0 };
   try { markAction([ev.v, ev.o, ev.to ? '→ ' + ev.to : ''].filter(Boolean).join(' ')); } catch (x) {}
   islPush({ ...ev, at: Date.now(), who: st.me || '' });
@@ -2403,7 +2403,7 @@ function initIsland() {
   const cardTitle = el => { if (el.closest('#notes-section')) return ((byId('notes-title') || {}).textContent || 'Notes').trim(); if (el.closest('#timeoff-section')) return 'Time off'; const c = el.closest('.question-card'); const t = c && c.querySelector('.q-header-block .title'); return t ? t.textContent.replace(/\s+/g, ' ').trim() : ''; };
   const MODE = { 'btn-in': ['switched to', 'Log in', 'ti-login', '#48FFA2'], 'btn-off': ['opened', 'Time off', 'ti-calendar-off', '#FFDD43'], 'btn-out': ['switched to', 'Log out', 'ti-logout', '#FF4483'] };
   document.addEventListener('click', e => {
-    const el = e.target; if (!el || !el.closest || el.closest('#obx-col')) return;
+    const el = e.target; if (!e.isTrusted || !el || !el.closest || el.closest('#obx-col')) return;
     const mb = el.closest('.mode-btn'); if (mb && MODE[mb.id]) { const m = MODE[mb.id]; emit({ v: m[0], o: m[1], i: m[2], c: m[3] }); return; }
     if (el.closest('#submit-btn-late')) { emit({ v: 'submitted', o: 'yesterday\'s log', i: 'ti-send', c: '#48FFA2' }); return; }
     if (el.closest('#submit-btn')) { const m = document.querySelector('.mode-btn.active-out') ? 'their log out' : document.querySelector('.mode-btn.active-off') ? 'time off' : 'their log in'; emit({ v: 'submitted', o: m, i: 'ti-send', c: '#48FFA2' }); return; }
@@ -2422,7 +2422,7 @@ function initIsland() {
     else emitOnce('btn:' + title, 4000, { v: 'is working on', o: title, i: 'ti-pointer', c: col });
   }, true);
   document.addEventListener('input', e => {
-    const el = e.target; if (!el || !el.closest || el.closest('#obx-col')) return;
+    const el = e.target; if (!e.isTrusted || !el || !el.closest || el.closest('#obx-col')) return;
     if (el.id === 'name-input') { emitOnce('name', 15000, { v: 'is editing their name', o: '', i: 'ti-user-edit', c: '#A78BFA' }); return; }
     const title = cardTitle(el); if (!title) return;
     emitOnce('w:' + title, 25000, { v: 'is writing', o: title, i: 'ti-pencil', c: '#A78BFA' });   // never what they type
