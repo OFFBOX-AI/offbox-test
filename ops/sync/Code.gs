@@ -337,6 +337,10 @@ function pushDirty(onlyDocId) {
       if (creating || fields.indexOf('status') >= 0) if (d.status && d.status !== 'ㅤ') props['Status'] = { status: { name: d.status } };
       if (creating || fields.indexOf('deadline') >= 0) props['Deadline'] = d.deadline ? { date: { start: d.deadline } } : { date: null };
       if (fields.indexOf('priority') >= 0 && d.priority) props['Priority'] = { select: { name: d.priority } };
+      if (!creating && fields.indexOf('assignee') >= 0) {   // hand-off from the panel: new owner first, helpers after
+        var ppl = (d.assigneeEmails || []).map(personByEmail).filter(Boolean).map(function (p) { return { id: p.id }; });
+        if (ppl.length) props['Assignee'] = { people: ppl };
+      }
       var notionId = d.notionId, url = d.notionUrl || '', edited = '';
       if (creating) {
         if (!d.parentId) throw new Error('No parent picked; Notion tasks must sit under an objective');
