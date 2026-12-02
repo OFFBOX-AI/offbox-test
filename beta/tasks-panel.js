@@ -107,6 +107,7 @@ function mount() {
         <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today's goals</span><button type="button" class="obx-allbtn" id="obx-allbtn" title="Show everyone's tasks">ALL TASKS</button><span class="obx-count-pill" id="obx-goal-count">-</span></div>
         <div class="obx-people-wrap"><div id="obx-people"></div></div>
       </div>
+      <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion"><img src="notion-logo.png" alt="" width="14" height="14"><span>Open in Notion</span></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
         </div>
       </div>
       <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
@@ -123,7 +124,14 @@ function mount() {
   initDrag(); initTree(); initUndo();
   byId('obx-list').addEventListener('click', e => {
     const ad = e.target.closest('.obx-sec-add'); if (ad) { e.stopPropagation(); openSecAdd(ad.dataset.add); return; }
-    const cr = e.target.closest('.obx-crumb'); if (cr) { const r = cr.closest('.obx-row'); if (r) { e.stopPropagation(); revealInTree(r.dataset.id); } return; }
+    const cr = e.target.closest('.obx-crumb');
+    if (cr) {
+      e.stopPropagation();
+      const piece = e.target.closest('[data-node]'), r = cr.closest('.obx-row'), t = r && find(r.dataset.id);
+      const nid = piece && piece.dataset.node ? piece.dataset.node : (t && (t.objectiveId || t.parentId)) || '';
+      if (nid) revealNode(nid, t);
+      return;
+    }
     const b = e.target.closest('.obx-sec-btn'); if (!b) return;
     const k = b.dataset.sec; st.secClosed[k] = !st.secClosed[k]; LS.set('obx_sec_closed', st.secClosed);
     st.sections[k].sec.classList.toggle('collapsed', st.secClosed[k]);
@@ -161,6 +169,7 @@ function mount() {
     const row = e.target.closest('.obx-person'); if (!row) return;
     const em = row.dataset.email; if (typeof haptic === 'function') haptic(6);
     if (e.target.closest('[data-more]')) { st.expanded.has(em) ? st.expanded.delete(em) : st.expanded.add(em); LS.set('obx_expanded', [...st.expanded]); byId('obx-people').dataset.html = ''; renderToday(); return; }
+    const li = e.target.closest('li[data-id]'); if (li) { selectTask(li.dataset.id); return; }   // a task in someone's day: show its details
     st.filter = em; render();
   });
 ;
@@ -284,6 +293,7 @@ function listen() {
   st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('open', '==', true)), opts, apply(st.open, 'open'), onErr));
   st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('closedDay', '==', todayStr())), opts, apply(st.closedToday, 'closed'), onErr));
   st.unsubs.push(onSnapshot(collection(db, 'activity'), s => { s.forEach(d => { st.activity[d.id] = d.data(); }); renderToday(); }, () => {}));
+  st.unsubs.push(onSnapshot(collection(db, 'handoffs'), s => { st.handoffs = {}; s.forEach(d => { st.handoffs[d.id] = d.data(); }); mergeGiven(); renderToday(); }, () => {}));
   st.unsubs.push(onSnapshot(collection(db, 'profiles'), s => { s.forEach(d => { st.profiles[d.id] = d.data(); }); scheduleRender(); paintMe(); renderOnline(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'objectives'), s => { st.objectives = (s.data() || {}).list || []; paintParents(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'people'), s => {
@@ -311,7 +321,7 @@ function allTasks() {
 // In Notion the first person assigned is the owner (responsible); everyone after is a helper.
 const ownerOf = t => (t.assigneeEmails || [])[0] || '';
 const isOwner = t => !!ownerOf(t) && st.myEmails.includes(ownerOf(t));
-const canEdit = t => isOwner(t);
+const canEdit = t => !!st.user;   // for now every founder can change every task (Abdullah's call while testing)
 const isMine = t => (t.assigneeEmails || []).some(e => st.myEmails.includes(e));
 const find = id => st.open.get(id) || st.closedToday.get(id);
 
@@ -323,6 +333,8 @@ function render() {
   paintFoot();
   if (!st.user) return;
   const all = allTasks();
+  if (st.sel === undefined) st.sel = LS.get('obx_sel', '');
+  if (st.sel && find(st.sel)) paintInfo(); else if (st.sel === '' || !find(st.sel)) { const ib = byId('obx-info-body'); if (ib && ib.dataset.sig) { ib.dataset.sig = ''; paintInfo(); } }
   detectChanges(all);
   if (!st.filter) st.filter = canonical(st.me);
   paintFilter();
@@ -349,6 +361,7 @@ function render() {
       const sig = rowSig(t);
       if (!el) { el = document.createElement('div'); el.className = 'obx-row'; el.dataset.id = t.id; st.rows.set(t.id, el); bindRow(el); el.addEventListener('animationend', () => el.classList.add('settled'), { once: true }); }
       if (el.dataset.sig !== sig) { el.dataset.sig = sig; paintRow(el, t); }
+      el.classList.toggle('sel', t.id === st.sel);
       const k = kids();
       if (k[i] !== el) box.rows.insertBefore(el, k[i] || null);
     });
@@ -439,7 +452,7 @@ function renderTree() {
       rows.push(`<div class="obx-tn obj" data-node="${esc(n.id)}" style="--d:${depth};--pc:${color}">${tog}<span class="obx-tn-name" title="${esc(n.name)}">${esc(n.name)}</span><span class="obx-tn-n">${count(n) || ''}</span>${add(n)}</div>`);
     } else {
       const t = n.t, b = bucket(t.status);
-      rows.push(`<div class="obx-tn task${canEdit(t) ? '' : ' ro'}" data-node="${esc(n.id)}" data-id="${esc(t.id)}" style="--d:${depth};--pc:${color};--sc:${COLOR[b] || '#8A8F98'}" title="${esc(t.name + '\n' + (SECTIONS.find(s => s.key === b) || { title: '' }).title + ' · ' + nameOf(ownerOf(t)))}">${tog}<i class="obx-tn-dot"></i><span class="obx-tn-name">${esc(t.name)}</span>${add(n)}</div>`);
+      rows.push(`<div class="obx-tn task${canEdit(t) ? '' : ' ro'}${t.id === st.sel ? ' sel' : ''}" data-node="${esc(n.id)}" data-id="${esc(t.id)}" style="--d:${depth};--pc:${color};--sc:${COLOR[b] || '#8A8F98'}" title="${esc(t.name + '\n' + (SECTIONS.find(s => s.key === b) || { title: '' }).title + ' · ' + nameOf(ownerOf(t)))}">${tog}<i class="obx-tn-dot"></i><span class="obx-tn-name">${esc(t.name)}</span>${add(n)}</div>`);
     }
     if (st.treeAdd === n.id) rows.push(`<div class="obx-tn adding" style="--d:${depth + 1};--pc:${color}"><i class="obx-tn-tog sp"></i><input class="obx-tn-input" maxlength="200" placeholder="${n.lvl === 0 ? 'New objective' : 'New task'}, Enter" data-parent="${esc(n.id)}"></div>`);
     if (open) n.kids.forEach(k => walk(k, depth + 1, color));
@@ -462,10 +475,34 @@ async function submitTreeAdd(inp) {
   closeTreeAdd();
 }
 // Click a breadcrumb: open the tree down to that task and put a box around it.
-function revealInTree(id) {
+function revealNode(nid, from) {
+  if (/^p:/.test(nid)) {   // a pillar
+    const tree = byId('obx-tree');
+    if (!tree || getComputedStyle(tree).display === 'none') { toast('Make the window wider to see All tasks.'); return; }
+    if (!st.treeShow) setTreeOpen(true);
+    st.treeOpen.add(nid); LS.set('obx_tree_open', [...st.treeOpen]); _treeSig = ''; renderTree(); treeHighlight(nid); return;
+  }
+  if (find(nid)) { revealInTree(nid); return; }
+  const o = (st.objectives || []).find(x => x.id === nid);   // an objective that only lives in the objectives list
+  if (o) {
+    const tree = byId('obx-tree');
+    if (!tree || getComputedStyle(tree).display === 'none') { toast('Make the window wider to see All tasks.'); return; }
+    if (!st.treeShow) setTreeOpen(true);
+    const key = PILLAR_IMG(o.pillar); if (key) st.treeOpen.add('p:' + key);
+    LS.set('obx_tree_open', [...st.treeOpen]); _treeSig = ''; renderTree(); treeHighlight(nid);
+  }
+}
+function treeHighlight(nid) {
+  const body = byId('obx-tree-body'), el = body && body.querySelector(`.obx-tn[data-node="${CSS.escape(nid)}"]`); if (!el) return;
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  body.querySelectorAll('.obx-tn.hl').forEach(x => x.classList.remove('hl'));
+  void el.offsetWidth; el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 2600);
+  if (typeof haptic === 'function') haptic(8);
+}
+function revealInTree(id, quiet) {
   const t = find(id); if (!t) return;
   const tree = byId('obx-tree');
-  if (!tree || getComputedStyle(tree).display === 'none') { toast('Make the window wider to see the Notion tree.'); return; }
+  if (!tree || getComputedStyle(tree).display === 'none') { if (!quiet) toast('Make the window wider to see All tasks.'); return; }
   if (!st.treeShow) setTreeOpen(true);
   const key = PILLAR_IMG(t.pillarName || (t.crumbs || [])[0]); if (key) st.treeOpen.add('p:' + key);
   if (t.objectiveId) st.treeOpen.add(t.objectiveId);
@@ -473,11 +510,7 @@ function revealInTree(id) {
   LS.set('obx_tree_open', [...st.treeOpen]); _treeSig = ''; renderTree();
   const body = byId('obx-tree-body');
   const el = body.querySelector(`.obx-tn[data-node="${CSS.escape(id)}"]`) || (t.parentId && body.querySelector(`.obx-tn[data-node="${CSS.escape(t.parentId)}"]`));
-  if (!el) return;
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  body.querySelectorAll('.obx-tn.hl').forEach(x => x.classList.remove('hl'));
-  void el.offsetWidth; el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 2600);
-  if (typeof haptic === 'function') haptic(8);
+  if (el) treeHighlight(el.dataset.node);
 }
 function initTreeResize() {
   const tree = byId('obx-tree'), grip = byId('obx-tree-grip'); if (!tree || !grip) return;
@@ -512,7 +545,8 @@ function initTree() {
     const r = e.target.closest('.obx-tn'); if (!r || r.classList.contains('adding')) return;
     const id = r.dataset.node, isTask = r.classList.contains('task');
     if (e.target.closest('.obx-tn-add')) { st.treeAdd = id; _treeSig = ''; renderTree(); if (typeof haptic === 'function') haptic(8); return; }
-    if (isTask && !e.target.closest('.obx-tn-tog')) {   // a task: jump to it in the list
+    if (isTask && !e.target.closest('.obx-tn-tog')) {   // a task: show its details and jump to it in the list
+      selectTask(r.dataset.id);
       const row = st.rows.get(r.dataset.id);
       if (row && row.isConnected) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('obx-flash'); void row.offsetWidth; row.classList.add('obx-flash'); }
       return;
@@ -576,6 +610,13 @@ function ddStart(src, item) {
   };
   document.addEventListener('pointermove', ddMove, true); document.addEventListener('touchmove', ddMove, { capture: true, passive: true });
   d.sy0 = null; d.scrollRaf = requestAnimationFrame(() => ddAutoScroll(d));
+  const fromToday = src === 'plan' || (src === 'mini' && item.closest('.obx-person') && isMeEmail(item.closest('.obx-person').dataset.email));
+  if (fromToday) document.querySelectorAll('.obx-zone[data-zone="goal"], .obx-zone[data-zone="more"]').forEach(z => {
+    if (!z.offsetParent) return;
+    const rm = document.createElement('div'); rm.className = 'obx-rmzone'; rm.innerHTML = '<i class="ti ti-circle-minus"></i><span>Drop here to take it out of today</span>';
+    z.parentNode.insertBefore(rm, z.nextSibling);
+  });
+  ddTip(d, d.tgt);
   if (typeof haptic === 'function') haptic(8);
 }
 // Edge scrolling, our own: it only starts once you deliberately move toward an edge (Sortable's version
@@ -644,6 +685,7 @@ function ddMove(e) {
   const d = st.dd; if (!d) return;
   const p = e.touches ? e.touches[0] : e; if (!p) return;
   d.x = p.clientX; d.y = p.clientY;
+  const tip = byId('obx-dd-tip'); if (tip) tip.style.transform = `translate(${Math.round(d.x + 18)}px, ${Math.round(d.y + 22)}px)`;
   if (!d.styled) ddStyleGhost(d);
   if (!d.lifted && d.lift && d.ghost) d.lift();
   if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (st.dd === d) { ddUpdate(d); ddTrack(d); } });
@@ -653,11 +695,13 @@ function ddUpdate(d) {
   let tgt = null;
   if (z && z.closest) {
     const per = z.closest('#obx-people .obx-person');
-    if (per) {
-      if (isMeEmail(per.dataset.email) || canonical(per.dataset.email) === canonical(st.me)) {
-        const ul = per.querySelector('.obx-dlist');
-        tgt = ul ? { kind: 'today', list: ul, sel: 'li[data-id]', h: 'mini', el: per } : { kind: 'today', list: null, el: per };
-      } else tgt = { kind: 'person', email: per.dataset.email, el: per };
+    if (z.closest('.obx-rmzone')) tgt = { kind: 'remove', el: z.closest('.obx-rmzone') };
+    else if (per) {
+      // Every founder's day list shows the slot where the task will go (an empty day gets a list just for the drop).
+      let ul = per.querySelector('.obx-dlist');
+      if (!ul) { ul = document.createElement('ul'); ul.className = 'obx-dlist obx-dd-temp'; (per.querySelector('.obx-pbody') || per).appendChild(ul); }
+      const me = isMeEmail(per.dataset.email) || canonical(per.dataset.email) === canonical(st.me);
+      tgt = me ? { kind: 'today', list: ul, sel: 'li[data-id]', h: 'mini', el: per } : { kind: 'give', email: per.dataset.email, list: ul, sel: 'li[data-id]', h: 'mini', el: per };
     } else if (z.closest('#obx-check') || z.closest('.obx-zone[data-zone="more"]')) {
       const box = byId('obx-check'); tgt = box ? { kind: 'today', list: box, sel: '.obx-chk', h: 'check', el: z.closest('.obx-zone') || box } : null;
     } else if (z.closest('.obx-zone[data-zone="goal"]')) {
@@ -672,8 +716,9 @@ function ddUpdate(d) {
     } else if (z.closest('.obx-slot')) return;   // over the slot itself: keep it where it is
   }
   // Only today's tasks (To do / Active / Blocked / Backlog-by-owner) can go into today.
-  if (tgt && tgt.kind === 'today') { const t = find(d.id); if (!t || (!st.plan.ids.includes(d.id) && !['todo', 'active', 'blocked', 'backlog'].includes(bucket(t.status)))) tgt = { kind: 'no', el: tgt.el }; }
-  if (tgt && tgt.kind === 'sec') { const t = find(d.id); if (t && !canEdit(t) && bucket(t.status) !== tgt.key) tgt = { kind: 'no', el: tgt.el }; }
+  if (tgt && tgt.kind === 'today') { const t = find(d.id); if (!t || (!st.plan.ids.includes(d.id) && !['todo', 'active', 'blocked', 'backlog'].includes(bucket(t.status)))) tgt = { kind: 'no', el: tgt.el, why: 'Done tasks can\'t go into today.' }; }
+  if (tgt && tgt.kind === 'give') { const t = find(d.id); if (!t || ['done', 'hidden'].includes(bucket(t.status))) tgt = { kind: 'no', el: tgt.el, why: 'Done tasks can\'t go into a day.' }; }
+  ddTip(d, tgt);
   // Highlight the target.
   if ((d.tgt && d.tgt.el) !== (tgt && tgt.el)) {
     if (d.tgt && d.tgt.el) d.tgt.el.classList.remove('obx-dd-over', 'obx-dd-no');
@@ -723,9 +768,12 @@ function ddEnd(evt) {
   document.body.classList.remove('obx-dd', 'obx-dd-' + d.src);
   document.querySelectorAll('.obx-dd-over, .obx-dd-no').forEach(x => x.classList.remove('obx-dd-over', 'obx-dd-no'));
   document.querySelectorAll('.obx-zone-empty').forEach(x => { x.style.display = ''; });
+  const tip = byId('obx-dd-tip'); if (tip) tip.classList.remove('on');
   const id = d.id, t = find(id), tg = d.tgt, slot = d.slot, item = d.item;
+  const rmz = tg && tg.kind === 'remove' ? tg.el.getBoundingClientRect() : null;
+  document.querySelectorAll('.obx-rmzone').forEach(x => x.remove());
   window.__obxLastDrop = { id, src: d.src, kind: tg && tg.kind, key: tg && tg.key, at: [d.x, d.y] };
-  const finish = () => { if (slot && slot.parentNode) slot.remove(); item.classList.remove('obx-dd-hide', 'obx-dd-src', 'obx-chosen'); document.querySelectorAll('.obx-dd-hide').forEach(x => x.classList.remove('obx-dd-hide')); scheduleRender(); renderToday(); if (d.src === 'tree') { _treeSig = ''; renderTree(); } };
+  const finish = () => { if (slot && slot.parentNode) slot.remove(); document.querySelectorAll('.obx-dd-temp').forEach(x => x.remove()); item.classList.remove('obx-dd-hide', 'obx-dd-src', 'obx-chosen'); document.querySelectorAll('.obx-dd-hide').forEach(x => x.classList.remove('obx-dd-hide')); scheduleRender(); renderToday(); if (d.src === 'tree') { _treeSig = ''; renderTree(); } };
   // Where did it land? Fly the card there so you can see it.
   const landToday = () => [...document.querySelectorAll(`.obx-zone[data-zone="goal"] .obx-zchip[data-id="${CSS.escape(id)}"], #obx-check .obx-chk[data-id="${CSS.escape(id)}"], #obx-people .obx-dlist li[data-id="${CSS.escape(id)}"]`)]
     .filter(x => x.offsetParent && (!x.closest('.obx-person') || isMeEmail(x.closest('.obx-person').dataset.email)))
@@ -751,10 +799,28 @@ function ddEnd(evt) {
     if (typeof haptic === 'function') haptic(14);
     return;
   }
-  if (tg && tg.kind === 'person') { finish(); const per = tg.el; ddFly(d, per && (per.querySelector('.obx-av, img, .av') || per), 'person', () => per && ddPulse(per)); handoff(t, tg.email); return; }
-  if (tg && tg.kind === 'no') { toast(tg.el && tg.el.closest('.obx-sec') ? 'Only the owner can move this task.' : 'Only To do, Active or Blocked tasks can go into today.'); back(); return; }
-  // Dropped nowhere: a card dragged out of today leaves today; anything else goes back where it came from.
-  if (d.src === 'plan') { finish(); removeToday(id); ddFly(d, null, 'vanish'); toast('Removed from today'); if (typeof haptic === 'function') haptic(14); return; }
+  if (tg && tg.kind === 'give') {   // into another founder's day: they own it now, it sits where you dropped it
+    const email = canonical(tg.email), before = tg.before || '';
+    if (bucket(t.status) === 'backlog') setStatus(t, 'TODO');
+    if (canonical(ownerOf(t)) !== email) handoff(t, email);
+    if (st.plan.ids.includes(id)) removeToday(id);
+    giveToday(email, id, before);
+    finish();
+    const per = byId('obx-people').querySelector(`.obx-person[data-email="${CSS.escape(tg.email)}"]`);
+    const li = per && per.querySelector(`li[data-id="${CSS.escape(id)}"]`);
+    ddFly(d, li || per, li ? 'today' : 'into');
+    toast(`${nameOf(email)} owns it now, it is in their day. Ctrl+Z to undo.`);
+    if (typeof haptic === 'function') haptic(16);
+    return;
+  }
+  if (tg && tg.kind === 'remove') {
+    finish(); removeToday(id);
+    ddFly(d, null, 'vanish');
+    toast('Taken out of today. Ctrl+Z to bring it back.'); if (typeof haptic === 'function') haptic(14);
+    return;
+  }
+  if (tg && tg.kind === 'no') { toast(tg.why || 'That task can\'t go there.'); back(); return; }
+  // Dropped nowhere: nothing changes, the card flies back to where it was.
   back();
 }
 // ---- landing animation: the dragged card flies from where you let go to where it ended up, then glows -----
@@ -865,6 +931,103 @@ function initUndo() {
   paintUndo();
 }
 
+// ---- Task details (bottom half of the right column): name + the Notion page content ----------------------
+const AGENT_URL = 'https://script.google.com/macros/s/AKfycbx06v7atXw648aBkWbdZ35RTHWHpmLsCVyIP9zUHSVlcYz2X7eSjCQ5qjZQa7IhcvdtdQ/exec';
+const _content = new Map();   // notion id -> { at, blocks, error }
+function selectTask(id) {
+  if (st.sel === id) { paintInfo(); return; }
+  st.sel = id; LS.set('obx_sel', id);
+  st.rows.forEach((el, rid) => el.classList.toggle('sel', rid === id));
+  document.querySelectorAll('#obx-tree-body .obx-tn.task').forEach(x => x.classList.toggle('sel', x.dataset.id === id));
+  paintInfo(true);
+}
+function richHTML(r) {
+  return (r || []).map(x => {
+    let h = esc(x.t || '').replace(/\n/g, '<br>');
+    if (x.c) h = `<code>${h}</code>`; if (x.b) h = `<b>${h}</b>`; if (x.i) h = `<i>${h}</i>`; if (x.s) h = `<s>${h}</s>`; if (x.u) h = `<u>${h}</u>`;
+    if (x.h && /^https?:\/\//.test(x.h)) h = `<a href="${esc(x.h)}" target="_blank" rel="noopener">${h}</a>`;
+    return h;
+  }).join('');
+}
+function blocksHTML(blocks) {
+  let out = '', list = '';
+  const close = () => { if (list) { out += `</${list}>`; list = ''; } };
+  (blocks || []).forEach(b => {
+    const pad = b.d ? ` style="margin-left:${b.d * 16}px"` : '', txt = richHTML(b.r);
+    const lt = b.k === 'bulleted_list_item' ? 'ul' : b.k === 'numbered_list_item' ? 'ol' : '';
+    if (lt !== list) { close(); if (lt) { out += `<${lt}${pad}>`; list = lt; } }
+    if (lt) { out += `<li>${txt || '&nbsp;'}</li>`; return; }
+    switch (b.k) {
+      case 'heading_1': out += `<h3${pad}>${txt}</h3>`; break;
+      case 'heading_2': out += `<h4${pad}>${txt}</h4>`; break;
+      case 'heading_3': out += `<h5${pad}>${txt}</h5>`; break;
+      case 'to_do': out += `<div class="todo${b.x ? ' on' : ''}"${pad}><i class="ti ${b.x ? 'ti-square-check' : 'ti-square'}"></i><span>${txt}</span></div>`; break;
+      case 'quote': out += `<blockquote${pad}>${txt}</blockquote>`; break;
+      case 'callout': out += `<div class="callout"${pad}>${b.em ? `<span class="em">${esc(b.em)}</span>` : ''}<span>${txt}</span></div>`; break;
+      case 'code': out += `<pre${pad}>${esc((b.r || []).map(x => x.t).join(''))}</pre>`; break;
+      case 'divider': out += '<hr>'; break;
+      case 'toggle': out += `<div class="tgl"${pad}><i class="ti ti-caret-right-filled"></i>${txt}</div>`; break;
+      case 'image': out += b.src ? `<img class="img" src="${esc(b.src)}" alt=""${pad}>` : ''; break;
+      case 'bookmark': case 'embed': case 'link_preview': out += b.href ? `<a class="bm" href="${esc(b.href)}" target="_blank" rel="noopener"${pad}><i class="ti ti-link"></i>${esc(b.href)}</a>` : ''; break;
+      case 'child_page': case 'child_database': out += `<div class="sub"${pad}><i class="ti ti-file-text"></i>${txt}</div>`; break;
+      case 'paragraph': out += txt ? `<p${pad}>${txt}</p>` : '<p class="gap"></p>'; break;
+      default: if (txt) out += `<p${pad}>${txt}</p>`;
+    }
+  });
+  close();
+  return out;
+}
+async function loadContent(t, force) {
+  const nid = t.notionId || (/^local_/.test(t.id) ? '' : t.id);
+  if (!nid) return { error: 'This task is not in Notion yet. It will be in about a minute.' };
+  const c = _content.get(nid);
+  if (c && !force && Date.now() - c.at < 60000) return c;
+  try {
+    const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : '';
+    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'content', id: nid, idToken, fresh: force ? 1 : 0 }) });
+    const j = await r.json();
+    const v = j.ok ? { at: Date.now(), blocks: j.blocks || [] } : { at: Date.now(), error: j.error || 'Could not load' };
+    _content.set(nid, v); return v;
+  } catch (e) { return { at: Date.now(), error: 'Could not reach Notion. Try again.' }; }
+}
+let _infoSeq = 0;
+async function paintInfo(fresh) {
+  const body = byId('obx-info-body'), open = byId('obx-info-open'); if (!body) return;
+  const t = st.sel && find(st.sel);
+  if (!t) { body.innerHTML = '<div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div>'; open.hidden = true; return; }
+  if (t.notionUrl) { open.href = t.notionUrl; open.hidden = false; } else open.hidden = true;
+  const b = bucket(t.status), sig = t.id + '|' + t.name + '|' + t.status + '|' + (t.details || '');
+  if (body.dataset.sig !== sig || fresh) {
+    body.dataset.sig = sig;
+    body.innerHTML = `<div class="obx-info-name" style="--s:${COLOR[b]}">${iconHTML(t.icon)}<span>${esc(t.name)}</span></div>
+      ${t.details ? `<div class="obx-info-details">${esc(t.details)}</div>` : ''}
+      <div class="obx-info-content" id="obx-info-content"><div class="obx-info-load"><i></i><i></i><i></i></div></div>`;
+    body.classList.remove('in'); void body.offsetWidth; body.classList.add('in');
+  }
+  const seq = ++_infoSeq, v = await loadContent(t, false);
+  if (seq !== _infoSeq || st.sel !== t.id) return;
+  const box = byId('obx-info-content'); if (!box) return;
+  const html = v.error ? `<div class="obx-info-err">${esc(v.error)}</div>` : (v.blocks && v.blocks.length ? blocksHTML(v.blocks) : '<div class="obx-info-none">No description in Notion yet.</div>');
+  if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; box.classList.remove('in'); void box.offsetWidth; box.classList.add('in'); }
+}
+
+// A small label next to the dragged card says what will happen if you let go right here.
+function ddTip(d, tgt) {
+  let tip = byId('obx-dd-tip');
+  if (!tip) { tip = document.createElement('div'); tip.id = 'obx-dd-tip'; document.body.appendChild(tip); }
+  const t = find(d.id); let txt = '', cls = '';
+  const secName = k => ((SECTIONS.find(x => x.key === k) || {}).title || k).toUpperCase();
+  if (!tgt) txt = 'Let go to put it back';
+  else if (tgt.kind === 'sec') txt = t && bucket(t.status) === tgt.key ? 'Reorder' : 'Move to ' + secName(tgt.key);
+  else if (tgt.kind === 'today') txt = st.plan.ids.includes(d.id) ? 'Reorder today' : 'Add to my today';
+  else if (tgt.kind === 'give') txt = `Give to ${nameOf(canonical(tgt.email))}: their task, in their day`;
+  else if (tgt.kind === 'remove') { txt = 'Take out of today'; cls = 'rm'; }
+  else if (tgt.kind === 'no') { txt = tgt.why || 'Can\'t drop here'; cls = 'no'; }
+  if (tip.textContent !== txt) tip.textContent = txt;
+  tip.className = 'on ' + cls;
+  tip.style.transform = `translate(${Math.round(d.x + 18)}px, ${Math.round(d.y + 22)}px)`;
+}
+
 function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
@@ -904,7 +1067,11 @@ function crumbHTML(t) {
   if (!img && !list.length) return '';
   const obj = list.length ? String(list[0]).replace(/^\s*OBJ\s*[:\-]\s*/i, '') : '';
   const depth = Math.max(0, list.length - 1);
-  return `<span class="obx-crumb" title="${esc([pillar, ...list].filter(Boolean).join(' > '))}">${img ? `<img src="pillars/${img}.png" alt="${esc(pillar)}">` : ''}${obj ? `<span>${esc(obj)}</span>` : ''}${depth ? `<b class="lv">${'<i></i>'.repeat(Math.min(depth, 6))}</b>` : ''}</span>`;
+  // Each piece points at its own place in the All tasks sidebar: pillar logo, objective, then each parent box.
+  const ids = []; { let p = t.parentId, g = 0; while (p && p !== t.objectiveId && g++ < 8) { ids.unshift(p); const x = find(p); p = x && x.parentId; } }
+  const objId = t.objectiveId || (ids.length ? '' : t.parentId || '');
+  const boxes = Array.from({ length: Math.min(depth, 6) }, (_, i) => { const nid = ids[i] || ''; const nm = nid && find(nid) ? find(nid).name : (list[i + 1] || ''); return `<i data-node="${esc(nid)}" title="${esc(nm)}"></i>`; }).join('');
+  return `<span class="obx-crumb" title="${esc([pillar, ...list].filter(Boolean).join(' > '))}">${img ? `<img src="pillars/${img}.png" alt="${esc(pillar)}" data-node="p:${img}" title="${esc(pillar)}">` : ''}${obj ? `<span data-node="${esc(objId)}" title="${esc(obj)}">${esc(obj)}</span>` : ''}${depth ? `<b class="lv">${boxes}</b>` : ''}</span>`;
 }
 function paintRow(el, t) {
   const b = bucket(t.status), today = todayStr();
@@ -933,10 +1100,15 @@ function bindRow(el) {
   el.addEventListener('click', e => {
     const id = el.dataset.id, t = find(id); if (!t) return;
     if (e.target.closest('.obx-more')) { openMore(id, e.target.closest('.obx-more')); return; }
-    if (e.target.closest('.obx-crumb')) return;   // handled by the list: shows it in the tree
-    if (!canEdit(t)) return;
-    if (e.target.closest('.obx-chip')) { openMenu(id, e.target.closest('.obx-chip')); }
-    else if (e.target.closest('.obx-text') && !e.target.closest('input')) { startRename(id, el); }
+    if (e.target.closest('.obx-crumb')) return;   // handled by the list: shows that piece in the tree
+    if (e.target.closest('input')) return;
+    if (e.target.closest('.obx-chip')) { if (canEdit(t)) openMenu(id, e.target.closest('.obx-chip')); return; }
+    selectTask(id);                                     // one click: show its details + where it lives
+    if (e.target.closest('.obx-text')) revealInTree(id, true);
+  });
+  el.addEventListener('dblclick', e => {                // double click the name: rename
+    const id = el.dataset.id, t = find(id); if (!t || !canEdit(t)) return;
+    if (e.target.closest('.obx-text') && !e.target.closest('.obx-crumb') && !e.target.closest('input')) { try { window.getSelection().removeAllRanges(); } catch (x) {} startRename(id, el); }
   });
   el.addEventListener('mouseenter', () => setFocus(el.dataset.id));
   el.addEventListener('mouseleave', () => { if (st.editing !== el.dataset.id) setFocus(''); });
@@ -1011,7 +1183,36 @@ function dayItems(p, tday) {
     return { t, k };
   }).sort((a, b) => order[a.k] - order[b.k]);
 }
-function planOf(p, tday) { if ([p.email, ...(p.alt || [])].some(e => isMeEmail(e)) && st.plan.day === tday) return planTasks(); const a = activityOf(p); return a && a.day === tday ? (a.today || []).map(find).filter(Boolean) : []; }
+function planOf(p, tday) {
+  if ([p.email, ...(p.alt || [])].some(e => isMeEmail(e)) && st.plan.day === tday) return planTasks();
+  const a = activityOf(p), ids = a && a.day === tday ? (a.today || []).slice() : [];
+  givenTo(p.email, tday).forEach(g => { if (ids.includes(g.id)) return; const i = g.before ? ids.indexOf(g.before) : -1; if (i >= 0) ids.splice(i, 0, g.id); else ids.push(g.id); });
+  return ids.map(find).filter(Boolean);
+}
+// Tasks someone dropped into another founder's day wait here until that founder's panel takes them in.
+function givenTo(email, tday) { const h = (st.handoffs || {})[canonical(email)]; return h && h.day === (tday || todayStr()) ? (h.items || []) : []; }
+async function giveToday(email, id, before, quiet) {
+  email = canonical(email);
+  const prevItems = givenTo(email).slice();
+  const items = givenTo(email).filter(g => g.id !== id); items.push({ id, before: before || '', by: st.me });
+  if (!quiet) record({ label: `Add to ${nameOf(email)}'s day`, undo: () => setGiven(email, prevItems), redo: () => setGiven(email, items) });
+  st.handoffs = st.handoffs || {}; st.handoffs[email] = { day: todayStr(), items };
+  try { await setDoc(doc(db, 'handoffs', email), { day: todayStr(), items: items.slice(-30), updatedAt: serverTimestamp() }); } catch (e) { console.warn('handoff', e.code || e); toast('Could not add it to their day: ' + (e.code || e.message)); }
+}
+function setGiven(email, items) {
+  st.handoffs = st.handoffs || {}; st.handoffs[email] = { day: todayStr(), items };
+  setDoc(doc(db, 'handoffs', email), { day: todayStr(), items: items.slice(-30), updatedAt: serverTimestamp() }).catch(() => {});
+  renderToday();
+}
+function mergeGiven() {
+  if (!st.user || !st.plan) return;
+  const mine = givenTo(st.me); if (!mine.length) return;
+  if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {}, removed: [] };
+  let changed = false;
+  mine.forEach(g => { if (st.plan.ids.includes(g.id) || !find(g.id)) return; st.plan.removed = (st.plan.removed || []).filter(x => x !== g.id); const i = g.before ? st.plan.ids.indexOf(g.before) : -1; if (i >= 0) st.plan.ids.splice(i, 0, g.id); else st.plan.ids.push(g.id); changed = true; });
+  if (changed) { UNDO.quiet++; try { savePlan(); } finally { UNDO.quiet--; } toast('A teammate added a task to your day.'); }
+  setDoc(doc(db, 'handoffs', canonical(st.me)), { day: todayStr(), items: [], updatedAt: serverTimestamp() }).catch(() => {});
+}
 function detailHTML(p, d, act, tday) {
   const items = dayItems(p, tday), chk = (act && act.day === tday && act.check) || {};
   const wgd = act && act.day === tday ? (act.completed || []) : [];
@@ -1304,11 +1505,9 @@ function applyDrop(id, tg) {
 function handoff(t, email) {
   email = canonical(email);
   if (canonical(ownerOf(t)) === email) return;
-  if (!canEdit(t)) { toast('Only the owner can hand this task to someone.'); return; }
   const emails = [email, ...(t.assigneeEmails || []).filter(e => canonical(e) !== email)].slice(0, 6);
   if (typeof haptic === 'function') haptic(20);
   write(t.id, { assigneeEmails: emails, assigneeNames: emails.map(nameOf) }, ['assignee']);
-  toast(`Handed to ${nameOf(email)}. You stay on it as a helper.`);
 }
 // ---- "+" in a This week section: name it, pick the objective, Enter -----------------------------
 function openSecAdd(key) {

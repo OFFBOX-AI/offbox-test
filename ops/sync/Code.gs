@@ -457,6 +457,7 @@ function api(e, method) {
   var args = {}; Object.keys(p).forEach(function (k) { args[k] = p[k]; }); Object.keys(body).forEach(function (k) { args[k] = body[k]; });
   var action = args.action || 'help';
   if (action === 'help') return json({ ok: true, help: HELP });
+  if (action === 'content') { try { return json(pageContent(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
   var who = agentFor(args.key);
   if (!who) return json({ ok: false, error: 'Invalid or missing key' });
   if (rateLimited(who)) return json({ ok: false, error: 'Too many requests, slow down (60 per minute)' });
@@ -619,4 +620,67 @@ function selfTest() {
   var meta = fsGet('meta/sync');
   var r = notion('post', 'databases/' + CFG.NOTION_DB + '/query', { page_size: 1 });
   console.log('user=' + me + ' firestore=' + (meta ? 'ok' : 'empty') + ' notion=' + (r.results ? 'ok' : 'fail'));
+}
+
+
+// =====================================================================================
+// PAGE CONTENT for the panel's task info box. The panel sends the signed-in founder's Firebase ID token;
+// we check it with Google, check the founder is on the team, then read the Notion page body.
+// =====================================================================================
+var FIREBASE_WEB_KEY = 'AIzaSyB9pLFlNY9mu2VdnOoxX1al9IMjm5pqq_s';   // public web key, same as in the panel
+function teamEmailFromToken(idToken) {
+  if (!idToken) return null;
+  var c = CacheService.getScriptCache(), ck = 'tok_' + sha256(String(idToken)).slice(0, 32), hit = c.get(ck);
+  if (hit) return hit;
+  var res = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_WEB_KEY,
+    { method: 'post', contentType: 'application/json', payload: JSON.stringify({ idToken: idToken }), muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return null;
+  var u = (JSON.parse(res.getContentText()).users || [])[0];
+  if (!u || !u.email || u.emailVerified !== true) return null;
+  var email = String(u.email).toLowerCase();
+  if (!personByEmail(email) && email !== 'offbox.team@gmail.com') return null;
+  c.put(ck, email, 600);
+  return email;
+}
+function richOut(rt) {
+  return (rt || []).map(function (r) {
+    var a = r.annotations || {};
+    var o = { t: r.plain_text || '' };
+    if (a.bold) o.b = 1; if (a.italic) o.i = 1; if (a.code) o.c = 1; if (a.strikethrough) o.s = 1; if (a.underline) o.u = 1;
+    if (r.href) o.h = r.href;
+    if (r.type === 'mention' && r.mention && r.mention.type === 'user' && r.mention.user && r.mention.user.name) o.t = '@' + r.mention.user.name;
+    return o;
+  });
+}
+function blocksOut(id, depth, budget) {
+  var out = [], cursor = null;
+  do {
+    var res = notion('get', 'blocks/' + id + '/children?page_size=100' + (cursor ? '&start_cursor=' + cursor : ''));
+    (res.results || []).forEach(function (b) {
+      if (budget.n-- <= 0) return;
+      var v = b[b.type] || {}, o = { k: b.type, d: depth };
+      if (v.rich_text) o.r = richOut(v.rich_text);
+      if (b.type === 'to_do') o.x = v.checked ? 1 : 0;
+      if (b.type === 'code') o.lang = v.language || '';
+      if (b.type === 'callout' && v.icon && v.icon.emoji) o.em = v.icon.emoji;
+      if (b.type === 'image') o.src = (v.type === 'external' ? v.external.url : v.file && v.file.url) || '';
+      if (b.type === 'bookmark' || b.type === 'embed' || b.type === 'link_preview') o.href = v.url || '';
+      if (b.type === 'child_page' || b.type === 'child_database') o.r = [{ t: v.title || 'Page' }];
+      out.push(o);
+      if (b.has_children && depth < 2 && b.type !== 'child_page' && b.type !== 'child_database' && budget.n > 0) out = out.concat(blocksOut(b.id, depth + 1, budget));
+    });
+    cursor = res.has_more ? res.next_cursor : null;
+  } while (cursor && budget.n > 0);
+  return out;
+}
+function pageContent(args) {
+  var email = teamEmailFromToken(args.idToken);
+  if (!email) return { ok: false, error: 'Not signed in' };
+  var id = String(args.id || '').replace(/[^a-zA-Z0-9-]/g, '');
+  if (!id) return { ok: false, error: 'Missing id' };
+  var c = CacheService.getScriptCache(), ck = 'pc_' + id, hit = !args.fresh && c.get(ck);
+  if (hit) return JSON.parse(hit);
+  var out = { ok: true, id: id, blocks: blocksOut(id, 0, { n: 300 }), at: new Date().toISOString() };
+  var str = JSON.stringify(out); if (str.length < 90000) c.put(ck, str, 60);
+  return out;
 }
