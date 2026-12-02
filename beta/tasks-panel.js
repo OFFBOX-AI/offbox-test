@@ -1198,7 +1198,7 @@ const PRES_RANK = { drag: 10, type: 9, active: 8, watch: 7, side: 6, tab: 5, idl
 const PRES_OLD = { work: 'active', look: 'watch' };   // states sent by older pages
 const PRES_TXT = { drag: 'Moving things', type: 'Typing', active: 'Active', watch: 'Watching the page', side: 'Page on screen, using another app', tab: 'Page open in a background tab', idle: 'Idle', away: 'Away', afk: 'AFK', off: 'Offline' };
 const PRES_ICON = { drag: 'ti-hand-grab', type: 'ti-pencil', active: 'ti-pointer', watch: 'ti-eye', side: 'ti-app-window', tab: 'ti-browser', idle: 'ti-clock', away: 'ti-moon', afk: 'ti-zzz', off: '' };
-const PRES = { state: 'active', act: '', sentAct: '', lastInput: Date.now(), lastKey: 0, lastDrag: 0, ping: 0, sent: '', sentAt: 0 };
+const PRES = { state: 'active', act: '', sentAct: '', lastInput: Date.now(), lastKey: 0, lastDrag: 0, lastDo: 0, ping: 0, sent: '', sentAt: 0 };
 function presState() {
   const now = Date.now(), idle = now - PRES.lastInput;
   if (idle >= 4 * 3600e3) return 'afk';
@@ -1212,7 +1212,9 @@ function presState() {
   return 'away';
 }
 function presTick(force) {
-  const s = presState(), act = ['drag', 'type', 'active'].includes(s) ? PRES.act : '';
+  const s = presState(), doing = Date.now() - PRES.lastDo < 15000;
+  // Only real work is shown next to the photo (moving, changing, writing); clicks around stay in the hover card.
+  const act = ['drag', 'type', 'active'].includes(s) ? (doing || s !== 'active' ? '!' : '') + PRES.act : '';
   PRES.state = s; PRES.sentAct = act;
   if (!st.myConn) return;
   const key = s + '|' + act, now = Date.now();
@@ -1221,7 +1223,7 @@ function presTick(force) {
   PRES.sent = key; PRES.sentAt = now;
   update(st.myConn, { state: s, act, at: rtNow(), idle: PRES.lastInput, ping: PRES.ping }).catch(() => { PRES.sent = ''; });
 }
-function markAction(label) { PRES.lastInput = Date.now(); PRES.act = String(label || '').slice(0, 80); if (/^Moving/.test(PRES.act)) PRES.lastDrag = Date.now(); PRES.ping++; presTick('ping'); }
+function markAction(label) { PRES.lastInput = PRES.lastDo = Date.now(); PRES.act = String(label || '').slice(0, 80); if (/^Moving/.test(PRES.act)) PRES.lastDrag = Date.now(); PRES.ping++; presTick('ping'); }
 // What did a click land on? A few words for the hover card.
 function presWhat(el) {
   if (!el || !el.closest) return 'Around the page';
@@ -1250,7 +1252,7 @@ function initPresence() {
   window.addEventListener('keydown', e => {
     const a = document.activeElement;
     const where = a && a.closest && (a.closest('#obx-info') ? 'Editing task details' : a.closest('#obx-col') ? 'Typing in the task panel' : 'Writing the daily log');
-    touch(where, true);
+    PRES.lastDo = Date.now(); touch(where, true);
   }, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => presTick());
   window.addEventListener('blur', () => setTimeout(presTick, 60)); window.addEventListener('focus', () => touch(''));
@@ -1433,8 +1435,12 @@ function presInfo(email) {
   const idle = p.idle ? now - p.idle : 0;
   if (['active', 'watch'].includes(stt) && idle >= 5 * 60e3) stt = idle >= 4 * 3600e3 ? 'afk' : idle >= 30 * 60e3 ? 'away' : 'idle';
   const quiet = idle >= 60e3 ? `no input for ${presDur(idle)}` : '';
-  return { state: stt, line: PRES_TXT[stt] + (quiet && !['drag', 'type', 'active'].includes(stt) ? ' · ' + quiet : ''), act: ['drag', 'type', 'active'].includes(stt) ? p.act || '' : '', ping: p.ping || 0 };
+  const live = ['drag', 'type', 'active'].includes(stt), raw = live ? String(p.act || '') : '';
+  const doing = raw.startsWith('!'), act = raw.replace(/^!/, '');
+  return { state: stt, line: PRES_TXT[stt] + (quiet && !live ? ' · ' + quiet : ''), act, doing: doing && !!act, ping: p.ping || 0 };
 }
+// "Moving TP1", "Set active: CRM", "Renaming Batch 3": a few words, never a sentence.
+function shortAct(a) { a = String(a || '').replace(/^Set (\w+): /, '→ $1 · ').replace(/^Planning today: /, 'Planning · ').replace(/^Writing the description of /, 'Writing · ').replace(/"/g, ''); return a.length > 26 ? a.slice(0, 25) + '…' : a; }
 function presDur(ms) { const m = Math.round(ms / 60e3); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60 ? (m % 60) + 'm' : ''); }
 const _pings = {};
 function renderOnline(tick) {
@@ -1444,11 +1450,24 @@ function renderOnline(tick) {
   const emails = st.people.map(p => p.email);
   Object.values(st.presence || {}).forEach(p => { if (!emails.some(e => canonical(e) === canonical(p.email))) emails.push(p.email); });
   const list = emails.map(e => ({ email: e, ...presInfo(e) })).sort((a, b) => (PRES_RANK[b.state] || 0) - (PRES_RANK[a.state] || 0));
-  const sig = list.map(p => [p.email, p.state, p.act, p.line, (st.profiles[canonical(p.email)] || {}).custom ? 'c' : ''].join('~')).join(',');
-  if (box.dataset.sig !== sig) {
-    box.dataset.sig = sig;
-    box.innerHTML = list.map(p => `<span class="obx-pres s-${p.state}" data-email="${esc(p.email)}">${avatarHTML(p.email)}${PRES_ICON[p.state] ? `<i class="obx-pres-b ti ${PRES_ICON[p.state]}"></i>` : ''}</span>`).join('');
-  }
+  // Update each photo in place: rebuilding the row made every avatar replay its pop-in animation.
+  const seen = new Set();
+  list.forEach((p, i) => {
+    const key = canonical(p.email); seen.add(key);
+    let el = [...box.children].find(c => c.dataset.key === key);
+    if (!el) { el = document.createElement('span'); el.dataset.key = key; el.dataset.email = p.email; el.innerHTML = '<span class="obx-pres-av"></span><i class="obx-pres-b ti"></i><span class="obx-pres-act"></span>'; box.appendChild(el); }
+    const cls = `obx-pres s-${p.state}${p.doing ? ' doing' : ''}${el.classList.contains('ping') ? ' ping' : ''}`;
+    if (el.className !== cls) el.className = cls;
+    const pr = st.profiles[key] || {}, phSig = (pr.custom || pr.photo || '').slice(-32) + '|' + nameOf(p.email);
+    if (el.dataset.ph !== phSig) { el.dataset.ph = phSig; el.querySelector('.obx-pres-av').innerHTML = avatarHTML(p.email); }
+    const bi = el.querySelector('.obx-pres-b'), bc = 'obx-pres-b ti ' + (PRES_ICON[p.state] || '');
+    if (bi.className !== bc) bi.className = bc;
+    bi.style.display = PRES_ICON[p.state] ? '' : 'none';
+    const at = el.querySelector('.obx-pres-act'), txt = p.doing ? shortAct(p.act) : '';
+    if (at.textContent !== txt) at.textContent = txt;
+    if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+  });
+  [...box.children].forEach(c => { if (!seen.has(c.dataset.key)) c.remove(); });
   // A ripple every time someone touches the page.
   list.forEach(p => {
     const k = canonical(p.email), prev = _pings[k]; _pings[k] = p.ping;

@@ -1263,3 +1263,12 @@ img.obx-avatar, #obx-me img, .obx-person img, #obx-online img { background: #000
 .obx-tn.v2 .obx-tn-g .st { top: 17px; bottom: 0; }
 .obx-tn-g { --ln: color-mix(in srgb, var(--pc, #8A8F98) 34%, transparent); }
 .obx-tn.v2.sel, .obx-tn.v2.hl { background: rgba(67,217,255,0.09); }
+
+/* v62: presence photos update in place (no pop-in replay); what someone is doing shows beside them */
+#obx-online .obx-avatar { animation: none !important; margin-left: 0 !important; }
+.obx-pres { width: auto !important; min-width: 28px; align-items: center; gap: 0; }
+.obx-pres-av { position: relative; display: inline-flex; width: 28px; height: 28px; flex: none; }
+.obx-pres-b { left: 18px; right: auto !important; }
+.obx-pres-act { display: none; max-width: 150px; margin-left: 9px; padding: 2px 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(57,217,138,0.1); border: 1px solid rgba(57,217,138,0.35); color: #7FF0B8; font-size: 10.5px; line-height: 1.4; }
+.obx-pres.doing .obx-pres-act:not(:empty) { display: inline-block; animation: obxInfoIn 0.18s ease both; }
+.obx-pres::after { width: 28px; height: 28px; inset: auto; left: -2px; top: -2px; box-sizing: content-box; }
