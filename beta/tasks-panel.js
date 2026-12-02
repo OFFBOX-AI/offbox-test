@@ -463,9 +463,12 @@ function crumbsOf(t) {
   return { pillar, list: c };
 }
 function crumbHTML(t) {
+  // Pillar logo, then the objective (without its "OBJ:" prefix), then one small empty box per deeper parent.
   const { pillar, list } = crumbsOf(t), img = PILLAR_IMG(pillar);
   if (!img && !list.length) return '';
-  return `<span class="obx-crumb" title="${esc([pillar, ...list].filter(Boolean).join(' > '))}">${img ? `<img src="pillars/${img}.png" alt="${esc(pillar)}">` : ''}${list.map(x => `<span>${esc(x)}</span>`).join('<i>›</i>')}</span>`;
+  const obj = list.length ? String(list[0]).replace(/^\s*OBJ\s*[:\-]\s*/i, '') : '';
+  const depth = Math.max(0, list.length - 1);
+  return `<span class="obx-crumb" title="${esc([pillar, ...list].filter(Boolean).join(' > '))}">${img ? `<img src="pillars/${img}.png" alt="${esc(pillar)}">` : ''}${obj ? `<span>${esc(obj)}</span>` : ''}${depth ? `<b class="lv">${'<i></i>'.repeat(Math.min(depth, 6))}</b>` : ''}</span>`;
 }
 function paintRow(el, t) {
   const b = bucket(t.status), today = todayStr();

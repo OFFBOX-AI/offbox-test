@@ -716,3 +716,8 @@ body.obx-dragging #obx-list .obx-sec-rows { min-height: 48px; }
 .obx-chk { cursor: grab; }
 .obx-chk button, .obx-chk input { cursor: pointer; }
 .obx-chk input { cursor: text; }
+
+/* Breadcrumb: pillar logo + objective + one tiny box per deeper parent */
+.obx-crumb > span { max-width: none !important; flex: 0 1 auto; }
+.obx-crumb .lv { display: inline-flex; gap: 2px; margin-left: 4px; flex-shrink: 0; }
+.obx-crumb .lv i { display: block; width: 6px; height: 6px; border: 1px solid rgba(230,230,230,0.35); background: transparent; }
