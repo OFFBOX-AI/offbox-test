@@ -662,3 +662,12 @@ img.obx-ic { object-fit: contain; }
 #obx-list .obx-row .obx-who .obx-avatar.help + .obx-avatar.help { margin-right: -9px; }
 #obx-list .obx-row.ro .obx-who .obx-avatar.owner, #obx-list .obx-row.ro .obx-who .obx-avatar.help { box-shadow: 0 0 0 2px #121212; }
 #obx-list .obx-row { grid-template-columns: 18px 78px minmax(0, 1fr) auto auto 28px; }
+
+/* Owner first (left), helpers to the right tucked behind; compact */
+#obx-list .obx-row .obx-who { min-width: 0; padding: 0 6px; justify-content: flex-start; align-items: center; gap: 0; }
+#obx-list .obx-row .obx-who .obx-avatar.owner { width: 24px; height: 24px; font-size: 9px; z-index: 4; margin: 0; }
+#obx-list .obx-row .obx-who .obx-avatar.help { width: 16px; height: 16px; font-size: 6px; margin: 0 0 0 -5px; align-self: center; opacity: 0.9; }
+#obx-list .obx-row .obx-who .obx-avatar.help:nth-child(2) { z-index: 3; }
+#obx-list .obx-row .obx-who .obx-avatar.help:nth-child(3) { z-index: 2; }
+#obx-list .obx-row .obx-who .obx-avatar.help:nth-child(4) { z-index: 1; }
+#obx-list .obx-row .obx-who .obx-avatar.help + .obx-avatar.help { margin: 0 0 0 -6px; }
