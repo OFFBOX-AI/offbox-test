@@ -997,3 +997,7 @@ body > .obx-drag.obx-tn { background: #1C1C1C !important; padding-right: 12px !i
 .obx-slot.k-mini { height: 26px !important; border: 1px dashed #43D9FF; background: rgba(67,217,255,0.12); color: #9EEBFF; }
 .obx-dd-temp { margin-top: 6px; }
 #obx-people .obx-person.obx-dd-over::after { content: none !important; }
+
+/* v52: while a task hovers an empty day, the "No tasks planned" label steps aside for the drop slot */
+#obx-people .obx-person:has(.obx-slot) .goal.missing, #obx-people .obx-person:has(.obx-slot) .obx-dnone { display: none; }
+#obx-people .obx-person:has(.obx-slot) .obx-dd-temp { margin-top: 4px; }
