@@ -84,6 +84,7 @@ function mount() {
       <div class="num" id="obx-me"><i class="ti ti-user"></i></div>
       <i class="ti ti-checklist q-icon" aria-hidden="true"></i>
       <div class="title">Tasks<span class="obx-scope" id="obx-scope">MINE</span></div>
+      <div class="obx-undo-btns"><button type="button" class="obx-ur" id="obx-undo" title="Undo (Ctrl+Z)" disabled><i class="ti ti-arrow-back-up"></i></button><button type="button" class="obx-ur" id="obx-redo" title="Redo (Ctrl+Y)" disabled><i class="ti ti-arrow-forward-up"></i></button></div>
       <div class="q-actions">
         <button type="button" class="q-act q-copy-btn" id="obx-team" title="Mine / all founders"><i class="ti ti-users"></i></button>
         <button type="button" class="q-act q-paste-btn" id="obx-side" title="Move to the other side"><i class="ti ti-arrows-left-right"></i></button>
@@ -119,7 +120,7 @@ function mount() {
     if (e.matches && grid && grid.parentNode) grid.parentNode.insertBefore(col, grid); else container.appendChild(col);
   });
   SECTIONS.forEach(s => { st.sections[s.key] = { sec: byId('obx-sec-' + s.key), head: byId('obx-sec-h-' + s.key), num: byId('obx-sec-n-' + s.key), rows: byId('obx-rows-' + s.key) }; });
-  initDrag(); initTree();
+  initDrag(); initTree(); initUndo();
   byId('obx-list').addEventListener('click', e => {
     const ad = e.target.closest('.obx-sec-add'); if (ad) { e.stopPropagation(); openSecAdd(ad.dataset.add); return; }
     const cr = e.target.closest('.obx-crumb'); if (cr) { const r = cr.closest('.obx-row'); if (r) { e.stopPropagation(); revealInTree(r.dataset.id); } return; }
@@ -677,10 +678,12 @@ function ddEnd(evt) {
   finish();
 }
 function saveOrderFromDom() {
+  const prevOrder = st.order.slice();
   const seen = new Set(), order = [];
   SECTIONS.forEach(s => [...st.sections[s.key].rows.children].forEach(c => { if (c.dataset.id && !seen.has(c.dataset.id)) { seen.add(c.dataset.id); order.push(c.dataset.id); } }));
   st.order.forEach(x => { if (!seen.has(x)) order.push(x); });
   st.order = order.slice(0, 600); LS.set('obx_order', st.order);
+  if (prevOrder.join() !== st.order.join()) { const next = st.order.slice(); record({ label: 'Move', undo: () => setOrder(prevOrder), redo: () => setOrder(next) }); }
 }
 function planInsert(id, beforeId) {
   if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {}, removed: [] };
@@ -688,6 +691,69 @@ function planInsert(id, beforeId) {
   const ids = st.plan.ids.filter(x => x !== id), i = beforeId ? ids.indexOf(beforeId) : -1;
   if (i >= 0) ids.splice(i, 0, id); else ids.push(id);
   st.plan.ids = ids; savePlan();
+}
+
+// ---- Undo / redo: every change made in the panel can be taken back (Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z, or the
+// arrows in the header). Changes made in the same moment (a drop that moves a card, changes its status and
+// adds it to today) undo as one step.
+const UNDO = { stack: [], redo: [], busy: 0, quiet: 0, planSnap: null };
+function record(e) {
+  if (UNDO.busy || UNDO.quiet || !st.user) return;
+  const now = Date.now(), last = UNDO.stack[UNDO.stack.length - 1];
+  if (last && now - last.t < 400) { last.parts.push(e); last.t = now; if (!last.label || last.label === 'Move' || last.label === "Today's plan") last.label = e.label; }
+  else if (last && e.key && last.key === e.key && last.parts.length === 1 && now - last.t < 2000) { last.parts[0].redo = e.redo; last.t = now; }
+  else UNDO.stack.push({ t: now, key: e.key || '', label: e.label, parts: [e] });
+  if (UNDO.stack.length > 100) UNDO.stack.shift();
+  UNDO.redo = []; paintUndo();
+}
+const FIELD_LBL = { status: 'Status', name: 'Rename', deadline: 'Deadline', priority: 'Priority', assigneeEmails: 'Hand over' };
+function recordWrite(id, fields, dirtyFields) {
+  const t = find(id); if (!t) return;
+  const prev = {}; Object.keys(fields).forEach(k => { const v = t[k]; prev[k] = v === undefined || v === null ? (Array.isArray(fields[k]) ? [] : k === 'open' ? true : '') : (Array.isArray(v) ? v.slice() : v); });
+  if (Object.keys(fields).every(k => JSON.stringify(prev[k]) === JSON.stringify(fields[k]))) return;
+  const next = JSON.parse(JSON.stringify(fields));
+  const k = Object.keys(fields).find(x => FIELD_LBL[x]) || 'status';
+  record({ label: `${FIELD_LBL[k] || 'Change'}: "${t.name || ''}"`, undo: () => write(id, prev, dirtyFields, true), redo: () => write(id, next, dirtyFields, true) });
+}
+const planCopy = p => JSON.parse(JSON.stringify({ day: p.day, ids: p.ids || [], check: p.check || {}, removed: p.removed || [] }));
+function recordPlan() {
+  const now = planCopy(st.plan), prev = UNDO.planSnap; UNDO.planSnap = now;
+  if (!prev || JSON.stringify(prev) === JSON.stringify(now)) return;
+  record({ key: 'plan', label: "Today's plan", undo: () => restorePlan(prev), redo: () => restorePlan(now) });
+}
+function restorePlan(p) { st.plan = planCopy(p); st.plan.day = todayStr(); UNDO.planSnap = planCopy(st.plan); LS.set('obx_plan_' + st.me, st.plan); paintZones(); applyPlanToLog(); renderToday(); scheduleRender(); }
+function setOrder(o) { st.order = o.slice(); LS.set('obx_order', st.order); scheduleRender(); }
+function undoRedo(dir) {
+  const from = dir < 0 ? UNDO.stack : UNDO.redo, to = dir < 0 ? UNDO.redo : UNDO.stack;
+  const e = from.pop(); if (!e) { toast(dir < 0 ? 'Nothing to undo' : 'Nothing to redo'); return; }
+  UNDO.busy++;
+  try { (dir < 0 ? e.parts.slice().reverse() : e.parts).forEach(p => { try { (dir < 0 ? p.undo : p.redo)(); } catch (x) { console.warn(x); } }); }
+  finally { UNDO.busy--; }
+  e.t = 0; to.push(e); paintUndo();
+  closeMenu(); scheduleRender();
+  if (typeof haptic === 'function') haptic(10);
+  toast((dir < 0 ? 'Undone: ' : 'Redone: ') + e.label);
+}
+function paintUndo() {
+  const u = byId('obx-undo'), r = byId('obx-redo'); if (!u || !r) return;
+  const a = UNDO.stack[UNDO.stack.length - 1], b = UNDO.redo[UNDO.redo.length - 1];
+  u.disabled = !a; r.disabled = !b;
+  u.title = a ? `Undo: ${a.label} (Ctrl+Z)` : 'Nothing to undo';
+  r.title = b ? `Redo: ${b.label} (Ctrl+Y)` : 'Nothing to redo';
+}
+function initUndo() {
+  UNDO.planSnap = planCopy(st.plan || { day: '', ids: [], check: {}, removed: [] });
+  byId('obx-undo').onclick = () => undoRedo(-1);
+  byId('obx-redo').onclick = () => undoRedo(1);
+  document.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || !st.user) return;
+    const k = e.key.toLowerCase(); if (k !== 'z' && k !== 'y') return;
+    const a = document.activeElement;   // typing in a box keeps the box's own undo
+    if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+    e.preventDefault();
+    undoRedo(k === 'y' || (k === 'z' && e.shiftKey) ? 1 : -1);
+  });
+  paintUndo();
 }
 
 function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
@@ -942,7 +1008,8 @@ function detectChanges(all) {
 }
 
 // ---- writes ---------------------------------------------------------------------------------------
-async function write(id, fields, dirtyFields) {
+async function write(id, fields, dirtyFields, quiet) {
+  if (!quiet) recordWrite(id, fields, dirtyFields);
   try { await updateDoc(doc(db, 'tasks', id), { ...fields, updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: arrayUnion(...dirtyFields) }); }
   catch (e) { toast('Not saved: ' + (e.code === 'permission-denied' ? 'not allowed' : (e.code || e.message)) + '. Try again.'); console.warn(e); }
 }
@@ -1082,6 +1149,8 @@ async function createTask({ name, parent, status }) {
   const rnd = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
   const closed = ['DONE', 'APPROVED', 'Cancelled'].includes(status);
   st.order = ['local_' + rnd, ...st.order]; LS.set('obx_order', st.order);
+  { const nid = 'local_' + rnd, nm = name, stt = status || 'TODO', cl = ['DONE', 'APPROVED', 'Cancelled'].includes(stt);
+    record({ label: `New task "${nm}"`, undo: () => write(nid, { status: 'Cancelled', open: false, closedDay: todayStr() }, ['status'], true), redo: () => write(nid, { status: stt, open: !cl, closedDay: cl ? todayStr() : '' }, ['status'], true) }); }
   if (typeof haptic === 'function') haptic(12);
   try {
     await setDoc(doc(db, 'tasks', 'local_' + rnd), {
@@ -1232,7 +1301,7 @@ function autoPlan() {
     const b = bucket(t.status), byMe = me.has(String(t.updatedBy || '').toLowerCase());
     if ((b === 'done' && t.closedDay === tday) || ((b === 'active' || b === 'blocked') && byMe && dayOfTs(t.updatedAt) === tday)) { st.plan.ids.push(t.id); changed = true; }
   });
-  if (changed) savePlan();
+  if (changed) { UNDO.quiet++; try { savePlan(); } finally { UNDO.quiet--; } }
 }
 function syncWhatGotDone() {
   const all = (() => { const m = new Map(st.open); st.closedToday.forEach((v, k) => m.set(k, v)); return [...m.values()]; })();
@@ -1295,10 +1364,12 @@ const LV_NUM = { not: 0, partially: 1, mostly: 2, fully: 3 }, NUM_LV = ['not', '
 function loadPlan() {
   const p = LS.get('obx_plan_' + st.me, null);
   st.plan = p && p.day === todayStr() ? { day: p.day, ids: p.ids || [], check: p.check || {}, removed: p.removed || [] } : { day: todayStr(), ids: [], check: {}, removed: [] };
+  UNDO.planSnap = planCopy(st.plan);
   paintZones(); applyPlanToLog();
 }
 function savePlan() {
   st.plan.day = todayStr(); LS.set('obx_plan_' + st.me, st.plan);
+  recordPlan();
   paintZones(); applyPlanToLog(); renderToday();
 }
 function addToday(id) {

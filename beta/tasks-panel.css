@@ -919,3 +919,11 @@ body.obx-dd .obx-sec.collapsed .obx-sec-rows { min-height: 0 !important; border:
 /* v44: fixed-width count box so the + lines up in every header */
 #obx-list .obx-sec-n { flex: none; width: 96px; justify-content: center; padding: 0 !important; box-sizing: border-box; }
 #obx-list .obx-sec-add { flex: none; }
+
+/* ===== v45: undo / redo in the header ===== */
+.obx-undo-btns { display: flex; gap: 4px; margin-left: 12px; }
+.obx-ur { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: rgba(0,0,0,0.18); border: 1px solid rgba(0,0,0,0.25); color: #0F0F0F; cursor: pointer; font-size: 16px; transition: background 0.12s ease, opacity 0.12s ease; }
+.obx-ur:hover:not(:disabled) { background: rgba(0,0,0,0.35); }
+.obx-ur:active:not(:disabled) { transform: scale(0.92); }
+.obx-ur:disabled { opacity: 0.3; cursor: default; }
+#obx-card .q-header-block .title { flex: 0 1 auto; } #obx-card .obx-undo-btns { margin-right: auto; }
