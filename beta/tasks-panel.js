@@ -384,55 +384,7 @@ function flipPlay(first) {
 // ---- drag and drop (SortableJS, the same library the log uses for What got done) -------------------
 const SEC_STATUS = { todo: 'TODO', active: 'ACTIVE', done: 'DONE', backlog: 'Backlog' };
 function initDrag() {
-  if (typeof Sortable === 'undefined') return;
-  Object.values(st.sections).forEach(box => Sortable.create(box.rows, {
-    group: { name: 'obx-tasks', pull: to => (to && to.el && to.el.classList.contains('obx-zone')) ? 'clone' : true, put: (to, from, dragEl) => dragEl.classList.contains('obx-row') }, animation: 180, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
-    forceFallback: true, fallbackOnBody: true, fallbackTolerance: 6, delay: 160, delayOnTouchOnly: true, touchStartThreshold: 4,
-    scroll: true, scrollSensitivity: 70, scrollSpeed: 14, bubbleScroll: true, emptyInsertThreshold: 6,
-    ghostClass: 'obx-ghost', chosenClass: 'obx-chosen', dragClass: 'obx-drag', fallbackClass: 'obx-drag',
-    filter: '.obx-name-input, .obx-leaving', preventOnFilter: false, swapThreshold: 0.65,
-    onStart: () => { try { window.getSelection().removeAllRanges(); } catch (e) {} st.dragging = true; closeMenu();
-      // Freeze every section's height while dragging so nothing slides under the pointer.
-      Object.values(st.sections).forEach(b => { b.rows.style.minHeight = b.rows.offsetHeight + 'px'; }); document.body.classList.add('obx-dragging'); if (typeof haptic === 'function') haptic(8); },
-    onEnd: evt => {
-      document.body.classList.remove('obx-dragging');
-      setTimeout(() => Object.values(st.sections).forEach(b => { b.rows.style.minHeight = ''; }), 0);   // after the drop point is read
-      if (evt.to && evt.to.classList.contains('obx-zone')) { st.dragging = false; cleanClones(); scheduleRender(); return; }
-      { // Released over a Today box without Sortable catching it: still add it to today.
-        const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
-        const z = pt && pt.clientX != null && document.elementFromPoint(pt.clientX, pt.clientY);
-        if (z && z.closest && z.closest('.obx-zone')) {
-          st.dragging = false; cleanClones(); addToday(evt.item.dataset.id); scheduleRender(); return;
-        }
-      }
-      const el = evt.item, id = el.dataset.id, t = find(id), from = evt.from.dataset.sec;
-      { const tg = dropTarget(evt); if (tg && tg.kind === 'person') { st.dragging = false; cleanClones(); scheduleRender(); applyDrop(id, tg); return; } }
-      let to = evt.to.dataset.sec;
-      if (t && !canEdit(t)) { st.dragging = false; cleanClones(); scheduleRender(); toast('Not your task: drag it into your Today to plan it. Only the owner changes its status.'); return; }
-      { // Trust where the pointer was let go: if it is over another section, the task goes there.
-        const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
-        const z = pt && pt.clientX != null && document.elementFromPoint(pt.clientX, pt.clientY);
-        const sec = z && z.closest && z.closest('.obx-sec'); const rowsEl = sec && sec.querySelector('.obx-sec-rows');
-        if (rowsEl && rowsEl.dataset.sec && rowsEl.dataset.sec !== to) {
-          const over = z.closest('.obx-row'); if (over && over.parentNode === rowsEl && over !== el) rowsEl.insertBefore(el, over); else rowsEl.appendChild(el);
-          to = rowsEl.dataset.sec;
-        }
-      }
-      // Save this founder's order (all sections, top to bottom).
-      const seen = new Set(), order = [];
-      SECTIONS.forEach(s => [...st.sections[s.key].rows.children].forEach(c => { if (c.dataset.id && !seen.has(c.dataset.id)) { seen.add(c.dataset.id); order.push(c.dataset.id); } }));
-      st.order.forEach(x => { if (!seen.has(x)) order.push(x); });
-      st.order = order.slice(0, 600); LS.set('obx_order', st.order);
-      el.classList.remove('obx-settle'); void el.offsetWidth; el.classList.add('obx-settle');
-      if (typeof haptic === 'function') haptic(18);
-      st.dragging = false;
-      if (t && from !== to) {
-        if (to === 'blocked') { setStatus(t, 'BLOCKED', el); scheduleRender(); setTimeout(() => openMenu(id, el.querySelector('.obx-chip') || el, true), 60); return; }
-        setStatus(t, SEC_STATUS[to], el);
-      }
-      scheduleRender();
-    }
-  }));
+  Object.values(st.sections).forEach(box => ddSortable(box.rows, 'row', { draggable: '.obx-row', filter: '.obx-name-input, .obx-leaving' }));
 }
 
 // ---- Notion tree (far left): pillars > objectives > tasks, nested. Drag a task into This week. ---------
@@ -565,22 +517,164 @@ function initTree() {
   });
   body.addEventListener('focusout', e => { if (e.target.classList && e.target.classList.contains('obx-tn-input') && !e.target.value.trim()) setTimeout(() => { if (st.treeAdd && !(document.activeElement && document.activeElement.classList.contains('obx-tn-input'))) closeTreeAdd(); }, 150); });
   if (typeof Sortable === 'undefined') return;
-  Sortable.create(body, {
-    group: { name: 'obx-tree', pull: 'clone', put: false }, sort: false, draggable: '.obx-tn.task', filter: '.obx-tn-add, input', preventOnFilter: false,
-    forceFallback: true, fallbackOnBody: true, fallbackTolerance: 5, delay: 140, delayOnTouchOnly: true,
-    scroll: true, bubbleScroll: true, dragClass: 'obx-tn-drag', fallbackClass: 'obx-tn-drag', ghostClass: 'obx-tn-ghost',
-    onStart: () => { st.treeDrag = true; document.body.classList.add('obx-tdrag', 'obx-hdrag'); closeMenu(); if (typeof haptic === 'function') haptic(8); },
-    onEnd: evt => {
-      st.treeDrag = false; document.body.classList.remove('obx-tdrag', 'obx-hdrag');
-      setTimeout(() => { try { document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } catch (e) {} }, 0);
-      if (evt.clone && evt.clone !== evt.item && evt.clone.parentNode) evt.clone.remove();
-      const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
-      const z = pt && pt.clientX != null && document.elementFromPoint(pt.clientX, pt.clientY);
-      const id = evt.item.dataset.id;
-      _treeSig = ''; renderTree();
-      applyDrop(id, dropTarget(evt, true));
+  ddSortable(body, 'tree', { draggable: '.obx-tn.task', filter: '.obx-tn-add, input', dragClass: 'obx-tn-drag', fallbackClass: 'obx-tn-drag' });
+}
+
+// ---- Drag and drop: one controller for every list ----------------------------------------------------
+// Sortable only lifts the card and follows the pointer. Where it lands is decided here: a slot opens at the
+// exact spot it will drop (between two tasks), and on release the real card takes the slot's place. No
+// bounce, no fly-in. Sources: row (This week), plan (Today's Goal chips, Goal check), mini (founders'
+// day lists), tree (Notion tree).
+function ddSortable(el, src, opts) {
+  if (typeof Sortable === 'undefined') return;
+  Sortable.create(el, Object.assign({
+    group: { name: 'obx-dd-' + src, pull: true, put: false }, sort: false, animation: 0,
+    forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, delay: 140, delayOnTouchOnly: true, touchStartThreshold: 4,
+    scroll: true, scrollSensitivity: 80, scrollSpeed: 16, bubbleScroll: true,
+    ghostClass: 'obx-dd-src', chosenClass: 'obx-chosen', dragClass: 'obx-drag', fallbackClass: 'obx-drag', preventOnFilter: false,
+    onStart: evt => ddStart(src, evt.item), onEnd: ddEnd
+  }, opts));
+}
+const DD_H = { sec: 48, goal: 38, check: 44, mini: 24 };
+function ddStart(src, item) {
+  try { window.getSelection().removeAllRanges(); } catch (e) {}
+  closeMenu();
+  const t = find(item.dataset.id);
+  st.dd = { id: item.dataset.id, src, item, name: t ? t.name : '', tgt: null, slot: null, x: 0, y: 0, raf: 0 };
+  st.dragging = true; if (src === 'tree') st.treeDrag = true;
+  document.body.classList.add('obx-dd', 'obx-dd-' + src);
+  // Moving cards leave their place; copies (tree, founders' lists) stay put.
+  const myMini = src === 'mini' && !!item.closest('.obx-person') && isMeEmail(item.closest('.obx-person').dataset.email);
+  if (src === 'plan' || myMini) {   // it is one of my today tasks: hide its other copies so only the slot shows where it goes
+    const sel = `.obx-zone .obx-zchip[data-id="${CSS.escape(st.dd.id)}"], #obx-check .obx-chk[data-id="${CSS.escape(st.dd.id)}"], #obx-people .obx-dlist li[data-id="${CSS.escape(st.dd.id)}"]`;
+    document.querySelectorAll(sel).forEach(x => { const per = x.closest('.obx-person'); if (!per || isMeEmail(per.dataset.email)) x.classList.add('obx-dd-hide'); });
+  }
+  if (src === 'row' || src === 'plan' || myMini) {
+    const slot = ddSlot(src === 'row' ? 'sec' : myMini ? 'mini' : item.classList.contains('obx-chk') ? 'check' : 'goal', item.offsetHeight);
+    item.parentNode.insertBefore(slot, item); item.classList.add('obx-dd-hide');
+    st.dd.slot = slot; st.dd.home = { list: item.parentNode, before: item.nextElementSibling };
+    st.dd.tgt = ddHomeTarget(item);
+  }
+  document.addEventListener('pointermove', ddMove, true); document.addEventListener('touchmove', ddMove, { capture: true, passive: true });
+  if (typeof haptic === 'function') haptic(8);
+}
+function ddHomeTarget(item) {
+  const rows = item.closest('.obx-sec-rows');
+  if (rows) return { kind: 'sec', key: rows.dataset.sec, list: rows };
+  if (item.closest('.obx-dlist')) return { kind: 'today', list: item.parentNode, sel: 'li[data-id]', h: 'mini', el: item.closest('.obx-person') };
+  if (item.closest('#obx-check')) return { kind: 'today', list: byId('obx-check'), sel: '.obx-chk', h: 'check' };
+  return { kind: 'today', list: item.parentNode, sel: '.obx-zchip', h: 'goal' };
+}
+function ddSlot(kind, h) {
+  const d = document.createElement('div');
+  d.className = 'obx-slot k-' + kind; d.style.height = (h || DD_H[kind]) + 'px';
+  d.innerHTML = `<span>${esc((st.dd && st.dd.name) || '')}</span>`;
+  return d;
+}
+function ddMove(e) {
+  const d = st.dd; if (!d) return;
+  const p = e.touches ? e.touches[0] : e; if (!p) return;
+  d.x = p.clientX; d.y = p.clientY;
+  if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (st.dd === d) ddUpdate(d); });
+}
+function ddUpdate(d) {
+  const z = document.elementFromPoint(d.x, d.y);
+  let tgt = null;
+  if (z && z.closest) {
+    const per = z.closest('#obx-people .obx-person');
+    if (per) {
+      if (isMeEmail(per.dataset.email) || canonical(per.dataset.email) === canonical(st.me)) {
+        const ul = per.querySelector('.obx-dlist');
+        tgt = ul ? { kind: 'today', list: ul, sel: 'li[data-id]', h: 'mini', el: per } : { kind: 'today', list: null, el: per };
+      } else tgt = { kind: 'person', email: per.dataset.email, el: per };
+    } else if (z.closest('#obx-check') || z.closest('.obx-zone[data-zone="more"]')) {
+      const box = byId('obx-check'); tgt = box ? { kind: 'today', list: box, sel: '.obx-chk', h: 'check', el: z.closest('.obx-zone') || box } : null;
+    } else if (z.closest('.obx-zone[data-zone="goal"]')) {
+      const zn = z.closest('.obx-zone'); tgt = { kind: 'today', list: zn, sel: '.obx-zchip', h: 'goal', el: zn };
+    } else if (z.closest('.obx-sec')) {
+      const sec = z.closest('.obx-sec'), rows = sec.querySelector('.obx-sec-rows');
+      tgt = { kind: 'sec', key: rows.dataset.sec, list: rows, sel: '.obx-row', h: 'sec', el: sec };
+    } else if (d.src === 'tree' && z.closest('#obx-list')) {
+      const rows = st.sections.todo.rows; tgt = { kind: 'sec', key: 'todo', list: rows, sel: '.obx-row', h: 'sec', el: st.sections.todo.sec, end: true };
+    } else if (z.closest('.obx-slot')) return;   // over the slot itself: keep it where it is
+  }
+  // Only today's tasks (To do / Active / Blocked / Backlog-by-owner) can go into today.
+  if (tgt && tgt.kind === 'today') { const t = find(d.id); if (!t || (!st.plan.ids.includes(d.id) && !['todo', 'active', 'blocked', 'backlog'].includes(bucket(t.status)))) tgt = { kind: 'no', el: tgt.el }; }
+  if (tgt && tgt.kind === 'sec') { const t = find(d.id); if (t && !canEdit(t) && bucket(t.status) !== tgt.key) tgt = { kind: 'no', el: tgt.el }; }
+  // Highlight the target.
+  if ((d.tgt && d.tgt.el) !== (tgt && tgt.el)) {
+    if (d.tgt && d.tgt.el) d.tgt.el.classList.remove('obx-dd-over', 'obx-dd-no');
+    if (tgt && tgt.el) tgt.el.classList.add(tgt.kind === 'no' ? 'obx-dd-no' : 'obx-dd-over');
+  }
+  d.tgt = tgt;
+  // Place the slot.
+  if (!tgt || !tgt.list) { if (d.slot && d.slot.parentNode) d.slot.remove(); return; }
+  let before = null;
+  if (!tgt.end) {
+    const items = [...tgt.list.querySelectorAll(':scope > ' + tgt.sel)].filter(x => x !== d.item && !x.classList.contains('obx-dd-hide') && !x.classList.contains('obx-leaving') && x.offsetParent);
+    for (const it of items) { const r = it.getBoundingClientRect(); if (d.y < r.top + r.height / 2) { before = it; break; } }
+    if (!before && tgt.h === 'mini') before = tgt.list.querySelector(':scope > li.more');
+  }
+  if (!d.slot || !d.slot.classList.contains('k-' + tgt.h)) { if (d.slot) d.slot.remove(); d.slot = ddSlot(tgt.h); }
+  if (d.slot.parentNode !== tgt.list || d.slot.nextElementSibling !== before) {
+    const empty = tgt.list.querySelector(':scope > .obx-zone-empty'); if (empty) empty.style.display = 'none';
+    tgt.list.insertBefore(d.slot, before);
+  }
+  tgt.before = before && before.dataset ? before.dataset.id || '' : '';
+}
+function ddEnd(evt) {
+  const d = st.dd; if (!d) return;
+  if (d.raf) cancelAnimationFrame(d.raf);
+  document.removeEventListener('pointermove', ddMove, true); document.removeEventListener('touchmove', ddMove, true);
+  // Sortable swallows the next click after a drop outside its list; spend it so the next real tap works.
+  setTimeout(() => { try { document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } catch (e) {} }, 0);
+  { // the last move may not have been processed yet
+    const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
+    if (pt && pt.clientX != null) { d.x = pt.clientX; d.y = pt.clientY; ddUpdate(d); }
+  }
+  st.dd = null; st.dragging = false; st.treeDrag = false;
+  document.body.classList.remove('obx-dd', 'obx-dd-' + d.src);
+  document.querySelectorAll('.obx-dd-over, .obx-dd-no').forEach(x => x.classList.remove('obx-dd-over', 'obx-dd-no'));
+  document.querySelectorAll('.obx-zone-empty').forEach(x => { x.style.display = ''; });
+  const id = d.id, t = find(id), tg = d.tgt, slot = d.slot, item = d.item;
+  const finish = () => { if (slot && slot.parentNode) slot.remove(); item.classList.remove('obx-dd-hide', 'obx-dd-src', 'obx-chosen'); document.querySelectorAll('.obx-dd-hide').forEach(x => x.classList.remove('obx-dd-hide')); scheduleRender(); renderToday(); if (d.src === 'tree') { _treeSig = ''; renderTree(); } };
+  if (!t) { finish(); return; }
+  if (tg && tg.kind === 'sec') {
+    const from = bucket(t.status), row = st.rows.get(id);
+    if (row && slot && slot.parentNode === tg.list) { slot.replaceWith(row); row.classList.remove('obx-dd-hide', 'obx-dd-src', 'obx-chosen'); }
+    saveOrderFromDom();
+    if (tg.key !== from) {
+      if (!canEdit(t)) { toast('Only the owner can move this task.'); finish(); return; }
+      if (tg.key === 'blocked') { setStatus(t, 'BLOCKED'); finish(); setTimeout(() => { const r2 = st.rows.get(id); openMenu(id, (r2 && r2.querySelector('.obx-chip')) || r2, true); }, 80); return; }
+      setStatus(t, SEC_STATUS[tg.key]);
     }
-  });
+    if (typeof haptic === 'function') haptic(14);
+    finish(); return;
+  }
+  if (tg && tg.kind === 'today') {
+    if (bucket(t.status) === 'backlog' && !st.plan.ids.includes(id)) { if (!canEdit(t)) { toast('Only the owner can plan this task.'); finish(); return; } setStatus(t, 'TODO'); }
+    planInsert(id, tg.before || '');
+    if (typeof haptic === 'function') haptic(14);
+    finish(); return;
+  }
+  if (tg && tg.kind === 'person') { finish(); handoff(t, tg.email); return; }
+  if (tg && tg.kind === 'no') { toast(tg.el && tg.el.closest('.obx-sec') ? 'Only the owner can move this task.' : 'Only To do, Active or Blocked tasks can go into today.'); finish(); return; }
+  // Dropped nowhere: a card dragged out of today leaves today.
+  if (d.src === 'plan') { finish(); removeToday(id); toast('Removed from today'); if (typeof haptic === 'function') haptic(14); return; }
+  finish();
+}
+function saveOrderFromDom() {
+  const seen = new Set(), order = [];
+  SECTIONS.forEach(s => [...st.sections[s.key].rows.children].forEach(c => { if (c.dataset.id && !seen.has(c.dataset.id)) { seen.add(c.dataset.id); order.push(c.dataset.id); } }));
+  st.order.forEach(x => { if (!seen.has(x)) order.push(x); });
+  st.order = order.slice(0, 600); LS.set('obx_order', st.order);
+}
+function planInsert(id, beforeId) {
+  if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {}, removed: [] };
+  st.plan.removed = (st.plan.removed || []).filter(x => x !== id);
+  const ids = st.plan.ids.filter(x => x !== id), i = beforeId ? ids.indexOf(beforeId) : -1;
+  if (i >= 0) ids.splice(i, 0, id); else ids.push(id);
+  st.plan.ids = ids; savePlan();
 }
 
 function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
@@ -752,7 +846,7 @@ function publishActivity() {
   setDoc(doc(db, 'activity', st.me), { ...data, updatedAt: serverTimestamp() }).catch(e => { _actSig = ''; console.warn('activity', e.code || e); });
 }
 function renderToday() {
-  const box = byId('obx-people'); if (!box || !st.user) return;
+  const box = byId('obx-people'); if (!box || !st.user || st.dd) return;
   const now = riyadhNow(), workday = WORK.days.includes(now.day);
   const data = (st.today && st.today.day === todayStr() && st.today.people) || {};
   const founders = st.people.length ? st.people : Object.keys(data).map(e => ({ email: e, name: data[e].name }));
@@ -1225,64 +1319,9 @@ function applyPlanToLog() {
     }
   }
 }
-function zoneSortable(el) {
-  if (typeof Sortable === 'undefined' || el._obx) return; el._obx = true;
-  Sortable.create(el, {
-    group: { name: 'obx-tasks', pull: false, put: (to, from, dragEl) => { const t = find(dragEl.dataset.id); return !!t && ['todo', 'active', 'blocked'].includes(bucket(t.status)); } },
-    sort: false, ghostClass: 'obx-zone-ghost', forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, delay: 140, delayOnTouchOnly: true,
-    draggable: '.obx-zchip', dragClass: 'obx-drag', fallbackClass: 'obx-drag',
-    onStart: () => document.body.classList.add('obx-pdrag', 'obx-hdrag'),
-    onAdd: evt => { const id = evt.item.dataset.id; evt.item.remove(); addToday(id); },
-    onEnd: planDragEnd
-  });
-}
-// Drag a planned task out of Today's Goal / Goal check and let go anywhere else: it leaves today.
-function planDragEnd(evt) {
-  document.body.classList.remove('obx-pdrag', 'obx-hdrag');
-  // Sortable swallows the next click after a drop outside its list; spend it here so the next real tap works.
-  setTimeout(() => { try { document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } catch (e) {} }, 0);
-  const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
-  const z = pt && pt.clientX != null && document.elementFromPoint(pt.clientX, pt.clientY);
-  const inside = z && z.closest && (z.closest('.obx-zone') || z.closest('#obx-check'));
-  const id = evt.item.dataset.id, t = find(id);
-  { const tg = dropTarget(evt); if (tg && tg.kind === 'person') { paintZones(); applyDrop(id, tg); return; } }
-  const sec = !inside && z && z.closest && z.closest('.obx-sec'), secKey = sec && sec.querySelector('.obx-sec-rows') && sec.querySelector('.obx-sec-rows').dataset.sec;
-  if (secKey && t) {   // dropped on To do / Active / Blocked / Done / Backlog: change its status, keep it in today
-    if (!canEdit(t)) { toast('Only the owner can change this task.'); paintZones(); return; }
-    if (bucket(t.status) !== secKey) {
-      const row = st.rows.get(id);
-      if (secKey === 'blocked') { setStatus(t, 'BLOCKED', row); setTimeout(() => openMenu(id, (row && row.querySelector('.obx-chip')) || evt.item, true), 60); }
-      else setStatus(t, SEC_STATUS[secKey], row);
-    }
-    if (typeof haptic === 'function') haptic(14); paintZones(); return;
-  }
-  if (!inside) { if (typeof haptic === 'function') haptic(14); removeToday(id); toast('Removed from today'); return; }
-  const box = evt.from; const order = [...box.querySelectorAll('[data-id]')].map(x => x.dataset.id);
-  st.plan.ids = order.concat(st.plan.ids.filter(x => !order.includes(x))); savePlan();
-}
-// Tasks in Today's goals can be dragged into your own Today (if you own or help on them).
-function peopleListSortable(ul) {
-  if (typeof Sortable === 'undefined' || ul._obx) return; ul._obx = true;
-  Sortable.create(ul, { group: { name: 'obx-tasks', pull: 'clone', put: false }, sort: false, draggable: 'li[data-id]',
-    forceFallback: true, fallbackOnBody: true, fallbackTolerance: 5, delay: 160, delayOnTouchOnly: true, dragClass: 'obx-drag', fallbackClass: 'obx-drag',
-    onStart: () => { document.body.classList.add('obx-dragging', 'obx-hdrag'); closeMenu(); },
-    onEnd: evt => {
-      document.body.classList.remove('obx-dragging', 'obx-hdrag');
-      setTimeout(() => { try { document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } catch (e) {} }, 0);
-      const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
-      const z = pt && pt.clientX != null && document.elementFromPoint(pt.clientX, pt.clientY);
-      if (evt.item && evt.item.parentNode && evt.item.parentNode !== ul) evt.item.remove();
-      const id = evt.item.dataset.id;
-      byId('obx-people').dataset.html = ''; renderToday();
-      applyDrop(id, dropTarget(evt));
-    } });
-}
-function checkSortable(el) {
-  if (typeof Sortable === 'undefined' || el._obx) return; el._obx = true;
-  Sortable.create(el, { group: { name: 'obx-check', pull: false, put: false }, draggable: '.obx-chk', filter: 'input, textarea, .seg button, .obx-tick', preventOnFilter: false, animation: 220,
-    forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, dragClass: 'obx-drag', fallbackClass: 'obx-drag', ghostClass: 'obx-ghost',
-    onStart: () => document.body.classList.add('obx-pdrag', 'obx-hdrag'), onEnd: evt => { document.body.classList.remove('obx-hdrag'); planDragEnd(evt); } });
-}
+function zoneSortable(el) { if (el._obx) return; el._obx = true; ddSortable(el, 'plan', { draggable: '.obx-zchip' }); }
+function peopleListSortable(ul) { if (ul._obx) return; ul._obx = true; ddSortable(ul, 'mini', { draggable: 'li[data-id]' }); }
+function checkSortable(el) { if (el._obx) return; el._obx = true; ddSortable(el, 'plan', { draggable: '.obx-chk', filter: 'input, textarea, .seg button, .obx-tick' }); }
 function enhanceCards() {
   const g = byId('content-goal');
   if (g && !g.querySelector('.obx-plan')) {
@@ -1313,6 +1352,7 @@ function chipHTML(t, removable) {
   return `<div class="obx-zchip" data-id="${esc(t.id)}" style="--s:${COLOR[b]}" title="Drag out to remove from today"><span class="zg"><i class="ti ti-grip-vertical"></i></span><span class="st">${esc(lbl)}</span><span class="nm">${esc(t.name)}</span></div>`;
 }
 function paintZones() {
+  if (st.dd) return;
   const tasks = planTasks();
   document.querySelectorAll('.obx-zone[data-zone="goal"]').forEach(z => {
     const html = tasks.length ? tasks.map(t => chipHTML(t, true)).join('') : '<div class="obx-zone-empty">Drop today\'s tasks here</div>';

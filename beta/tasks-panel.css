@@ -817,3 +817,41 @@ body.obx-hdrag #obx-people .obx-person:hover::after { content: 'DROP TO HAND OVE
 .obx-tree-grip::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background 0.15s ease; }
 .obx-tree-grip:hover::after, body.obx-resizing .obx-tree-grip::after { background: #43D9FF; }
 body.obx-resizing, body.obx-resizing * { cursor: col-resize !important; user-select: none !important; }
+
+/* ===== v38: one drag-and-drop system: a slot shows exactly where the card lands ===== */
+.obx-dd-hide { display: none !important; }
+.obx-dd-src { opacity: 0.4; }
+body.obx-dd, body.obx-dd * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+.obx-slot { box-sizing: border-box; flex: none; display: flex; align-items: center; padding: 0 12px; margin: 0; border: 1px dashed var(--slot, #43D9FF); background: color-mix(in srgb, var(--slot, #43D9FF) 9%, transparent); color: color-mix(in srgb, var(--slot, #43D9FF) 80%, #fff); font-size: 12px; overflow: hidden; pointer-events: none; animation: obxSlotIn 0.09s ease-out both; }
+.obx-slot span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.8; }
+@keyframes obxSlotIn { from { opacity: 0; } to { opacity: 1; } }
+.obx-slot.k-sec { --slot: var(--sec, #43D9FF); padding-left: 92px; margin-bottom: 4px; }
+.obx-slot.k-mini { padding-left: 11px; font-size: 11.5px; }
+.obx-slot.k-check { padding-left: 34px; }
+.obx-slot.k-goal { padding-left: 84px; }
+/* Collapsed sections open up while dragging so you can drop into them */
+body.obx-dd .obx-sec.collapsed .obx-sec-wrap { grid-template-rows: 1fr !important; opacity: 1 !important; max-height: none !important; transition: none !important; }
+body.obx-dd .obx-sec.empty .obx-sec-rows:has(.obx-slot)::before { display: none; }
+body.obx-dd .obx-sec.empty .obx-sec-rows:has(.obx-slot) { border-color: transparent; }
+/* The target lights up */
+.obx-sec.obx-dd-over .obx-sec-btn { filter: brightness(1.12); box-shadow: 0 0 0 1px var(--sec); }
+.obx-zone.obx-dd-over, #obx-check.obx-dd-over { border-color: #43D9FF !important; border-style: solid !important; background: rgba(67,217,255,0.07) !important; }
+#obx-people .obx-person.obx-dd-over { background: rgba(67,217,255,0.08); box-shadow: inset 0 0 0 1px #43D9FF; }
+#obx-people .obx-person.obx-dd-over:not(:has(.obx-slot))::after { content: 'DROP TO HAND OVER'; position: absolute; right: 10px; bottom: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 8.5px; letter-spacing: 1.5px; color: #43D9FF; }
+#obx-people .obx-person.obx-dd-over:has(.obx-dlist)::after, #obx-people .obx-person.obx-dd-over.me-row::after { content: none; }
+.obx-dd-no { box-shadow: inset 0 0 0 1px rgba(255,85,114,0.7) !important; }
+.obx-sec.obx-dd-no .obx-sec-btn { box-shadow: 0 0 0 1px #FF5572; }
+body.obx-hdrag #obx-people .obx-person:hover { background: none; box-shadow: none; }
+body.obx-hdrag #obx-people .obx-person:hover::after { content: none; }
+/* The card under the pointer: crisp, no wobble */
+.obx-drag { rotate: 0deg !important; scale: 1 !important; opacity: 0.96 !important; box-shadow: 0 14px 34px rgba(0,0,0,0.55), 0 0 0 1px #43D9FF !important; transition: none !important; animation: none !important; }
+/* No fly-in when cards land */
+.obx-zchip, .obx-chk, #obx-list .obx-row.obx-settle, #obx-list .obx-row.obx-bump { animation: none !important; }
+/* Founders' day lists: clear hover */
+#obx-people .obx-dlist li[data-id] { cursor: grab; transition: background 0.12s ease, box-shadow 0.12s ease; }
+#obx-people .obx-dlist li[data-id]:hover { background: #262626; box-shadow: inset 0 0 0 1px rgba(67,217,255,0.55); }
+#obx-people .obx-dlist li[data-id]:hover .bar { width: 4px; filter: brightness(1.3); }
+#obx-people .obx-dlist li[data-id]:hover .tx { color: #fff; }
+.obx-zchip:hover { border-color: rgba(67,217,255,0.45); }
+.obx-chk:hover { border-color: rgba(67,217,255,0.35); }
+.obx-tn.task:hover { background: rgba(67,217,255,0.08); }
