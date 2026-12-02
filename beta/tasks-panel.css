@@ -1001,3 +1001,57 @@ body > .obx-drag.obx-tn { background: #1C1C1C !important; padding-right: 12px !i
 /* v52: while a task hovers an empty day, the "No tasks planned" label steps aside for the drop slot */
 #obx-people .obx-person:has(.obx-slot) .goal.missing, #obx-people .obx-person:has(.obx-slot) .obx-dnone { display: none; }
 #obx-people .obx-person:has(.obx-slot) .obx-dd-temp { margin-top: 4px; }
+
+/* ===== v53: Task details, redesigned ===== */
+.obx-info { background: #131313; }
+.obx-info-h { padding: 9px 14px; background: #131313; }
+.obx-info-body { padding: 16px 18px 20px; font-size: 13px; line-height: 1.6; color: rgba(230,230,230,0.82); }
+.obx-info-empty { gap: 6px; }
+.obx-info-empty b { font-weight: 600; color: rgba(230,230,230,0.6); font-size: 13px; }
+.obx-info-empty span { font-size: 12px; }
+.obx-ix-title { display: flex; align-items: flex-start; gap: 10px; }
+.obx-ix-title .obx-ic { width: 22px; height: 22px; flex: none; margin-top: 2px; font-size: 18px; line-height: 22px; text-align: center; opacity: 0.9; object-fit: contain; }
+.obx-ix-title h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; color: #F4F4F4; letter-spacing: 0; }
+.obx-ix-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
+.obx-ix-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; background: var(--s); color: #0F0F0F; font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; font-weight: 700; letter-spacing: 1.2px; }
+.obx-ix-due { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border: 1px solid rgba(230,230,230,0.12); font-size: 11.5px; color: rgba(230,230,230,0.75); }
+.obx-ix-due i { font-size: 13px; opacity: 0.7; }
+.obx-ix-due.late { color: #FF5572; border-color: rgba(255,85,114,0.45); background: rgba(255,85,114,0.06); }
+.obx-ix-due.today { color: #FFB800; border-color: rgba(255,184,0,0.45); }
+.obx-ix-who { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px 0 3px; border: 1px solid rgba(230,230,230,0.12); font-size: 11.5px; color: rgba(230,230,230,0.8); }
+.obx-ix-who .obx-avatar { width: 16px !important; height: 16px !important; }
+.obx-ix-who em { font-style: normal; color: rgba(230,230,230,0.45); font-size: 11px; }
+.obx-ix-where { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 11.5px; color: rgba(230,230,230,0.5); min-width: 0; }
+.obx-ix-where img { width: 14px; height: 14px; object-fit: contain; }
+.obx-ix-where i { font-size: 11px; opacity: 0.6; }
+.obx-ix-where span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obx-ix-sec { margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid rgba(230,230,230,0.07); }
+.obx-ix-lbl { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(230,230,230,0.42); }
+.obx-info-content { font-size: 13px; line-height: 1.65; }
+.obx-info-content p { margin: 0 0 10px; }
+.obx-info-content h3, .obx-info-content h4, .obx-info-content h5 { margin: 16px 0 6px; color: #F2F2F2; font-weight: 600; line-height: 1.35; }
+.obx-info-content h3 { font-size: 14.5px; } .obx-info-content h4 { font-size: 13.5px; } .obx-info-content h5 { font-size: 13px; }
+.obx-info-content > :first-child { margin-top: 0; }
+.obx-info-content ul, .obx-info-content ol { margin: 0 0 10px; padding-left: 18px; }
+.obx-info-content li { margin: 3px 0; padding-left: 2px; }
+.obx-info-content li::marker { color: rgba(230,230,230,0.4); }
+.obx-info-none { font-style: normal; color: rgba(230,230,230,0.4); font-size: 12.5px; }
+.obx-info-none a { color: #43D9FF; text-decoration: none; margin-left: 4px; }
+.obx-info-err { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
+.obx-ix-notes { margin-top: 16px; border-top: 1px solid rgba(230,230,230,0.07); padding-top: 12px; }
+.obx-ix-notes summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; }
+.obx-ix-notes summary::-webkit-details-marker { display: none; }
+.obx-ix-notes summary i { color: rgba(230,230,230,0.4); transition: transform 0.2s ease; }
+.obx-ix-notes[open] summary i { transform: rotate(180deg); }
+.obx-ix-notes summary:hover .obx-ix-lbl { color: rgba(230,230,230,0.7); }
+.obx-ix-notes-b { margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: rgba(230,230,230,0.7); }
+.obx-ix-notes-b p { margin: 0 0 8px; } .obx-ix-notes-b h5 { margin: 12px 0 4px; font-size: 12.5px; color: #E6E6E6; }
+.obx-ix-notes-b .bul { position: relative; padding-left: 14px; margin: 2px 0; } .obx-ix-notes-b .bul::before { content: ''; position: absolute; left: 3px; top: 9px; width: 4px; height: 4px; background: rgba(230,230,230,0.4); }
+.obx-ix-notes-b .todo { display: flex; gap: 8px; margin: 3px 0; } .obx-ix-notes-b .todo i { color: rgba(230,230,230,0.45); margin-top: 3px; } .obx-ix-notes-b .todo.on i { color: #39D98A; } .obx-ix-notes-b .todo.on span { color: rgba(230,230,230,0.45); text-decoration: line-through; }
+.obx-ix-foot { margin-top: 18px; font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: 1px; color: rgba(230,230,230,0.25); }
+.obx-ix-foot:empty { display: none; }
+/* Today's goals takes only the room it needs (max half); details get the rest */
+@media (min-width: 1580px) {
+  .obx-c-team .obx-today { flex: 0 1 auto; max-height: 50%; }
+  .obx-c-team .obx-info { flex: 1 1 auto; min-height: 45%; }
+}

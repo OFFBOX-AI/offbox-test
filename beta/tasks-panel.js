@@ -991,24 +991,68 @@ async function loadContent(t, force) {
   } catch (e) { return { at: Date.now(), error: 'Could not reach Notion. Try again.' }; }
 }
 let _infoSeq = 0;
+// Notion pages carry template noise (the timeline ID line, an empty "Description" heading). Pull those out
+// so the box shows what the task is actually about; the ID goes to the footer.
+function cleanBlocks(blocks) {
+  let id = '';
+  const out = (blocks || []).filter(b => {
+    const txt = (b.r || []).map(x => x.t).join('').trim();
+    const m = txt.match(/^OFF BOX (?:Timeline|Task) ID:\s*(\S+)/i); if (m) { id = m[1]; return false; }
+    return true;
+  });
+  // A leading "Description" heading is redundant under our own DESCRIPTION label.
+  while (out.length && /^heading_/.test(out[0].k) && /^description$/i.test((out[0].r || []).map(x => x.t).join('').trim())) out.shift();
+  while (out.length && out[0].k === 'paragraph' && !(out[0].r || []).map(x => x.t).join('').trim()) out.shift();
+  while (out.length && out[out.length - 1].k === 'paragraph' && !(out[out.length - 1].r || []).map(x => x.t).join('').trim()) out.pop();
+  return { blocks: out, id };
+}
+// The "Task details" property is plain text written like markdown: show it as such.
+function notesHTML(txt) {
+  return String(txt || '').split(/\n/).map(l => {
+    const x = l.trim(); if (!x) return '';
+    if (/^#{1,3}\s+/.test(x)) return `<h5>${esc(x.replace(/^#+\s+/, ''))}</h5>`;
+    if (/^[-*]\s*\[( |x)\]\s+/i.test(x)) { const on = /^[-*]\s*\[x\]/i.test(x); return `<div class="todo${on ? ' on' : ''}"><i class="ti ${on ? 'ti-square-check' : 'ti-square'}"></i><span>${esc(x.replace(/^[-*]\s*\[( |x)\]\s+/i, ''))}</span></div>`; }
+    if (/^[-*•]\s+/.test(x)) return `<div class="bul">${esc(x.replace(/^[-*•]\s+/, ''))}</div>`;
+    return `<p>${esc(x)}</p>`;
+  }).join('');
+}
+function fmtDay(d) { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } catch (e) { return d; } }
 async function paintInfo(fresh) {
   const body = byId('obx-info-body'), open = byId('obx-info-open'); if (!body) return;
   const t = st.sel && find(st.sel);
-  if (!t) { body.innerHTML = '<div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div>'; open.hidden = true; return; }
+  if (!t) { if (body.dataset.sig !== 'none') { body.dataset.sig = 'none'; body.innerHTML = '<div class="obx-info-empty"><i class="ti ti-hand-click"></i><b>No task selected</b><span>Click any task to see what it is about.</span></div>'; } open.hidden = true; return; }
   if (t.notionUrl) { open.href = t.notionUrl; open.hidden = false; } else open.hidden = true;
-  const b = bucket(t.status), sig = t.id + '|' + t.name + '|' + t.status + '|' + (t.details || '');
+  const b = bucket(t.status), today = todayStr();
+  const owner = ownerOf(t), helpers = (t.assigneeEmails || []).slice(1);
+  const sig = [t.id, t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon].join('|');
   if (body.dataset.sig !== sig || fresh) {
+    const lbl = b === 'blocked' ? (BLOCK_TYPES[t.status] || 'BLOCKED') : LABEL[b] || t.status;
+    const late = b !== 'done' && t.deadline && t.deadline < today, due = b !== 'done' && t.deadline === today;
+    const { pillar, list } = crumbsOf(t), img = PILLAR_IMG(pillar), obj = list.length ? stripObj(list[0]) : '';
+    const keep = body.querySelector('.obx-info-content'), keepHTML = keep && body.dataset.sig && body.dataset.sig.split('|')[0] === t.id ? keep.innerHTML : '';
     body.dataset.sig = sig;
-    body.innerHTML = `<div class="obx-info-name" style="--s:${COLOR[b]}">${iconHTML(t.icon)}<span>${esc(t.name)}</span></div>
-      ${t.details ? `<div class="obx-info-details">${esc(t.details)}</div>` : ''}
-      <div class="obx-info-content" id="obx-info-content"><div class="obx-info-load"><i></i><i></i><i></i></div></div>`;
-    body.classList.remove('in'); void body.offsetWidth; body.classList.add('in');
+    body.innerHTML = `
+      <div class="obx-ix-title">${iconHTML(t.icon)}<h2>${esc(t.name)}</h2></div>
+      <div class="obx-ix-meta">
+        <span class="obx-ix-pill" style="--s:${COLOR[b]}">${esc(lbl)}</span>
+        ${t.deadline ? `<span class="obx-ix-due${late ? ' late' : due ? ' today' : ''}"><i class="ti ti-calendar"></i>${late ? 'Late · ' : due ? 'Today · ' : ''}${esc(fmtDay(t.deadline))}</span>` : ''}
+        ${owner ? `<span class="obx-ix-who">${avatarHTML(owner, 'sm')}<span>${esc(nameOf(owner))}</span>${helpers.length ? `<em>+${helpers.length}</em>` : ''}</span>` : ''}
+      </div>
+      ${img || obj ? `<div class="obx-ix-where">${img ? `<img src="pillars/${img}.png" alt="">` : ''}<span>${esc(pillar || '')}</span>${obj ? `<i class="ti ti-chevron-right"></i><span>${esc(obj)}</span>` : ''}</div>` : ''}
+      <div class="obx-ix-sec"><span class="obx-ix-lbl">Description</span></div>
+      <div class="obx-info-content" id="obx-info-content">${keepHTML || '<div class="obx-info-load"><i></i><i></i><i></i></div>'}</div>
+      ${t.details ? `<details class="obx-ix-notes"><summary><span class="obx-ix-lbl">Notes</span><i class="ti ti-chevron-down"></i></summary><div class="obx-ix-notes-b">${notesHTML(t.details)}</div></details>` : ''}
+      <div class="obx-ix-foot" id="obx-ix-foot"></div>`;
+    if (!keepHTML) { body.classList.remove('in'); void body.offsetWidth; body.classList.add('in'); body.scrollTop = 0; }
   }
   const seq = ++_infoSeq, v = await loadContent(t, false);
   if (seq !== _infoSeq || st.sel !== t.id) return;
   const box = byId('obx-info-content'); if (!box) return;
-  const html = v.error ? `<div class="obx-info-err">${esc(v.error)}</div>` : (v.blocks && v.blocks.length ? blocksHTML(v.blocks) : '<div class="obx-info-none">No description in Notion yet.</div>');
+  const c = v.error ? null : cleanBlocks(v.blocks);
+  const html = v.error ? `<div class="obx-info-err"><i class="ti ti-alert-circle"></i>${esc(v.error)}</div>`
+    : (c.blocks.length ? blocksHTML(c.blocks) : `<div class="obx-info-none">No description yet.${t.notionUrl ? ` <a href="${esc(t.notionUrl)}" target="_blank" rel="noopener">Write one in Notion</a>` : ''}</div>`);
   if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; box.classList.remove('in'); void box.offsetWidth; box.classList.add('in'); }
+  const foot = byId('obx-ix-foot'); if (foot) { const f = c && c.id ? `ID ${esc(c.id)}` : ''; if (foot.innerHTML !== f) foot.innerHTML = f; }
 }
 
 // A small label next to the dragged card says what will happen if you let go right here.
