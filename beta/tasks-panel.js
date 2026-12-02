@@ -604,7 +604,9 @@ function ddUpdate(d) {
       const zn = z.closest('.obx-zone'); tgt = { kind: 'today', list: zn, sel: '.obx-zchip', h: 'goal', el: zn };
     } else if (z.closest('.obx-sec')) {
       const sec = z.closest('.obx-sec'), rows = sec.querySelector('.obx-sec-rows');
-      tgt = { kind: 'sec', key: rows.dataset.sec, list: rows, sel: '.obx-row', h: 'sec', el: sec };
+      tgt = sec.classList.contains('collapsed')   // a closed section stays closed: drop on its header, the task goes in
+        ? { kind: 'sec', key: rows.dataset.sec, list: null, el: sec }
+        : { kind: 'sec', key: rows.dataset.sec, list: rows, sel: '.obx-row', h: 'sec', el: sec };
     } else if (d.src === 'tree' && z.closest('#obx-list')) {
       const rows = st.sections.todo.rows; tgt = { kind: 'sec', key: 'todo', list: rows, sel: '.obx-row', h: 'sec', el: st.sections.todo.sec, end: true };
     } else if (z.closest('.obx-slot')) return;   // over the slot itself: keep it where it is

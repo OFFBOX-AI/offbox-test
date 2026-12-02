@@ -782,7 +782,7 @@ body.obx-tdrag .obx-zone { outline: 1px dashed rgba(67,217,255,0.5); }
 .obx-sec.collapsed .obx-sec-rows::before { display: none !important; }
 .obx-sec.collapsed .obx-sec-wrap { overflow: hidden; }
 #obx-list .obx-sec.collapsed .obx-sec-btn { margin-bottom: 0; }
-body.obx-dragging .obx-sec.collapsed .obx-sec-rows, body.obx-tdrag .obx-sec.collapsed .obx-sec-rows { min-height: 34px !important; }
+
 /* "+" in each This week header */
 .obx-sec-add { align-self: stretch; display: flex; align-items: center; justify-content: center; width: 30px; color: #111; opacity: 0.45; font-size: 14px; transition: opacity 0.15s ease, background 0.15s ease; }
 .obx-sec-btn:hover .obx-sec-add { opacity: 0.8; }
@@ -830,7 +830,7 @@ body.obx-dd, body.obx-dd * { cursor: grabbing !important; user-select: none !imp
 .obx-slot.k-check { padding-left: 34px; }
 .obx-slot.k-goal { padding-left: 84px; }
 /* Collapsed sections open up while dragging so you can drop into them */
-body.obx-dd .obx-sec.collapsed .obx-sec-wrap { grid-template-rows: 1fr !important; opacity: 1 !important; max-height: none !important; transition: none !important; }
+
 body.obx-dd .obx-sec.empty .obx-sec-rows:has(.obx-slot)::before { display: none; }
 body.obx-dd .obx-sec.empty .obx-sec-rows:has(.obx-slot) { border-color: transparent; }
 /* The target lights up */
@@ -911,3 +911,7 @@ body.obx-right.obx-open:not(.obx-closing) .obx-tab-chev { transform: none; }
 #obx-list .obx-sec-n { background: color-mix(in srgb, var(--sec) 14%, #111) !important; color: var(--sec) !important; }
 #obx-list .obx-sec-add { color: var(--sec) !important; }
 .obx-sec.obx-dd-over .obx-sec-btn { filter: none !important; background: color-mix(in srgb, var(--sec) 16%, #161616) !important; box-shadow: inset 3px 0 0 var(--sec), 0 0 0 1px var(--sec); }
+
+/* v43: dragging never opens closed sections */
+body.obx-dd .obx-sec.collapsed .obx-sec-wrap { grid-template-rows: 0fr !important; opacity: 0 !important; }
+body.obx-dd .obx-sec.collapsed .obx-sec-rows { min-height: 0 !important; border: 0 !important; }
