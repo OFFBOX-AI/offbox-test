@@ -915,3 +915,7 @@ body.obx-right.obx-open:not(.obx-closing) .obx-tab-chev { transform: none; }
 /* v43: dragging never opens closed sections */
 body.obx-dd .obx-sec.collapsed .obx-sec-wrap { grid-template-rows: 0fr !important; opacity: 0 !important; }
 body.obx-dd .obx-sec.collapsed .obx-sec-rows { min-height: 0 !important; border: 0 !important; }
+
+/* v44: fixed-width count box so the + lines up in every header */
+#obx-list .obx-sec-n { flex: none; width: 96px; justify-content: center; padding: 0 !important; box-sizing: border-box; }
+#obx-list .obx-sec-add { flex: none; }
