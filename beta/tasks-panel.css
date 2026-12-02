@@ -687,3 +687,25 @@ img.obx-ic { object-fit: contain; }
 body.obx-dragging .obx-zone:hover { border-color: #43D9FF !important; border-style: solid !important; background: rgba(67,217,255,0.1) !important; animation: none; }
 body.obx-dragging .obx-zone:hover .obx-zone-empty { visibility: hidden; }
 #obx-list .obx-row:not(.ro) .obx-chip { cursor: grab; }
+
+/* Helper rows: can be dragged into Today, nothing else */
+#obx-list .obx-row.ro.helper { pointer-events: auto; cursor: grab; }
+#obx-list .obx-row.ro.helper .obx-chip, #obx-list .obx-row.ro.helper .obx-text { cursor: grab; }
+#obx-people .obx-dlist li[data-id] { cursor: grab; }
+.obx-zone > li { display: none !important; }
+
+/* ===== Goal check v4: compact, two tight lines per task ===== */
+.obx-check { gap: 4px; }
+.obx-chk { border-left-width: 3px; }
+.obx-chk .top { height: 32px; }
+.obx-chk .cgrip { width: 16px; font-size: 12px; }
+.obx-tick { width: 18px; height: 18px; margin: 0 8px 0 0; font-size: 11px; border-width: 1.5px; }
+.obx-chk .nm { font-size: 12.5px; }
+.obx-chk .obx-chip.sm { min-width: 0; padding: 0 8px; font-size: 8.5px; letter-spacing: 0.8px; }
+.obx-chk .prog { flex-wrap: nowrap !important; gap: 6px; padding: 0 6px 6px 42px !important; }
+.obx-chk .seg button { height: 24px; padding: 0 7px; font-size: 8.5px; letter-spacing: 0.6px; }
+.obx-chk .obx-reason { flex: 1 1 auto !important; min-width: 80px; height: 24px; font-size: 12px; padding: 0 8px; }
+.obx-chk.done-row .top { height: 30px; }
+.obx-zone.checkbox { padding: 4px; }
+/* No jumping while dragging: an emptied section keeps a full row of height */
+body.obx-dragging #obx-list .obx-sec-rows { min-height: 48px; }

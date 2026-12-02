@@ -381,14 +381,17 @@ const SEC_STATUS = { todo: 'TODO', active: 'ACTIVE', done: 'DONE', backlog: 'Bac
 function initDrag() {
   if (typeof Sortable === 'undefined') return;
   Object.values(st.sections).forEach(box => Sortable.create(box.rows, {
-    group: { name: 'obx-tasks', pull: to => (to && to.el && to.el.classList.contains('obx-zone')) ? 'clone' : true }, animation: 180, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
+    group: { name: 'obx-tasks', pull: to => (to && to.el && to.el.classList.contains('obx-zone')) ? 'clone' : true, put: (to, from, dragEl) => dragEl.classList.contains('obx-row') }, animation: 180, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
     forceFallback: true, fallbackOnBody: true, fallbackTolerance: 6, delay: 160, delayOnTouchOnly: true, touchStartThreshold: 4,
     scroll: true, scrollSensitivity: 70, scrollSpeed: 14, bubbleScroll: true, emptyInsertThreshold: 6,
     ghostClass: 'obx-ghost', chosenClass: 'obx-chosen', dragClass: 'obx-drag', fallbackClass: 'obx-drag',
-    filter: '.obx-name-input, .obx-leaving, .ro', preventOnFilter: false, swapThreshold: 0.65,
-    onStart: () => { try { window.getSelection().removeAllRanges(); } catch (e) {} st.dragging = true; closeMenu(); document.body.classList.add('obx-dragging'); if (typeof haptic === 'function') haptic(8); },
+    filter: '.obx-name-input, .obx-leaving, .ro:not(.helper)', preventOnFilter: false, swapThreshold: 0.65,
+    onStart: () => { try { window.getSelection().removeAllRanges(); } catch (e) {} st.dragging = true; closeMenu();
+      // Freeze every section's height while dragging so nothing slides under the pointer.
+      Object.values(st.sections).forEach(b => { b.rows.style.minHeight = b.rows.offsetHeight + 'px'; }); document.body.classList.add('obx-dragging'); if (typeof haptic === 'function') haptic(8); },
     onEnd: evt => {
       document.body.classList.remove('obx-dragging');
+      setTimeout(() => Object.values(st.sections).forEach(b => { b.rows.style.minHeight = ''; }), 0);   // after the drop point is read
       if (evt.to && evt.to.classList.contains('obx-zone')) { st.dragging = false; cleanClones(); scheduleRender(); return; }
       { // Released over a Today box without Sortable catching it: still add it to today.
         const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
@@ -399,6 +402,7 @@ function initDrag() {
       }
       const el = evt.item, id = el.dataset.id, t = find(id), from = evt.from.dataset.sec;
       let to = evt.to.dataset.sec;
+      if (t && !canEdit(t)) { st.dragging = false; cleanClones(); scheduleRender(); toast('You help on this task: drag it into Today to plan it. Only the owner changes its status.'); return; }
       { // Trust where the pointer was let go: if it is over another section, the task goes there.
         const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
         const z = pt && pt.clientX != null && document.elementFromPoint(pt.clientX, pt.clientY);
@@ -417,7 +421,7 @@ function initDrag() {
       if (typeof haptic === 'function') haptic(18);
       st.dragging = false;
       if (t && from !== to) {
-        if (to === 'blocked') { openMenu(id, el.querySelector('.obx-chip') || el, true); return; }
+        if (to === 'blocked') { setStatus(t, 'BLOCKED', el); scheduleRender(); setTimeout(() => openMenu(id, el.querySelector('.obx-chip') || el, true), 60); return; }
         setStatus(t, SEC_STATUS[to], el);
       }
       scheduleRender();
@@ -467,6 +471,7 @@ function paintRow(el, t) {
   const b = bucket(t.status), today = todayStr();
   el.classList.toggle('closed', b === 'done');
   el.classList.toggle('ro', !canEdit(t));
+  el.classList.toggle('helper', !canEdit(t) && isMine(t));
   el.style.setProperty('--s', COLOR[b]);
   let due = '';
   if (b !== 'done' && t.deadline && t.deadline <= today) due = `<span class="obx-due ${t.deadline < today ? 'late' : ''}">${t.deadline < today ? 'LATE' : 'TODAY'}</span>`;
@@ -616,7 +621,7 @@ function renderToday() {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
       const showAll = st.expanded.has(p.email), cut = showAll ? items.length : 5;
-      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? esc(BLOCK_TYPES[t.status] || 'BLOCKED') : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
+      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? esc(BLOCK_TYPES[t.status] || 'BLOCKED') : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
@@ -638,6 +643,7 @@ function renderToday() {
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
   if (box.dataset.html !== html) {
     box.innerHTML = html; box.dataset.html = html; paintFilter();
+    box.querySelectorAll('.obx-dlist').forEach(peopleListSortable);
     [...box.children].forEach(c => { if (prev[c.dataset.email] !== undefined && prev[c.dataset.email] !== c.dataset.sig) c.classList.add('changed'); });
   }
   const pill = byId('obx-goal-count');
@@ -944,7 +950,7 @@ function paintFilter() {
 }
 
 // ---- Today's plan: log-in goal = tasks dragged in; log-out goal check = one rating + reason per task ---
-const LEVELS = [['fully', 'Done'], ['mostly', 'Mostly'], ['partially', 'Partially'], ['not', 'Not started']];
+const LEVELS = [['fully', 'Done'], ['mostly', 'Mostly'], ['partially', 'Partly'], ['not', 'Not yet']];
 const LV_NUM = { not: 0, partially: 1, mostly: 2, fully: 3 }, NUM_LV = ['not', 'partially', 'mostly', 'fully'];
 function loadPlan() {
   const p = LS.get('obx_plan_' + st.me, null);
@@ -956,7 +962,7 @@ function savePlan() {
   paintZones(); applyPlanToLog(); renderToday();
 }
 function addToday(id) {
-  const t = find(id); if (!t || !isOwner(t) || !['todo', 'active', 'blocked'].includes(bucket(t.status))) { toast('Only To do, Active or Blocked tasks you own can go into today.'); return; }
+  const t = find(id); if (!t || !isMine(t) || !['todo', 'active', 'blocked'].includes(bucket(t.status))) { toast('Only To do, Active or Blocked tasks you own or help with can go into today.'); return; }
   if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {} };
   st.plan.removed = (st.plan.removed || []).filter(x => x !== id);
   if (!st.plan.ids.includes(id)) { st.plan.ids.push(id); if (typeof haptic === 'function') haptic(14); }
@@ -989,7 +995,7 @@ function applyPlanToLog() {
 function zoneSortable(el) {
   if (typeof Sortable === 'undefined' || el._obx) return; el._obx = true;
   Sortable.create(el, {
-    group: { name: 'obx-tasks', pull: false, put: (to, from, dragEl) => { const t = find(dragEl.dataset.id); return !!t && isOwner(t) && ['todo', 'active', 'blocked'].includes(bucket(t.status)); } },
+    group: { name: 'obx-tasks', pull: false, put: (to, from, dragEl) => { const t = find(dragEl.dataset.id); return !!t && isMine(t) && ['todo', 'active', 'blocked'].includes(bucket(t.status)); } },
     sort: false, ghostClass: 'obx-zone-ghost', forceFallback: true, fallbackOnBody: true, fallbackTolerance: 4, delay: 140, delayOnTouchOnly: true,
     draggable: '.obx-zchip', dragClass: 'obx-drag', fallbackClass: 'obx-drag',
     onStart: () => document.body.classList.add('obx-pdrag'),
@@ -1005,10 +1011,36 @@ function planDragEnd(evt) {
   const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
   const z = pt && pt.clientX != null && document.elementFromPoint(pt.clientX, pt.clientY);
   const inside = z && z.closest && (z.closest('.obx-zone') || z.closest('#obx-check'));
-  const id = evt.item.dataset.id;
+  const id = evt.item.dataset.id, t = find(id);
+  const sec = !inside && z && z.closest && z.closest('.obx-sec'), secKey = sec && sec.querySelector('.obx-sec-rows') && sec.querySelector('.obx-sec-rows').dataset.sec;
+  if (secKey && t) {   // dropped on To do / Active / Blocked / Done / Backlog: change its status, keep it in today
+    if (!canEdit(t)) { toast('Only the owner can change this task.'); paintZones(); return; }
+    if (bucket(t.status) !== secKey) {
+      const row = st.rows.get(id);
+      if (secKey === 'blocked') { setStatus(t, 'BLOCKED', row); setTimeout(() => openMenu(id, (row && row.querySelector('.obx-chip')) || evt.item, true), 60); }
+      else setStatus(t, SEC_STATUS[secKey], row);
+    }
+    if (typeof haptic === 'function') haptic(14); paintZones(); return;
+  }
   if (!inside) { if (typeof haptic === 'function') haptic(14); removeToday(id); toast('Removed from today'); return; }
   const box = evt.from; const order = [...box.querySelectorAll('[data-id]')].map(x => x.dataset.id);
   st.plan.ids = order.concat(st.plan.ids.filter(x => !order.includes(x))); savePlan();
+}
+// Tasks in Today's goals can be dragged into your own Today (if you own or help on them).
+function peopleListSortable(ul) {
+  if (typeof Sortable === 'undefined' || ul._obx) return; ul._obx = true;
+  Sortable.create(ul, { group: { name: 'obx-tasks', pull: 'clone', put: false }, sort: false, draggable: 'li[data-id]',
+    forceFallback: true, fallbackOnBody: true, fallbackTolerance: 5, delay: 160, delayOnTouchOnly: true, dragClass: 'obx-drag', fallbackClass: 'obx-drag',
+    onStart: () => document.body.classList.add('obx-dragging'),
+    onEnd: evt => {
+      document.body.classList.remove('obx-dragging');
+      setTimeout(() => { try { document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } catch (e) {} }, 0);
+      const oe = evt.originalEvent, pt = oe && (oe.changedTouches ? oe.changedTouches[0] : oe);
+      const z = pt && pt.clientX != null && document.elementFromPoint(pt.clientX, pt.clientY);
+      if (evt.item && evt.item.parentNode && evt.item.parentNode !== ul) evt.item.remove();
+      if (z && z.closest && z.closest('.obx-zone')) addToday(evt.item.dataset.id);
+      byId('obx-people').dataset.html = ''; renderToday();
+    } });
 }
 function checkSortable(el) {
   if (typeof Sortable === 'undefined' || el._obx) return; el._obx = true;
