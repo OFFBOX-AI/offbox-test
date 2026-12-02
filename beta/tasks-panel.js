@@ -2231,8 +2231,9 @@ try {
 } catch (e) {}
 
 // ---- Stay current: the page checks for a newer build and swaps itself in, so nobody runs an old version.
-const PANEL_V = (new URL(import.meta.url).searchParams.get('v')) || '?';
+var PANEL_V = (new URL(import.meta.url).searchParams.get('v')) || '?';
 function initSelfUpdate() {
+  PANEL_V = (new URL(import.meta.url).searchParams.get('v')) || '?';
   const v = byId('obx-ver'); if (v) v.textContent = 'v' + PANEL_V;
   let pending = false;
   const check = async () => {
