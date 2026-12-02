@@ -457,6 +457,7 @@ function api(e, method) {
   var args = {}; Object.keys(p).forEach(function (k) { args[k] = p[k]; }); Object.keys(body).forEach(function (k) { args[k] = body[k]; });
   var action = args.action || 'help';
   if (action === 'help') return json({ ok: true, help: HELP });
+  if (action === 'setContent') { try { return json(setPageContent(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
   if (action === 'content') { try { return json(pageContent(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
   var who = agentFor(args.key);
   if (!who) return json({ ok: false, error: 'Invalid or missing key' });
@@ -682,5 +683,71 @@ function pageContent(args) {
   if (hit) return JSON.parse(hit);
   var out = { ok: true, id: id, blocks: blocksOut(id, 0, { n: 300 }), at: new Date().toISOString() };
   var str = JSON.stringify(out); if (str.length < 90000) c.put(ck, str, 60);
+  return out;
+}
+
+
+// =====================================================================================
+// WRITE PAGE CONTENT from the panel's description editor (simple text pages only).
+// The panel sends markdown-ish lines; we keep the timeline ID line and the "Description" heading,
+// replace everything else, and return the fresh blocks.
+// =====================================================================================
+var SIMPLE_BLOCKS = { paragraph: 1, heading_1: 1, heading_2: 1, heading_3: 1, bulleted_list_item: 1, numbered_list_item: 1, to_do: 1, quote: 1, divider: 1 };
+function plainOf(b) { var v = b[b.type] || {}; return (v.rich_text || []).map(function (r) { return r.plain_text || ''; }).join('').trim(); }
+function mdInline(s) {
+  var out = [], re = /(\*\*([^*]+)\*\*|~~([^~]+)~~|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|_([^_]+)_)/g, last = 0, m;
+  function push(t, ann, href) { if (!t) return; for (var i = 0; i < t.length; i += 1900) { var o = { type: 'text', text: { content: t.slice(i, i + 1900) } }; if (href) o.text.link = { url: href }; if (ann) o.annotations = ann; out.push(o); } }
+  while ((m = re.exec(s))) {
+    push(s.slice(last, m.index));
+    if (m[2]) push(m[2], { bold: true }); else if (m[3]) push(m[3], { strikethrough: true }); else if (m[4]) push(m[4], { code: true });
+    else if (m[5]) push(m[5], null, m[6]); else if (m[7]) push(m[7], { italic: true });
+    last = re.lastIndex;
+  }
+  push(s.slice(last));
+  return out;
+}
+function mdToBlocks(md) {
+  var blocks = [];
+  String(md || '').replace(/\r/g, '').split('\n').forEach(function (line) {
+    var l = line.replace(/\s+$/, ''); if (!l.trim()) return;
+    var m, b;
+    if (/^---+$/.test(l.trim())) b = { type: 'divider', divider: {} };
+    else if ((m = l.match(/^###\s+(.*)/))) b = { type: 'heading_3', heading_3: { rich_text: mdInline(m[1]) } };
+    else if ((m = l.match(/^##\s+(.*)/))) b = { type: 'heading_2', heading_2: { rich_text: mdInline(m[1]) } };
+    else if ((m = l.match(/^#\s+(.*)/))) b = { type: 'heading_1', heading_1: { rich_text: mdInline(m[1]) } };
+    else if ((m = l.match(/^\s*[-*]\s+\[( |x|X)\]\s*(.*)/))) b = { type: 'to_do', to_do: { rich_text: mdInline(m[2]), checked: m[1].toLowerCase() === 'x' } };
+    else if ((m = l.match(/^\s*[-*•]\s+(.*)/))) b = { type: 'bulleted_list_item', bulleted_list_item: { rich_text: mdInline(m[1]) } };
+    else if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) b = { type: 'numbered_list_item', numbered_list_item: { rich_text: mdInline(m[1]) } };
+    else if ((m = l.match(/^>\s?(.*)/))) b = { type: 'quote', quote: { rich_text: mdInline(m[1]) } };
+    else b = { type: 'paragraph', paragraph: { rich_text: mdInline(l) } };
+    b.object = 'block'; blocks.push(b);
+  });
+  return blocks;
+}
+function setPageContent(args) {
+  var email = teamEmailFromToken(args.idToken);
+  if (!email) return { ok: false, error: 'Not signed in' };
+  var id = String(args.id || '').replace(/[^a-zA-Z0-9-]/g, '');
+  if (!id) return { ok: false, error: 'Missing id' };
+  var kids = [], cursor = null;
+  do { var res = notion('get', 'blocks/' + id + '/children?page_size=100' + (cursor ? '&start_cursor=' + cursor : '')); kids = kids.concat(res.results || []); cursor = res.has_more ? res.next_cursor : null; } while (cursor);
+  var seen = false, drop = [];
+  for (var i = 0; i < kids.length; i++) {
+    var b = kids[i], txt = plainOf(b);
+    if (b.type === 'paragraph' && /^OFF BOX (Timeline|Task) ID:/i.test(txt)) continue;            // keep the ID line
+    if (!seen && /^heading_/.test(b.type) && /^description$/i.test(txt)) continue;                 // keep the template heading
+    seen = true;
+    if (!SIMPLE_BLOCKS[b.type] || b.has_children) return { ok: false, error: 'complex', detail: 'This page has ' + b.type.replace(/_/g, ' ') + ' content. Edit it in Notion.' };
+    drop.push(b.id);
+  }
+  var tok = prop('NOTION_TOKEN'), hdr = { Authorization: 'Bearer ' + tok, 'Notion-Version': CFG.NOTION_VERSION };
+  for (var j = 0; j < drop.length; j += 20) {
+    UrlFetchApp.fetchAll(drop.slice(j, j + 20).map(function (bid) { return { url: 'https://api.notion.com/v1/blocks/' + bid, method: 'delete', headers: hdr, muteHttpExceptions: true }; }));
+  }
+  var blocks = mdToBlocks(args.md);
+  for (var k = 0; k < blocks.length; k += 90) notion('patch', 'blocks/' + id + '/children', { children: blocks.slice(k, k + 90) });
+  CacheService.getScriptCache().remove('pc_' + id);
+  var out = pageContent({ idToken: args.idToken, id: id, fresh: 1 });
+  out.savedBy = email;
   return out;
 }

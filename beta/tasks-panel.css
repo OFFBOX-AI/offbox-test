@@ -1171,3 +1171,72 @@ body > .obx-drag.obx-tn { background: #1C1C1C !important; padding-right: 12px !i
 #obx-pfp-menu i { font-size: 15px; opacity: 0.8; }
 .obx-avatar { object-fit: cover; }
 img.obx-avatar, #obx-me img, .obx-person img, #obx-online img { background: #000; }
+
+/* ===== v59: presence bar ===== */
+#obx-online-l { display: none !important; }
+.obx-online { padding: 8px 12px !important; min-height: 0; }
+#obx-online { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.obx-pres { position: relative; display: inline-flex; width: 28px; height: 28px; cursor: default; --ring: rgba(230,230,230,0.2); }
+.obx-pres .obx-avatar { width: 28px !important; height: 28px !important; box-shadow: 0 0 0 2px #141414, 0 0 0 3.5px var(--ring) !important; transition: box-shadow 0.35s ease, opacity 0.35s ease, filter 0.35s ease, transform 0.2s ease; }
+.obx-pres:hover .obx-avatar { transform: translateY(-1px); }
+.obx-pres-b { position: absolute; right: -5px; bottom: -5px; width: 15px; height: 15px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--ring); color: #0F0F0F; font-size: 9.5px; box-shadow: 0 0 0 2px #141414; transition: background 0.35s ease; }
+.obx-pres.s-drag, .obx-pres.s-type, .obx-pres.s-active { --ring: #39D98A; }
+.obx-pres.s-watch { --ring: #43D9FF; }
+.obx-pres.s-side { --ring: #7AA8FF; }
+.obx-pres.s-tab { --ring: #8A8F98; }
+.obx-pres.s-tab .obx-avatar { opacity: 0.75; }
+.obx-pres.s-idle { --ring: #FFB800; }
+.obx-pres.s-idle .obx-avatar { opacity: 0.8; }
+.obx-pres.s-away { --ring: #FF8A3D; }
+.obx-pres.s-away .obx-avatar { opacity: 0.55; filter: grayscale(0.6); }
+.obx-pres.s-afk { --ring: #5A5E66; }
+.obx-pres.s-afk .obx-avatar { opacity: 0.4; filter: grayscale(1); }
+.obx-pres.s-afk .obx-pres-b { color: #E6E6E6; }
+.obx-pres.s-off { --ring: transparent; }
+.obx-pres.s-off .obx-avatar { opacity: 0.22; filter: grayscale(1); box-shadow: 0 0 0 1px rgba(230,230,230,0.12) !important; }
+/* Live: drag / type breathe; every interaction sends out a ripple */
+.obx-pres.s-drag .obx-pres-b, .obx-pres.s-type .obx-pres-b { animation: obxPresBob 0.9s ease-in-out infinite; }
+@keyframes obxPresBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.obx-pres::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--ring); opacity: 0; pointer-events: none; }
+.obx-pres.ping::after { animation: obxPresRipple 0.9s ease-out; }
+@keyframes obxPresRipple { 0% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.75); } }
+#obx-pres-card { position: fixed; z-index: 100003; display: flex; flex-direction: column; gap: 3px; max-width: 250px; padding: 8px 10px; background: #1C1C1C; border: 1px solid rgba(230,230,230,0.14); box-shadow: 0 12px 28px rgba(0,0,0,0.55); font-size: 12px; color: #E6E6E6; pointer-events: none; opacity: 0; transform: translateY(-3px); transition: opacity 0.12s ease, transform 0.12s ease; }
+#obx-pres-card.on { opacity: 1; transform: none; }
+#obx-pres-card b { font-weight: 600; font-size: 12.5px; }
+#obx-pres-card .st { display: flex; align-items: center; gap: 6px; color: rgba(230,230,230,0.7); font-size: 11.5px; }
+#obx-pres-card .st i { font-size: 13px; }
+#obx-pres-card .s-drag i, #obx-pres-card .s-type i, #obx-pres-card .s-active i { color: #39D98A; }
+#obx-pres-card .s-watch i { color: #43D9FF; } #obx-pres-card .s-idle i { color: #FFB800; } #obx-pres-card .s-away i { color: #FF8A3D; }
+#obx-pres-card em { font-style: normal; color: #7FF0B8; font-size: 11.5px; }
+/* Today's goals rings follow the same colours */
+#obx-people .obx-person[data-pres] .obx-avatar { transition: box-shadow 0.35s ease, opacity 0.35s ease; }
+#obx-people .obx-person[data-pres="drag"] .obx-avatar, #obx-people .obx-person[data-pres="type"] .obx-avatar, #obx-people .obx-person[data-pres="active"] .obx-avatar { box-shadow: 0 0 0 2px #39D98A !important; }
+#obx-people .obx-person[data-pres="watch"] .obx-avatar { box-shadow: 0 0 0 2px #43D9FF !important; }
+#obx-people .obx-person[data-pres="side"] .obx-avatar { box-shadow: 0 0 0 2px #7AA8FF !important; }
+#obx-people .obx-person[data-pres="tab"] .obx-avatar { box-shadow: 0 0 0 2px #8A8F98 !important; }
+#obx-people .obx-person[data-pres="idle"] .obx-avatar { box-shadow: 0 0 0 2px #FFB800 !important; }
+#obx-people .obx-person[data-pres="away"] .obx-avatar { box-shadow: 0 0 0 2px #FF8A3D !important; opacity: 0.7; }
+#obx-people .obx-person[data-pres="afk"] .obx-avatar, #obx-people .obx-person[data-pres="off"] .obx-avatar { opacity: 0.45; }
+/* description editor */
+.obx-ix-sec { display: flex; align-items: center; justify-content: space-between; }
+.obx-ix-save { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: rgba(230,230,230,0.4); }
+.obx-ix-save.busy { color: #43D9FF; } .obx-ix-save.ok { color: #39D98A; } .obx-ix-save.err { color: #FF5572; }
+.obx-info-content.editable { cursor: text; margin: 0 -6px; padding: 4px 6px; border: 1px solid transparent; transition: background 0.12s ease, border-color 0.12s ease; min-height: 40px; }
+.obx-info-content.editable:hover { background: rgba(230,230,230,0.03); border-color: rgba(230,230,230,0.08); }
+.obx-ix-ta { display: block; width: 100%; min-height: 90px; resize: none; overflow: hidden; padding: 8px 9px; background: #0E0E0E; border: 1px solid rgba(67,217,255,0.55); color: #E6E6E6; font: inherit; font-size: 12.5px; line-height: 1.6; outline: none; box-sizing: border-box; }
+.obx-info-ro { margin-top: 8px; display: flex; align-items: center; gap: 6px; font-size: 11px; color: rgba(230,230,230,0.35); }
+
+/* ===== v59: branch lines in All tasks ===== */
+.obx-tn { position: relative; }
+.obx-tn-g { position: absolute; inset: 0; pointer-events: none; --ln: color-mix(in srgb, var(--pc, #8A8F98) 38%, transparent); }
+.obx-tn-g i { position: absolute; display: block; background: var(--ln); }
+.obx-tn-g .v { top: 0; bottom: 0; width: 1px; }
+.obx-tn-g .up { top: 0; height: 50%; width: 1px; }
+.obx-tn-g .dn { top: 50%; bottom: 0; width: 1px; }
+.obx-tn-g .st { top: calc(50% + 4px); bottom: 0; width: 1px; }
+.obx-tn-g .h { top: 50%; height: 1px; }
+.obx-tn-g.last .up { border-bottom-left-radius: 0; }
+.obx-tn > :not(.obx-tn-g) { position: relative; z-index: 1; }
+
+.obx-tn.task .obx-tn-dot { box-shadow: 0 0 0 2px #141414; }
+.obx-tn.obj .obx-tn-name::before { box-shadow: 0 0 0 2px #141414; }
