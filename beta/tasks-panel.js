@@ -925,7 +925,8 @@ function paintUndo() {
 function initInfo() {
   const b = byId('obx-info-body'); if (!b) return;
   b.addEventListener('click', e => {
-    const node = e.target.closest('.obx-ix-path .obx-tn, .obx-tr'); if (node && node.dataset.node) { revealNode(node.dataset.node, find(st.sel)); return; }
+    const node = e.target.closest('.obx-ix-path .obx-tn, .obx-tr, .obx-crumb [data-node]'); if (node && node.dataset.node) { revealNode(node.dataset.node, find(st.sel)); return; }
+    if (e.target.closest('.obx-crumb')) { const t0 = find(st.sel); if (t0 && (t0.objectiveId || t0.parentId)) revealNode(t0.objectiveId || t0.parentId, t0); return; }
     const t = find(st.sel); if (!t) return;
     const el = e.target.closest('[data-act]'); if (!el) return;
     const act = el.dataset.act;
@@ -1083,15 +1084,15 @@ async function paintInfo(fresh) {
     const keep = body.querySelector('.obx-info-content'), keepHTML = keep && body.dataset.sig && body.dataset.sig.split('|')[0] === t.id ? keep.innerHTML : '';
     body.dataset.sig = sig;
     const person = (em, cls) => `<span class="obx-ix-person ${cls || ''}" data-email="${esc(em)}">${avatarHTML(em, 'sm')}<span>${esc(nameOf(em))}</span>${cls === 'h' ? `<button type="button" class="x" data-act="rmhelper" data-email="${esc(em)}" title="Remove helper"><i class="ti ti-x"></i></button>` : ''}</span>`;
+    const due0 = t.deadline ? (late ? 'Late · ' : due ? 'Today · ' : '') + fmtDay(t.deadline) : 'No date';
     body.innerHTML = `
-      <div class="obx-ix-title">${iconHTML(t.icon)}<div class="obx-ix-name" contenteditable="plaintext-only" spellcheck="false" data-ph="Untitled">${esc(t.name)}</div></div>
-      <div class="obx-ix-props">
-        <div class="obx-ix-row"><span class="k"><i class="ti ti-progress"></i>Status</span><span class="v"><button type="button" class="obx-ix-pill" data-act="status" style="--s:${COLOR[b]}">${esc(lbl)}<i class="ti ti-chevron-down"></i></button></span></div>
-        <div class="obx-ix-row"><span class="k"><i class="ti ti-calendar"></i>Due</span><span class="v"><label class="obx-ix-date${late ? ' late' : due ? ' today' : ''}${t.deadline ? '' : ' empty'}"><span>${t.deadline ? (late ? 'Late · ' : due ? 'Today · ' : '') + esc(fmtDay(t.deadline)) : 'Add a date'}</span><input type="date" data-act="date" value="${esc(t.deadline || '')}"></label>${t.deadline ? '<button type="button" class="obx-ix-clr" data-act="nodate" title="Clear date"><i class="ti ti-x"></i></button>' : ''}</span></div>
-        <div class="obx-ix-row"><span class="k"><i class="ti ti-user"></i>Owner</span><span class="v"><button type="button" class="obx-ix-pick" data-act="owner">${owner ? person(owner) : '<span class="ph">Pick an owner</span>'}<i class="ti ti-chevron-down"></i></button></span></div>
-        <div class="obx-ix-row"><span class="k"><i class="ti ti-users"></i>Helpers</span><span class="v wrap">${helpers.map(h => person(h, 'h')).join('')}<button type="button" class="obx-ix-add" data-act="addhelper"><i class="ti ti-plus"></i>${helpers.length ? '' : 'Add'}</button></span></div>
+      <div class="obx-ix-title">${iconHTML(t.icon)}<div class="obx-ix-tx"><div class="obx-ix-name" contenteditable="plaintext-only" spellcheck="false" data-ph="Untitled">${esc(t.name)}</div>${crumbHTML(t)}</div></div>
+      <div class="obx-ix-bar">
+        <button type="button" class="obx-ix-pill" data-act="status" style="--s:${COLOR[b]}" title="Status">${esc(lbl)}<i class="ti ti-chevron-down"></i></button>
+        <label class="obx-ix-date${late ? ' late' : due ? ' today' : ''}${t.deadline ? '' : ' empty'}" title="Due date"><i class="ti ti-calendar"></i><span>${esc(due0)}</span><input type="date" data-act="date" value="${esc(t.deadline || '')}"></label>
+        <button type="button" class="obx-ix-pick" data-act="owner" title="Owner">${owner ? `${avatarHTML(owner, 'sm')}<span>${esc(nameOf(owner))}</span>` : '<span class="ph">Owner</span>'}</button>
+        <span class="obx-ix-helpers" title="Helpers">${helpers.map(h => `<button type="button" class="obx-ix-h" data-act="rmhelper" data-email="${esc(h)}" title="${esc(nameOf(h))} (click to remove)">${avatarHTML(h, 'sm')}</button>`).join('')}<button type="button" class="obx-ix-add" data-act="addhelper" title="Add a helper"><i class="ti ti-user-plus"></i></button></span>
       </div>
-      ${pathHTML(t)}
       <div class="obx-ix-sec"><span class="obx-ix-lbl">Description</span></div>
       <div class="obx-info-content" id="obx-info-content">${keepHTML || '<div class="obx-info-load"><i></i><i></i><i></i></div>'}</div>
       ${t.details ? `<details class="obx-ix-notes"><summary><span class="obx-ix-lbl">Notes</span><i class="ti ti-chevron-down"></i></summary><div class="obx-ix-notes-b">${notesHTML(t.details)}</div></details>` : ''}
