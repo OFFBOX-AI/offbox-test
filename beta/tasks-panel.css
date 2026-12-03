@@ -2268,3 +2268,22 @@ body.obx-resizing .obx-row, body.obx-rs-x .obx-row, body.obx-rs-y .obx-row { tra
 .obx-pb td { border: none !important; box-shadow: inset -1px -1px 0 rgba(230,230,230,0.16) !important; }
 .obx-pb table { box-shadow: inset 1px 1px 0 rgba(230,230,230,0.16) !important; border-collapse: separate !important; border-spacing: 0 !important; }
 .obx-pb .cell { min-height: var(--g) !important; line-height: var(--g) !important; }
+
+/* v104 ------------------------------------------------------------------------------------------------- */
+/* tabs: no drawn guides; the dots under the indent of that line simply go away */
+.obx-pb::before { content: ''; position: absolute; top: 3px; bottom: -3px; right: calc(100% + 3px); left: auto;
+  width: max(0px, calc(var(--d, 0) * var(--g, 24px) - 1px)); background: #131313 !important; pointer-events: none; z-index: 0; }
+.obx-pb .tblw { background: #131313; scrollbar-width: thin; }
+/* headings sit one grid step in from the wall */
+.obx-pb.k-heading_1 > .tx, .obx-pb.k-heading_2 > .tx, .obx-pb.k-heading_3 > .tx,
+.obx-pb.k-heading_1 .tx.h1, .obx-pb.k-heading_2 .tx.h2, .obx-pb.k-heading_3 .tx.h3 { padding-left: var(--g) !important; }
+/* toggles: open or closed, the same quiet grey box (blue only means a selection) */
+#obx-decor .tgbox.open { border-color: rgba(230,230,230,0.16) !important; background: rgba(255,255,255,0.015) !important; }
+#obx-decor .tgbox.open:not(.empty)::after { border-top-color: rgba(230,230,230,0.12) !important; }
+.obx-pb .tg.open { color: #E6E6E6 !important; }
+.obx-pb .tg:hover { background: rgba(255,255,255,0.06); }
+/* the grid is drawn by the layer under the page so indent clearing and toggle boxes stack correctly */
+.obx-doc { background-image: none !important; }
+.obx-pb::before { display: none !important; }
+#obx-decor .dots { position: absolute; background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.34) 1.05px, transparent 1.6px); background-size: 24px 24px; background-position: 0 0; }
+#obx-decor .indcov { position: absolute; background: #131313; }

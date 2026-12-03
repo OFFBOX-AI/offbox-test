@@ -3784,20 +3784,40 @@ function ensureTrailing() {
 }
 // Boxes around toggles (header line, and everything inside when open) and the faded grid after the last line.
 var _decorRaf = 0;
+// anything whose height isn't set by text (tables with wrapped cells or a scrollbar, code, callouts, pictures)
+// gets padded to a whole number of grid lines, so every line after it stays on the dots
+function snapGrid(box) {
+  box.querySelectorAll(':scope > .obx-pb.k-table, :scope > .obx-pb.k-code, :scope > .obx-pb.k-callout, :scope > .obx-pb.k-raw, :scope > .obx-pb.k-quote').forEach(el => {
+    if (el.classList.contains('tg-hidden')) return;
+    const cur = parseFloat(el.style.paddingBottom) || 0, h = el.getBoundingClientRect().height - cur;
+    const need = Math.max(0, Math.ceil((h - 0.5) / GRID) * GRID - h);
+    if (Math.abs(need - cur) > 0.4) el.style.setProperty('padding-bottom', need.toFixed(2) + 'px', 'important');
+  });
+}
 function paintDecor() { if (!_decorRaf) _decorRaf = requestAnimationFrame(() => { _decorRaf = 0; drawDecor(); }); }
 function drawDecor() {
   const sc = byId('obx-docscroll'), box = docBox(); if (!sc || !box || !DOC.data) return;
+  snapGrid(box);
   let layer = byId('obx-decor'); if (!layer) { layer = document.createElement('div'); layer.id = 'obx-decor'; layer.setAttribute('contenteditable', 'false'); sc.insertBefore(layer, sc.firstChild); }
   const pr = sc.getBoundingClientRect(), br = box.getBoundingClientRect(), Y = y => Math.round(y - pr.top + sc.scrollTop), X = x => Math.round(x - pr.left + sc.scrollLeft);
   const els = [...box.querySelectorAll(':scope > .obx-pb')], list = els.map(el => ({ el, b: DOC.data.b[el.dataset.b] })).filter(x => x.b);
-  let html = '';
+  // the dotted grid lives here (under the toggle boxes); a tabbed line clears the dots under its indent
+  let html = `<div class="dots" style="left:${X(br.left)}px;top:${Y(br.top)}px;width:${Math.round(br.width)}px;height:${Math.round(br.height)}px"></div>`;
+  list.forEach(x => {
+    const d = x.b.d || 0; if (!d || x.el.classList.contains('tg-hidden') || x.b.k === 'table' || x.b.k === 'raw') return;
+    const r = x.el.getBoundingClientRect();
+    html += `<div class="indcov" style="left:${X(r.left) - d * GRID - 2}px;width:${d * GRID - 1}px;top:${Y(r.top) + 3}px;height:${Math.round(r.height)}px"></div>`;
+  });
   list.forEach((x, i) => {
     if (x.b.k !== 'toggle' || x.el.classList.contains('tg-hidden')) return;
     const d = x.b.d || 0; let j = i + 1; while (j < list.length && (list[j].b.d || 0) > d) j++;
     const kids = j - i - 1, open = !DOC.closed.has(x.b.id), r = x.el.getBoundingClientRect();
     x.el.classList.toggle('tg-empty', kids === 0);
     const lastR = open && kids ? list[j - 1].el.getBoundingClientRect() : r;
-    html += `<div class="tgbox${open ? ' open' : ''}${kids ? '' : ' empty'}" style="left:${X(r.left)}px;width:${Math.round(br.right - r.left)}px;top:${Y(r.top)}px;height:${Math.round(lastR.bottom - r.top)}px;--hh:${Math.round(r.height)}px"></div>`;
+    // a toggle inside a toggle sits a little inside its parent's box, so the two outlines never share a line
+    let nest = 0; for (let k = i - 1, dd = d; k >= 0 && dd > 0; k--) { const pd = list[k].b.d || 0; if (pd < dd) { if (list[k].b.k === 'toggle') nest++; dd = pd; } }
+    const inR = nest * 5, inB = nest * 4;
+    html += `<div class="tgbox${open ? ' open' : ''}${kids ? '' : ' empty'}" style="left:${X(r.left)}px;width:${Math.round(br.right - r.left - inR)}px;top:${Y(r.top)}px;height:${Math.round(lastR.bottom - r.top - (open && kids ? inB : 0))}px;--hh:${Math.round(r.height)}px"></div>`;
   });
   const last = els[els.length - 1];
   if (last) { const lr = last.getBoundingClientRect(); html += `<div class="docend" style="left:${X(br.left)}px;width:${Math.round(br.width)}px;top:${Y(lr.bottom)}px;height:${Math.max(0, Math.round(br.bottom - lr.bottom))}px"></div>`; }
@@ -3894,7 +3914,16 @@ function selBlocks() {
 }
 
 // ---- typing ------------------------------------------------------------------------------------------------
-const SHORT = [[/^#\s$/, 'heading_1'], [/^##\s$/, 'heading_2'], [/^###\s$/, 'heading_3'], [/^[-*+•]\s$/, 'bulleted_list_item'], [/^1[.)]\s$/, 'numbered_list_item'], [/^\[\s?\]\s$/, 'to_do'], [/^\[x\]\s$/i, 'to_do'], [/^>\s$/, 'toggle'], [/^["“]\s$/, 'quote'], [/^```$/, 'code'], [/^!\s$/, 'callout']];
+const SHORT = [[/^#\s$/, 'heading_1'], [/^##\s$/, 'heading_2'], [/^###\s$/, 'heading_3'], [/^[-–*+•]\s$/, 'bulleted_list_item'], [/^1[.)]\s$/, 'numbered_list_item'], [/^\[\s?\]\s$/, 'to_do'], [/^\[x\]\s$/i, 'to_do'], [/^>\s$/, 'toggle'], [/^["“]\s$/, 'quote'], [/^```$/, 'code'], [/^!\s$/, 'callout']];
+function caretTextOffset(ed) {
+  const sel = window.getSelection(); if (!sel.rangeCount || !sel.isCollapsed) return -1;
+  const r = sel.getRangeAt(0); if (!ed.contains(r.startContainer)) return -1;
+  const pre = document.createRange(); pre.selectNodeContents(ed); pre.setEnd(r.startContainer, r.startOffset); return pre.toString().length;
+}
+function stripLead(ed, n) {
+  const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT); let t;
+  while (n > 0 && (t = w.nextNode())) { const k = Math.min(n, t.data.length); t.data = t.data.slice(k); n -= k; }
+}
 function onDocInput(e) {
   const ed = curEd();
   DOC.typedAt = Date.now();
@@ -3904,6 +3933,12 @@ function onDocInput(e) {
   if (ed.classList.contains('cell')) { const r = +ed.dataset.r, c = +ed.dataset.c; b.rows[r][c] = cleanHtml(ed.innerHTML); touch(b.id); moveCaretSoon(); return; }
   if (b.k === 'code') { b.t = ed.textContent; touch(b.id); moveCaretSoon(); return; }
   const txt = ed.textContent.replace(/ /g, ' ');
+  if (b.k === 'paragraph') {
+    const lead = (txt.match(/^([-–*+•]|1[.)]|>|\[\s?\]|\[x\]|["“]|#{1,3}|!)\s/i) || [])[0];
+    if (lead && caretTextOffset(ed) === lead.length) {
+      for (const [re, k] of SHORT) if (re.test(lead)) { stripLead(ed, lead.length); b.t = cleanHtml(ed.innerHTML); if (k === 'to_do' && /x/i.test(lead)) b.x = true; setKind(b, k); focusBlock(b.id, 'start'); return; }
+    }
+  }
   if (b.k === 'paragraph' && txt.length <= 4) {
     for (const [re, k] of SHORT) if (re.test(txt)) { b.t = ''; if (k === 'to_do' && /x/i.test(txt)) b.x = true; setKind(b, k); focusBlock(b.id, 'start'); return; }
     if (/^---$/.test(txt)) { b.t = ''; setKind(b, 'divider'); const nx = DOC.data.b[DOC.data.order[idx(b.id) + 1]]; let to = nx && nx.k === 'paragraph' && !plainOf(nx.t) ? nx : null; if (!to) { to = newBlock('paragraph'); insertAfter(b.id, to); renderDoc(); } focusBlock(to.id, 'start'); return; }
@@ -3975,7 +4010,7 @@ function onDocKey(e) {
     const [before, after] = splitAtCaret(ed);
     b.t = before; touch(b.id);
     let nb;
-    if (b.k === 'toggle' && !DOC.closed.has(b.id)) nb = newBlock('paragraph', after, { d: Math.min(3, (b.d || 0) + 1) });   // inside the toggle
+    if (b.k === 'toggle' && !DOC.closed.has(b.id)) nb = newBlock('paragraph', after, { d: Math.min(8, (b.d || 0) + 1) });   // inside the toggle
     else if (LISTY.has(b.k)) nb = newBlock(b.k, after, { d: b.d || 0 });
     else nb = newBlock('paragraph', after, { d: b.d || 0 });
     if (!plainOf(before) && after && b.k.startsWith('heading')) nb.k = b.k;
@@ -4052,7 +4087,15 @@ function onDocClick(e) {
   const ck = e.target.closest('#obx-doc .ck');
   if (ck) { const b = blkOf(ck); b.x = !b.x; touch(b.id); renderBlockAt(b.id); if (typeof haptic === 'function') haptic(8); return; }
   const tg = e.target.closest('#obx-doc .tg');
-  if (tg) { const b = blkOf(tg); if (DOC.closed.has(b.id)) DOC.closed.delete(b.id); else DOC.closed.add(b.id); const c = saveCaret(); renderDoc(); if (c) restoreCaret(c); return; }
+  if (tg) {
+    const b = blkOf(tg); if (!b) return;
+    if (DOC.closed.has(b.id)) {
+      DOC.closed.delete(b.id);
+      const list = docList(), i = list.indexOf(b), nx = list[i + 1];
+      if (!nx || (nx.d || 0) <= (b.d || 0)) { const nb = newBlock('paragraph', '', { d: Math.min(8, (b.d || 0) + 1) }); insertAfter(b.id, nb); renderDoc(); focusBlock(nb.id, 'start'); return; }
+    } else DOC.closed.add(b.id);
+    const c = saveCaret(); renderDoc(); if (c) restoreCaret(c); return;
+  }
   const ta = e.target.closest('#obx-doc .tadd');
   if (ta) { const b = blkOf(ta), w = Math.max(...b.rows.map(r => r.length)); if (ta.dataset.tadd === 'row') b.rows.push(Array(w).fill('')); else b.rows.forEach(r => { while (r.length < w) r.push(''); r.push(''); }); touch(b.id); renderBlockAt(b.id); return; }
   const a = e.target.closest('#obx-doc a[href]'); if (a && (e.ctrlKey || e.metaKey)) { window.open(a.href, '_blank', 'noopener'); return; }
