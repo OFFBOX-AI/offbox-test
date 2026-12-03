@@ -1417,3 +1417,6 @@ img.obx-avatar, #obx-me img, .obx-person img, #obx-online img { background: #000
 .obx-tn.v2:hover .obx-tn-name { color: #fff; }
 .obx-tn-g { display: none !important; }
 .obx-tn.v2.hl { box-shadow: none !important; }
+/* v73: lighter layers, 5% each */
+.obx-tn > .obx-tl { background: color-mix(in srgb, var(--pc, #8A8F98) 5%, transparent); }
+.obx-tn.v2:hover > .obx-tl:last-of-type { background: color-mix(in srgb, var(--pc, #8A8F98) 9%, transparent); }
