@@ -670,6 +670,7 @@ function blocksOut(id, depth, budget) {
       if (b.type === 'table_row') o.cells = (v.cells || []).map(function (c) { return richOut(c); });
       if (v.rich_text) o.r = richOut(v.rich_text);
       if (b.type === 'to_do') o.x = v.checked ? 1 : 0;
+      if (/^heading_/.test(b.type) && v.is_toggleable) o.tg = 1;
       if (b.type === 'code') o.lang = v.language || '';
       if (b.type === 'callout' && v.icon && v.icon.emoji) o.em = v.icon.emoji;
       if (b.type === 'image') o.src = (v.type === 'external' ? v.external.url : v.file && v.file.url) || '';
@@ -687,7 +688,7 @@ function pageContent(args) {
   if (!email) return { ok: false, error: 'Not signed in' };
   var id = String(args.id || '').replace(/[^a-zA-Z0-9-]/g, '');
   if (!id) return { ok: false, error: 'Missing id' };
-  var c = CacheService.getScriptCache(), ck = 'pc2_' + id, hit = !args.fresh && c.get(ck);
+  var c = CacheService.getScriptCache(), ck = 'pc3_' + id, hit = !args.fresh && c.get(ck);
   if (hit) return JSON.parse(hit);
   var out = { ok: true, id: id, blocks: blocksOut(id, 0, { n: 300 }), at: new Date().toISOString() };
   var str = JSON.stringify(out); if (str.length < 90000) c.put(ck, str, 60);
@@ -803,6 +804,7 @@ function docBlock(b) {
   else if (k === 'code') o = { type: 'code', code: { rich_text: [{ type: 'text', text: { content: String(b.t || '').slice(0, 1900) } }], language: b.lang || 'plain text' } };
   else if (k === 'callout') o = { type: 'callout', callout: { rich_text: rt(b), icon: { type: 'emoji', emoji: b.em || '💡' } } };
   else if (k === 'to_do') o = { type: 'to_do', to_do: { rich_text: rt(b), checked: !!b.x } };
+  else if (k === 'toggle' && b.lv >= 1 && b.lv <= 3) { var hk = 'heading_' + b.lv; o = { type: hk }; o[hk] = { rich_text: rt(b), is_toggleable: true }; }
   else if (/^(paragraph|heading_1|heading_2|heading_3|bulleted_list_item|numbered_list_item|quote|toggle)$/.test(k)) { o = { type: k }; o[k] = { rich_text: rt(b) }; }
   else { o = { type: 'paragraph', paragraph: { rich_text: rt(b) } }; }
   o.object = 'block';
@@ -849,13 +851,13 @@ function setPageDoc(args) {
       var nb = docBlock(b), d = Math.max(0, Math.min(2, Number(b.d) || 0));
       while (stack.length && stack[stack.length - 1].d >= d) stack.pop();
       var parent = stack.length ? stack[stack.length - 1].block : null;
-      if (parent && d > 0 && parent.type !== 'table' && parent.type !== 'divider' && parent.type !== 'code') {
+      if (parent && d > 0 && parent.type !== 'table' && parent.type !== 'divider' && parent.type !== 'code' && !(/^heading_/.test(parent.type) && !parent[parent.type].is_toggleable)) {
         var pv = parent[parent.type]; pv.children = pv.children || []; pv.children.push(nb);
       } else { group.push(nb); d = 0; }
       stack.push({ d: d, block: nb });
     });
     flush();
-    CacheService.getScriptCache().remove('pc2_' + id);
+    CacheService.getScriptCache().remove('pc3_' + id);
     return { ok: true, savedBy: email, at: new Date().toISOString() };
   } finally { lock.releaseLock(); }
 }
