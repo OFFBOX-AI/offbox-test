@@ -654,6 +654,7 @@ function richOut(rt) {
     var o = { t: r.plain_text || '' };
     if (a.bold) o.b = 1; if (a.italic) o.i = 1; if (a.code) o.c = 1; if (a.strikethrough) o.s = 1; if (a.underline) o.u = 1;
     if (r.href) o.h = r.href;
+    if (a.color && a.color !== 'default') o.col = a.color;
     if (r.type === 'mention' && r.mention && r.mention.type === 'user' && r.mention.user && r.mention.user.name) o.t = '@' + r.mention.user.name;
     return o;
   });
@@ -771,6 +772,23 @@ function richIn(md) {
   parts.forEach(function (p, i) { out = out.concat(mdInline(p)); if (i < parts.length - 1) out.push({ type: 'text', text: { content: '\n' } }); });
   return out;
 }
+// rich runs from the panel ({t, b, i, u, s, c, h, col}) -> Notion rich_text
+function richRuns(runs) {
+  var out = [];
+  (runs || []).forEach(function (x) {
+    var t = String(x.t || ''); if (!t) return;
+    for (var i = 0; i < t.length; i += 1900) {
+      var o = { type: 'text', text: { content: t.slice(i, i + 1900) } };
+      if (x.h && /^https?:/.test(x.h)) o.text.link = { url: x.h };
+      var a = {}; if (x.b) a.bold = true; if (x.i) a.italic = true; if (x.u) a.underline = true; if (x.s) a.strikethrough = true; if (x.c) a.code = true;
+      if (x.col) a.color = String(x.col);
+      if (Object.keys(a).length) o.annotations = a;
+      out.push(o);
+    }
+  });
+  return out;
+}
+function rt(b) { return b.r ? richRuns(b.r) : richIn(b.t); }
 function docBlock(b) {
   var k = b.k, o;
   if (k === 'divider') o = { type: 'divider', divider: {} };
@@ -778,15 +796,15 @@ function docBlock(b) {
     var rows = (b.rows || []).filter(function (r) { return r && r.length; }), w = Math.max(1, rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0));
     if (!rows.length) rows = [['']];
     o = { type: 'table', table: { table_width: w, has_column_header: !!b.hdr, has_row_header: false, children: rows.map(function (r) {
-      var cells = []; for (var i = 0; i < w; i++) cells.push(richIn(r[i] || ''));
+      var cells = []; for (var i = 0; i < w; i++) cells.push(Array.isArray(r[i]) ? richRuns(r[i]) : richIn(r[i] || ''));
       return { object: 'block', type: 'table_row', table_row: { cells: cells } };
     }) } };
   }
   else if (k === 'code') o = { type: 'code', code: { rich_text: [{ type: 'text', text: { content: String(b.t || '').slice(0, 1900) } }], language: b.lang || 'plain text' } };
-  else if (k === 'callout') o = { type: 'callout', callout: { rich_text: richIn(b.t), icon: { type: 'emoji', emoji: b.em || '💡' } } };
-  else if (k === 'to_do') o = { type: 'to_do', to_do: { rich_text: richIn(b.t), checked: !!b.x } };
-  else if (/^(paragraph|heading_1|heading_2|heading_3|bulleted_list_item|numbered_list_item|quote)$/.test(k)) { o = { type: k }; o[k] = { rich_text: richIn(b.t) }; }
-  else { o = { type: 'paragraph', paragraph: { rich_text: richIn(b.t) } }; }
+  else if (k === 'callout') o = { type: 'callout', callout: { rich_text: rt(b), icon: { type: 'emoji', emoji: b.em || '💡' } } };
+  else if (k === 'to_do') o = { type: 'to_do', to_do: { rich_text: rt(b), checked: !!b.x } };
+  else if (/^(paragraph|heading_1|heading_2|heading_3|bulleted_list_item|numbered_list_item|quote|toggle)$/.test(k)) { o = { type: k }; o[k] = { rich_text: rt(b) }; }
+  else { o = { type: 'paragraph', paragraph: { rich_text: rt(b) } }; }
   o.object = 'block';
   return o;
 }

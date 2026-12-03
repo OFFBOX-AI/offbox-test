@@ -2140,3 +2140,81 @@ body.obx-resizing .obx-row, body.obx-rs-x .obx-row, body.obx-rs-y .obx-row { tra
 .obx-ix-bar .obx-ix-pick { flex-shrink: 1; min-width: 0; overflow: hidden; }
 .obx-ix-bar .obx-ix-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .obx-ix-bar .obx-ix-helpers { margin-left: auto; }
+
+/* v101: the task page. Header (name, status, date, people) stays put; only the page scrolls.
+   One writing surface on a 24px dotted grid that covers the whole page, always: every line, list, table row,
+   code line, divider and picture takes whole steps of it, so the dots show where everything lines up. */
+.obx-info-body { display: flex; flex-direction: column; overflow: hidden !important; padding-bottom: 0 !important; }
+.obx-info-body > *:not(.obx-docscroll) { flex-shrink: 0; }
+.obx-docscroll { --g: 24px; position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; margin: 0 -14px; padding: 0 var(--g) 0 calc(var(--g) * 2); scrollbar-width: thin; overscroll-behavior: contain; }
+.obx-docscroll .obx-ix-notes, .obx-docscroll .obx-ix-foot { margin-left: calc(var(--g) * -1); }
+.obx-doc {
+  --g: 24px; position: relative; margin: 0 !important; padding: 0 0 calc(var(--g) * 4) 0 !important; min-height: 100%; box-sizing: border-box;
+  outline: none; caret-color: transparent; cursor: text;
+  background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.34) 1.05px, transparent 1.6px) !important;
+  background-size: var(--g) var(--g) !important; background-position: 0 0 !important; background-repeat: repeat !important;
+}
+.obx-doc::after { content: none !important; }
+.obx-doc ::selection { background: rgba(67,217,255,0.28); }
+.obx-pb { background-image: none !important; }
+.obx-pb.tg-hidden { display: none !important; }
+/* empty-line hint only on the line you're on */
+.obx-pb .tx:empty::before { content: '' !important; }
+.obx-pb.cur .tx:empty::before, .obx-doc > .obx-pb:only-child .tx:empty::before { content: attr(data-ph) !important; color: rgba(230,230,230,0.28); }
+/* marks sit in one grid step */
+.obx-pb .ckw, .obx-pb .tgw { flex: 0 0 var(--g); width: var(--g); height: var(--g); display: flex; align-items: center; justify-content: center; user-select: none; }
+.obx-pb .ckw .ck { margin: 0; }
+.obx-pb .tg { width: 20px; height: 20px; padding: 0; border: none; background: transparent; color: rgba(230,230,230,0.7); display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 3px; transition: background 0.15s ease, color 0.15s ease; }
+.obx-pb .tg:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.obx-pb .tg i { font-size: 12px; transition: transform 0.18s ease; } .obx-pb .tg.open i { transform: rotate(90deg); }
+/* things with a shape keep the dots visible behind them */
+.obx-pb .tx.code { background: rgba(255,255,255,0.035) !important; box-shadow: inset 0 0 0 1px rgba(230,230,230,0.1) !important; }
+.obx-pb.k-callout { background-color: rgba(255,255,255,0.04) !important; }
+.obx-pb td { background: rgba(20,20,20,0.35) !important; }
+.obx-pb table.hdr tr:first-child td { background: rgba(255,255,255,0.06) !important; }
+.obx-pb .hr { height: var(--g); } .obx-pb .hr hr { border-top-color: rgba(230,230,230,0.28); }
+/* text colours (Notion's names, the site's palette) */
+.nc-gray { color: #9B9B9B; } .nc-brown { color: #C29A7A; } .nc-orange { color: #FF9A3C; } .nc-yellow { color: #FFDD43; } .nc-green { color: #48FFA2; }
+.nc-blue { color: #43D9FF; } .nc-purple { color: #A78BFA; } .nc-pink { color: #FF6FB0; } .nc-red { color: #FF5A5A; } .nc-default { color: #E6E6E6; }
+.nc-gray_background { background: rgba(155,155,155,0.22); } .nc-brown_background { background: rgba(194,154,122,0.22); } .nc-orange_background { background: rgba(255,154,60,0.22); }
+.nc-yellow_background { background: rgba(255,221,67,0.22); } .nc-green_background { background: rgba(72,255,162,0.2); } .nc-blue_background { background: rgba(67,217,255,0.2); }
+.nc-purple_background { background: rgba(167,139,250,0.22); } .nc-pink_background { background: rgba(255,111,176,0.22); } .nc-red_background { background: rgba(255,90,90,0.22); }
+.obx-doc span[data-c="gray"] { color: #9B9B9B; } .obx-doc span[data-c="brown"] { color: #C29A7A; } .obx-doc span[data-c="orange"] { color: #FF9A3C; } .obx-doc span[data-c="yellow"] { color: #FFDD43; }
+.obx-doc span[data-c="green"] { color: #48FFA2; } .obx-doc span[data-c="blue"] { color: #43D9FF; } .obx-doc span[data-c="purple"] { color: #A78BFA; } .obx-doc span[data-c="pink"] { color: #FF6FB0; } .obx-doc span[data-c="red"] { color: #FF5A5A; }
+.obx-doc span[data-c$="_background"] { border-radius: 2px; padding: 1px 0; }
+.obx-doc span[data-c="gray_background"] { background: rgba(155,155,155,0.22); } .obx-doc span[data-c="brown_background"] { background: rgba(194,154,122,0.22); } .obx-doc span[data-c="orange_background"] { background: rgba(255,154,60,0.22); }
+.obx-doc span[data-c="yellow_background"] { background: rgba(255,221,67,0.22); } .obx-doc span[data-c="green_background"] { background: rgba(72,255,162,0.2); } .obx-doc span[data-c="blue_background"] { background: rgba(67,217,255,0.2); }
+.obx-doc span[data-c="purple_background"] { background: rgba(167,139,250,0.22); } .obx-doc span[data-c="pink_background"] { background: rgba(255,111,176,0.22); } .obx-doc span[data-c="red_background"] { background: rgba(255,90,90,0.22); }
+.obx-doc u { text-decoration: underline; text-underline-offset: 3px; } .obx-doc s { color: rgba(230,230,230,0.55); }
+.obx-doc a { color: #6FE3FF; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* your cursor glides; your head (and others') slides along the left margin */
+.obx-caret { position: absolute; left: 0; top: 0; width: 2px; height: 20px; background: #43D9FF; border-radius: 1px; pointer-events: none; z-index: 4;
+  box-shadow: 0 0 6px rgba(67,217,255,0.6); transition: transform 0.11s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.11s ease, opacity 0.12s ease; will-change: transform; }
+.obx-caret.off { opacity: 0; }
+.obx-caret.blink { animation: obxCaret 1.05s steps(1, end) 0.5s infinite; }
+@keyframes obxCaret { 50% { opacity: 0; } }
+#obx-heads { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 3; pointer-events: none; }
+.obx-head { position: absolute; left: 4px; top: 0; width: 20px; height: var(--g, 24px); display: flex; align-items: center; justify-content: center; opacity: 0; transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease; will-change: transform; }
+.obx-head.in { opacity: 1; }
+.obx-head .obx-avatar { width: 18px !important; height: 18px !important; box-shadow: 0 0 0 1.5px var(--pc), 0 2px 6px rgba(0,0,0,0.5) !important; }
+.obx-pb.ed-other { background-color: color-mix(in srgb, var(--pc) 6%, transparent) !important; }
+/* the handle sits right next to the text */
+.obx-bgrip { left: calc(var(--g) * -1) !important; }
+/* moving lines: a line between written lines, a box on an empty line */
+.obx-docscroll > .obx-pb-line { position: absolute; left: calc(var(--g) * 2); right: var(--g); top: 0; height: 2px; background: #43D9FF; box-shadow: 0 0 8px rgba(67,217,255,0.7); pointer-events: none; z-index: 5; will-change: transform; transition: transform 0.08s ease-out, height 0.1s ease; }
+.obx-docscroll > .obx-pb-line.box { background: rgba(67,217,255,0.12); box-shadow: inset 0 0 0 1.5px rgba(67,217,255,0.9); border-radius: 3px; }
+.obx-pb-ghost .gn { position: absolute; right: 6px; top: 3px; font: 700 10px 'IBM Plex Mono', monospace; color: #0F0F0F; background: #43D9FF; padding: 1px 5px; }
+/* formatting bar over a selection */
+#obx-fmt { position: fixed; z-index: 10080; display: flex; flex-wrap: wrap; align-items: center; gap: 1px; padding: 3px; background: #1F1F1F; border: 1px solid rgba(230,230,230,0.14); box-shadow: 0 10px 30px rgba(0,0,0,0.55); border-radius: 6px; max-width: 340px; animation: obxFmtIn 0.12s ease-out; }
+@keyframes obxFmtIn { from { opacity: 0; transform: translateY(4px); } }
+#obx-fmt > button { min-width: 28px; height: 28px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; gap: 2px; border: none; background: transparent; color: #E6E6E6; font-size: 14px; border-radius: 4px; cursor: pointer; }
+#obx-fmt > button:hover { background: rgba(255,255,255,0.08); } #obx-fmt > button.on { color: #43D9FF; background: rgba(67,217,255,0.12); }
+#obx-fmt > button i.ti { font-size: 15px; } #obx-fmt .colb i { font-size: 11px !important; opacity: 0.6; }
+#obx-fmt .sep { width: 1px; height: 18px; background: rgba(230,230,230,0.12); margin: 0 3px; }
+#obx-fmt .pal { display: none; width: 100%; padding: 4px 2px 2px; flex-wrap: wrap; gap: 3px; }
+#obx-fmt.cols .pal { display: flex; }
+#obx-fmt .pal .l { width: 100%; font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 1.1px; text-transform: uppercase; color: rgba(230,230,230,0.4); margin: 4px 2px 1px; }
+#obx-fmt .pal button { width: 26px; height: 26px; padding: 0; border: none; background: transparent; cursor: pointer; border-radius: 4px; }
+#obx-fmt .pal button:hover { background: rgba(255,255,255,0.08); }
+#obx-fmt .pal .sw { display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(230,230,230,0.14); }
+#obx-fmt .lk { width: 240px; height: 28px; padding: 0 8px; background: rgba(0,0,0,0.35); border: 1px solid rgba(67,217,255,0.5); color: #E6E6E6; font-size: 12.5px; outline: none; }
