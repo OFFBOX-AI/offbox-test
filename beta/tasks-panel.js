@@ -482,7 +482,7 @@ function renderTree() {
       rows.push(`<div class="obx-tn task v2${canEdit(t) ? '' : ' ro'}${t.id === st.sel ? ' sel' : ''}" data-node="${esc(n.id)}" data-id="${esc(t.id)}" style="--d:${depth};--pc:${color};--sc:${COLOR[b] || '#8A8F98'}" title="${esc(t.name + '\n' + (SECTIONS.find(s => s.key === b) || { title: '' }).title + ' · ' + nameOf(ownerOf(t)))}">${g}<i class="obx-tn-b"></i><span class="obx-tn-name">${esc(t.name)}</span>${add(n)}${togR}</div>`);
     }
     const kg = guides.slice(); kg[depth] = !last;
-    const box = open && has ? { k: depth, color, start: depth === 0 ? rows.length : rows.length - 1 } : null;
+    const box = has && (depth > 0 || open) ? { k: depth, color, start: depth === 0 ? rows.length : rows.length - 1 } : null;   // a parent wears its box even when closed
     if (st.treeAdd === n.id) rows.push(`<div class="obx-tn adding v2" style="--d:${depth + 1};--pc:${color}">${lines(depth + 1, kg, !(open && n.kids.length), false)}<i class="obx-tn-b ghost"></i><input class="obx-tn-input" maxlength="200" placeholder="${n.lvl === 0 ? 'New objective' : 'New task'}, Enter" data-parent="${esc(n.id)}"></div>`);
     if (open) n.kids.forEach((k, i) => walk(k, depth + 1, color, kg, i === n.kids.length - 1));
     if (box) { box.end = rows.length - 1; if (box.end >= box.start) boxes.push(box); }
@@ -495,9 +495,27 @@ function renderTree() {
     return `<i class="obx-tl" style="left:${BX(b.k)}px;right:${BR(b.k)}px;top:${top ? 2 : 0}px;bottom:${bot ? 2 : 0}px;border-radius:${top ? rad : 0}px ${top ? rad : 0}px ${bot ? rad : 0}px ${bot ? rad : 0}px;--pc:${b.color}"></i>`;
   }).join(''))).join('');
   if (html === _treeSig) return;
-  _treeSig = html; body.innerHTML = html;
-  const inp = body.querySelector('.obx-tn-input'); if (inp) inp.focus();
+  _treeSig = html;
+  clearTimeout(_treeCloseT);
+  const animate = Date.now() < (st._treeAnim || 0) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const before = new Set([...body.querySelectorAll('.obx-tn[data-node]')].map(x => x.dataset.node));
+  const nodesIn = new Set([...html.matchAll(/data-node="([^"]*)"/g)].map(m => m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')));
+  const put = () => {
+    body.innerHTML = html;
+    if (animate && before.size) {   // opening: new rows grow in from nothing, so the box stretches down smoothly
+      body.querySelectorAll('.obx-tn[data-node]').forEach(el => { if (before.has(el.dataset.node)) return; el.style.overflow = 'hidden'; el.animate([{ height: '0px', minHeight: '0px', opacity: 0 }, { height: '27px', minHeight: '27px', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }).onfinish = () => { el.style.overflow = ''; }; });
+    }
+    const inp = body.querySelector('.obx-tn-input'); if (inp) inp.focus();
+  };
+  const leaving = animate ? [...body.querySelectorAll('.obx-tn[data-node]')].filter(el => !nodesIn.has(el.dataset.node)) : [];
+  if (leaving.length && leaving.length < 300) {   // closing: rows fold up into the parent first, then the list is redrawn
+    leaving.forEach(el => { el.style.overflow = 'hidden'; el.animate([{ height: '27px', minHeight: '27px', opacity: 1 }, { height: '0px', minHeight: '0px', opacity: 0 }], { duration: 200, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }); });
+    _treeCloseT = setTimeout(put, 200);
+    return;
+  }
+  put(); return;
 }
+let _treeCloseT = 0;
 function closeTreeAdd() { st.treeAdd = null; _treeSig = ''; renderTree(); }
 async function submitTreeAdd(inp) {
   const name = inp.value.trim(), n = st.treeIndex && st.treeIndex.get(inp.dataset.parent);
@@ -587,6 +605,7 @@ function initTree() {
       return;
     }
     if (st.treeOpen.has(id)) st.treeOpen.delete(id); else st.treeOpen.add(id);
+    st._treeAnim = Date.now() + 500;   // this render opens or closes a branch: animate it
     LS.set('obx_tree_open', [...st.treeOpen]);
     if (typeof haptic === 'function') haptic(6);
     _treeSig = ''; renderTree();
