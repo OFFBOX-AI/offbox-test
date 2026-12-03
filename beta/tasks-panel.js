@@ -344,6 +344,7 @@ function scheduleRender() { if (_raf) return; _raf = requestAnimationFrame(() =>
 function render() {
   paintFoot();
   if (!st.user) return;
+  purgeBacklogFromToday();
   const all = allTasks();
   if (st.sel === undefined) st.sel = LS.get('obx_sel', '');
   if (st.sel && find(st.sel)) paintInfo(); else if (st.sel === '' || !find(st.sel)) { const ib = byId('obx-info-body'); if (ib && ib.dataset.sig) { ib.dataset.sig = ''; paintInfo(); } }
@@ -361,7 +362,10 @@ function render() {
   const first = flipFirst();
   let shown = 0;
   SECTIONS.forEach(s => {
-    const rows = tasks.filter(t => bucket(t.status) === s.key).sort((a, b) => key(a) < key(b) ? -1 : 1);
+    // Backlog is a pool: highest priority first, then the closest deadline.
+    const pr = t => { const m = String(t.priority || '').match(/P(\d)/); return m ? Number(m[1]) : /milestone/i.test(t.priority || '') ? -1 : 9; };
+    const bkey = t => [String(pr(t) + 1).padStart(2, '0'), t.deadline || '9999-99-99', t.name || ''].join('|');
+    const rows = tasks.filter(t => bucket(t.status) === s.key).sort((a, b) => { const ka = s.key === 'backlog' ? bkey(a) : key(a), kb = s.key === 'backlog' ? bkey(b) : key(b); return ka < kb ? -1 : 1; });
     const box = st.sections[s.key];
     box.sec.hidden = false; box.sec.classList.toggle('empty', !rows.length);
     const head = s.title, cnt = `${rows.length} ${rows.length === 1 ? 'TASK' : 'TASKS'}`;
@@ -1798,6 +1802,7 @@ async function write(id, fields, dirtyFields, quiet) {
       else if ('deadline' in fields) emit({ tk: 1, i: 'ti-calendar', c: '#43D9FF', v: 'moved the date of', o: nm, to: fields.deadline ? fields.deadline.slice(5).replace('-', '/') : 'no date' });
       else emit({ tk: 1, i: 'ti-pencil', c: '#43D9FF', v: 'edited', o: nm });
     } }
+  { const t = find(id); if (t && !String(id).startsWith('tree')) Object.assign(t, fields); }   // show it right away; the saved copy follows
   { const t = find(id); markAction((fields.status ? 'Set ' + (LABEL[bucket(fields.status)] || fields.status).toLowerCase() + ': ' : fields.name ? 'Renamed: ' : fields.assigneeEmails ? 'Handed over: ' : 'Edited: ') + (t ? (fields.name || t.name) : '')); }
   try { await updateDoc(doc(db, 'tasks', id), { ...fields, updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: arrayUnion(...dirtyFields) }); }
   catch (e) { toast('Not saved: ' + (e.code === 'permission-denied' ? 'not allowed' : (e.code || e.message)) + '. Try again.'); console.warn(e); }
@@ -2703,5 +2708,20 @@ function initTrash() {
     const r = t.getBoundingClientRect(); m.style.left = Math.max(8, r.left) + 'px'; m.style.bottom = (window.innerHeight - r.top + 8) + 'px';
     m.classList.add('on'); paintTrashList();
     setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!ev.target.closest('#obx-trash-pop, #obx-trash')) { m.classList.remove('on'); document.removeEventListener('pointerdown', off, true); } }, true), 0);
+  });
+}
+
+
+// Today only holds To do, Active, Blocked and Done. A task sent to the Backlog (or archived) leaves every today list:
+// your Today's Goal, your Goal check, and every founder's day.
+function purgeBacklogFromToday() {
+  if (!st.user || !st.plan || !st.ready) return;
+  const out = id => { const t = find(id); return !!t && ['backlog', 'hidden'].includes(bucket(t.status)); };
+  const mine = (st.plan.ids || []).filter(out);
+  if (mine.length) { st.plan.ids = st.plan.ids.filter(x => !mine.includes(x)); mine.forEach(id => { delete st.plan.check[id]; }); savePlan(); }
+  (st.people || []).forEach(p => {
+    if (isMeEmail(p.email)) return;
+    const ids = dayIdsOf(p.email), keep = ids.filter(x => !out(x));
+    if (keep.length !== ids.length) writeDay(p.email, keep, true);
   });
 }
