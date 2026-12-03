@@ -155,7 +155,8 @@
         var wh = w(m.where);
         return '<div class="meet-booked-r"><div class="meet-booked-t"><b>' + esc(m.title) + '</b><small>' + esc(whenText(m)) + '</small></div>' +
           '<span class="meet-booked-w" title="' + esc(wh.label) + '"><i class="ti ti-' + wh.icon + '"></i></span>' +
-          '<span class="meet-booked-av">' + [m.by].concat(m.attendees || []).filter(function (e, i, a) { return e && a.indexOf(e) === i; }).slice(0, 5).map(avatar).join('') + '</span></div>';
+          '<span class="meet-booked-av">' + [m.by].concat(m.attendees || []).filter(function (e, i, a) { return e && a.indexOf(e) === i; }).slice(0, 5).map(avatar).join('') + '</span>' +
+          (m.by === me() ? '<button type="button" class="meet-cancel" data-id="' + esc(m.id) + '" title="Cancel this meeting (double-click)"><i class="ti ti-x"></i></button>' : '') + '</div>';
       }).join('') + '</div>';
   }
   function meetSummary() {
@@ -217,6 +218,10 @@
     if ((b = e.target.closest('.meet-point-x'))) { m.agenda.splice(Number(b.dataset.i), 1); repaintInfo(); return; }
     if ((b = e.target.closest('.meet-task-x'))) { m.tasks = m.tasks.filter(function (t) { return t.id !== b.dataset.id; }); repaintInfo(); return; }
     if ((b = e.target.closest('#meet-link-task'))) { openTaskPicker(b); return; }
+    if ((b = e.target.closest('.meet-cancel'))) {   // first click arms, second click cancels
+      if (!b.classList.contains('armed')) { b.classList.add('armed'); b.innerHTML = 'Cancel?'; setTimeout(function () { if (b.isConnected) { b.classList.remove('armed'); b.innerHTML = '<i class="ti ti-x"></i>'; } }, 2500); return; }
+      b.disabled = true; api().cancelMeeting(b.dataset.id).catch(function (err) { b.disabled = false; b.textContent = 'Failed'; console.warn(err); });
+    }
   });
   document.addEventListener('input', function (e) {
     if (!meetMode) return;

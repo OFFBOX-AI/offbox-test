@@ -1586,3 +1586,6 @@ body.mode-meet .timeoff-section-header { background: #43D9FF; }
 .meet-booked-w { color: #FFB800; font-size: 16px; }
 .meet-booked-av { display: flex; }
 .meet-booked-av .obx-avatar { width: 22px !important; height: 22px !important; font-size: 8px; margin-left: -5px; box-shadow: 0 0 0 2px #121417 !important; display: block; }
+.meet-cancel { height: 26px; min-width: 26px; padding: 0 6px; display: flex; align-items: center; justify-content: center; background: transparent; border: 1px solid rgba(230,230,230,0.12); color: rgba(230,230,230,0.45); cursor: pointer; font: 600 10px 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.5px; transition: all 0.15s ease; }
+.meet-cancel:hover { color: #fff; border-color: rgba(230,230,230,0.35); }
+.meet-cancel.armed { color: #0F0F0F; background: #E6E6E6; border-color: #E6E6E6; }

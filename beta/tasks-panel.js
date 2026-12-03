@@ -6,7 +6,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut as fbSignOut }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where,
-  onSnapshot, doc, setDoc, updateDoc, serverTimestamp, arrayUnion }
+  onSnapshot, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getDatabase, ref, onValue, set, update, onDisconnect, serverTimestamp as rtNow }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
@@ -2348,6 +2348,11 @@ window.OBXTasks = { onCredential: signInWithToken, signOut: () => fbSignOut(auth
       by: st.me, byName: nameOf(st.me), createdAt: serverTimestamp() });
     emit({ i: 'ti-calendar-event', c: '#43D9FF', v: 'booked a meeting', o: m.title, to: m.when || '' });
     return ref2.id;
+  },
+  cancelMeeting: async id => {
+    const m = (st.meetings || []).find(x => x.id === id); if (!m || !isMeEmail(m.by)) throw new Error('Only the person who booked it can cancel it.');
+    await deleteDoc(doc(db, 'meetings', id));
+    emit({ i: 'ti-calendar-x', c: '#8a8f98', v: 'cancelled the meeting', o: m.title || '' });
   } };
 var _meetUnused = 0;
 mount();
