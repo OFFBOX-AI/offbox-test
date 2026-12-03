@@ -3854,7 +3854,7 @@ function gridScroll(sc, box) {
 function snapGrid(box) {
   const sc = box.parentNode;
   if (sc && !sc._ro) { sc._ro = new ResizeObserver(() => paintDecor()); sc._ro.observe(sc); gridScroll(sc, box); }
-  if (sc) { const cs = getComputedStyle(sc), avail = sc.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), w = Math.max(GRID * 8, Math.floor(avail / GRID) * GRID); if (box.style.width !== w + 'px') box.style.width = w + 'px'; }
+  if (sc) { const prevW = box.style.width; box.style.width = ''; const cs = getComputedStyle(sc), avail = sc.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), w = Math.max(GRID * 8, Math.floor(avail / GRID) * GRID); box.style.width = w + 'px'; void prevW; }
   layoutGaps(box);
   // the page's bottom room is sized so even the furthest scroll lands on a grid line
   if (sc) {
