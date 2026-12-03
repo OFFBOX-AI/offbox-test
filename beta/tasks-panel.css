@@ -2294,3 +2294,23 @@ body.obx-resizing .obx-row, body.obx-rs-x .obx-row, body.obx-rs-y .obx-row { tra
 .obx-pb .tx.h1 code, .obx-pb .tx.h2 code, .obx-pb .tx.h3 code { font-size: 0.78em !important; }
 /* divider: one continuous line through the middle of its grid line */
 .obx-pb .hr i { height: 1px !important; top: calc(var(--g) / 2 - 0.5px) !important; background: rgba(230,230,230,0.32) !important; }
+
+/* v106 ------------------------------------------------------------------------------------------------- */
+#obx-decor .dots { background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.2) 1.05px, transparent 1.6px) !important; }
+/* tables: columns are whole grid steps wide; drag a column's right line to resize it */
+.obx-pb .tbli { position: relative; display: inline-block; vertical-align: top; }
+.obx-pb .tbli table { table-layout: fixed !important; min-width: 0 !important; }
+.obx-pb td { width: auto !important; min-width: 0 !important; max-width: none !important; }
+.obx-pb .cell { overflow-wrap: anywhere; }
+.obx-pb .colh { position: absolute; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 3; }
+.obx-pb .colh::after { content: ''; position: absolute; left: 3px; top: 0; bottom: 0; width: 1px; background: transparent; transition: background 0.12s; }
+.obx-pb .colh:hover::after, .obx-pb .colh.on::after { background: #43D9FF; width: 2px; left: 2.5px; }
+body.obx-colres, body.obx-colres * { cursor: col-resize !important; user-select: none !important; }
+/* add row / add column: a grid line under the table and a grid column to its right, shown on hover */
+.obx-pb .tadd.row, .obx-pb .tadd.col { position: absolute; right: auto !important; bottom: auto !important; border-radius: 0 !important;
+  display: flex; align-items: center; justify-content: center; border: none; padding: 0; background: rgba(255,255,255,0.04) !important; color: rgba(230,230,230,0.6) !important; }
+.obx-pb .tadd.row:hover, .obx-pb .tadd.col:hover { background: rgba(67,217,255,0.1) !important; color: #6FE3FF !important; }
+.obx-pb .tadd i { font-size: 12px; }
+/* a gap: the text after it starts on a grid column */
+.obx-pb .gap { display: inline-block; height: 1px; vertical-align: baseline; }
+.obx-pb.k-table:hover { z-index: 6; }

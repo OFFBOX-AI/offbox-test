@@ -3558,8 +3558,20 @@ function mdToHtml(md) {
   h = h.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/~~([^~]+)~~/g, '<s>$1</s>').replace(/(^|[^\w])_([^_]+)_(?=[^\w]|$)/g, '$1<i>$2</i>');
   return h.replace(/\n/g, '<br>');
 }
+// a gap: click anywhere on the grid and the text starts on that dot. It is a stop at a grid column, like a tab.
+function gapHtml(col) { return `<span class="gap" data-col="${Math.max(1, Math.min(60, col | 0))}" contenteditable="false"></span>`; }
+function layoutGaps(root) {
+  (root || document).querySelectorAll('#obx-doc .gap').forEach(g => {
+    const tx = g.closest('.tx'); if (!tx) return;
+    g.style.width = '0px';
+    const left = g.getBoundingClientRect().left - tx.getBoundingClientRect().left, col = +g.dataset.col || 1;
+    let w = col * GRID - left; if (w < 2) w = Math.ceil((left + 2) / GRID) * GRID - left;
+    g.style.width = Math.max(0, Math.round(w)) + 'px';
+  });
+}
 function richToHtml(r) {
   return (r || []).map(x => {
+    if (x.g) return gapHtml(x.g);
     let t = esc(x.t || '').replace(/\n/g, '<br>'); if (!t) return '';
     if (x.c) t = `<code>${t}</code>`; if (x.b) t = `<b>${t}</b>`; if (x.i) t = `<i>${t}</i>`; if (x.u) t = `<u>${t}</u>`; if (x.s) t = `<s>${t}</s>`;
     if (x.bg) t = `<span data-c="${esc(x.bg)}">${t}</span>`;
@@ -3576,6 +3588,7 @@ function htmlToRich(html) {
     if (n.nodeType !== 1) return;
     const tg = n.tagName, g = Object.assign({}, f), sty = n.style || {};
     if (tg === 'BR') { out.push(Object.assign({ t: '\n' }, f)); return; }
+    if (n.classList && n.classList.contains('gap')) { out.push(Object.assign({ t: '  ', g: Math.max(1, Math.min(60, +n.dataset.col || 1)) }, f)); return; }
     if (n.getAttribute && n.getAttribute('contenteditable') === 'false') return;
     if (tg === 'B' || tg === 'STRONG' || Number(sty.fontWeight) >= 600 || sty.fontWeight === 'bold') g.b = 1;
     if (tg === 'I' || tg === 'EM' || sty.fontStyle === 'italic') g.i = 1;
@@ -3591,7 +3604,7 @@ function htmlToRich(html) {
   [...root.childNodes].forEach(x => walk(x, {}));
   // join neighbours that look the same; drop a trailing newline
   const m = [];
-  out.forEach(x => { const p = m[m.length - 1], k = o => JSON.stringify([o.b, o.i, o.u, o.s, o.c, o.h, o.col, o.bg]); if (p && k(p) === k(x)) p.t += x.t; else m.push(Object.assign({}, x)); });
+  out.forEach(x => { const p = m[m.length - 1], k = o => JSON.stringify([o.b, o.i, o.u, o.s, o.c, o.h, o.col, o.bg]); if (p && !p.g && !x.g && k(p) === k(x)) p.t += x.t; else m.push(Object.assign({}, x)); });
   if (m.length && m[m.length - 1].t.endsWith('\n')) { m[m.length - 1].t = m[m.length - 1].t.slice(0, -1); if (!m[m.length - 1].t) m.pop(); }
   return m;
 }
@@ -3721,7 +3734,7 @@ async function pushNotion(id) {
   DOC.pushing = true;
   try {
     const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : '';
-    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(b => ({ k: b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '' })) }) });
+    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(b => ({ k: b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '' })) }) });
     const j = await r.json();
     if (j.ok) { await updateDoc(docRef(id), { notionSig: sig, notionAt: j.at || '', updatedAt: serverTimestamp(), updatedBy: st.me }).catch(() => {}); _content.delete(nid); pendingPush(id, false); if (DOC.id === id) docState('Synced to Notion', 'ok'); }
     else { pendingPush(id, true); console.warn('[OBX] notion push', j.error); }
@@ -3749,7 +3762,9 @@ function blockInner(b, num) {
     case 'divider': return `<div class="hr" ${NE}><i></i></div>`;
     case 'table': {
       const rows = b.rows && b.rows.length ? b.rows : [['', ''], ['', '']], w = Math.max(...rows.map(r => r.length));
-      return `<div class="tblw"><table class="${b.hdr ? 'hdr' : ''}">${rows.map((r, ri) => `<tr>${Array.from({ length: w }, (_, ci) => `<td><div class="cell" data-r="${ri}" data-c="${ci}">${r[ci] || ''}</div></td>`).join('')}</tr>`).join('')}</table>
+      const cw = Array.from({ length: w }, (_, ci) => Math.max(2, (b.cw && b.cw[ci]) || 7)); let acc = 0;
+      const hs = cw.map((c, ci) => { acc += c; return `<span class="colh" data-ci="${ci}" style="left:${acc * GRID - 3}px" ${NE}></span>`; }).join('');
+      return `<div class="tblw"><div class="tbli"><table class="${b.hdr ? 'hdr' : ''}" style="width:${acc * GRID}px"><colgroup>${cw.map(c => `<col style="width:${c * GRID}px">`).join('')}</colgroup>${rows.map((r, ri) => `<tr>${Array.from({ length: w }, (_, ci) => `<td><div class="cell" data-r="${ri}" data-c="${ci}">${r[ci] || ''}</div></td>`).join('')}</tr>`).join('')}</table>${hs}</div>
         <button type="button" class="tadd col" data-tadd="col" title="Add a column" ${NE}><i class="ti ti-plus"></i></button><button type="button" class="tadd row" data-tadd="row" title="Add a row" ${NE}><i class="ti ti-plus"></i></button></div>`;
     }
     case 'raw': return `<div class="raw" ${NE}>${b.html || ''}<span class="rawtag"><i class="ti ti-brand-notion"></i>Edit this part in Notion</span></div>`;
@@ -3780,6 +3795,24 @@ function renderDoc() {
   paintDocPeople(); moveCaretSoon(); paintDecor();
 }
 // There is always one empty line after the last written one, so you can just click and write.
+function leftLine(id) {
+  if (!DOC.data) return; const b = DOC.data.b[id];
+  if (b && b.t && /class="gap"/.test(b.t) && b.k !== 'code') {
+    const t = b.t.replace(/\u200b/g, '').replace(/(<span class="gap"[^>]*><\/span>)+\s*$/, '');
+    if (t !== b.t) { b.t = t; touch(b.id); renderBlockAt(b.id); }
+  }
+  trimTail();
+}
+// lines you opened at the end of the page but never wrote in are taken back
+function trimTail() {
+  if (!DOC.data) return; const o = DOC.data.order, curI = DOC.cur ? o.indexOf(DOC.cur) : -1;
+  let keep = -1; for (let i = 0; i < o.length; i++) { const x = DOC.data.b[o[i]]; if (x && (x.k !== 'paragraph' || plainOf(x.t))) keep = i; }
+  keep = Math.max(keep, curI);
+  const drop = o.slice(keep + 1).filter((id, j, a) => j < a.length - 1 || (DOC.data.b[id] && DOC.data.b[id].d));
+  if (!drop.length) return;
+  drop.forEach(id => { removeBlock(id); const el = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(id)}"]`); if (el) el.remove(); });
+  ensureTrailing(); paintDecor();
+}
 function ensureTrailing() {
   if (!DOC.data) return; const o = DOC.data.order, last = DOC.data.b[o[o.length - 1]];
   if (last && last.k === 'paragraph' && !plainOf(last.t) && !(last.d)) return;
@@ -3790,7 +3823,52 @@ function ensureTrailing() {
 var _decorRaf = 0;
 // anything whose height isn't set by text (tables with wrapped cells or a scrollbar, code, callouts, pictures)
 // gets padded to a whole number of grid lines, so every line after it stays on the dots
+// scrolling moves the page a whole grid line at a time (wheel, trackpad, scrollbar, keys); tables scroll a column at a time
+function gridScroll(sc, box) {
+  const offY = () => { const b = docBox(); if (!b) return 0; const v = (b.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop) % GRID; return (v + GRID) % GRID; };
+  const snapY = v => { const o = offY(), max = sc.scrollHeight - sc.clientHeight; return Math.max(0, Math.min(max, Math.round((v - o) / GRID) * GRID + o)); };
+  let acc = 0, tgt = null, ttl = 0, hacc = 0;
+  sc.addEventListener('wheel', e => {
+    if (e.ctrlKey) return;
+    const unit = e.deltaMode === 1 ? GRID : e.deltaMode === 2 ? sc.clientHeight : 1;
+    const tw = e.target.closest && e.target.closest('#obx-doc .tblw');
+    const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
+    if (tw && Math.abs(dx) > Math.abs(e.shiftKey ? 0 : e.deltaY) && tw.scrollWidth > tw.clientWidth) {
+      e.preventDefault(); hacc += dx * unit; const n = Math.trunc(hacc / 33); if (!n) return; hacc -= n * 33;
+      tw.scrollTo({ left: Math.max(0, Math.round(tw.scrollLeft / GRID) * GRID + n * GRID), behavior: 'smooth' }); return;
+    }
+    if (e.shiftKey || !e.deltaY) return;
+    e.preventDefault();
+    acc += e.deltaY * unit; const n = Math.trunc(acc / 33); if (!n) return; acc -= n * 33;
+    const base = tgt != null && Date.now() - ttl < 400 ? tgt : snapY(sc.scrollTop);
+    tgt = snapY(base + n * GRID); ttl = Date.now();
+    sc.scrollTo({ top: tgt, behavior: 'smooth' });
+  }, { passive: false });
+  const settle = el => {
+    if (el === sc) { if (Date.now() - ttl < 400 && tgt != null && Math.abs(sc.scrollTop - tgt) < 1) return; const v = snapY(sc.scrollTop); if (Math.abs(v - sc.scrollTop) >= 1) sc.scrollTo({ top: v, behavior: 'smooth' }); }
+    else if (el.classList && el.classList.contains('tblw')) { const v = Math.round(el.scrollLeft / GRID) * GRID; if (Math.abs(v - el.scrollLeft) >= 1) el.scrollTo({ left: v, behavior: 'smooth' }); }
+  };
+  if ('onscrollend' in window) sc.addEventListener('scrollend', e => settle(e.target), true);
+  else { let t = 0; sc.addEventListener('scroll', e => { clearTimeout(t); const el = e.target; t = setTimeout(() => settle(el), 160); }, true); }
+}
 function snapGrid(box) {
+  const sc = box.parentNode;
+  if (sc && !sc._ro) { sc._ro = new ResizeObserver(() => paintDecor()); sc._ro.observe(sc); gridScroll(sc, box); }
+  if (sc) { const cs = getComputedStyle(sc), avail = sc.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), w = Math.max(GRID * 8, Math.floor(avail / GRID) * GRID); if (box.style.width !== w + 'px') box.style.width = w + 'px'; }
+  layoutGaps(box);
+  // the page's bottom room is sized so even the furthest scroll lands on a grid line
+  if (sc) {
+    const e0 = parseFloat(box.dataset.padx || '0'), max = sc.scrollHeight - sc.clientHeight;
+    if (max > 0) { const off = (((box.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop) % GRID) + GRID) % GRID, m = (((max - off) % GRID) + GRID) % GRID;
+      const e1 = m ? (e0 + GRID - m) % GRID : e0; if (Math.abs(e1 - e0) > 0.4) { box.dataset.padx = e1; box.style.setProperty('padding-bottom', `calc(var(--g) * 4 + ${e1.toFixed(2)}px)`, 'important'); } }
+  }
+  box.querySelectorAll(':scope > .obx-pb.k-table').forEach(el => {
+    const t = el.querySelector('table'), wr = el.querySelector('.tblw'); if (!t || !wr) return;
+    const p = el.getBoundingClientRect(), r = t.getBoundingClientRect(), v = wr.getBoundingClientRect(), right = Math.min(r.right, v.right);
+    const rb = el.querySelector('.tadd.row'), cb = el.querySelector('.tadd.col');
+    if (rb) rb.style.cssText = `left:${Math.round(r.left - p.left)}px;width:${Math.round(right - r.left)}px;top:${Math.round(r.bottom - p.top)}px;height:${GRID}px`;
+    if (cb) cb.style.cssText = `left:${Math.round(right - p.left)}px;width:${GRID}px;top:${Math.round(r.top - p.top)}px;height:${Math.round(r.height)}px`;
+  });
   box.querySelectorAll(':scope > .obx-pb').forEach(el => {
     if (el.classList.contains('tg-hidden')) return;
     const cur = parseFloat(el.style.paddingBottom) || 0, h = el.getBoundingClientRect().height - cur;
@@ -3811,6 +3889,12 @@ function drawDecor() {
     const d = x.b.d || 0; if (!d || x.el.classList.contains('tg-hidden') || x.b.k === 'table' || x.b.k === 'raw') return;
     const r = x.el.getBoundingClientRect();
     html += `<div class="indcov" style="left:${X(r.left) - d * GRID - 2}px;width:${d * GRID - 1}px;top:${Y(r.top) + 3}px;height:${Math.round(r.height)}px"></div>`;
+  });
+  list.forEach(x => {
+    if (x.b.k !== 'table' || x.el.classList.contains('tg-hidden')) return;
+    const t = x.el.querySelector('table'), w = x.el.querySelector('.tblw'); if (!t || !w) return;
+    const r = t.getBoundingClientRect(), v = w.getBoundingClientRect(), L = Math.max(r.left, v.left), R = Math.min(r.right, v.right);
+    html += `<div class="indcov" style="left:${X(L) - 2}px;width:${Math.round(R - L) + 4}px;top:${Y(r.top) - 2}px;height:${Math.round(r.height) + 4}px"></div>`;
   });
   list.forEach((x, i) => {
     if (x.b.k !== 'toggle' || x.el.classList.contains('tg-hidden')) return;
@@ -3966,6 +4050,7 @@ function stripLead(ed, n) {
 function onDocInput(e) {
   const ed = curEd();
   DOC.typedAt = Date.now();
+  if (ed && ed.querySelector('.gap')) layoutGaps(ed);
   if (!ed) { const els = selBlocks(); if (els.length) els.forEach(syncBlockFromDom); else repairDoc(); moveCaretSoon(); return; }
   const blkEl = ed.closest('.obx-pb'), b = blkOf(ed); if (!b) return;
   if (e.inputType && /^format/.test(e.inputType)) { selBlocks().forEach(syncBlockFromDom); moveCaretSoon(); return; }
@@ -4143,10 +4228,43 @@ function onDocClick(e) {
   const a = e.target.closest('#obx-doc a[href]'); if (a && (e.ctrlKey || e.metaKey)) { window.open(a.href, '_blank', 'noopener'); return; }
 }
 // Click anywhere below the last line: the page fills in empty lines down to there, and you write right there.
+function colDragStart(e, h) {
+  e.preventDefault(); e.stopPropagation();
+  const el = h.closest('.obx-pb'), b = el && DOC.data.b[el.dataset.b]; if (!b) return;
+  const tbl = el.querySelector('table'), cols = [...tbl.querySelectorAll('col')], ci = +h.dataset.ci;
+  const cw = cols.map(c => Math.round(parseFloat(c.style.width) / GRID)), w0 = cw[ci], x0 = e.clientX;
+  document.body.classList.add('obx-colres'); h.classList.add('on');
+  const apply = () => { let acc = 0; cols.forEach((c, i) => { c.style.width = cw[i] * GRID + 'px'; }); tbl.style.width = cw.reduce((a, c) => a + c, 0) * GRID + 'px'; el.querySelectorAll('.colh').forEach((x, i) => { acc += cw[i]; x.style.left = acc * GRID - 3 + 'px'; }); paintDecor(); };
+  const mv = ev => { const nw = Math.max(2, Math.round((w0 * GRID + ev.clientX - x0) / GRID)); if (nw !== cw[ci]) { cw[ci] = nw; apply(); } };
+  const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); document.body.classList.remove('obx-colres'); h.classList.remove('on'); b.cw = cw.slice(); touch(b.id); paintDecor(); };
+  window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+}
+// click on an empty part of the grid: the text will start on the dot you clicked
+function clickOnGrid(e, box) {
+  const pb = e.target.closest && e.target.closest('#obx-doc > .obx-pb'); if (!pb) return false;
+  const b = DOC.data.b[pb.dataset.b]; if (!b || !DOC_TEXT.has(b.k) || b.k === 'code') return false;
+  const tx = pb.querySelector('.tx'); if (!tx || e.target.closest('.mk, .ck, .tg, .em, .obx-bgrip, a')) return false;
+  const tr = tx.getBoundingClientRect(); if (e.clientX < tr.left) return false;
+  const rg = document.createRange(); rg.selectNodeContents(tx); const rects = [...rg.getClientRects()].filter(r => r.width || r.height);
+  const lastR = rects[rects.length - 1], empty = !tx.textContent.length && !tx.querySelector('.gap');
+  if (!empty && lastR && (e.clientY < lastR.top - 2 || e.clientY > lastR.bottom + 2)) return false;   // only on the last written row
+  const endX = empty ? tr.left : lastR ? lastR.right : tr.left;
+  const col = Math.round((e.clientX - tr.left) / GRID);
+  if (col < 1 || col * GRID <= endX - tr.left + 4 || e.clientX - endX < GRID * 0.6) return false;
+  e.preventDefault();
+  tx.querySelectorAll('.gap').forEach(x => { if (!x.nextSibling || (x.nextSibling.nodeType === 3 && !x.nextSibling.data)) x.remove(); });
+  tx.insertAdjacentHTML('beforeend', gapHtml(col) + '\u200b');
+  b.t = cleanHtml(tx.innerHTML); touch(b.id); layoutGaps(pb);
+  const z = tx.lastChild, r = document.createRange(); if (box !== document.activeElement) box.focus({ preventScroll: true });
+  r.setStart(z, z.nodeType === 3 ? z.data.length : 0); r.collapse(true); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  DOC.gapLine = b.id; moveCaretSoon(); return true;
+}
 function onDocPointerDown(e) {
   if (e.button !== 0) return;
   const g = e.target.closest && e.target.closest('#obx-doc .obx-bgrip'); if (g) { blockDragStart(e, g); return; }
+  const ch = e.target.closest && e.target.closest('#obx-doc .colh'); if (ch) { colDragStart(e, ch); return; }
   const box = docBox(); if (!box || !DOC.data) return;
+  if (clickOnGrid(e, box)) return;
   const els = [...box.querySelectorAll(':scope > .obx-pb:not(.tg-hidden)')]; if (!els.length) return;
   const lastEl = els[els.length - 1], lr = lastEl.getBoundingClientRect();
   if (e.clientY <= lr.bottom) return;
@@ -4157,7 +4275,9 @@ function onDocPointerDown(e) {
   let anchor = last.id, to = null;
   // reuse empty lines already at the end
   for (let i = 0; i < n; i++) { const p = newBlock('paragraph'); insertAfter(anchor, p); anchor = p.id; to = p; }
-  renderDoc(); focusBlock(to.id, 'start');
+  const col = Math.round((e.clientX - box.getBoundingClientRect().left) / GRID);
+  if (col >= 1) to.t = gapHtml(col);
+  renderDoc(); focusBlock(to.id, 'end');
 }
 
 // ---- paste: tables (from Sheets, Excel, Notion, the web), lists and headings, plain text ------------------
@@ -4425,7 +4545,7 @@ function paintCaret() {
   const cur = on ? ed.closest('.obx-pb') : null;
   box.querySelectorAll('.obx-pb.cur').forEach(x => { if (x !== cur) x.classList.remove('cur'); }); if (cur) cur.classList.add('cur');
   const id = cur ? cur.dataset.b : '';
-  if (id !== DOC.cur) { DOC.cur = id; setEdit(DOC.id, id); }
+  if (id !== DOC.cur) { const was = DOC.cur; DOC.cur = id; setEdit(DOC.id, id); if (was) setTimeout(() => leftLine(was), 0); }
   if (!on || !sel.isCollapsed) {
     c.classList.add('off');
     // selecting: your head follows the end you're moving
@@ -4477,7 +4597,7 @@ function initDocEditor() {
   body.addEventListener('cut', e => { if (inDoc(e)) onDocCut(e); });
   body.addEventListener('click', e => { if (inDoc(e)) onDocClick(e); });
   body.addEventListener('pointerdown', e => { if (e.target.closest && (e.target.closest('#obx-doc') || e.target.id === 'obx-docscroll')) onDocPointerDown(e); });
-  body.addEventListener('focusout', e => { if (inDoc(e)) setTimeout(() => { const ae = document.activeElement; if (ae !== docBox() && !(ae && ae.closest && ae.closest('#obx-fmt'))) { DOC.cur = ''; setEdit(DOC.id, ''); paintCaret(); flushDoc(); closeFmt(); } }, 0); });
+  body.addEventListener('focusout', e => { if (inDoc(e)) setTimeout(() => { const ae = document.activeElement; if (ae !== docBox() && !(ae && ae.closest && ae.closest('#obx-fmt'))) { const was = DOC.cur; if (was) setTimeout(() => leftLine(was), 0); DOC.cur = ''; setEdit(DOC.id, ''); paintCaret(); flushDoc(); closeFmt(); } }, 0); });
   body.addEventListener('scroll', () => paintDecor(), true);
   window.addEventListener('resize', () => paintDecor());
   body.addEventListener('scroll', () => moveCaretSoon(), true);
