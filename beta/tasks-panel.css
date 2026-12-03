@@ -1893,3 +1893,6 @@ body.meet-room .notes-section, body.meet-room #notes-section, body.meet-room .bo
 .rm-fempty { color: rgba(230,230,230,0.45); font-size: 12.5px; padding: 10px 0; }
 .rm-jump { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); height: 28px; padding: 0 12px; display: inline-flex; align-items: center; gap: 5px; border-radius: 14px; background: #43D9FF; border: 0; color: #0F0F0F; font: 700 10.5px 'IBM Plex Mono', monospace; letter-spacing: 0.5px; text-transform: uppercase; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
 .rm-jump[hidden] { display: none; }
+
+/* v89: Meeting tab switched off for now (code kept, nothing shown) */
+#btn-meet, .mode-btn-meet, .obx-mtg-chip, .obx-mtg-badge, .obx-tn-mtg { display: none !important; }
