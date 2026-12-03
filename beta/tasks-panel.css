@@ -1508,7 +1508,7 @@ body.obx-dd .obx-trash { background: #111418; color: #F2F2F2; box-shadow: inset 
 #obx-dd-tip.arch { background: #E6E6E6 !important; color: #0b0d11 !important; }
 
 /* ---- v81: MEETING page in the daily log (4th page, cyan) ---------------------------------------------- */
-.mode-toggle { grid-template-columns: 1fr 0.6fr 0.6fr 1fr !important; }
+/* (meeting tab off) .mode-toggle 4-column grid removed */
 .mode-btn-meet { background: rgba(67,217,255,0.08); color: rgba(111,227,255,0.75); }
 .mode-btn-meet:not(.active-meet):hover { background: rgba(67,217,255,0.18); color: #6FE3FF; }
 .mode-btn.active-meet { background: #43D9FF; color: #0F0F0F; }
