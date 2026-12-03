@@ -449,8 +449,8 @@ function treeData() {
   out.forEach(sortAll);
   return { out, count };
 }
-function renderTree() {
-  const body = byId('obx-tree-body'); if (!body || st.treeDrag) return;
+function renderTree(live) {   // live: during a drag (a parent opened under the pointer): update rows in place
+  const body = byId('obx-tree-body'); if (!body || (st.treeDrag && !live)) return;
   const ae = document.activeElement; if (ae && ae.classList && ae.classList.contains('obx-tn-input')) return;   // don't wipe what you're typing
   if (getComputedStyle(byId('obx-tree')).display === 'none' || !st.treeShow) return;
   const { out, count } = treeData();
@@ -507,7 +507,7 @@ function renderTree() {
   const before = new Set([...body.querySelectorAll('.obx-tn[data-node]')].map(x => x.dataset.node));
   const nodesIn = new Set([...html.matchAll(/data-node="([^"]*)"/g)].map(m => m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')));
   const put = () => {
-    body.innerHTML = html;
+    if (live) treeReconcile(body, html); else body.innerHTML = html;
     if (animate && before.size) {   // opening: new rows grow in from nothing, so the box stretches down smoothly
       body.querySelectorAll('.obx-tn[data-node]').forEach(el => { if (before.has(el.dataset.node)) return; el.style.overflow = 'hidden'; el.animate([{ height: '0px', minHeight: '0px', opacity: 0 }, { height: '27px', minHeight: '27px', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }).onfinish = () => { el.style.overflow = ''; }; });
     }
@@ -663,12 +663,10 @@ function ddStart(src, item) {
       const sel = `.obx-zone .obx-zchip[data-id="${CSS.escape(d.id)}"], #obx-check .obx-chk[data-id="${CSS.escape(d.id)}"], #obx-people .obx-dlist li[data-id="${CSS.escape(d.id)}"]`;
       document.querySelectorAll(sel).forEach(x => { const per = x.closest('.obx-person'); if (!per || isMeEmail(per.dataset.email)) x.classList.add('obx-dd-hide'); });
     }
-    if (src === 'tree' && d.tm) {   // the task and everything under it fold away; a slot shows where it will land
-      const d0 = d.tm.depth.get(d.id), sib = [...item.parentNode.children].filter(x => x !== item && x.offsetParent);
-      const top0 = new Map(sib.map(x => [x, x.getBoundingClientRect().top]));
-      item.classList.add('obx-dd-hide');
-      for (let x = item.nextElementSibling; x && (!x.dataset.node || d.tm.depth.get(x.dataset.node) > d0); x = x.nextElementSibling) x.classList.add('obx-dd-hide');
-      sib.forEach(x => { if (!x.offsetParent) return; const dy = top0.get(x) - x.getBoundingClientRect().top; if (Math.abs(dy) > 1 && Math.abs(dy) < 600) { try { x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }); } catch (e) {} } });
+    if (src === 'tree' && d.tm) {   // nothing moves while you drag: the task and its children just dim; a line shows where it will land
+      const d0 = d.tm.depth.get(d.id);
+      item.classList.add('obx-tn-dragging');
+      for (let x = item.nextElementSibling; x && (!x.dataset.node || d.tm.depth.get(x.dataset.node) > d0); x = x.nextElementSibling) x.classList.add('obx-tn-dragging');
       d.tgt = null;
     }
     if (src === 'row' || src === 'plan' || myMini) {
@@ -762,7 +760,9 @@ function ddMove(e) {
 }
 function ddUpdate(d) {
   const z = document.elementFromPoint(d.x, d.y);
-  if (d.src === 'tree' && d.tm && z && z.closest && z.closest('#obx-tree-body')) {
+  const inTree = d.src === 'tree' && d.tm && z && z.closest && !!z.closest('#obx-tree-body');
+  document.body.classList.toggle('obx-dd-intree', !!inTree);
+  if (inTree) {
     const tg = treeTarget(d);
     ddTip(d, tg);
     if ((d.tgt && d.tgt.el) !== (tg && tg.el)) {
@@ -771,9 +771,10 @@ function ddUpdate(d) {
     }
     d.tgt = tg; treeSlot(d, tg);
     if (d.slot && d.slot.parentNode) d.slot.remove();
+    treeHoverOpen(d, tg);
     return;
   }
-  if (d.tslot && d.tslot.parentNode) treeSlot(d, null);
+  if (d.tslot) treeSlot(d, null);
   let tgt = null;
   if (z && z.closest) {
     const per = z.closest('#obx-people .obx-person');
@@ -847,7 +848,7 @@ function ddEnd(evt) {
   }
   ddTrack(d);
   st.dd = null; st.dragging = false; st.treeDrag = false;
-  document.body.classList.remove('obx-dd', 'obx-dd-' + d.src);
+  document.body.classList.remove('obx-dd', 'obx-dd-' + d.src, 'obx-dd-intree');
   document.querySelectorAll('.obx-dd-over, .obx-dd-no').forEach(x => x.classList.remove('obx-dd-over', 'obx-dd-no'));
   document.querySelectorAll('.obx-zone-empty').forEach(x => { x.style.display = ''; });
   const tip = byId('obx-dd-tip'); if (tip) tip.classList.remove('on');
@@ -855,7 +856,7 @@ function ddEnd(evt) {
   const rmz = tg && tg.kind === 'remove' ? tg.el.getBoundingClientRect() : null;
   document.querySelectorAll('.obx-rmzone').forEach(x => x.remove());
   window.__obxLastDrop = { id, src: d.src, kind: tg && tg.kind, key: tg && tg.key, at: [d.x, d.y] };
-  const finish = () => { if (d.tslot && d.tslot.parentNode) d.tslot.remove(); document.querySelectorAll('#obx-tree-body .obx-dd-hide').forEach(x => x.classList.remove('obx-dd-hide')); if (slot && slot.parentNode) slot.remove(); document.querySelectorAll('.obx-dd-temp').forEach(x => x.remove()); item.classList.remove('obx-dd-hide', 'obx-dd-src', 'obx-chosen'); document.querySelectorAll('.obx-dd-hide').forEach(x => x.classList.remove('obx-dd-hide')); scheduleRender(); renderToday(); if (d.src === 'tree') { _treeSig = ''; renderTree(); } };
+  const finish = () => { if (d.tslot && d.tslot.parentNode) d.tslot.remove(); document.querySelectorAll('#obx-tree-body .obx-dd-hide, #obx-tree-body .obx-tn-dragging').forEach(x => x.classList.remove('obx-dd-hide', 'obx-tn-dragging')); if (slot && slot.parentNode) slot.remove(); document.querySelectorAll('.obx-dd-temp').forEach(x => x.remove()); item.classList.remove('obx-dd-hide', 'obx-dd-src', 'obx-chosen'); document.querySelectorAll('.obx-dd-hide').forEach(x => x.classList.remove('obx-dd-hide')); scheduleRender(); renderToday(); if (d.src === 'tree') { _treeSig = ''; renderTree(); } };
   // Where did it land? Fly the card there so you can see it.
   const landToday = () => [...document.querySelectorAll(`.obx-zone[data-zone="goal"] .obx-zchip[data-id="${CSS.escape(id)}"], #obx-check .obx-chk[data-id="${CSS.escape(id)}"], #obx-people .obx-dlist li[data-id="${CSS.escape(id)}"]`)]
     .filter(x => x.offsetParent && (!x.closest('.obx-person') || isMeEmail(x.closest('.obx-person').dataset.email)))
@@ -2534,7 +2535,7 @@ function treeUnder(m, id, anc) { let p = m.parent.get(id), g = 0; while (p && g+
 function treeNm(n) { return n ? String((n.t && n.t.name) || n.name || (n.doc && n.doc.name) || '').replace(/^\s*OBJ\s*[:\-]\s*/i, '') : ''; }
 function treeTarget(d) {
   const body = byId('obx-tree-body'), m = d.tm;
-  const vis = x => x && x.dataset && x.dataset.node && !x.classList.contains('obx-dd-hide');
+  const vis = x => x && x.dataset && x.dataset.node && !x.classList.contains('obx-dd-hide') && x.offsetParent;
   const rows = [...body.querySelectorAll(':scope > .obx-tn[data-node]')].filter(vis);
   let r = null;
   for (const x of rows) { const b = x.getBoundingClientRect(); if (d.y >= b.top && d.y < b.bottom) { r = x; break; } }
@@ -2549,7 +2550,7 @@ function treeTarget(d) {
   const nextVis = x => { x = x.nextElementSibling; while (x && !vis(x)) x = x.nextElementSibling; return x; };
   const afterTree = row => { const d0 = m.depth.get(row.dataset.node); let x = nextVis(row); while (x && m.depth.get(x.dataset.node) > d0) x = nextVis(x); return x; };
   let parent, index, before = null, into = null;
-  if (rel > 0.28 && rel < 0.72) { parent = id; index = kidsOf(id).length; if (open) before = afterTree(r); else into = r; }
+  if (rel > 0.28 && rel < 0.72) { parent = id; index = kidsOf(id).length; into = r; }
   else if (rel <= 0.28) { parent = m.parent.get(id); index = kidsOf(parent).indexOf(id); before = r; }
   else if (open) { parent = id; index = 0; before = nextVis(r); }
   else { parent = m.parent.get(id); index = kidsOf(parent).indexOf(id) + 1; before = afterTree(r); }
@@ -2558,20 +2559,21 @@ function treeTarget(d) {
   const pn = m.node.get(parent);
   return { kind: 'tree', parent, index: Math.max(0, index), before, into, el: into, depth: m.depth.get(parent) + 1, color: (m.pillar.get(parent) || {}).color || '#43D9FF', pname: treeNm(pn), same: m.parent.get(d.id) === parent };
 }
-function treeSlot(d, tg) {
+function treeSlot(d, tg) {   // a thin line at the exact spot and depth; rows never move
   const body = byId('obx-tree-body'); if (!body) return;
   const want = tg && tg.kind === 'tree' && !tg.into;
-  if (!want && !(d.tslot && d.tslot.parentNode)) return;
-  if (want && d.tslot && d.tslot.parentNode === body && d.tslot.nextElementSibling === tg.before) { d.tslot.style.setProperty('--d', tg.depth); d.tslot.style.setProperty('--pc', tg.color); return; }
-  const sibs = [...body.children].filter(x => x !== d.tslot && x.offsetParent);
-  const top0 = new Map(sibs.map(x => [x, x.getBoundingClientRect().top]));
-  if (!want) d.tslot.remove();
-  else {
-    if (!d.tslot) { d.tslot = document.createElement('div'); d.tslot.className = 'obx-tslot'; d.tslot.innerHTML = `<i><span>${esc(d.name || '')}</span></i>`; }
-    d.tslot.style.setProperty('--d', tg.depth); d.tslot.style.setProperty('--pc', tg.color);
-    body.insertBefore(d.tslot, tg.before || null);
-  }
-  sibs.forEach(x => { const dy = top0.get(x) - x.getBoundingClientRect().top; if (Math.abs(dy) > 1 && Math.abs(dy) < 600) { try { x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 160, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }); } catch (e) {} } });
+  if (!want) { if (d.tslot) d.tslot.classList.remove('on'); return; }
+  if (!d.tslot) { d.tslot = document.createElement('div'); d.tslot.className = 'obx-tline'; d.tslot.innerHTML = '<i></i>'; body.appendChild(d.tslot); }
+  if (d.tslot.parentNode !== body) body.appendChild(d.tslot);
+  let y;
+  if (tg.before) y = tg.before.offsetTop;
+  else { const rows = [...body.querySelectorAll(':scope > .obx-tn[data-node]')].filter(x => x.offsetParent); const last = rows[rows.length - 1]; y = last ? last.offsetTop + last.offsetHeight : 0; }
+  const first = !d.tslot.classList.contains('on');
+  if (first) d.tslot.style.transition = 'none';
+  d.tslot.style.setProperty('--d', tg.depth); d.tslot.style.setProperty('--pc', tg.color);
+  d.tslot.style.transform = `translateY(${Math.round(y - 1)}px)`;
+  if (first) { void d.tslot.offsetWidth; d.tslot.style.transition = ''; }
+  d.tslot.classList.add('on');
 }
 // Save the drop: the new order of that parent's children (shared with the team) and, if it changed, the parent itself (goes to Notion).
 function treeApply(d, tg) {
@@ -2600,4 +2602,43 @@ function setTreeOrder(pid, ids, quiet) {
   _treeSig = ''; renderTree();
   setDoc(doc(db, 'tree', 'order'), { parents: { [pid]: ids.slice(0, 400) }, by: st.me, updatedAt: serverTimestamp() }, { merge: true })
     .catch(e => toast('Order not saved: ' + (e.code === 'permission-denied' ? 'not allowed yet' : (e.code || e.message))));
+}
+
+// Hold a task over a closed parent for a moment: it opens, so you can drop it exactly where you want inside.
+function treeHoverOpen(d, tg) {
+  const id = tg && tg.kind === 'tree' && tg.into ? tg.parent : '';
+  if (id === d.hoverId) return;
+  clearTimeout(d.expT); if (d.hoverEl) d.hoverEl.classList.remove('will-open');
+  d.hoverId = id; d.hoverEl = null;
+  const n = id && d.tm.node.get(id);
+  if (!n || !n.kids.some(k => k.id !== d.id)) return;
+  d.hoverEl = tg.into; d.hoverEl.classList.add('will-open');
+  d.expT = setTimeout(() => {
+    if (st.dd !== d || d.hoverId !== id) return;
+    if (d.hoverEl) d.hoverEl.classList.remove('will-open', 'obx-dd-over');
+    st.treeOpen.add(id); LS.set('obx_tree_open', [...st.treeOpen]);
+    if (d.tslot) d.tslot.classList.remove('on');
+    st._treeAnim = Date.now() + 500; _treeSig = ''; renderTree(true);
+    d.tgt = null; d.hoverId = '';
+    if (typeof haptic === 'function') haptic(6);
+    setTimeout(() => { if (st.dd === d) ddUpdate(d); }, 250);   // the rows have grown in: find the spot again
+  }, 650);
+}
+// Update the tree without replacing the rows that exist (the card you are dragging must stay where it is).
+function treeReconcile(body, html) {
+  const tmp = document.createElement('div'); tmp.innerHTML = html;
+  const old = new Map([...body.querySelectorAll(':scope > .obx-tn[data-node]')].map(x => [x.dataset.node, x]));
+  const next = [...tmp.children].map(n => {
+    const k = n.dataset && n.dataset.node, o = k && old.get(k);
+    if (!o) return n;
+    old.delete(k);
+    if (o.classList.contains('obx-dd-hide') || o.classList.contains('obx-tn-dragging') || (st.dd && o === st.dd.item)) return o;   // the dragged card and its children: leave them alone
+    if (o.innerHTML !== n.innerHTML) o.innerHTML = n.innerHTML;
+    if (o.className !== n.className) o.className = n.className;
+    const sa = n.getAttribute('style') || ''; if ((o.getAttribute('style') || '') !== sa) o.setAttribute('style', sa);
+    return o;
+  });
+  next.forEach((el, i) => { if (body.children[i] !== el) body.insertBefore(el, body.children[i] || null); });
+  old.forEach(o => { if (!(st.dd && o === st.dd.item) && !o.classList.contains('obx-dd-hide')) o.remove(); });
+  [...body.children].forEach(c => { if (!c.dataset.node && !next.includes(c) && !c.classList.contains('obx-tline')) c.remove(); });
 }
