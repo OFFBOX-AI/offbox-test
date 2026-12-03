@@ -58,7 +58,7 @@ const LS = {
 const st = {
   user: null, me: '', myEmails: [], people: [], profiles: {}, objectives: [], today: null,
   open: new Map(), closedToday: new Map(), fromCache: true, sync: null, unsubs: [], editing: null,
-  presence: {}, myConn: null, focus: null,
+  presence: {}, myConn: null, focus: null, treeOrder: {},
   team: LS.get('obx_team', false), side: LS.get('obx_side', 'left'), lastParent: LS.get('obx_last_parent', ''),
   sound: LS.get('obx_sound', true), todayCollapsed: LS.get('obx_today_collapsed', false),
   order: LS.get('obx_order', []), dragging: false, activity: {}, expanded: new Set(LS.get('obx_expanded', [])), secClosed: Object.assign({ backlog: true }, LS.get('obx_sec_closed', {})), filter: '', plan: { day: '', ids: [], check: {} },
@@ -319,6 +319,7 @@ function listen() {
     });
     st.today = next; renderToday(); scheduleRender();
   }, () => {}));
+  st.unsubs.push(onSnapshot(doc(db, 'tree', 'order'), s => { st.treeOrder = (s.data() || {}).parents || {}; _treeSig = ''; renderTree(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'sync'), s => { st.sync = s.data() || null; paintFoot(); }, () => {}));
 }
 const isMeEmail = e => st.myEmails.includes(e);
@@ -439,7 +440,11 @@ function treeData() {
   const count = n => n.kids.reduce((a, k) => a + (k.lvl >= 2 ? 1 : 0) + count(k), 0);
   const idx = new Map(st.order.map((id, i) => [id, i]));
   const sortK = n => n.lvl >= 2 ? [({ active: 0, blocked: 1, todo: 2, backlog: 3 })[bucket(n.t.status)] ?? 4, idx.has(n.id) ? idx.get(n.id) : 1e6, n.t.name || ''] : [0, 0, n.name || ''];
-  const sortAll = n => { n.kids.sort((a, b) => { const x = sortK(a), y = sortK(b); return x[0] - y[0] || x[1] - y[1] || String(x[2]).localeCompare(String(y[2])); }); n.kids.forEach(sortAll); };
+  const sortAll = n => {
+    const ord = (st.treeOrder || {})[n.id], ix = ord ? new Map(ord.map((x, i) => [x, i])) : null;   // the order the team set by dragging
+    n.kids.sort((a, b) => { if (ix) { const ia = ix.has(a.id) ? ix.get(a.id) : 1e6, ib = ix.has(b.id) ? ix.get(b.id) : 1e6; if (ia !== ib) return ia - ib; } const x = sortK(a), y = sortK(b); return x[0] - y[0] || x[1] - y[1] || String(x[2]).localeCompare(String(y[2])); });
+    n.kids.forEach(sortAll);
+  };
   const out = pillars.concat(other.kids.length ? [other] : []);
   out.forEach(sortAll);
   return { out, count };
@@ -645,7 +650,7 @@ function ddStart(src, item) {
   emit({ tk: 1, live: 'dd:' + item.dataset.id, i: 'ti-hand-grab', c: '#43D9FF', v: 'picked up', o: t ? t.name : 'a task' });
   st.dd = { id: item.dataset.id, src, item, name: t ? t.name : '', tgt: null, slot: null, x: 0, y: 0, raf: 0, styles: snapStyles(item), styled: false };
   requestAnimationFrame(() => ddStyleGhost(st.dd));
-  st.dragging = true; if (src === 'tree') st.treeDrag = true;
+  st.dragging = true; if (src === 'tree') { st.treeDrag = true; st.dd.tm = treeMeta(); }
   document.body.classList.add('obx-dd', 'obx-dd-' + src);
   // Moving cards leave their place; copies (tree, founders' lists) stay put.
   // Lift the card out of its list only once Sortable has measured it and made the floating copy;
@@ -657,6 +662,14 @@ function ddStart(src, item) {
     if (src === 'plan' || myMini) {   // it is one of my today tasks: hide its other copies so only the slot shows where it goes
       const sel = `.obx-zone .obx-zchip[data-id="${CSS.escape(d.id)}"], #obx-check .obx-chk[data-id="${CSS.escape(d.id)}"], #obx-people .obx-dlist li[data-id="${CSS.escape(d.id)}"]`;
       document.querySelectorAll(sel).forEach(x => { const per = x.closest('.obx-person'); if (!per || isMeEmail(per.dataset.email)) x.classList.add('obx-dd-hide'); });
+    }
+    if (src === 'tree' && d.tm) {   // the task and everything under it fold away; a slot shows where it will land
+      const d0 = d.tm.depth.get(d.id), sib = [...item.parentNode.children].filter(x => x !== item && x.offsetParent);
+      const top0 = new Map(sib.map(x => [x, x.getBoundingClientRect().top]));
+      item.classList.add('obx-dd-hide');
+      for (let x = item.nextElementSibling; x && (!x.dataset.node || d.tm.depth.get(x.dataset.node) > d0); x = x.nextElementSibling) x.classList.add('obx-dd-hide');
+      sib.forEach(x => { if (!x.offsetParent) return; const dy = top0.get(x) - x.getBoundingClientRect().top; if (Math.abs(dy) > 1 && Math.abs(dy) < 600) { try { x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }); } catch (e) {} } });
+      d.tgt = null;
     }
     if (src === 'row' || src === 'plan' || myMini) {
       const slot = ddSlot(src === 'row' ? 'sec' : myMini ? 'mini' : item.classList.contains('obx-chk') ? 'check' : 'goal', item.offsetHeight);
@@ -749,6 +762,18 @@ function ddMove(e) {
 }
 function ddUpdate(d) {
   const z = document.elementFromPoint(d.x, d.y);
+  if (d.src === 'tree' && d.tm && z && z.closest && z.closest('#obx-tree-body')) {
+    const tg = treeTarget(d);
+    ddTip(d, tg);
+    if ((d.tgt && d.tgt.el) !== (tg && tg.el)) {
+      if (d.tgt && d.tgt.el) d.tgt.el.classList.remove('obx-dd-over', 'obx-dd-no');
+      if (tg && tg.el) tg.el.classList.add(tg.kind === 'no' ? 'obx-dd-no' : 'obx-dd-over');
+    }
+    d.tgt = tg; treeSlot(d, tg);
+    if (d.slot && d.slot.parentNode) d.slot.remove();
+    return;
+  }
+  if (d.tslot && d.tslot.parentNode) treeSlot(d, null);
   let tgt = null;
   if (z && z.closest) {
     const per = z.closest('#obx-people .obx-person');
@@ -830,7 +855,7 @@ function ddEnd(evt) {
   const rmz = tg && tg.kind === 'remove' ? tg.el.getBoundingClientRect() : null;
   document.querySelectorAll('.obx-rmzone').forEach(x => x.remove());
   window.__obxLastDrop = { id, src: d.src, kind: tg && tg.kind, key: tg && tg.key, at: [d.x, d.y] };
-  const finish = () => { if (slot && slot.parentNode) slot.remove(); document.querySelectorAll('.obx-dd-temp').forEach(x => x.remove()); item.classList.remove('obx-dd-hide', 'obx-dd-src', 'obx-chosen'); document.querySelectorAll('.obx-dd-hide').forEach(x => x.classList.remove('obx-dd-hide')); scheduleRender(); renderToday(); if (d.src === 'tree') { _treeSig = ''; renderTree(); } };
+  const finish = () => { if (d.tslot && d.tslot.parentNode) d.tslot.remove(); document.querySelectorAll('#obx-tree-body .obx-dd-hide').forEach(x => x.classList.remove('obx-dd-hide')); if (slot && slot.parentNode) slot.remove(); document.querySelectorAll('.obx-dd-temp').forEach(x => x.remove()); item.classList.remove('obx-dd-hide', 'obx-dd-src', 'obx-chosen'); document.querySelectorAll('.obx-dd-hide').forEach(x => x.classList.remove('obx-dd-hide')); scheduleRender(); renderToday(); if (d.src === 'tree') { _treeSig = ''; renderTree(); } };
   // Where did it land? Fly the card there so you can see it.
   const landToday = () => [...document.querySelectorAll(`.obx-zone[data-zone="goal"] .obx-zchip[data-id="${CSS.escape(id)}"], #obx-check .obx-chk[data-id="${CSS.escape(id)}"], #obx-people .obx-dlist li[data-id="${CSS.escape(id)}"]`)]
     .filter(x => x.offsetParent && (!x.closest('.obx-person') || isMeEmail(x.closest('.obx-person').dataset.email)))
@@ -874,6 +899,16 @@ function ddEnd(evt) {
     ddFly(d, li || per, li ? 'today' : 'into');
     if (moved) toast(`${nameOf(email)} owns it now, it is in their day. Ctrl+Z to undo.`);
     if (typeof haptic === 'function') haptic(16);
+    return;
+  }
+  if (tg && tg.kind === 'tree') {
+    st._ddEndAt = Date.now(); const moved = treeApply(d, tg);
+    fin(moved ? 'moved' : 'reordered', moved ? (tg.into ? 'inside ' : '') + tg.pname : 'place ' + (tg.index + 1), moved ? 'ti-subtask' : 'ti-arrows-sort', '#43D9FF');
+    finish();
+    const row = byId('obx-tree-body').querySelector(`.obx-tn[data-node="${CSS.escape(id)}"]`);
+    if (row) { const r = row.getBoundingClientRect(), b = byId('obx-tree-body').getBoundingClientRect(); if (r.top < b.top || r.bottom > b.bottom) row.scrollIntoView({ block: 'center' }); }
+    ddFly(d, row, 'row');
+    if (typeof haptic === 'function') haptic(14);
     return;
   }
   if (tg && tg.kind === 'remove') {
@@ -946,7 +981,7 @@ function record(e) {
   if (UNDO.stack.length > 100) UNDO.stack.shift();
   UNDO.redo = []; paintUndo();
 }
-const FIELD_LBL = { status: 'Status', name: 'Rename', deadline: 'Deadline', priority: 'Priority', assigneeEmails: 'Hand over' };
+const FIELD_LBL = { parentId: 'Move', status: 'Status', name: 'Rename', deadline: 'Deadline', priority: 'Priority', assigneeEmails: 'Hand over' };
 function recordWrite(id, fields, dirtyFields) {
   const t = find(id); if (!t) return;
   const prev = {}; Object.keys(fields).forEach(k => { const v = t[k]; prev[k] = v === undefined || v === null ? (Array.isArray(fields[k]) ? [] : k === 'open' ? true : '') : (Array.isArray(v) ? v.slice() : v); });
@@ -1224,9 +1259,10 @@ function ddTip(d, tgt) {
   else if (tgt.kind === 'today') txt = st.plan.ids.includes(d.id) ? 'Reorder today' : 'Add to my today';
   else if (tgt.kind === 'give') txt = daysWith(d.id).length === 1 && canonical(daysWith(d.id)[0]) === canonical(tgt.email) ? `Reorder ${nameOf(canonical(tgt.email))}'s day` : `Move to ${nameOf(canonical(tgt.email))}'s day`;
   else if (tgt.kind === 'remove') { txt = 'Take out of today'; cls = 'rm'; }
+  else if (tgt.kind === 'tree') txt = tgt.into ? 'Put inside ' + tgt.pname : (tgt.same ? 'Move to place ' : 'Move into ' + tgt.pname + ', place ') + (tgt.index + 1);
   else if (tgt.kind === 'no') { txt = tgt.why || 'Can\'t drop here'; cls = 'no'; }
   if (tip.textContent !== txt) tip.textContent = txt;
-  if (d.isl !== txt) { d.isl = txt; const to = !tgt ? 'back where it was' : tgt.kind === 'sec' ? secName(tgt.key).charAt(0) + secName(tgt.key).slice(1).toLowerCase() : tgt.kind === 'today' ? 'my today' : tgt.kind === 'give' ? 'day' : tgt.kind === 'remove' ? 'out of today' : 'nowhere (not allowed)';
+  if (d.isl !== txt) { d.isl = txt; const to = !tgt ? 'back where it was' : tgt.kind === 'sec' ? secName(tgt.key).charAt(0) + secName(tgt.key).slice(1).toLowerCase() : tgt.kind === 'today' ? 'my today' : tgt.kind === 'give' ? 'day' : tgt.kind === 'remove' ? 'out of today' : tgt.kind === 'tree' ? (tgt.into ? 'inside ' : '') + tgt.pname : 'nowhere (not allowed)';
     emit({ tk: 1, live: 'dd:' + d.id, i: 'ti-arrows-move', c: tgt && tgt.kind === 'remove' ? '#FF4483' : tgt && tgt.kind === 'give' ? '#FFDD43' : '#43D9FF', v: 'is moving', o: t ? t.name : 'a task', to, te: tgt && tgt.kind === 'give' ? canonical(tgt.email) : '' }); }
   tip.className = 'on ' + cls;
   tip.style.transform = `translate(${Math.round(d.x + 18)}px, ${Math.round(d.y + 22)}px)`;
@@ -2484,4 +2520,84 @@ function initIsland() {
     if (el.closest('#obx-team')) setTimeout(() => emit({ v: 'is looking at', o: (byId('obx-scope') || {}).textContent === 'MINE' ? 'their own tasks' : 'everyone\'s tasks', i: 'ti-users', c: '#43D9FF' }), 50);
     if (el.closest('#obx-allbtn')) emit({ v: 'is checking', o: 'everyone\'s day', i: 'ti-users-group', c: '#43D9FF' });
   }, true);
+}
+
+// ---- All tasks: drag a task to reorder it or give it a new parent --------------------------------------
+// Top third of a row: goes above it. Bottom third: below it (or first inside it, if it is open). Middle: inside it.
+function treeMeta() {
+  const { out } = treeData(), parent = new Map(), depth = new Map(), node = new Map(), pillar = new Map();
+  const walk = (n, dep, par, pil) => { node.set(n.id, n); depth.set(n.id, dep); parent.set(n.id, par ? par.id : ''); pillar.set(n.id, pil); n.kids.forEach(k => walk(k, dep + 1, n, pil)); };
+  out.forEach(p => walk(p, 0, null, p));
+  return { parent, depth, node, pillar };
+}
+function treeUnder(m, id, anc) { let p = m.parent.get(id), g = 0; while (p && g++ < 40) { if (p === anc) return true; p = m.parent.get(p); } return false; }
+function treeNm(n) { return n ? String((n.t && n.t.name) || n.name || (n.doc && n.doc.name) || '').replace(/^\s*OBJ\s*[:\-]\s*/i, '') : ''; }
+function treeTarget(d) {
+  const body = byId('obx-tree-body'), m = d.tm;
+  const vis = x => x && x.dataset && x.dataset.node && !x.classList.contains('obx-dd-hide');
+  const rows = [...body.querySelectorAll(':scope > .obx-tn[data-node]')].filter(vis);
+  let r = null;
+  for (const x of rows) { const b = x.getBoundingClientRect(); if (d.y >= b.top && d.y < b.bottom) { r = x; break; } }
+  if (!r) { const last = rows[rows.length - 1]; if (last && d.y >= last.getBoundingClientRect().bottom) r = last; else return d.tgt; }   // over the slot: keep it
+  const id = r.dataset.node, n = m.node.get(id); if (!n) return d.tgt;
+  const b = r.getBoundingClientRect(), rel = (d.y - b.top) / b.height, dep = m.depth.get(id);
+  const no = why => ({ kind: 'no', el: r, why });
+  if (id === d.id || treeUnder(m, id, d.id)) return no('A task can\'t go inside itself.');
+  if (dep === 0) return no('Tasks go under an objective or another task.');
+  const kidsOf = pid => ((m.node.get(pid) || {}).kids || []).map(k => k.id).filter(x => x !== d.id);
+  const open = st.treeOpen.has(id) && n.kids.some(k => k.id !== d.id);
+  const nextVis = x => { x = x.nextElementSibling; while (x && !vis(x)) x = x.nextElementSibling; return x; };
+  const afterTree = row => { const d0 = m.depth.get(row.dataset.node); let x = nextVis(row); while (x && m.depth.get(x.dataset.node) > d0) x = nextVis(x); return x; };
+  let parent, index, before = null, into = null;
+  if (rel > 0.28 && rel < 0.72) { parent = id; index = kidsOf(id).length; if (open) before = afterTree(r); else into = r; }
+  else if (rel <= 0.28) { parent = m.parent.get(id); index = kidsOf(parent).indexOf(id); before = r; }
+  else if (open) { parent = id; index = 0; before = nextVis(r); }
+  else { parent = m.parent.get(id); index = kidsOf(parent).indexOf(id) + 1; before = afterTree(r); }
+  if (!parent || String(parent).startsWith('p:') || m.depth.get(parent) === 0) return no('Tasks go under an objective or another task.');
+  if (/^local_/.test(parent)) return no('That one is still saving to Notion. Try again in a minute.');
+  const pn = m.node.get(parent);
+  return { kind: 'tree', parent, index: Math.max(0, index), before, into, el: into, depth: m.depth.get(parent) + 1, color: (m.pillar.get(parent) || {}).color || '#43D9FF', pname: treeNm(pn), same: m.parent.get(d.id) === parent };
+}
+function treeSlot(d, tg) {
+  const body = byId('obx-tree-body'); if (!body) return;
+  const want = tg && tg.kind === 'tree' && !tg.into;
+  if (!want && !(d.tslot && d.tslot.parentNode)) return;
+  if (want && d.tslot && d.tslot.parentNode === body && d.tslot.nextElementSibling === tg.before) { d.tslot.style.setProperty('--d', tg.depth); d.tslot.style.setProperty('--pc', tg.color); return; }
+  const sibs = [...body.children].filter(x => x !== d.tslot && x.offsetParent);
+  const top0 = new Map(sibs.map(x => [x, x.getBoundingClientRect().top]));
+  if (!want) d.tslot.remove();
+  else {
+    if (!d.tslot) { d.tslot = document.createElement('div'); d.tslot.className = 'obx-tslot'; d.tslot.innerHTML = `<i><span>${esc(d.name || '')}</span></i>`; }
+    d.tslot.style.setProperty('--d', tg.depth); d.tslot.style.setProperty('--pc', tg.color);
+    body.insertBefore(d.tslot, tg.before || null);
+  }
+  sibs.forEach(x => { const dy = top0.get(x) - x.getBoundingClientRect().top; if (Math.abs(dy) > 1 && Math.abs(dy) < 600) { try { x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 160, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }); } catch (e) {} } });
+}
+// Save the drop: the new order of that parent's children (shared with the team) and, if it changed, the parent itself (goes to Notion).
+function treeApply(d, tg) {
+  const m = d.tm, id = d.id, t = find(id); if (!t) return false;
+  const pn = m.node.get(tg.parent), ks = (pn.kids || []).map(k => k.id).filter(x => x !== id);
+  ks.splice(Math.min(tg.index, ks.length), 0, id);
+  const moved = m.parent.get(id) !== tg.parent;
+  if (moved) {
+    const chain = []; for (let p = tg.parent, g = 0; p && g < 40; p = m.parent.get(p), g++) chain.unshift(p);
+    const pil = m.node.get(chain[0]) || {}, obj = chain.find(x => m.depth.get(x) === 1) || '';
+    const raw = x => { const nn = m.node.get(x) || {}; return x === chain[0] ? (pil.name || '') : String((nn.doc && nn.doc.name) || nn.name || ''); };
+    const fields = { parentId: tg.parent, parentName: raw(tg.parent), objectiveId: obj, pillarName: pil.name || '', level: m.depth.get(tg.parent) + 1, crumbs: chain.map(raw) };
+    write(id, fields, ['parent']);
+    Object.assign(t, fields);   // shows right away; the saved copy follows a moment later
+    st.treeOpen.add(tg.parent); LS.set('obx_tree_open', [...st.treeOpen]);
+  }
+  setTreeOrder(tg.parent, ks);
+  _treeSig = '';
+  return moved;
+}
+function setTreeOrder(pid, ids, quiet) {
+  const prev = ((st.treeOrder || {})[pid] || []).slice();
+  if (JSON.stringify(prev) === JSON.stringify(ids)) return;
+  st.treeOrder = { ...st.treeOrder, [pid]: ids.slice() };
+  if (!quiet) record({ label: 'Order in All tasks', undo: () => setTreeOrder(pid, prev, true), redo: () => setTreeOrder(pid, ids, true) });
+  _treeSig = ''; renderTree();
+  setDoc(doc(db, 'tree', 'order'), { parents: { [pid]: ids.slice(0, 400) }, by: st.me, updatedAt: serverTimestamp() }, { merge: true })
+    .catch(e => toast('Order not saved: ' + (e.code === 'permission-denied' ? 'not allowed yet' : (e.code || e.message))));
 }
