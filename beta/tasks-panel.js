@@ -788,6 +788,7 @@ function ddUpdate(d) {
   if (z && z.closest) {
     const per = z.closest('#obx-people .obx-person');
     if (z.closest('#obx-trash')) tgt = trashTarget(d, z.closest('#obx-trash'));
+    else if (z.closest('#card-meetinfo') && window.OBXMeeting && window.OBXMeeting.active()) tgt = { kind: 'meetlink', el: z.closest('#card-meetinfo') };
     else if (z.closest('.obx-rmzone')) tgt = { kind: 'remove', el: z.closest('.obx-rmzone') };
     else if (per) {
       // Every founder's day list shows the slot where the task will go (an empty day gets a list just for the drop).
@@ -911,6 +912,14 @@ function ddEnd(evt) {
     ddFly(d, li || per, li ? 'today' : 'into');
     if (moved) toast(`${nameOf(email)} owns it now, it is in their day. Ctrl+Z to undo.`);
     if (typeof haptic === 'function') haptic(16);
+    return;
+  }
+  if (tg && tg.kind === 'meetlink') {
+    st._ddEndAt = Date.now(); fin('linked', 'the meeting', 'ti-link', '#FFB800');
+    finish(); window.OBXMeeting.link({ id, name: t.name || '' });
+    const row = document.getElementById('meet-linked');
+    ddFly(d, row && !row.hidden ? row : tg.el, 'person');
+    if (typeof haptic === 'function') haptic(12);
     return;
   }
   if (tg && tg.kind === 'trash') {
@@ -1279,10 +1288,11 @@ function ddTip(d, tgt) {
   else if (tgt.kind === 'give') txt = daysWith(d.id).length === 1 && canonical(daysWith(d.id)[0]) === canonical(tgt.email) ? `Reorder ${nameOf(canonical(tgt.email))}'s day` : `Move to ${nameOf(canonical(tgt.email))}'s day`;
   else if (tgt.kind === 'remove') { txt = 'Take out of today'; cls = 'rm'; }
   else if (tgt.kind === 'trash') { txt = 'Archive it'; cls = 'arch'; }
+  else if (tgt.kind === 'meetlink') txt = 'Link to this meeting';
   else if (tgt.kind === 'tree') txt = tgt.into ? 'Put inside ' + tgt.pname : (tgt.same ? 'Move to place ' : 'Move into ' + tgt.pname + ', place ') + (tgt.index + 1);
   else if (tgt.kind === 'no') { txt = tgt.why || 'Can\'t drop here'; cls = 'no'; }
   if (tip.textContent !== txt) tip.textContent = txt;
-  if (d.isl !== txt) { d.isl = txt; const to = !tgt ? 'back where it was' : tgt.kind === 'sec' ? secName(tgt.key).charAt(0) + secName(tgt.key).slice(1).toLowerCase() : tgt.kind === 'today' ? 'my today' : tgt.kind === 'give' ? 'day' : tgt.kind === 'remove' ? 'out of today' : tgt.kind === 'trash' ? 'the trash' : tgt.kind === 'tree' ? (tgt.into ? 'inside ' : '') + tgt.pname : 'nowhere (not allowed)';
+  if (d.isl !== txt) { d.isl = txt; const to = !tgt ? 'back where it was' : tgt.kind === 'sec' ? secName(tgt.key).charAt(0) + secName(tgt.key).slice(1).toLowerCase() : tgt.kind === 'today' ? 'my today' : tgt.kind === 'give' ? 'day' : tgt.kind === 'remove' ? 'out of today' : tgt.kind === 'trash' ? 'the trash' : tgt.kind === 'meetlink' ? 'the meeting' : tgt.kind === 'tree' ? (tgt.into ? 'inside ' : '') + tgt.pname : 'nowhere (not allowed)';
     emit({ tk: 1, live: 'dd:' + d.id, i: 'ti-arrows-move', c: tgt && tgt.kind === 'remove' ? '#FF4483' : tgt && tgt.kind === 'give' ? '#FFDD43' : '#43D9FF', v: 'is moving', o: t ? t.name : 'a task', to, te: tgt && tgt.kind === 'give' ? canonical(tgt.email) : '' }); }
   tip.className = 'on ' + cls;
   tip.style.transform = `translate(${Math.round(d.x + 18)}px, ${Math.round(d.y + 22)}px)`;

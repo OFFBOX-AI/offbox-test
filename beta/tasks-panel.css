@@ -1589,3 +1589,31 @@ body.mode-meet .timeoff-section-header { background: #43D9FF; }
 .meet-cancel { height: 26px; min-width: 26px; padding: 0 6px; display: flex; align-items: center; justify-content: center; background: transparent; border: 1px solid rgba(230,230,230,0.12); color: rgba(230,230,230,0.45); cursor: pointer; font: 600 10px 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.5px; transition: all 0.15s ease; }
 .meet-cancel:hover { color: #fff; border-color: rgba(230,230,230,0.35); }
 .meet-cancel.armed { color: #0F0F0F; background: #E6E6E6; border-color: #E6E6E6; }
+/* v83: Meeting info, compact; Discord only; drag a task onto the card to link it */
+#card-meetinfo .q-content { position: relative; padding-top: 14px !important; padding-bottom: 14px !important; }
+#card-meetinfo .meet-title { height: 34px; font-size: 13.5px; }
+.meet-row { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 8px; margin-top: 9px; }
+.meet-row.top { align-items: start; }
+.meet-row.top > .meet-label { padding-top: 9px; }
+.meet-row > .meet-label { margin: 0; font-size: 9.5px; letter-spacing: 1.3px; }
+.meet-row[hidden] { display: none; }
+.meet-people { gap: 5px; }
+.meet-person { height: 28px; padding: 0 10px 0 3px; gap: 6px; font-size: 11.5px; }
+.meet-person .obx-avatar { width: 22px !important; height: 22px !important; }
+.meet-agenda { gap: 4px; }
+.meet-point { height: 30px; }
+.meet-point-n { flex-basis: 24px; font-size: 10px; }
+.meet-point-in { font-size: 12.5px; padding: 0 9px; }
+.meet-point-x { flex-basis: 28px; }
+.meet-point-x[hidden] { display: none; }
+.meet-tasks { gap: 5px; }
+.meet-task { height: 26px; font-size: 11.5px; }
+.meet-linked.meet-flash .meet-task:last-child { animation: meetPop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes meetPop { from { transform: scale(0.7); opacity: 0; } to { transform: none; opacity: 1; } }
+.meet-drop-hint { display: none; position: absolute; inset: 6px; z-index: 6; align-items: center; justify-content: center; gap: 8px; border: 1.5px dashed rgba(255,184,0,0.55); background: rgba(18,14,4,0.82); color: #FFB800; font: 700 11px 'IBM Plex Mono', monospace; letter-spacing: 1.4px; text-transform: uppercase; pointer-events: none; }
+body.obx-dd.mode-meet .meet-drop-hint { display: flex; animation: tslotIn 0.15s ease-out; }
+#card-meetinfo.obx-dd-over .meet-drop-hint { background: rgba(40,30,6,0.9); border-style: solid; border-color: #FFB800; box-shadow: 0 0 22px rgba(255,184,0,0.3) inset; }
+body.mode-meet .timeoff-day.is-past { opacity: 0.25; cursor: not-allowed; }
+.timeoff-day.meet-shake { animation: meetShake 0.4s ease; }
+.meet-warn { color: #FFB800 !important; }
+.meet-drop-hint { align-items: flex-start; padding-top: 16px; box-sizing: border-box; }

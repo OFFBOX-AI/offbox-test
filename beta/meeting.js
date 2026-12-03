@@ -7,14 +7,8 @@
   'use strict';
   var meetMode = false;
   var Q1 = '#43D9FF', Q2 = '#FFB800';
-  var WHERE = [
-    { k: 'discord', label: 'Discord', icon: 'brand-discord' },
-    { k: 'meet', label: 'Google Meet', icon: 'video' },
-    { k: 'office', label: 'In person', icon: 'building' },
-    { k: 'phone', label: 'Phone call', icon: 'phone' }
-  ];
   function blankTime() { return { days: [], from: '', to: '', durationHours: 1, _previousRange: null, _userCleared: false, lockedToNow: false }; }
-  function blankMeeting() { return { title: '', attendees: [], where: '', agenda: [''], tasks: [] }; }
+  function blankMeeting() { return { title: '', attendees: [], agenda: [''], tasks: [] }; }
   function M() { if (!state.meeting) state.meeting = blankMeeting(); if (!Array.isArray(state.meeting.agenda) || !state.meeting.agenda.length) state.meeting.agenda = ['']; return state.meeting; }
   function api() { return window.OBXTasks || {}; }
   function esc(s) { return escapeHtml(String(s == null ? '' : s)); }
@@ -26,15 +20,32 @@
 
   function meetingComplete() {
     var m = M();
-    return !!(m.title || '').trim() && m.attendees.length > 0 && !!m.where && m.agenda.some(function (a) { return (a || '').trim(); });
+    return !!(m.title || '').trim() && m.attendees.length > 0 && m.agenda.some(function (a) { return (a || '').trim(); });
   }
-  function timeComplete() { return state.timeOff.days.length > 0 && !!state.timeOff.from && !!state.timeOff.to; }
+  // A meeting starts at least 15 minutes from now (time to see it and get on Discord), never in the past.
+  var LEAD_MIN = 15;
+  function dayDate(i) { var t = new Date(), d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(t.getDate() - t.getDay() + i); return d; }
+  function startOf(i, hhmm) { var d = dayDate(i), p = String(hhmm || '00:00').split(':'); d.setHours(Number(p[0]) || 0, Number(p[1]) || 0, 0, 0); return d; }
+  function earliest() { var t = state.timeOff; if (!t.days.length || !t.from) return null; return startOf(Math.min.apply(null, t.days), t.from); }
+  function tooSoon() { var e = earliest(); return !!e && e.getTime() < Date.now() + (LEAD_MIN - 2) * 60000; }   // 2 minutes of grace while you fill in the rest
+  function timeComplete() { return state.timeOff.days.length > 0 && !!state.timeOff.from && !!state.timeOff.to && !tooSoon(); }
+  function soonestSlot() {   // next quarter hour at least 15 minutes away, inside the work day
+    var ws = WORK_SCHEDULE.workStart * 60, we = WORK_SCHEDULE.workEnd * 60, now = new Date();
+    var m = now.getHours() * 60 + now.getMinutes() + LEAD_MIN;   // ASAP: exactly 15 minutes from this minute
+    var day = now.getDay();
+    if (m < ws) m = ws;
+    if (m > we - 15) { day = day + 1; m = ws; }
+    if (day > 6) return null;
+    return { day: day, from: m, to: Math.min(m + 60, we) };
+  }
 
   // ---- entering and leaving the page ---------------------------------------------------------------
   function enter() {
     if (!meetMode) {
       state._offTime = state.timeOff;
       state.timeOff = state.meetTime || blankTime();
+      if (!state.timeOff.days.length || state.timeOff.days.some(function (i) { return i < new Date().getDay(); })) state.timeOff.days = [new Date().getDay()];   // today by default
+      if (state.timeOff.days.length > 1) state.timeOff.days = [state.timeOff.days[0]];
       meetMode = true;
     }
     document.body.classList.add('mode-meet');
@@ -76,7 +87,8 @@
       .replace('ti-calendar-off q-icon', 'ti-calendar-time q-icon')
       .replace('<div class="title">Time Off</div>', '<div class="title">When</div>')
       .replace('When will you be unavailable?', 'When is the meeting?')
-      .replace(/data-tip="Pick the days[^"]*"/, 'data-tip="Pick the day, then drag the bar to set the start and end. Everyone you invite sees it before it starts, no surprise calls."');
+      .replace(/data-tip="Pick the days[^"]*"/, 'data-tip="Pick the day, then drag the bar to set the start and end. It has to start at least 15 minutes from now, so nobody gets pulled into a call by surprise."')
+      .replace('<span>Current Time</span>', '<span>ASAP</span>').replace('ti-clock-hour-3', 'ti-bolt');
   }
   function whoHTML() {
     var m = M(), mine = me();
@@ -85,57 +97,65 @@
     return '<div class="meet-people">' + list.map(function (p) {
       var on = m.attendees.indexOf(p.email) >= 0;
       return '<button type="button" class="meet-person' + (on ? ' selected' : '') + '" data-email="' + esc(p.email) + '">' +
-        '<span class="meet-av">' + avatar(p.email) + '</span><span class="meet-pn">' + esc(first(p.name)) + '</span>' +
-        '<i class="ti ti-check meet-tick"></i></button>';
+        '<span class="meet-av">' + avatar(p.email) + '</span><span class="meet-pn">' + esc(first(p.name)) + '</span></button>';
     }).join('') + '</div>';
   }
-  function whereHTML() {
-    var m = M();
-    return '<div class="meet-where">' + WHERE.map(function (w) {
-      return '<button type="button" class="meet-where-tile' + (m.where === w.k ? ' selected' : '') + '" data-where="' + w.k + '">' +
-        '<i class="ti ti-' + w.icon + '"></i><span>' + w.label + '</span></button>';
-    }).join('') + '</div>';
+  var PH = ['e.g. Agree who owns the Steam page update', 'e.g. Set the date for the next playtest', 'e.g. Decide on the Devotion contract edits', 'e.g. Split the Gamescom follow-ups'];
+  function pointHTML(a, i, n) {
+    return '<div class="meet-point" data-i="' + i + '"><span class="meet-point-n">' + (i + 1) + '</span>' +
+      '<input type="text" class="meet-point-in" data-i="' + i + '" maxlength="140" placeholder="' + esc(PH[i % PH.length]) + '" value="' + esc(a) + '" enterkeyhint="next">' +
+      '<button type="button" tabindex="-1" class="meet-point-x" data-i="' + i + '" title="Remove"' + (n > 1 ? '' : ' hidden') + '><i class="ti ti-x"></i></button></div>';
   }
   function agendaHTML() {
     var m = M();
-    return '<div class="meet-agenda" id="meet-agenda">' + m.agenda.map(function (a, i) {
-      return '<div class="meet-point" data-i="' + i + '"><span class="meet-point-n">' + (i + 1) + '</span>' +
-        '<input type="text" class="meet-point-in" data-i="' + i + '" maxlength="140" placeholder="' + (i === 0 ? 'First thing to decide or discuss' : 'Next point') + '" value="' + esc(a) + '" enterkeyhint="next">' +
-        (m.agenda.length > 1 ? '<button type="button" class="meet-point-x" data-i="' + i + '" title="Remove"><i class="ti ti-x"></i></button>' : '') + '</div>';
-    }).join('') + '<button type="button" class="meet-add" id="meet-add-point"><i class="ti ti-plus"></i>Add a point</button></div>';
+    return m.agenda.map(function (a, i) { return pointHTML(a, i, m.agenda.length); }).join('');
   }
   function tasksHTML() {
-    var m = M();
-    return '<div class="meet-tasks" id="meet-tasks">' + m.tasks.map(function (t) {
-      return '<span class="meet-task"><i class="ti ti-file-text"></i><span>' + esc(t.name) + '</span><button type="button" class="meet-task-x" data-id="' + esc(t.id) + '" title="Unlink"><i class="ti ti-x"></i></button></span>';
-    }).join('') + '<button type="button" class="meet-add" id="meet-link-task"><i class="ti ti-link"></i>Link a task</button></div>';
+    return M().tasks.map(function (t) {
+      return '<span class="meet-task"><i class="ti ti-file-text"></i><span>' + esc(t.name) + '</span><button type="button" tabindex="-1" class="meet-task-x" data-id="' + esc(t.id) + '" title="Unlink"><i class="ti ti-x"></i></button></span>';
+    }).join('');
   }
   function renderInfo() {
     var m = M(), done = meetingComplete();
     return '<div class="question-card' + (done ? ' done' : '') + '" id="card-meetinfo" style="--q-color:' + Q2 + '">' +
       '<div class="q-header-block" style="background:' + Q2 + '">' +
-        '<div class="num">2</div><i class="ti ti-list-details q-icon" aria-hidden="true"></i><div class="title">Info</div>' +
-        '<div class="q-actions-solo"><button type="button" class="icon-sq-btn q-info-btn" data-tip="No agenda, no meeting. Say what it is, who needs to be there, where, and the points to get through. Link the tasks it is about." aria-label="What this is for"><i class="ti ti-info-circle"></i></button></div>' +
+        '<div class="num">2</div><i class="ti ti-brand-discord q-icon" aria-hidden="true"></i><div class="title">Info</div>' +
+        '<div class="q-actions-solo"><button type="button" class="icon-sq-btn q-info-btn" data-tip="No agenda, no meeting. Say what it is about, who needs to be on the Discord call, and the points to get through. Drag a task onto this card to link it." aria-label="What this is for"><i class="ti ti-info-circle"></i></button></div>' +
       '</div>' +
       '<div class="q-content active' + (done ? ' done' : '') + '">' +
-        '<div class="q-prompt">What is it about?</div>' +
-        '<input type="text" class="meet-title" id="meet-title" maxlength="90" placeholder="Meeting title, e.g. Publisher deck review" value="' + esc(m.title) + '">' +
-        '<div class="meet-label">Who needs to be there</div>' + whoHTML() +
-        '<div class="meet-label">Where</div>' + whereHTML() +
-        '<div class="meet-label">Agenda</div>' + agendaHTML() +
-        '<div class="meet-label">Linked tasks <span>optional</span></div>' + tasksHTML() +
+        '<input type="text" class="meet-title" id="meet-title" maxlength="90" placeholder="e.g. Review the Devotion contract before signing" value="' + esc(m.title) + '">' +
+        '<div class="meet-row"><span class="meet-label">Who</span>' + whoHTML() + '</div>' +
+        '<div class="meet-row top"><span class="meet-label">Agenda</span><div class="meet-agenda" id="meet-agenda">' + agendaHTML() + '</div></div>' +
+        '<div class="meet-row top meet-linked" id="meet-linked"' + (m.tasks.length ? '' : ' hidden') + '><span class="meet-label">Tasks</span><div class="meet-tasks" id="meet-tasks">' + tasksHTML() + '</div></div>' +
+        '<div class="meet-drop-hint"><i class="ti ti-link"></i>Drop to link this task</div>' +
       '</div></div>';
   }
-  function repaintInfo(focusSel) {
-    var old = document.getElementById('card-meetinfo'); if (!old) return;
-    var tmp = document.createElement('div'); tmp.innerHTML = renderInfo();
-    old.replaceWith(tmp.firstChild);
-    if (focusSel) { var f = document.querySelector(focusSel); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
+  // Small, local updates only: redrawing the whole card replayed its entrance animation on every click.
+  function redrawAgenda(focusIdx) {
+    var box = document.getElementById('meet-agenda'); if (!box) return;
+    box.innerHTML = agendaHTML();
+    if (focusIdx != null) { var f = box.querySelector('.meet-point-in[data-i="' + focusIdx + '"]'); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
     changed();
   }
+  function redrawTasks() {
+    var box = document.getElementById('meet-tasks'), row = document.getElementById('meet-linked'); if (!box || !row) return;
+    box.innerHTML = tasksHTML(); row.hidden = !M().tasks.length;
+    changed();
+  }
+  function linkTask(t) {
+    if (!meetMode || !t || !t.id) return false;
+    var m = M(); if (m.tasks.some(function (x) { return x.id === t.id; })) return false;
+    if (m.tasks.length >= 10) return false;
+    m.tasks.push({ id: t.id, name: t.name || '' }); redrawTasks();
+    var row = document.getElementById('meet-linked'); if (row) { row.classList.remove('meet-flash'); void row.offsetWidth; row.classList.add('meet-flash'); }
+    return true;
+  }
+  window.OBXMeeting = { active: function () { return meetMode; }, link: linkTask };
   function changed() {
     var c = document.getElementById('card-meetinfo'), done = meetingComplete();
-    if (c) { c.classList.toggle('done', done); var q = c.querySelector('.q-content'); if (q) q.classList.toggle('done', done); }
+    if (c && c.classList.contains('done') !== done) { c.classList.toggle('done', done); var q = c.querySelector('.q-content'); if (q) q.classList.toggle('done', done); }
+    var w = document.getElementById('card-timeoff'), wd = timeComplete();
+    if (w && w.classList.contains('done') !== wd) { w.classList.toggle('done', wd); var q2 = w.querySelector('.q-content'); if (q2) q2.classList.toggle('done', wd); }
     updateTimeOffSummary(); updateSubmitState();
     if (typeof saveDraft === 'function') saveDraft();
   }
@@ -149,18 +169,18 @@
   function bookedHTML() {
     var list = []; try { list = (api().meetings && api().meetings()) || []; } catch (e) {}
     if (!list.length) return '';
-    var w = function (k) { var x = WHERE.find(function (y) { return y.k === k; }); return x || { label: k, icon: 'calendar' }; };
     return '<div class="meet-booked"><div class="meet-booked-h"><i class="ti ti-calendar-check"></i>Booked<span>' + list.length + '</span></div>' +
       list.slice(0, 8).map(function (m) {
-        var wh = w(m.where);
         return '<div class="meet-booked-r"><div class="meet-booked-t"><b>' + esc(m.title) + '</b><small>' + esc(whenText(m)) + '</small></div>' +
-          '<span class="meet-booked-w" title="' + esc(wh.label) + '"><i class="ti ti-' + wh.icon + '"></i></span>' +
+          '<span class="meet-booked-w" title="Discord"><i class="ti ti-brand-discord"></i></span>' +
           '<span class="meet-booked-av">' + [m.by].concat(m.attendees || []).filter(function (e, i, a) { return e && a.indexOf(e) === i; }).slice(0, 5).map(avatar).join('') + '</span>' +
           (m.by === me() ? '<button type="button" class="meet-cancel" data-id="' + esc(m.id) + '" title="Cancel this meeting (double-click)"><i class="ti ti-x"></i></button>' : '') + '</div>';
       }).join('') + '</div>';
   }
   function meetSummary() {
     var body = document.getElementById('timeoff-summary-body'); if (!body) return;
+    var w = document.getElementById('card-timeoff'), wd = timeComplete();
+    if (w && w.classList.contains('done') !== wd) { w.classList.toggle('done', wd); var q2 = w.querySelector('.q-content'); if (q2) q2.classList.toggle('done', wd); }
     var m = M(), t = state.timeOff;
     var parts = [];
     if (t.days.length) {
@@ -168,10 +188,11 @@
       parts.push('<b class="meet-sum-title">' + (m.title.trim() ? esc(m.title.trim()) : '<span class="meet-dim">Untitled meeting</span>') + '</b> on ' + days +
         (t.from && t.to ? ' from ' + colorizeTime(t.from) + ' to ' + colorizeTime(t.to) : '') + '.');
     }
-    if (m.where) { var w = WHERE.find(function (x) { return x.k === m.where; }); parts.push('Where: <strong style="color:' + Q2 + '"><i class="ti ti-' + w.icon + '"></i> ' + w.label + '</strong>.'); }
+    if (t.days.length) parts.push('On <strong style="color:#8C9EFF"><i class="ti ti-brand-discord"></i> Discord</strong>.');
     if (m.attendees.length) parts.push('With <span class="meet-sum-people">' + m.attendees.map(function (e) { return '<span class="meet-sum-p">' + avatar(e) + esc(first(nameOfEmail(e))) + '</span>'; }).join('') + '</span>');
     var pts = m.agenda.filter(function (a) { return (a || '').trim(); });
     var html = '';
+    if (tooSoon()) { body.innerHTML = '<div class="timeoff-empty meet-warn"><i class="ti ti-clock-exclamation"></i><span>A meeting has to start at least 15 minutes from now. Pick a later time, or tap ASAP.</span></div>' + bookedHTML(); return; }
     if (!parts.length && !pts.length) html = '<div class="timeoff-empty"><i class="ti ti-arrow-up"></i><span>Your meeting summary will appear here as you fill in the questions above.</span></div>';
     else {
       html = '<div class="meet-sum">' + parts.map(function (p) { return '<p>' + p + '</p>'; }).join('') +
@@ -181,43 +202,13 @@
     body.innerHTML = html + bookedHTML();
   }
 
-  // ---- linking a task: a small search over the open tasks -------------------------------------------------
-  function openTaskPicker(anchor) {
-    var old = document.getElementById('meet-picker'); if (old) { old.remove(); return; }
-    var all = []; try { all = (api().tasks && api().tasks()) || []; } catch (e) {}
-    var pk = document.createElement('div'); pk.id = 'meet-picker';
-    pk.innerHTML = '<input type="text" placeholder="Search tasks" maxlength="60"><div class="meet-pk-list"></div>';
-    document.body.appendChild(pk);
-    var r = anchor.getBoundingClientRect();
-    pk.style.left = Math.min(r.left, window.innerWidth - 340) + 'px'; pk.style.top = (r.bottom + 6) + 'px';
-    var inp = pk.querySelector('input'), lst = pk.querySelector('.meet-pk-list');
-    function draw() {
-      var q = inp.value.trim().toLowerCase(), have = M().tasks.map(function (t) { return t.id; });
-      var hits = all.filter(function (t) { return have.indexOf(t.id) < 0 && (!q || t.name.toLowerCase().indexOf(q) >= 0 || t.where.toLowerCase().indexOf(q) >= 0); }).slice(0, 30);
-      lst.innerHTML = hits.length ? hits.map(function (t) { return '<button type="button" data-id="' + esc(t.id) + '"><i class="ti ti-file-text"></i><span>' + esc(t.name) + '</span><small>' + esc(t.where) + '</small></button>'; }).join('')
-        : '<div class="meet-pk-none">' + (all.length ? 'No match' : 'Sign in to the Tasks panel to link tasks') + '</div>';
-    }
-    draw(); inp.focus();
-    inp.addEventListener('input', draw);
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Escape') pk.remove(); if (e.key === 'Enter') { var b = lst.querySelector('button'); if (b) b.click(); } });
-    lst.addEventListener('click', function (e) {
-      var b = e.target.closest('button[data-id]'); if (!b) return;
-      var t = all.find(function (x) { return x.id === b.dataset.id; }); if (!t) return;
-      M().tasks.push({ id: t.id, name: t.name }); pk.remove(); repaintInfo();
-    });
-    setTimeout(function () { document.addEventListener('pointerdown', function off(e) { if (!e.target.closest('#meet-picker, #meet-link-task')) { pk.remove(); document.removeEventListener('pointerdown', off, true); } }, true); }, 0);
-  }
-
   // ---- events on question 2 (delegated, the card is redrawn often) -------------------------------------------
   document.addEventListener('click', function (e) {
     if (!meetMode || !e.target.closest) return;
     var m = M(), b;
-    if ((b = e.target.closest('.meet-person'))) { var em = b.dataset.email, i = m.attendees.indexOf(em); if (i >= 0) m.attendees.splice(i, 1); else m.attendees.push(em); repaintInfo(); haptic(8); return; }
-    if ((b = e.target.closest('.meet-where-tile'))) { m.where = m.where === b.dataset.where ? '' : b.dataset.where; repaintInfo(); haptic(8); return; }
-    if (e.target.closest('#meet-add-point')) { if (m.agenda.length >= 12) return; m.agenda.push(''); repaintInfo('.meet-point-in[data-i="' + (m.agenda.length - 1) + '"]'); return; }
-    if ((b = e.target.closest('.meet-point-x'))) { m.agenda.splice(Number(b.dataset.i), 1); repaintInfo(); return; }
-    if ((b = e.target.closest('.meet-task-x'))) { m.tasks = m.tasks.filter(function (t) { return t.id !== b.dataset.id; }); repaintInfo(); return; }
-    if ((b = e.target.closest('#meet-link-task'))) { openTaskPicker(b); return; }
+    if ((b = e.target.closest('.meet-person'))) { var em = b.dataset.email, i = m.attendees.indexOf(em); if (i >= 0) m.attendees.splice(i, 1); else m.attendees.push(em); b.classList.toggle('selected', i < 0); changed(); haptic(8); return; }
+    if ((b = e.target.closest('.meet-point-x'))) { m.agenda.splice(Number(b.dataset.i), 1); if (!m.agenda.length) m.agenda = ['']; redrawAgenda(); return; }
+    if ((b = e.target.closest('.meet-task-x'))) { m.tasks = m.tasks.filter(function (t) { return t.id !== b.dataset.id; }); redrawTasks(); return; }
     if ((b = e.target.closest('.meet-cancel'))) {   // first click arms, second click cancels
       if (!b.classList.contains('armed')) { b.classList.add('armed'); b.innerHTML = 'Cancel?'; setTimeout(function () { if (b.isConnected) { b.classList.remove('armed'); b.innerHTML = '<i class="ti ti-x"></i>'; } }, 2500); return; }
       b.disabled = true; api().cancelMeeting(b.dataset.id).catch(function (err) { b.disabled = false; b.textContent = 'Failed'; console.warn(err); });
@@ -227,14 +218,22 @@
     if (!meetMode) return;
     var m = M(), el = e.target;
     if (el.id === 'meet-title') { m.title = el.value; changed(); }
-    else if (el.classList && el.classList.contains('meet-point-in')) { m.agenda[Number(el.dataset.i)] = el.value; changed(); }
+    else if (el.classList && el.classList.contains('meet-point-in')) {
+      var i = Number(el.dataset.i); m.agenda[i] = el.value;
+      var box = document.getElementById('meet-agenda');
+      if (i === m.agenda.length - 1 && el.value.trim() && m.agenda.length < 12 && box) {   // a fresh empty line appears below, no click needed
+        m.agenda.push(''); var tmp = document.createElement('div'); tmp.innerHTML = pointHTML('', m.agenda.length - 1, m.agenda.length); box.appendChild(tmp.firstChild);
+        box.querySelectorAll('.meet-point-x').forEach(function (x) { x.hidden = false; }); box.lastElementChild.querySelector('.meet-point-x').hidden = true;
+      }
+      changed();
+    }
   });
   document.addEventListener('keydown', function (e) {
     if (!meetMode || !e.target.classList || !e.target.classList.contains('meet-point-in') || e.key !== 'Enter') return;
     e.preventDefault();
     var m = M(), i = Number(e.target.dataset.i);
     if (!(e.target.value || '').trim()) return;
-    if (i === m.agenda.length - 1 && m.agenda.length < 12) { m.agenda.push(''); repaintInfo('.meet-point-in[data-i="' + (i + 1) + '"]'); }
+    if (i === m.agenda.length - 1 && m.agenda.length < 12) { m.agenda.push(''); redrawAgenda(i + 1); }
     else { var n = document.querySelector('.meet-point-in[data-i="' + (i + 1) + '"]'); if (n) n.focus(); }
   });
 
@@ -261,7 +260,7 @@
     if (!nm) { document.getElementById('name-warning').classList.add('show'); document.getElementById('name-strip').classList.add('invalid'); document.getElementById('name-input').focus(); return; }
     var m = M(), t = state.timeOff, days = datesOf(t.days);
     var payload = {
-      title: m.title.trim(), where: m.where, attendees: m.attendees.slice(), tasks: m.tasks.slice(0, 10),
+      title: m.title.trim(), where: 'discord', attendees: m.attendees.slice(), tasks: m.tasks.slice(0, 10),
       agenda: m.agenda.map(function (a) { return (a || '').trim(); }).filter(Boolean), notes: (state.notes || '').trim(),
       days: days, from: t.from, to: t.to
     };
@@ -287,6 +286,25 @@
   }
 
   // ---- wiring into the log page ------------------------------------------------------------------------------
+  var _cur = selectCurrentTime, _toggleDay = toggleTimeOffDay;
+  selectCurrentTime = function () {
+    if (!meetMode) return _cur();
+    var sl = soonestSlot(); if (!sl) return;
+    state.timeOff.lockedToNow = false; state.timeOff.days = [sl.day];
+    state.timeOff.from = minutesToHHMM(sl.from); state.timeOff.to = minutesToHHMM(sl.to); state.timeOff.durationHours = (sl.to - sl.from) / 60;
+    renderForm(); changed();
+  };
+  toggleTimeOffDay = function (idx) {
+    if (meetMode && idx < new Date().getDay()) {   // no meetings in the past
+      var c = document.querySelectorAll('.timeoff-day')[idx]; if (c) { c.classList.remove('meet-shake'); void c.offsetWidth; c.classList.add('meet-shake'); }
+      return;
+    }
+    if (meetMode) {   // one day per meeting: picking a day replaces the last one
+      if (state.timeOff.days.length === 1 && state.timeOff.days[0] === idx) return;
+      state.timeOff.days = [];
+    }
+    _toggleDay(idx); if (meetMode) changed();
+  };
   var _tile = buildTimeoffTileHtml;
   buildTimeoffTileHtml = function (field) { var h = _tile(field); return meetMode ? h.replace(/OFF FROM/g, 'STARTS').replace(/>UNTIL</g, '>ENDS<') : h; };
   var NOTES_PH = '';
@@ -310,7 +328,7 @@
   isPageEmpty = function () {
     if (!meetMode) return _empty();
     var m = M(), t = state.timeOff;
-    return !t.days.length && !t.from && !m.title.trim() && !m.attendees.length && !m.where && !m.agenda.some(function (a) { return (a || '').trim(); }) && !m.tasks.length && !(state.notes || '').trim();
+    return !t.days.length && !t.from && !m.title.trim() && !m.attendees.length && !m.agenda.some(function (a) { return (a || '').trim(); }) && !m.tasks.length && !(state.notes || '').trim();
   };
   doResetPage = function () {
     if (!meetMode) return _reset();
