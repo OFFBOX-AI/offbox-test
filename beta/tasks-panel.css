@@ -2409,3 +2409,9 @@ body.obx-touch .obx-pb .colh::after { background: rgba(67,217,255,0.35); left: 8
 body.obx-touch .obx-pb.cur > .obx-bgrip { opacity: 1 !important; visibility: visible !important; }
 body.obx-touch #obx-mention .it { height: 40px; }
 body.obx-touch .obx-pb .tlgo, body.obx-touch .obx-pb .tlt { width: 32px; }
+
+/* v110: the move handle always sits in the same column at the page's left edge, whatever the indent,
+   and is exactly as tall as its block (a heading 1 handle spans its two grid lines) */
+#obx-doc > .obx-pb > .obx-bgrip { left: calc((var(--d, 0) + 1) * var(--g) * -1) !important; top: 0 !important; bottom: 0 !important; height: auto !important; width: var(--g) !important;
+  display: flex !important; align-items: center !important; justify-content: center !important; border-radius: 3px; }
+#obx-doc > .obx-pb > .obx-bgrip i { font-size: 14px; }
