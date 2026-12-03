@@ -3900,12 +3900,14 @@ function gridScroll(sc, box) {
     const tw = e.target.closest && e.target.closest('#obx-doc .tblw');
     const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
     if (tw && Math.abs(dx) > Math.abs(e.shiftKey ? 0 : e.deltaY) && tw.scrollWidth > tw.clientWidth) {
-      e.preventDefault(); hacc += dx * unit; const n = Math.trunc(hacc / 33); if (!n) return; hacc -= n * 33;
+      e.preventDefault(); const dxx = dx * unit; let n; if (Math.abs(dxx) >= 40) { n = Math.sign(dxx); hacc = 0; } else { hacc += dxx; n = Math.trunc(hacc / GRID); if (!n) return; hacc -= n * GRID; }
       tw.scrollTo({ left: Math.max(0, Math.round(tw.scrollLeft / GRID) * GRID + n * GRID), behavior: 'smooth' }); return;
     }
     if (e.shiftKey || !e.deltaY) return;
     e.preventDefault();
-    acc += e.deltaY * unit; const n = Math.trunc(acc / 33); if (!n) return; acc -= n * 33;
+    // one wheel notch = one grid line; a trackpad moves a line per 24px of swipe
+    const dy = e.deltaY * unit; let n;
+    if (Math.abs(dy) >= 40) { n = Math.sign(dy); acc = 0; } else { acc += dy; n = Math.trunc(acc / GRID); if (!n) return; acc -= n * GRID; }
     const base = tgt != null && Date.now() - ttl < 400 ? tgt : snapY(sc.scrollTop);
     tgt = snapY(base + n * GRID); ttl = Date.now();
     sc.scrollTo({ top: tgt, behavior: 'smooth' });
