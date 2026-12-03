@@ -1851,7 +1851,7 @@ async function write(id, fields, dirtyFields, quiet) {
     } }
   { const t = find(id); if (t && !String(id).startsWith('tree')) Object.assign(t, fields); }   // show it right away; the saved copy follows
   { const t = find(id); markAction((fields.status ? 'Set ' + (LABEL[bucket(fields.status)] || fields.status).toLowerCase() + ': ' : fields.name ? 'Renamed: ' : fields.assigneeEmails ? 'Handed over: ' : 'Edited: ') + (t ? (fields.name || t.name) : '')); }
-  try { await updateDoc(doc(db, 'tasks', id), dirtyFields.length ? { ...fields, updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: arrayUnion(...dirtyFields) } : { ...fields, updatedAt: serverTimestamp(), updatedBy: st.me }); }
+  try { await updateDoc(doc(db, 'tasks', id), dirtyFields.length ? { ...fields, updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: arrayUnion(...dirtyFields) } : { ...fields, updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true }); }
   catch (e) { toast('Not saved: ' + (e.code === 'permission-denied' ? 'not allowed' : (e.code || e.message)) + '. Try again.'); console.warn(e); }
 }
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
