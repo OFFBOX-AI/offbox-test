@@ -74,7 +74,7 @@
     var ns = document.getElementById('notes-section'); if (ns) ns.classList.remove('notes-mode-off');
     var st = document.querySelector('#timeoff-section .timeoff-section-title'); if (st) st.textContent = 'Meeting Summary';
     var si = document.querySelector('#timeoff-section .timeoff-section-num i'); if (si) si.className = 'ti ti-calendar-event';
-    updateTimeOffSummary(); updateSubmitState();
+    updateTimeOffSummary(); updateSubmitState(); growAll();
   }
 
   // ---- question 1 (when) is the Time Off card, re-dressed; question 2 is new --------------------------------
@@ -103,7 +103,7 @@
   var PH = ['e.g. Agree who owns the Steam page update', 'e.g. Set the date for the next playtest', 'e.g. Decide on the Devotion contract edits', 'e.g. Split the Gamescom follow-ups'];
   function pointHTML(a, i, n) {
     return '<div class="meet-point" data-i="' + i + '"><span class="meet-point-n">' + (i + 1) + '</span>' +
-      '<input type="text" class="meet-point-in" data-i="' + i + '" maxlength="140" placeholder="' + esc(PH[i % PH.length]) + '" value="' + esc(a) + '" enterkeyhint="next">' +
+      '<textarea class="meet-point-in" rows="1" data-i="' + i + '" maxlength="300" placeholder="' + esc(PH[i % PH.length]) + '" enterkeyhint="next">' + esc(a) + '</textarea>' +
       '<button type="button" tabindex="-1" class="meet-point-x" data-i="' + i + '" title="Remove"' + (n > 1 ? '' : ' hidden') + '><i class="ti ti-x"></i></button></div>';
   }
   function agendaHTML() {
@@ -133,7 +133,7 @@
   // Small, local updates only: redrawing the whole card replayed its entrance animation on every click.
   function redrawAgenda(focusIdx) {
     var box = document.getElementById('meet-agenda'); if (!box) return;
-    box.innerHTML = agendaHTML();
+    box.innerHTML = agendaHTML(); growAll();
     if (focusIdx != null) { var f = box.querySelector('.meet-point-in[data-i="' + focusIdx + '"]'); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
     changed();
   }
@@ -151,6 +151,21 @@
     return true;
   }
   window.OBXMeeting = { active: function () { return meetMode; }, link: linkTask };
+  // Agenda points wrap onto new lines and the box grows with the text.
+  function grow(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+  function growAll() { document.querySelectorAll('.meet-point-in').forEach(grow); }
+  // Which visual line is the caret on? Measured with a hidden copy of the box.
+  var _mir = null;
+  function lineOf(el, pos) {   // a plain div copy of the text box (textareas carry the log page's global styles)
+    if (!_mir) { _mir = document.createElement('div'); _mir.setAttribute('aria-hidden', 'true'); document.body.appendChild(_mir); }
+    var cs = getComputedStyle(el), lh = parseFloat(cs.lineHeight) || 18;
+    var w = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    _mir.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;padding:0;margin:0;border:0;white-space:pre-wrap;word-break:break-word;overflow-wrap:break-word;' +
+      'width:' + w + 'px;font-family:' + cs.fontFamily + ';font-size:' + cs.fontSize + ';font-weight:' + cs.fontWeight + ';letter-spacing:' + cs.letterSpacing + ';line-height:' + lh + 'px;';
+    _mir.textContent = el.value.slice(0, pos) + '​'; var a = Math.max(1, Math.round(_mir.offsetHeight / lh));
+    _mir.textContent = (el.value || '') + '​'; var all = Math.max(1, Math.round(_mir.offsetHeight / lh));
+    return { line: a, lines: all };
+  }
   function changed() {
     var c = document.getElementById('card-meetinfo'), done = meetingComplete();
     if (c && c.classList.contains('done') !== done) { c.classList.toggle('done', done); var q = c.querySelector('.q-content'); if (q) q.classList.toggle('done', done); }
@@ -219,6 +234,8 @@
     var m = M(), el = e.target;
     if (el.id === 'meet-title') { m.title = el.value; changed(); }
     else if (el.classList && el.classList.contains('meet-point-in')) {
+      if (/\n/.test(el.value)) el.value = el.value.replace(/\n+/g, ' ');   // one point per box: Enter starts the next point
+      grow(el);
       var i = Number(el.dataset.i); m.agenda[i] = el.value;
       var box = document.getElementById('meet-agenda');
       if (i === m.agenda.length - 1 && el.value.trim() && m.agenda.length < 12 && box) {   // a fresh empty line appears below, no click needed
@@ -228,6 +245,17 @@
       changed();
     }
   });
+  document.addEventListener('keydown', function (e) {   // arrow up / down walk between the agenda points
+    var el = e.target;
+    if (!meetMode || !el.classList || !el.classList.contains('meet-point-in') || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.shiftKey || e.altKey) return;
+    var pos = el.selectionStart, ln = lineOf(el, pos), i = Number(el.dataset.i);
+    var target = e.key === 'ArrowUp' ? (ln.line <= 1 ? document.querySelector('.meet-point-in[data-i="' + (i - 1) + '"]') : null)
+                                      : (ln.line >= ln.lines ? document.querySelector('.meet-point-in[data-i="' + (i + 1) + '"]') : null);
+    if (!target) return;
+    e.preventDefault(); target.focus();
+    var at = e.key === 'ArrowUp' ? target.value.length : Math.min(pos, target.value.length);
+    try { target.setSelectionRange(at, at); } catch (x) {}
+  }, true);
   document.addEventListener('keydown', function (e) {
     if (!meetMode || !e.target.classList || !e.target.classList.contains('meet-point-in') || e.key !== 'Enter') return;
     e.preventDefault();
@@ -292,7 +320,7 @@
     var sl = soonestSlot(); if (!sl) return;
     state.timeOff.lockedToNow = false; state.timeOff.days = [sl.day];
     state.timeOff.from = minutesToHHMM(sl.from); state.timeOff.to = minutesToHHMM(sl.to); state.timeOff.durationHours = (sl.to - sl.from) / 60;
-    renderForm(); changed();
+    renderForm(); growAll(); changed();
   };
   toggleTimeOffDay = function (idx) {
     if (meetMode && idx < new Date().getDay()) {   // no meetings in the past

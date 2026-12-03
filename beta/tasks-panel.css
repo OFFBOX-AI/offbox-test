@@ -1617,3 +1617,8 @@ body.mode-meet .timeoff-day.is-past { opacity: 0.25; cursor: not-allowed; }
 .timeoff-day.meet-shake { animation: meetShake 0.4s ease; }
 .meet-warn { color: #FFB800 !important; }
 .meet-drop-hint { align-items: flex-start; padding-top: 16px; box-sizing: border-box; }
+/* v84: agenda points wrap and grow */
+.meet-point { height: auto !important; min-height: 30px; align-items: stretch; }
+.meet-point-n { height: auto; min-height: 30px; }
+textarea.meet-point-in { display: block; resize: none; overflow: hidden; height: 30px; min-height: 30px; padding: 6px 9px !important; line-height: 18px; box-sizing: border-box; white-space: pre-wrap; word-break: break-word; }
+.meet-point-x { height: auto; min-height: 30px; }
