@@ -3504,6 +3504,10 @@ const SLASH = [
 function bid() { return 'b' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3); }
 function newBlock(k, t, extra) { return Object.assign({ id: bid(), k: k || 'paragraph', t: t || '' }, extra || {}); }
 function docRef(id) { return doc(db, 'docs', id); }
+// Firestore can't hold a list inside a list, and rejects empty values: tables are stored as text.
+function storeB(b) { const o = JSON.parse(JSON.stringify(b)); if (o.rows) { o.rj = JSON.stringify(o.rows); delete o.rows; } return o; }
+function storeAll(bs) { return Object.fromEntries(bs.map(b => [b.id, storeB(b)])); }
+function loadDocData(d) { if (!d) return d; const b = {}; Object.entries(d.b || {}).forEach(([k, v]) => { const o = Object.assign({}, v); if (o.rj) { try { o.rows = JSON.parse(o.rj); } catch (e) { o.rows = [['']]; } delete o.rj; } b[k] = o; }); return Object.assign({}, d, { b }); }
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + s.length; }
 function docSig(blocks) { return hashStr(JSON.stringify((blocks || []).map(b => [b.k, b.k === 'raw' ? b.nid : (b.t || ''), b.x ? 1 : 0, b.d || 0, b.rows || 0, b.hdr ? 1 : 0, b.em || '', b.lang || '']))); }
 
@@ -3572,7 +3576,7 @@ function docOpen(t) {
   DOC.unsub = onSnapshot(docRef(id), snap => {
     if (DOC.id !== id) return;
     if (!snap.exists()) { if (!DOC.seeded[id]) { DOC.seeded[id] = 1; seedDoc(id); } return; }
-    const incoming = snap.data();
+    const incoming = loadDocData(snap.data());
     mergeIncoming(incoming, snap.metadata.hasPendingWrites);
     if (!DOC.pulled) { DOC.pulled = id; setTimeout(() => pullNotion(id), 400); }
   }, e => { box.innerHTML = `<div class="obx-info-err"><i class="ti ti-alert-circle"></i>${e.code === 'permission-denied' ? 'The live pages are not switched on yet.' : 'Could not open this page.'}</div>`; });
@@ -3598,7 +3602,7 @@ async function seedDoc(id) {
   if (DOC.id !== id) return;
   if (DOC.lastLocal && Date.now() - DOC.lastLocal < 60000 && docList().some(b => b.t)) { blocks = docList(); nsig = ''; }   // you already started writing
   try {
-    await setDoc(docRef(id), { order: blocks.map(b => b.id), b: Object.fromEntries(blocks.map(b => [b.id, b])), notionSig: nsig, task: id, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: st.me });
+    await setDoc(docRef(id), { order: blocks.map(b => b.id), b: storeAll(blocks), notionSig: nsig, task: id, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: st.me });
   } catch (e) { console.warn('[OBX] doc seed', e.code || e); }
 }
 // Someone else changed it (or our own write came back): update only what changed, never under your cursor.
@@ -3628,7 +3632,7 @@ async function pullNotion(id) {
   if (csig === (DOC.data.notionSig || '') || !DOC.data.notionSig) {
     if (nsig === csig) { updateDoc(docRef(id), { notionSig: nsig, updatedAt: serverTimestamp(), updatedBy: st.me }).catch(() => {}); return; }
     if (DOC.focus && Date.now() - DOC.typedAt < 5000) return;   // you're writing right now: yours goes out instead
-    try { await setDoc(docRef(id), { order: nb.map(b => b.id), b: Object.fromEntries(nb.map(b => [b.id, b])), notionSig: nsig, task: id, updatedAt: serverTimestamp(), updatedBy: st.me }); } catch (e) { console.warn('[OBX] pull', e.code || e); }
+    try { await setDoc(docRef(id), { order: nb.map(b => b.id), b: storeAll(nb), notionSig: nsig, task: id, updatedAt: serverTimestamp(), updatedBy: st.me }); } catch (e) { console.warn('[OBX] pull', e.code || e); }
   } else schedulePush();   // changed both here and in Notion: the live page wins
 }
 
@@ -3640,14 +3644,14 @@ async function flushDoc() {
   const id = DOC.id, data = DOC.data; if (!id || !data) return;
   if (!DOC.dirty.size && !DOC.del.size && !DOC.orderDirty) return;
   const f = { updatedAt: serverTimestamp(), updatedBy: st.me };
-  DOC.dirty.forEach(k => { if (data.b[k]) f['b.' + k] = data.b[k]; });
+  DOC.dirty.forEach(k => { if (data.b[k]) f['b.' + k] = storeB(data.b[k]); });
   DOC.del.forEach(k => { f['b.' + k] = deleteField(); });
   if (DOC.orderDirty) f.order = data.order;
   DOC.dirty.clear(); DOC.del.clear(); DOC.orderDirty = false;
   try { await updateDoc(docRef(id), f); docState('Saved', 'ok'); }
   catch (e) {
-    if (e.code === 'not-found') { try { await setDoc(docRef(id), { order: data.order, b: data.b, notionSig: '', task: id, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: st.me }); docState('Saved', 'ok'); } catch (e2) { docState('Not saved', 'err'); } }
-    else { docState('Not saved, retrying', 'err'); Object.keys(f).filter(k => k.startsWith('b.')).forEach(k => DOC.dirty.add(k.slice(2))); if (f.order) DOC.orderDirty = true; setTimeout(flushDoc, 3000); }
+    if (e.code === 'not-found') { try { await setDoc(docRef(id), { order: data.order, b: storeAll(Object.values(data.b)), notionSig: '', task: id, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: st.me }); docState('Saved', 'ok'); } catch (e2) { docState('Not saved', 'err'); } }
+    else { console.warn('[OBX] page save', e.code || e, e.message || ''); docState('Not saved, retrying', 'err'); Object.keys(f).filter(k => k.startsWith('b.')).forEach(k => DOC.dirty.add(k.slice(2))); if (f.order) DOC.orderDirty = true; setTimeout(flushDoc, 3000); }
   }
   schedulePush();
 }
@@ -3657,7 +3661,7 @@ async function pushNotion(id) {
   const t = find(id); if (!t) return;
   const nid = t.notionId || (/^local_/.test(t.id) ? '' : t.id);
   let data = DOC.id === id ? DOC.data : null;
-  if (!data) { try { const s = await getDoc(docRef(id)); data = s.exists() ? s.data() : null; } catch (e) {} }
+  if (!data) { try { const s = await getDoc(docRef(id)); data = s.exists() ? loadDocData(s.data()) : null; } catch (e) {} }
   if (!data) return;
   const blocks = (data.order || []).map(k => data.b[k]).filter(Boolean), sig = docSig(blocks);
   if (sig === data.notionSig) { pendingPush(id, false); return; }
