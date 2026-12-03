@@ -915,7 +915,7 @@ function ddEnd(evt) {
     }
     finish();
     const land = row && row.offsetParent ? row : tg.el && tg.el.querySelector('.obx-sec-btn');
-    ddFly(d, land, row && row.offsetParent ? 'row' : 'into', () => { if (tg.key === 'blocked' && tg.key !== from) { const r2 = st.rows.get(id); openMenu(id, (r2 && r2.querySelector('.obx-chip')) || r2, true); } });
+    ddFly(d, land, row && row.offsetParent ? 'row' : 'into');
     if (typeof haptic === 'function') haptic(14);
     return;
   }
@@ -1473,7 +1473,7 @@ function openDescEditor(box) {
 function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
-const rowSig = t => [t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0])), (meetBadgeFor(t.id) || {}).when].join('|');
+const rowSig = t => [JSON.stringify(t.block || ''), t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0])), (meetBadgeFor(t.id) || {}).when].join('|');
 
 function nameOf(email) {
   const raw = String(email || '').toLowerCase(); email = canonical(raw);
@@ -1536,6 +1536,7 @@ function paintRow(el, t) {
   else if (t.syncError) mark = `<i class="obx-mark err" title="${esc('Notion: ' + t.syncError + ' (retrying)')}"></i>`;
   else if (t.dirty) mark = '<i class="obx-mark live" title="Saved. Notion updates within a minute"></i>';
   const lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
+  if (b === 'blocked' && hasBlock(t)) mark = `<span class="obx-blkby" title="${esc('Waiting on ' + nameOf(t.block.by) + ': ' + t.block.why)}">${avatarHTML(t.block.by, 'sm')}${esc(String(nameOf(t.block.by)).split(/\s+/)[0].toUpperCase())}</span>` + mark;
   const off = b !== 'done' ? offState((t.assigneeEmails || [])[0] || '') : null;
   if (off && off.kind === 'off') mark = `<span class="obx-off" title="${esc((off.reason ? off.reason + ' · ' : '') + offText(off))}">OFF · ${off.full ? 'TODAY' : esc(off.mins >= 60 ? dur(off.mins).replace(' ', '') : off.mins + 'M')}</span>` + mark;
   const ed = canEdit(t), n = (t.assigneeEmails || []).length;
@@ -1864,7 +1865,9 @@ async function write(id, fields, dirtyFields, quiet) {
   catch (e) { toast('Not saved: ' + (e.code === 'permission-denied' ? 'not allowed' : (e.code || e.message)) + '. Try again.'); console.warn(e); }
 }
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
-function setStatus(t, status, el) {
+function hasBlock(t) { return !!(t && t.block && t.block.by && String(t.block.why || '').trim()); }
+function setStatus(t, status, el, force) {
+  if (!force && bucket(status) === 'blocked' && canEdit(t) && !hasBlock(t)) { openBlockForm(t, status, el); return; }
   if (status === 'DONE' && canEdit(t) && st.plan && !st.plan.ids.includes(t.id)) { if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {} }; st.plan.ids.push(t.id); setTimeout(savePlan, 0); }
   if (!canEdit(t)) { toast('View only: you can only change tasks that are yours alone.'); scheduleRender(); return; }
   const closed = ['DONE', 'APPROVED', 'Cancelled'].includes(status);
@@ -2046,7 +2049,7 @@ function applyDrop(id, tg) {
     if (tg.key === bucket(t.status)) return;
     if (!canEdit(t)) { toast('Only the owner can move this task.'); return; }
     const row = st.rows.get(id);
-    if (tg.key === 'blocked') { setStatus(t, 'BLOCKED', row); scheduleRender(); setTimeout(() => { const r2 = st.rows.get(id); openMenu(id, (r2 && r2.querySelector('.obx-chip')) || r2, true); }, 120); return; }
+    if (tg.key === 'blocked') { setStatus(t, 'BLOCKED', row); scheduleRender(); return; }
     setStatus(t, SEC_STATUS[tg.key], row); scheduleRender();
     if (typeof haptic === 'function') haptic(16);
   }
@@ -3429,8 +3432,7 @@ function addBlocker(id) {
   if (!st.plan.blk[id]) st.plan.blk[id] = { who: (t.block && t.block.by) || '', why: (t.block && t.block.why) || '' };
   st.plan.removed = (st.plan.removed || []).filter(x => x !== id);
   if (!st.plan.ids.includes(id)) st.plan.ids.push(id);
-  if (bucket(t.status) !== 'blocked') setStatus(t, 'BLOCKED');
-  savePlan();
+  savePlan();   // it turns Blocked once you've said who unblocks it and what will (the rule everywhere)
 }
 function paintBlockers() {
   const box = byId('obx-blk'); if (!box) return;
@@ -3452,13 +3454,23 @@ function onBlkClick(e) {
   if (e.target.closest('#obx-allclear')) { st.plan.clear = !st.plan.clear; if (typeof haptic === 'function') haptic(8); savePlan(); return; }
   const row = e.target.closest('.obx-blkrow'); if (!row) return; const id = row.dataset.id, b = (st.plan.blk || {})[id]; if (!b) return;
   const pb = e.target.closest('.obx-blkp');
-  if (pb) { b.who = canonical(b.who) === canonical(pb.dataset.who) ? '' : pb.dataset.who; if (typeof haptic === 'function') haptic(8); savePlan(); const inp = document.querySelector(`#obx-blk .obx-blkrow[data-id="${CSS.escape(id)}"] .obx-blkwhy`); if (inp && b.who && !inp.value.trim()) inp.focus(); return; }
+  if (pb) { b.who = canonical(b.who) === canonical(pb.dataset.who) ? '' : pb.dataset.who; if (typeof haptic === 'function') haptic(8); savePlan(); blkCommitSoon(id); const inp = document.querySelector(`#obx-blk .obx-blkrow[data-id="${CSS.escape(id)}"] .obx-blkwhy`); if (inp && b.who && !inp.value.trim()) inp.focus(); return; }
   const chip = e.target.closest('.obx-chip'); if (chip) { e.stopPropagation(); openMenu(id, chip, true); }
 }
 function onBlkInput(e) {
   const inp = e.target.closest('.obx-blkwhy'); if (!inp) return; const row = inp.closest('.obx-blkrow'), b = (st.plan.blk || {})[row.dataset.id]; if (!b) return;
-  b.why = inp.value; row.classList.toggle('ok', !!(b.who && b.why.trim()));
+  b.why = inp.value; row.classList.toggle('ok', !!(b.who && b.why.trim())); blkCommitSoon(row.dataset.id);
   st.plan.day = todayStr(); LS.set('obx_plan_' + st.me, st.plan); applyPlanToLog();
+}
+var _blkT = {};
+function blkCommitSoon(id) { clearTimeout(_blkT[id]); _blkT[id] = setTimeout(() => { const x = blkItems().find(y => y.id === id); if (x && x.who && x.why.trim()) commitBlocker(x); }, 900); }
+function commitBlocker(x) {
+  const t = x.t, has = (t.assigneeEmails || []).some(e => canonical(e) === canonical(x.who));
+  if (t.block && canonical(t.block.by) === canonical(x.who) && t.block.why === x.why.trim() && bucket(t.status) === 'blocked') return;
+  const f = { block: { by: canonical(x.who), why: x.why.trim().slice(0, 300), owner: canonical(ownerOf(t) || st.me), from: canonical(st.me), day: todayStr(), added: !has && !(t.block && t.block.added === false && canonical(t.block.by) === canonical(x.who)) } }, dirty = [];
+  if (bucket(t.status) !== 'blocked') { f.status = 'BLOCKED'; f.open = true; f.closedDay = ''; dirty.push('status'); }
+  if (!has) { const em = [...(t.assigneeEmails || []), canonical(x.who)].slice(0, 6); f.assigneeEmails = em; f.assigneeNames = em.map(nameOf); dirty.push('assignee'); }
+  write(t.id, f, dirty);
 }
 function sendBlockers() {
   blkItems().forEach(x => {
@@ -3945,10 +3957,10 @@ function onDocClick(e) {
 }
 function onDocFocus(e) {
   const ed = editableOf(e.target); const blk = e.target.closest && e.target.closest('#obx-doc .obx-pb');
-  DOC.focus = blk ? blk.dataset.b : ''; setEdit(DOC.id, DOC.focus);
+  DOC.focus = blk ? blk.dataset.b : ''; setEdit(DOC.id, DOC.focus); paintDocPeople();
   if (ed && !DOC._emit) { DOC._emit = 1; const t = find(DOC.id); if (t) emitOnce('desc:' + DOC.id, 20000, { tk: 1, i: 'ti-writing', c: '#A78BFA', v: 'writing in', o: t.name || '' }); setTimeout(() => { DOC._emit = 0; }, 20000); }
 }
-function onDocBlur() { setTimeout(() => { if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest('#obx-doc')) { DOC.focus = ''; setEdit(DOC.id, ''); flushDoc(); } }, 0); }
+function onDocBlur() { setTimeout(() => { if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest('#obx-doc')) { DOC.focus = ''; setEdit(DOC.id, ''); paintDocPeople(); flushDoc(); } }, 0); }
 
 // paste: tables (from Sheets, Excel, Notion, the web), markdown lines, plain text
 function onDocPaste(e) {
@@ -4036,7 +4048,7 @@ function blockMenu(b, anchor) {
   if (!b) return; closeBlockMenu();
   const m = document.createElement('div'); m.id = 'obx-bmenu';
   m.innerHTML = `<div class="h">Turn into</div>${SLASH.filter(s => s[0] !== 'divider' && s[0] !== 'table' && (DOC_TEXT.has(b.k) || b.k === 'code')).map(s => `<button type="button" data-k="${s[0]}"${s[0] === b.k ? ' class="on"' : ''}><i class="ti ${s[2]}"></i>${esc(s[1])}</button>`).join('')}
-    ${b.k === 'table' ? `<button type="button" data-a="hdr"><i class="ti ti-table-row"></i>${b.hdr ? 'No header row' : 'Header row'}</button><button type="button" data-a="delrow"><i class="ti ti-row-remove"></i>Remove last row</button><button type="button" data-a="delcol"><i class="ti ti-column-remove"></i>Remove last column</button>` : ''}
+    ${b.k === 'table' ? `<button type="button" data-a="addrow"><i class="ti ti-row-insert-bottom"></i>Add a row</button><button type="button" data-a="addcol"><i class="ti ti-column-insert-right"></i>Add a column</button><button type="button" data-a="hdr"><i class="ti ti-table-row"></i>${b.hdr ? 'No header row' : 'Header row'}</button><button type="button" data-a="delrow"><i class="ti ti-row-remove"></i>Remove last row</button><button type="button" data-a="delcol"><i class="ti ti-column-remove"></i>Remove last column</button>` : ''}
     <hr><button type="button" data-a="dup"><i class="ti ti-copy"></i>Duplicate</button><button type="button" data-a="up"><i class="ti ti-arrow-up"></i>Move up</button><button type="button" data-a="down"><i class="ti ti-arrow-down"></i>Move down</button><button type="button" data-a="del" class="danger"><i class="ti ti-trash"></i>Delete</button>`;
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect(); m.style.left = Math.min(r.right + 4, innerWidth - 220) + 'px'; m.style.top = Math.max(8, Math.min(r.top, innerHeight - m.offsetHeight - 8)) + 'px';
@@ -4049,6 +4061,7 @@ function blockMenu(b, anchor) {
     if (a === 'dup') { const c = JSON.parse(JSON.stringify(b)); c.id = bid(); delete c.nid; insertAfter(b.id, c); renderDoc(); }
     if ((a === 'up' && i > 0) || (a === 'down' && i < DOC.data.order.length - 1)) { const o = DOC.data.order, j = a === 'up' ? i - 1 : i + 1; [o[i], o[j]] = [o[j], o[i]]; touchOrder(); renderDoc(); }
     if (a === 'hdr') { b.hdr = !b.hdr; touch(b.id); renderBlockAt(b.id); }
+    if (a === 'addrow' || a === 'addcol') { const w = Math.max(...b.rows.map(r => r.length)); if (a === 'addrow') b.rows.push(Array(w).fill('')); else b.rows.forEach(r => { while (r.length < w) r.push(''); r.push(''); }); touch(b.id); renderBlockAt(b.id); }
     if (a === 'delrow' && b.rows.length > 1) { b.rows.pop(); touch(b.id); renderBlockAt(b.id); }
     if (a === 'delcol' && Math.max(...b.rows.map(r => r.length)) > 1) { b.rows.forEach(r => r.pop()); touch(b.id); renderBlockAt(b.id); }
   });
@@ -4069,14 +4082,21 @@ const PCOL = ['#43D9FF', '#FFDD43', '#48FFA2', '#FF4483', '#A78BFA', '#FFB800'];
 function personColor(email) { let h = 0; String(email).split('').forEach(c => { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return PCOL[h % PCOL.length]; }
 function paintDocPeople() {
   const box = byId('obx-doc'); if (!box || !DOC.id) return;
-  box.querySelectorAll('.obx-pb.ed-other').forEach(el => { el.classList.remove('ed-other'); el.style.removeProperty('--pc'); const w = el.querySelector('.obx-bwho'); if (w) w.innerHTML = ''; });
+  const want = new Map();   // block id -> [emails]
   const here = [];
   Object.values(st.presence || {}).forEach(p => {
     if (!p || isMeEmail(p.email) || !p.edit || p.edit.t !== DOC.id) return;
-    here.push(p.email);
-    const el = box.querySelector(`.obx-pb[data-b="${CSS.escape(p.edit.b)}"]`); if (!el) return;
-    el.classList.add('ed-other'); el.style.setProperty('--pc', personColor(canonical(p.email)));
-    const w = el.querySelector('.obx-bwho'); if (w) w.innerHTML = avatarHTML(p.email, 'sm') + `<span>${esc(String(nameOf(p.email)).split(/\s+/)[0])}</span>`;
+    here.push(p.email); if (!want.has(p.edit.b)) want.set(p.edit.b, []); want.get(p.edit.b).push(p.email);
+  });
+  if (DOC.focus) { if (!want.has(DOC.focus)) want.set(DOC.focus, []); want.get(DOC.focus).unshift(st.me); }
+  box.querySelectorAll(':scope > .obx-pb').forEach(el => {
+    const list = want.get(el.dataset.b) || [], w = el.querySelector(':scope > .obx-bwho'); if (!w) return;
+    const sig = list.join(',');
+    if (w.dataset.sig === sig) return; w.dataset.sig = sig;
+    const other = list.find(e => !isMeEmail(e));
+    el.classList.toggle('ed-other', !!other); el.classList.toggle('ed-me', list.some(e => isMeEmail(e)));
+    if (other) el.style.setProperty('--pc', personColor(canonical(other))); else el.style.removeProperty('--pc');
+    w.innerHTML = list.slice(0, 2).map(e => `<span class="h" title="${esc(nameOf(e))}${isMeEmail(e) ? ' (you)' : ' is writing here'}">${avatarHTML(e, 'sm')}</span>`).join('');
   });
   const hd = byId('obx-doc-who'); if (hd) { const html = here.length ? here.map(e => avatarHTML(e, 'sm')).join('') + `<span>${here.length === 1 ? esc(String(nameOf(here[0])).split(/\s+/)[0]) + ' is here' : here.length + ' people here'}</span>` : ''; if (hd.innerHTML !== html) hd.innerHTML = html; }
 }
@@ -4121,3 +4141,47 @@ function initSplitters() {
   setInfoFold(LS.get('obx_info_min', false));
 }
 function setInfoFold(min) { const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'); if (!info) return; info.classList.toggle('min', !!min); if (rg) rg.hidden = !!min; if (today) today.classList.toggle('grow', !!min); LS.set('obx_info_min', !!min); const b = byId('obx-info-fold'); if (b) b.title = min ? 'Open the task page' : 'Fold the task page'; }
+
+
+// ---- Blocked always says who unblocks it and what will. Asked wherever a task is set to Blocked. --------
+function openBlockForm(t, status, anchor) {
+  closeBlockForm();
+  const id = t.id, me = canonical(st.me), owner = canonical(ownerOf(t) || st.me);
+  let who = (t.block && t.block.by) || '', kind = BLOCK_TYPES[status] ? status : 'BLOCKED';
+  const ppl = (st.people || []).filter(p => canonical(p.email) !== owner);
+  const m = document.createElement('div'); m.id = 'obx-bform';
+  m.innerHTML = `<div class="h"><i class="ti ti-hand-stop"></i><span>Blocked: ${esc(t.name)}</span></div>
+    <div class="l">What kind</div><div class="kinds">${Object.keys(BLOCK_TYPES).map(k => `<button type="button" data-k="${esc(k)}"${k === kind ? ' class="on"' : ''}>${esc(k === 'BLOCKED' ? 'Other' : k === 'Decision Needed' ? 'Decision' : k === 'Changes Requested' ? 'Changes' : k)}</button>`).join('')}</div>
+    <div class="l">Who can unblock it</div><div class="ppl">${ppl.map(p => `<button type="button" data-who="${esc(p.email)}" title="${esc(nameOf(p.email))}"${canonical(who) === canonical(p.email) ? ' class="on"' : ''}>${avatarHTML(p.email, 'sm')}<span>${esc(String(nameOf(p.email)).split(/\s+/)[0])}</span></button>`).join('')}</div>
+    <div class="l">What will unblock it</div><input type="text" class="why" maxlength="300" placeholder="e.g. Rakan sends the Q1 numbers" value="${esc((t.block && t.block.why) || '')}">
+    <div class="f"><button type="button" class="x" data-a="cancel">Cancel</button><button type="button" class="go" data-a="save" disabled><i class="ti ti-check"></i>Block it</button></div>`;
+  document.body.appendChild(m);
+  const a = (anchor && anchor.isConnected ? anchor : st.rows.get(id)) || null, r = a ? a.getBoundingClientRect() : { left: innerWidth / 2 - 150, bottom: innerHeight / 3, top: innerHeight / 3 };
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
+  m.style.top = (r.bottom + 6 + m.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - 6 - m.offsetHeight) : r.bottom + 6) + 'px';
+  const inp = m.querySelector('.why'), go = m.querySelector('.go');
+  const ok = () => { go.disabled = !(who && inp.value.trim()); };
+  m.addEventListener('click', e => {
+    const k = e.target.closest('[data-k]'); if (k) { kind = k.dataset.k; m.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === k)); return; }
+    const p = e.target.closest('[data-who]'); if (p) { who = p.dataset.who; m.querySelectorAll('[data-who]').forEach(x => x.classList.toggle('on', x === p)); ok(); if (!inp.value.trim()) inp.focus(); return; }
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    if (b.dataset.a === 'cancel') { closeBlockForm(); scheduleRender(); return; }
+    if (b.dataset.a === 'save' && !go.disabled) save();
+  });
+  inp.addEventListener('input', ok);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !go.disabled) save(); if (e.key === 'Escape') { closeBlockForm(); scheduleRender(); } });
+  const save = () => {
+    const tt = find(id); if (!tt) { closeBlockForm(); return; }
+    const has = (tt.assigneeEmails || []).some(e => canonical(e) === canonical(who));
+    const f = { status: kind, open: true, closedDay: '', block: { by: canonical(who), why: inp.value.trim().slice(0, 300), owner, from: me, day: todayStr(), added: !has } }, dirty = ['status'];
+    if (!has) { const em = [...(tt.assigneeEmails || []), canonical(who)].slice(0, 6); f.assigneeEmails = em; f.assigneeNames = em.map(nameOf); dirty.push('assignee'); }
+    closeBlockForm();
+    if (typeof haptic === 'function') haptic(12);
+    write(id, f, dirty);
+    if (st.plan && st.plan.blk && st.plan.blk[id]) { st.plan.blk[id] = { who: canonical(who), why: f.block.why }; savePlan(); }
+    scheduleRender(); renderToday();
+  };
+  ok(); setTimeout(() => { (who ? inp : m.querySelector('[data-who]') || inp).focus(); document.addEventListener('pointerdown', _bfOutside, true); }, 0);
+}
+function _bfOutside(e) { if (!e.target.closest('#obx-bform')) { closeBlockForm(); scheduleRender(); } }
+function closeBlockForm() { const m = byId('obx-bform'); if (m) m.remove(); document.removeEventListener('pointerdown', _bfOutside, true); }

@@ -2036,7 +2036,7 @@ body.obx-rs-y, body.obx-rs-y * { cursor: row-resize !important; user-select: non
   --g: 24px;
   margin: 0 -14px; padding: var(--g) var(--g) calc(var(--g) * 3) calc(var(--g) * 2);
   font-size: 14px; line-height: var(--g);
-  background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.16) 0.9px, transparent 1.4px);
+  background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.2) 0.9px, transparent 1.4px);
   background-size: var(--g) var(--g); background-position: 0 0; background-repeat: repeat;
 }
 .obx-pb { padding: 0; margin: 0 0 0 calc(var(--d, 0) * var(--g)); gap: 0; border-radius: 0; line-height: var(--g); }
@@ -2054,7 +2054,7 @@ body.obx-rs-y, body.obx-rs-y * { cursor: row-resize !important; user-select: non
 .obx-pb .hr { height: var(--g); padding: 0; display: flex; align-items: center; } .obx-pb .hr hr { width: 100%; }
 /* tables: rows are one grid step tall per line of text, columns are whole steps wide; the grid scrolls with them */
 .obx-pb .tblw { padding: 0 var(--g) var(--g) 0; overflow-x: auto; overscroll-behavior-x: contain;
-  background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.16) 0.9px, transparent 1.4px); background-size: var(--g) var(--g); background-attachment: local; scrollbar-width: thin; }
+  background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.2) 0.9px, transparent 1.4px); background-size: var(--g) var(--g); background-attachment: local; scrollbar-width: thin; }
 .obx-pb table { border-collapse: separate; border-spacing: 0; min-width: 0; width: auto; table-layout: fixed; font-size: 13px; line-height: var(--g); box-shadow: inset -1px -1px 0 rgba(230,230,230,0.16); }
 .obx-pb td { border: none; padding: 0; width: calc(var(--g) * 6); min-width: calc(var(--g) * 6); max-width: calc(var(--g) * 6); background: rgba(16,16,16,0.72); box-shadow: inset 1px 1px 0 rgba(230,230,230,0.16); }
 .obx-pb .cell { padding: 0 calc(var(--g) / 3); min-height: var(--g); line-height: var(--g); }
@@ -2086,3 +2086,51 @@ body.obx-pb-dragging, body.obx-pb-dragging * { cursor: grabbing !important; user
 #obx-tree-body .obx-tn { content-visibility: auto; contain-intrinsic-size: auto 26px; }
 .obx-c-tasks, .obx-c-team { contain: layout style; }
 body.obx-resizing .obx-row, body.obx-rs-x .obx-row, body.obx-rs-y .obx-row { transition: none !important; animation: none !important; }
+
+/* v99: dots only where you can write. Text lines carry the grid; tables, code, callouts, dividers and pictures
+   don't (they have their own shape). Two dotted lines under the last block show where the next line goes.
+   The left margin holds the move handle and the heads of whoever is writing on that line (you included). */
+.obx-doc { background: none !important; padding: 0 var(--g) calc(var(--g) * 2) calc(var(--g) * 2); margin-top: 2px; }
+.obx-doc::after { content: ''; position: absolute; left: calc(var(--g) * 2); right: var(--g); bottom: 0; height: calc(var(--g) * 2); pointer-events: none;
+  background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.2) 0.9px, transparent 1.4px); background-size: var(--g) var(--g); }
+.obx-pb.k-paragraph, .obx-pb.k-heading_1, .obx-pb.k-heading_2, .obx-pb.k-heading_3, .obx-pb.k-bulleted_list_item, .obx-pb.k-numbered_list_item, .obx-pb.k-to_do, .obx-pb.k-quote {
+  background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.2) 0.9px, transparent 1.4px); background-size: var(--g) var(--g); background-position: 0 0; }
+.obx-pb + .obx-pb { margin-top: 0; }
+/* tables: just the table, sized to its columns; the add buttons show on hover over its edges */
+.obx-pb .tblw { flex: 0 1 auto; max-width: 100%; padding: 0; background: none; }
+.obx-pb .tadd { opacity: 0; background: rgba(67,217,255,0.12); color: #6FE3FF; z-index: 2; }
+.obx-pb:hover .tadd { opacity: 1; }
+.obx-pb .tadd.col { top: 0; bottom: 0; right: 0; width: 14px; }
+.obx-pb .tadd.row { left: 0; right: 0; bottom: 0; height: 12px; }
+.obx-pb .tadd i { font-size: 10px; }
+/* left margin: handle next to the text, heads further left */
+.obx-bwho { position: absolute; left: calc(var(--g) * -2); top: 0; right: auto; width: var(--g); height: var(--g); display: flex !important; align-items: center; justify-content: center; padding: 0; border-radius: 0; background: none; animation: none; }
+.obx-bwho:empty { display: none !important; }
+.obx-bwho .h { display: flex; }
+.obx-bwho .h + .h { margin-left: -10px; }
+.obx-bwho .obx-avatar { width: 18px !important; height: 18px !important; box-shadow: 0 0 0 1.5px #131313 !important; }
+.obx-pb.ed-other .obx-bwho .obx-avatar { box-shadow: 0 0 0 1.5px var(--pc) !important; }
+.obx-pb.k-heading_1 > .obx-bwho, .obx-pb.k-heading_2 > .obx-bwho { top: calc(var(--g) / 2); }
+.obx-pb.k-callout > .obx-bwho { top: calc(var(--g) / 2); }
+.obx-pb.ed-other { box-shadow: none; background-color: color-mix(in srgb, var(--pc) 5%, transparent); }
+.obx-pb-line { left: calc(var(--g) * 2); }
+
+/* v99: the "who unblocks it" form and the compact badge on blocked cards */
+#obx-bform { position: fixed; z-index: 10070; width: 300px; padding: 12px; background: #1C1C1C; border: 1px solid rgba(255,184,0,0.45); box-shadow: 0 16px 44px rgba(0,0,0,0.6); }
+#obx-bform .h { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #fff; margin-bottom: 8px; }
+#obx-bform .h i { color: #FFB800; } #obx-bform .h span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#obx-bform .l { margin: 8px 0 5px; font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: rgba(230,230,230,0.45); }
+#obx-bform .kinds, #obx-bform .ppl { display: flex; flex-wrap: wrap; gap: 4px; }
+#obx-bform .kinds button { height: 24px; padding: 0 8px; background: transparent; border: 1px solid rgba(230,230,230,0.14); color: rgba(230,230,230,0.7); font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; cursor: pointer; }
+#obx-bform .kinds button.on { background: #FFB800; border-color: #FFB800; color: #0F0F0F; }
+#obx-bform .ppl button { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px 0 3px; background: rgba(255,255,255,0.03); border: 1px solid rgba(230,230,230,0.12); color: rgba(230,230,230,0.75); font-size: 12px; cursor: pointer; }
+#obx-bform .ppl button .obx-avatar { width: 20px !important; height: 20px !important; }
+#obx-bform .ppl button.on { border-color: #FFB800; background: rgba(255,184,0,0.12); color: #FFB800; }
+#obx-bform .why { width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px; background: rgba(0,0,0,0.35); border: 1px solid rgba(230,230,230,0.14); color: #E6E6E6; font-size: 13px; outline: none; }
+#obx-bform .why:focus { border-color: #FFB800; }
+#obx-bform .f { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+#obx-bform .f button { height: 28px; padding: 0 12px; border: none; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+#obx-bform .f .x { background: transparent; color: rgba(230,230,230,0.6); }
+#obx-bform .f .go { background: #FFB800; color: #0F0F0F; } #obx-bform .f .go:disabled { opacity: 0.35; cursor: default; }
+.obx-blkby { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 5px 0 2px; margin-right: 4px; background: rgba(255,184,0,0.12); color: #FFB800; font-family: 'IBM Plex Mono', monospace; font-size: 8.5px; font-weight: 700; letter-spacing: 0.6px; white-space: nowrap; }
+.obx-blkby .obx-avatar { width: 14px !important; height: 14px !important; }
