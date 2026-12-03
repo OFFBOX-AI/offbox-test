@@ -790,6 +790,7 @@ function ddUpdate(d) {
   if (z && z.closest) {
     const per = z.closest('#obx-people .obx-person');
     if (z.closest('#obx-trash')) tgt = trashTarget(d, z.closest('#obx-trash'));
+    else if (z.closest('#obx-room') && ROOM.id) { const mm = curMeeting(); tgt = mm && mHost(mm) && !mm.ended ? { kind: 'roomadd', el: z.closest('.question-card') || z.closest('#obx-room') } : { kind: 'no', el: z.closest('.question-card'), why: 'Only the host can add to the agenda.' }; }
     else if (z.closest('#card-meetinfo') && window.OBXMeeting && window.OBXMeeting.active()) tgt = { kind: 'meetlink', el: z.closest('#card-meetinfo') };
     else if (z.closest('.obx-rmzone')) tgt = { kind: 'remove', el: z.closest('.obx-rmzone') };
     else if (per) {
@@ -914,6 +915,14 @@ function ddEnd(evt) {
     ddFly(d, li || per, li ? 'today' : 'into');
     if (moved) toast(`${nameOf(email)} owns it now, it is in their day. Ctrl+Z to undo.`);
     if (typeof haptic === 'function') haptic(16);
+    return;
+  }
+  if (tg && tg.kind === 'roomadd') {
+    st._ddEndAt = Date.now(); fin('added to the agenda', '', 'ti-list-details', '#43D9FF');
+    finish();
+    const mm = curMeeting();
+    if (mm && t && !mItems(mm).some(x => x.taskId === id)) meetUpdate({ items: [...mItems(mm), { id: 'i' + Math.random().toString(36).slice(2, 8), title: t.name || '', taskId: id, min: 5 }] });
+    ddFly(d, byId('rm-tl') || tg.el, 'into');
     return;
   }
   if (tg && tg.kind === 'meetlink') {
@@ -1290,7 +1299,8 @@ function ddTip(d, tgt) {
   else if (tgt.kind === 'give') txt = daysWith(d.id).length === 1 && canonical(daysWith(d.id)[0]) === canonical(tgt.email) ? `Reorder ${nameOf(canonical(tgt.email))}'s day` : `Move to ${nameOf(canonical(tgt.email))}'s day`;
   else if (tgt.kind === 'remove') { txt = 'Take out of today'; cls = 'rm'; }
   else if (tgt.kind === 'trash') { txt = 'Archive it'; cls = 'arch'; }
-  else if (tgt.kind === 'meetlink') txt = 'Link to this meeting';
+  else if (tgt.kind === 'meetlink') txt = 'Put on the agenda';
+  else if (tgt.kind === 'roomadd') txt = 'Add to this meeting\'s agenda';
   else if (tgt.kind === 'tree') txt = tgt.into ? 'Put inside ' + tgt.pname : (tgt.same ? 'Move to place ' : 'Move into ' + tgt.pname + ', place ') + (tgt.index + 1);
   else if (tgt.kind === 'no') { txt = tgt.why || 'Can\'t drop here'; cls = 'no'; }
   if (tip.textContent !== txt) tip.textContent = txt;
@@ -2365,6 +2375,9 @@ window.OBXTasks = { onCredential: signInWithToken, signOut: () => fbSignOut(auth
   },
   meetings: () => (st.meetings || []).slice(),
   openRoom: id => openRoom(id),
+  paintRoom: () => paintRoom(true),
+  closeRoom: () => closeRoom(),
+  roomId: () => ROOM.id,
   offToday: () => { const d = (st.today && st.today.day === todayStr() && st.today.people) || {}; return Object.keys(d).map(e => ({ email: canonical(e), off: (d[e].off || []).map(w => ({ from: w.from || '', to: w.to || '', full: !!w.full })) })).filter(x => x.off.length); },
   bookMeeting: async m => {
     if (!st.user) throw new Error('Sign in first (top of the Tasks panel).');
@@ -2854,25 +2867,16 @@ function meetChipsHTML(email) {
 
 // ---- the room -------------------------------------------------------------------------------------
 function curMeeting() { return (st.meetings || []).find(m => m.id === ROOM.id) || null; }
+// The meeting runs inside the Meeting page of the log, like Time Off: the page's cards turn into the live view.
 function openRoom(id) {
-  ROOM.id = id; ROOM.endAsk = false; ROOM.dform = null;
-  let r = byId('obx-room');
-  if (!r) {
-    r = document.createElement('div'); r.id = 'obx-room';
-    r.innerHTML = '<div class="rm-back"></div><div class="rm-card"><div class="rm-head" id="rm-head"></div><div class="rm-banner" id="rm-banner" hidden></div><div class="rm-tl" id="rm-tl"></div><div class="rm-body"><div class="rm-main" id="rm-main"></div><aside class="rm-side" id="rm-side"></aside></div></div>';
-    document.body.appendChild(r);
-    r.addEventListener('click', roomClick);
-    r.addEventListener('input', roomInput);
-    r.addEventListener('change', roomInput);
-    byId('rm-tl').addEventListener('pointerdown', tlDown);
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && byId('obx-room') && byId('obx-room').classList.contains('on') && !e.target.closest('input, textarea, select')) closeRoom(); });
-  }
-  r.classList.add('on'); document.body.classList.add('obx-room-open');
-  paintRoom(true);
+  ROOM.id = id; ROOM.endAsk = false; ROOM.dform = null; ROOM.view = null;
+  if (window.OBXMeeting && window.OBXMeeting.showRoom) window.OBXMeeting.showRoom(id);
   clearInterval(ROOM.tick); ROOM.tick = setInterval(() => paintRoom(false), 1000);
   const m = curMeeting(); if (m) emit({ i: 'ti-door-enter', c: '#43D9FF', v: 'opened the meeting', o: m.title });
+  setTimeout(() => { const r = byId('obx-room'); const c = r && r.querySelector('.question-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
 }
-function closeRoom() { const r = byId('obx-room'); if (r) r.classList.remove('on'); document.body.classList.remove('obx-room-open'); clearInterval(ROOM.tick); ROOM.id = ''; }
+function closeRoom() { clearInterval(ROOM.tick); ROOM.id = ''; if (window.OBXMeeting && window.OBXMeeting.hideRoom) window.OBXMeeting.hideRoom(); }
+function roomMounted() { const r = byId('obx-room'); return !!(r && r.isConnected); }
 async function meetUpdate(fields) {
   const m = curMeeting(); if (!m) return;
   try { await updateDoc(doc(db, 'meetings', m.id), fields); }
@@ -2898,9 +2902,9 @@ function tlModel(m) {
 }
 function fmtMin(x) { const s = Math.max(0, Math.round(x * 60)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 function paintRoom(full) {
-  const m = curMeeting(), r = byId('obx-room');
-  if (!r || !r.classList.contains('on')) return;
-  if (!m) { byId('rm-main').innerHTML = '<div class="rm-empty">This meeting was cancelled.</div>'; byId('rm-tl').innerHTML = ''; byId('rm-head').innerHTML = '<button type="button" class="rm-x" data-a="close"><i class="ti ti-x"></i></button>'; return; }
+  const m = curMeeting();
+  if (!roomMounted()) return;
+  if (!m) { byId('rm-main').innerHTML = '<div class="rm-empty">This meeting was cancelled.</div>'; byId('rm-tl').innerHTML = ''; byId('rm-head').innerHTML = '<button type="button" class="rm-btn" data-a="close"><i class="ti ti-arrow-left"></i>Back</button>'; return; }
   const host = mHost(m), state = mState(m), model = tlModel(m), items = mItems(m);
   // header: title, goal, people (present or missing), I'm in, copy, end, close
   const present = m.present || {};
@@ -2911,7 +2915,7 @@ function paintRoom(full) {
     <div class="rm-acts">${state !== 'ended' ? `<button type="button" class="rm-btn${amIn ? ' on' : ''}" data-a="in">${amIn ? '<i class="ti ti-check"></i>I\'m in' : '<i class="ti ti-hand-stop"></i>I\'m in'}</button>` : ''}
       <button type="button" class="rm-btn" data-a="copy" title="Copy for Discord, Telegram or Notion"><i class="ti ti-copy"></i>Copy</button>
       ${host && state !== 'ended' ? (state === 'live' ? '<button type="button" class="rm-btn end" data-a="end"><i class="ti ti-player-stop"></i>End meeting</button>' : '<button type="button" class="rm-btn go" data-a="start"><i class="ti ti-player-play"></i>Start meeting</button>') : ''}
-      <button type="button" class="rm-x" data-a="close" title="Close (Esc)"><i class="ti ti-x"></i></button></div>`;
+      <button type="button" class="rm-btn" data-a="close" title="Back to booking"><i class="ti ti-arrow-left"></i>Back</button></div>`;
   if (full || byId('rm-head').dataset.sig !== head) { byId('rm-head').innerHTML = head; byId('rm-head').dataset.sig = head; }
   // 5-minute banner, or over time
   const ban = byId('rm-banner'), left = (mEnd(m) - Date.now()) / 60000;
@@ -2919,6 +2923,18 @@ function paintRoom(full) {
   else ban.hidden = true;
   if (!ROOM.drag) paintTimeline(m, model, host, state);
   paintMain(m, model, host, state, full);
+  paintRoomSummary(m, model, state);
+}
+function paintRoomSummary(m, model, state) {
+  const body = byId('timeoff-summary-body'); if (!body) return;
+  let html;
+  if (state === 'ended') html = summaryHTML(m);
+  else {
+    const decs = m.decisions || [];
+    html = `<div class="rm-agl">${mItems(m).map((it, i) => { const b = model.blocks[i], cls = !b ? '' : b.state === 'done' ? 'done' : b.state === 'over' ? 'over' : b.state.startsWith('running') ? 'cur' : ''; const n = decs.filter(d => d.itemId === it.id).length; return `<div class="rm-agi ${cls}" data-i="${i}"><span class="n">${i + 1}</span><span class="t">${it.taskId ? '<i class="ti ti-file-text"></i>' : ''}${esc(it.title)}</span>${n ? `<span class="d">${n} decision${n > 1 ? 's' : ''}</span>` : ''}<span class="m">${it.min || 0}m</span></div>`; }).join('')}</div>
+      ${decs.length ? `<div class="rm-sum-sec"><span>Decisions so far</span>${decs.map(decisionCard).join('')}</div>` : ''}`;
+  }
+  if (body.dataset.sig !== html) { body.innerHTML = html; body.dataset.sig = html; }
 }
 function paintTimeline(m, model, host, state) {
   const tl = byId('rm-tl'), W = model.total;
@@ -3025,7 +3041,6 @@ function copyText(m) {
 function logClose(m, now) { const lv = m.live || {}, items = mItems(m), it = items[lv.idx || 0], log = (lv.log || []).slice(); if (it && lv.itemAt) { const k = log.findIndex(x => x.id === it.id); const row = { id: it.id, start: lv.itemAt, end: now }; if (k >= 0) log[k] = row; else log.push(row); } return log; }
 function roomClick(e) {
   const m = curMeeting(), b = e.target.closest('[data-a]');
-  if (e.target.classList.contains('rm-back')) { closeRoom(); return; }
   const blk = e.target.closest('.rm-blk'); if (blk && !b && !ROOM.moved) { ROOM.view = Number(blk.dataset.i) === (tlModel(m).idx) ? null : Number(blk.dataset.i); paintRoom(true); return; }
   if (!b) return;
   const a = b.dataset.a, now = Date.now();
@@ -3141,6 +3156,11 @@ function tlDown(e) {
   document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
 }
 function initMeetings() {
+  // the live view lives in the log page; listen at the document so redraws never lose the handlers
+  document.addEventListener('click', e => { if (e.target.closest && (e.target.closest('#obx-room') || e.target.closest('.rm-agi'))) { const a = e.target.closest('.rm-agi'); if (a) { ROOM.view = Number(a.dataset.i); paintRoom(true); return; } roomClick(e); } });
+  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#obx-room')) roomInput(e); });
+  document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#obx-room')) roomInput(e); });
+  document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#rm-tl')) tlDown(e); });
   document.addEventListener('click', e => {
     const c = e.target.closest && e.target.closest('.obx-mtg-chip, .obx-mtg-badge'); if (!c) return;
     e.preventDefault(); e.stopPropagation(); openRoom(c.dataset.mid);
