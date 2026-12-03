@@ -895,7 +895,7 @@ function ddEnd(evt) {
     return;
   }
   if (tg && tg.kind === 'today') {
-    if (bucket(t.status) === 'backlog' && !st.plan.ids.includes(id)) { if (!canEdit(t)) { toast('Only the owner can plan this task.'); back(); return; } setStatus(t, 'TODO'); }
+    if (['backlog', 'todo'].includes(bucket(t.status))) { if (!canEdit(t)) { toast('Only the owner can plan this task.'); back(); return; } setStatus(t, 'ACTIVE'); }
     daysWith(id, st.me).forEach(em => { if (!isMeEmail(em)) writeDay(em, dayIdsOf(em).filter(x => x !== id)); });
     fin(st.plan.ids.includes(id) ? 'reordered' : 'planned', st.plan.ids.includes(id) ? 'in today' : 'for today', 'ti-target', '#48FFA2');
     planInsert(id, tg.before || '');
@@ -906,7 +906,7 @@ function ddEnd(evt) {
   if (tg && tg.kind === 'give') {   // into another founder's day: they own it now, it sits where you dropped it
     const email = canonical(tg.email), before = tg.before || '', moved = canonical(ownerOf(t)) !== email;
     fin(moved ? 'handed' : 'reordered', moved ? '' : 'day', moved ? 'ti-arrow-big-right-lines' : 'ti-arrows-sort', '#FFDD43', email);
-    if (bucket(t.status) === 'backlog') setStatus(t, 'TODO');
+    if (['backlog', 'todo'].includes(bucket(t.status))) setStatus(t, 'ACTIVE');   // anything put in someone's day is being worked on
     if (moved) handoff(t, email);
     // One task, one day: take it out of every other founder's day (yours included) before it lands here.
     placeInDay(email, id, before);
@@ -1892,7 +1892,7 @@ function openMenu(id, anchor, blockOnly) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const el = st.rows.get(id);
     if (b.dataset.s && b.dataset.s !== cur) setStatus(t, b.dataset.s, el);
-    if (b.dataset.a === 'today') addToday(id);
+    if (b.dataset.a === 'today') { if (bucket(t.status) === 'todo') setStatus(t, 'ACTIVE', el); addToday(id); }
     if (b.dataset.a === 'notion') window.open(t.notionUrl, '_blank', 'noopener');
     if (b.dataset.a === 'cancel') { setStatus(t, 'Cancelled', el); toast('Cancelled. It stays in Notion as Cancelled.'); }
     if (b.dataset.a === 'untoday') removeToday(id);
@@ -2003,7 +2003,7 @@ function applyDrop(id, tg) {
   const t = find(id); if (!t || !tg) return;
   if (tg.kind === 'person') { handoff(t, tg.email); return; }
   if (tg.kind === 'today') {
-    if (bucket(t.status) === 'backlog') { if (!canEdit(t)) { toast('Only the owner can plan this task.'); return; } setStatus(t, 'TODO'); setTimeout(() => addToday(id), 0); return; }
+    if (['backlog', 'todo'].includes(bucket(t.status))) { if (!canEdit(t)) { toast('Only the owner can plan this task.'); return; } setStatus(t, 'ACTIVE'); setTimeout(() => addToday(id), 0); return; }
     addToday(id); return;
   }
   if (tg.kind === 'sec') {
@@ -2268,21 +2268,35 @@ function applyPlanToLog() {
     if (state.goal !== g) { state.goal = g; try { updateCard('goal', !!g); updateSubmitState(); saveDraft && saveDraft(); } catch (e) {} }
   }
   if (m === 'out') {
-    let ok = tasks.length > 0, sum = 0; const lines = [];
+    let ok = tasks.length > 0, nDone = 0; const lines = [];
     tasks.forEach(t => {
-      const done = bucket(t.status) === 'done', c = done ? { level: 'fully', reason: '' } : (st.plan.check[t.id] || {});
-      if (!done && (!c.level || c.level === 'fully' || !String(c.reason || '').trim())) ok = false;  // done rows need nothing
-      if (c.level) sum += LV_NUM[c.level];
-      lines.push(`${t.name}: ${done ? 'Done' : (LEVELS.find(l => l[0] === c.level) || ['', 'Not rated'])[1]}${c.reason ? ' - ' + String(c.reason).trim() : ''}`);
+      const b = bucket(t.status), done = b === 'done', why = done ? '' : String((st.plan.check[t.id] || {}).reason || '').trim();
+      if (done) nDone++; else if (!why) ok = false;   // done rows need nothing; anything else needs a reason
+      lines.push(`${t.name}: ${done ? 'Done' : (b === 'blocked' ? 'Blocked (' + (t.status === 'BLOCKED' ? 'other' : t.status) + ')' : ({ todo: 'Still to do', active: 'Still active' })[b] || LABEL[b]) + (why ? ' - ' + why : '')}`);
     });
-    const comp = ok ? NUM_LV[Math.floor(sum / tasks.length + 0.0001)] : '', reason = ok ? lines.join('\n').slice(0, 1500) : '';
+    const ratio = tasks.length ? nDone / tasks.length : 0;
+    const comp = ok ? (ratio === 1 ? 'fully' : ratio >= 0.5 ? 'mostly' : ratio > 0 ? 'partially' : 'not') : '', reason = ok ? lines.join('\n').slice(0, 1500) : '';
     if (state.completion !== comp || state.completionReason !== reason) {
       state.completion = comp; state.completionReason = reason;
       try { updateCard('completion', ok); updateSubmitState(); saveDraft && saveDraft(); } catch (e) {}
     }
   }
 }
-function zoneSortable(el) { if (el._obx) return; el._obx = true; ddSortable(el, 'plan', { draggable: '.obx-zchip' }); }
+function hookLoginSubmit() {
+  if (typeof window.submit !== 'function' || window.submit._obx) return;
+  const orig = window.submit;
+  window.submit = function (...a) {
+    const wasIn = typeof mode !== 'undefined' && mode === 'in', before = typeof isSubmitting !== 'undefined' && isSubmitting;
+    const r = orig.apply(this, a);
+    try { if (wasIn && !before && typeof isSubmitting !== 'undefined' && isSubmitting) planTasks().filter(t => bucket(t.status) === 'todo' && canEdit(t)).forEach(t => setStatus(t, 'ACTIVE')); } catch (e) { console.warn('[OBX] login activate', e); }
+    return r;
+  };
+  window.submit._obx = true;
+}
+function zoneSortable(el) {
+  if (el._obx) return; el._obx = true; ddSortable(el, 'plan', { draggable: '.obx-zchip', filter: '.obx-chip' });
+  el.addEventListener('click', e => { const c = e.target.closest('.obx-zchip .obx-chip'); if (!c || c.disabled) return; e.stopPropagation(); openMenu(c.closest('.obx-zchip').dataset.id, c); });
+}
 function peopleListSortable(ul) { if (ul._obx) return; ul._obx = true; ddSortable(ul, 'mini', { draggable: 'li[data-id]' }); }
 function checkSortable(el) { if (el._obx) return; el._obx = true; ddSortable(el, 'plan', { draggable: '.obx-chk', filter: 'input, textarea, .seg button, .obx-tick' }); }
 function enhanceCards() {
@@ -2308,11 +2322,12 @@ function enhanceCards() {
   }
   const wg = byId('content-completed'), wp = wg && wg.querySelector('.q-prompt');
   if (wp && !wp.dataset.obx) { wp.dataset.obx = '1'; wp.textContent = 'Anything extra you did that isn\'t in your tasks?'; }
-  paintZones(); applyPlanToLog();
+  paintZones(); applyPlanToLog(); hookLoginSubmit();
 }
 function chipHTML(t, removable) {
   const b = bucket(t.status), lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
-  return `<div class="obx-zchip" data-id="${esc(t.id)}" style="--s:${COLOR[b]}" title="Drag out to remove from today"><span class="zg"><i class="ti ti-grip-vertical"></i></span><span class="st">${esc(lbl)}</span><span class="nm">${esc(t.name)}</span></div>`;
+  const ed = canEdit(t);
+  return `<div class="obx-zchip" data-id="${esc(t.id)}" style="--s:${COLOR[b]}" title="Drag out to remove from today"><span class="zg"><i class="ti ti-grip-vertical"></i></span><span class="nm">${esc(t.name)}</span><button type="button" class="obx-chip sm" style="--s:${COLOR[b]}" ${ed ? '' : 'disabled'} title="Change status">${esc(lbl)}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button></div>`;
 }
 function paintZones() {
   if (st.dd) return;
@@ -2327,15 +2342,15 @@ function paintZones() {
     h.closest('.obx-zone').classList.toggle('has', !!tasks.length);
   });
   const box = byId('obx-check'); if (!box) return;
-  const sig = JSON.stringify(tasks.map(t => [t.id, t.name, t.status, (st.plan.check[t.id] || {}).level]));
+  const sig = JSON.stringify(tasks.map(t => [t.id, t.name, t.status]));
   const ordered = tasks.filter(t => bucket(t.status) !== 'done').concat(tasks.filter(t => bucket(t.status) === 'done'));
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   box.innerHTML = tasks.length ? ordered.map(t => {
     const c = st.plan.check[t.id] || {}, b = bucket(t.status), lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b], ed = canEdit(t);
     if (b === 'done') return `<div class="obx-chk done-row" data-id="${esc(t.id)}"><div class="top"><span class="cgrip" title="Drag out to remove from today"><i class="ti ti-grip-vertical"></i></span><button type="button" class="obx-tick on" ${ed ? '' : 'disabled'} title="Done. Tap to reopen"><i class="ti ti-check"></i></button><span class="nm">${esc(t.name)}</span><span class="dn">DONE</span></div></div>`;
-    return `<div class="obx-chk${c.level && String(c.reason || '').trim() ? ' rated' : ''}" data-id="${esc(t.id)}">
+    return `<div class="obx-chk${String(c.reason || '').trim() ? ' rated' : ''}" data-id="${esc(t.id)}">
       <div class="top"><span class="cgrip" title="Drag out to remove from today"><i class="ti ti-grip-vertical"></i></span><button type="button" class="obx-tick" ${ed ? '' : 'disabled'} title="Mark done"><i class="ti ti-check"></i></button><span class="nm">${esc(t.name)}</span><button type="button" class="obx-chip sm" style="--s:${COLOR[b]}" ${ed ? '' : 'disabled'} title="Status it stays in">${esc(lbl)}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button></div>
-      <div class="prog"><div class="seg">${LEVELS.filter(l => l[0] !== 'fully').map(([k, l]) => `<button type="button" class="${k}${c.level === k ? ' on' : ''}" data-lv="${k}">${l}</button>`).join('')}</div><input type="text" class="obx-reason" maxlength="300" placeholder="Where is it at?" value="${esc(c.reason || '')}"></div></div>`;
+      <div class="prog"><input type="text" class="obx-reason" maxlength="300" placeholder="Why isn't it done? Where is it at?" value="${esc(c.reason || '')}"></div></div>`;
   }).join('') : '';
 }
 function onCheckClick(e) {
@@ -2352,7 +2367,7 @@ function onCheckClick(e) {
 }
 function onCheckInput(e) {
   const ta = e.target.closest('.obx-reason'); if (!ta) return; const row = ta.closest('.obx-chk'), id = row.dataset.id;
-  const c = (st.plan.check[id] = st.plan.check[id] || {}); c.reason = ta.value; row.classList.toggle('rated', !!(c.level && ta.value.trim()));
+  const c = (st.plan.check[id] = st.plan.check[id] || {}); c.reason = ta.value; row.classList.toggle('rated', !!ta.value.trim());
   st.plan.day = todayStr(); LS.set('obx_plan_' + st.me, st.plan); applyPlanToLog();
 }
 

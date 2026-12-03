@@ -1896,3 +1896,11 @@ body.meet-room .notes-section, body.meet-room #notes-section, body.meet-room .bo
 
 /* v89: Meeting tab switched off for now (code kept, nothing shown) */
 #btn-meet, .mode-btn-meet, .obx-mtg-chip, .obx-mtg-badge, .obx-tn-mtg { display: none !important; }
+
+/* v91: status button on log-in chips; goal check = status + reason only */
+.obx-zchip .obx-chip.sm { flex-shrink: 0; min-width: 84px; padding: 0 10px; display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--s); color: #0F0F0F; border: none; font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; transition: filter 0.15s ease; }
+.obx-zchip .obx-chip.sm:hover:not(:disabled) { filter: brightness(1.12); }
+.obx-zchip .obx-chip.sm:disabled { cursor: default; }
+.obx-zchip .obx-chip.sm i { font-size: 10px; opacity: 0.6; }
+.obx-chk .prog .obx-reason { flex: 1; }
+.obx-chk:not(.rated):not(.done-row) .obx-reason { border-color: rgba(255,184,0,0.35); }
