@@ -611,7 +611,7 @@ function setTreeOpen(on) {
   if (typeof haptic === 'function') haptic(8);
 }
 function initTree() {
-  initTreeResize(); initSplitters();
+  initTreeResize(); initSplitters(); setTimeout(initMobile, 0);
   st.treeShow = LS.get('obx_tree_show', false);
   byId('obx-tree').classList.toggle('min', !st.treeShow);
   byId('obx-tree-rail').onclick = () => setTreeOpen(true);
@@ -668,6 +668,7 @@ function ddStart(src, item) {
   st.dd = { id: item.dataset.id, src, item, name: t ? t.name : '', tgt: null, slot: null, x: 0, y: 0, raf: 0, styles: snapStyles(item), styled: false };
   requestAnimationFrame(() => ddStyleGhost(st.dd));
   st.dragging = true; if (src === 'tree') { st.treeDrag = true; st.dd.tm = treeMeta(); }
+  if (src === 'tree' && document.body.classList.contains('obx-tree-open')) setTimeout(() => { if (st.dd) toggleTree(false); }, 120);   // the drawer slides away so you can drop
   document.body.classList.add('obx-dd', 'obx-dd-' + src);
   // Moving cards leave their place; copies (tree, founders' lists) stay put.
   // Lift the card out of its list only once Sortable has measured it and made the floating copy;
@@ -1171,6 +1172,7 @@ function selectTask(id) {
   st.rows.forEach((el, rid) => el.classList.toggle('sel', rid === id));
   document.querySelectorAll('#obx-tree-body .obx-tn.task').forEach(x => x.classList.toggle('sel', x.dataset.id === id));
   paintInfo(true);
+  if (sheetMode()) openSheet();
 }
 function richHTML(r) {
   return (r || []).map(x => {
@@ -3531,6 +3533,7 @@ var DOC = { topen: new Set(), id: '', unsub: null, data: null, blocks: [], dirty
 const DOC_TEXT = new Set(['paragraph', 'heading_1', 'heading_2', 'heading_3', 'bulleted_list_item', 'numbered_list_item', 'to_do', 'quote', 'callout', 'toggle']);
 const LISTY = new Set(['bulleted_list_item', 'numbered_list_item', 'to_do', 'toggle']);
 const SLASH = [
+  ['task', 'Task page', 'ti-file-text', 'Put a task (and its page) inside this page'],
   ['paragraph', 'Text', 'ti-letter-t', 'Just start writing'],
   ['heading_1', 'Heading 1', 'ti-h-1', 'Big section heading'],
   ['heading_2', 'Heading 2', 'ti-h-2', 'Medium section heading'],
@@ -4448,6 +4451,123 @@ function mentionPick(i) {
   if (ed.classList.contains('cell')) b.rows[+ed.dataset.r][+ed.dataset.c] = cleanHtml(ed.innerHTML); else b.t = cleanHtml(ed.innerHTML);
   touch(b.id); moveCaretSoon();
 }
+// pick a task to put inside the page (from / Task page): search by name
+function taskPicker(b) {
+  closeTaskPicker();
+  const m = document.createElement('div'); m.id = 'obx-tpick';
+  m.innerHTML = '<div class="tpq"><i class="ti ti-search"></i><input type="text" placeholder="Find a task" enterkeyhint="done"></div><div class="tpl"></div>';
+  document.body.appendChild(m);
+  const inp = m.querySelector('input'), list = m.querySelector('.tpl'); let items = [], i = 0;
+  const draw = () => {
+    const q = inp.value.trim().toLowerCase();
+    items = allTasks().filter(t => t.id !== DOC.id && !t.archived && (!q || String(t.name || '').toLowerCase().includes(q))).slice(0, 30); i = Math.min(i, Math.max(0, items.length - 1));
+    list.innerHTML = items.length ? items.map((t, k) => `<div class="it${k === i ? ' on' : ''}" data-i="${k}"><i class="ti ti-file-text"></i><span>${esc(t.name)}</span><small>${esc((SECTIONS.find(x => x.key === bucket(t.status)) || {}).title || '')}</small></div>`).join('') : '<div class="none">No task with that name</div>';
+  };
+  const pick = k => {
+    const t = items[k]; closeTaskPicker(); if (!t || !DOC.data) return;
+    let blk = DOC.data.b[b.id];
+    if (blk && blk.k === 'paragraph' && !plainOf(blk.t)) { blk.k = 'task'; blk.task = t.id; blk.name = t.name; blk.t = ''; touch(blk.id); }
+    else { blk = newBlock('task', '', { task: t.id, name: t.name }); insertAfter(b.id, blk); }
+    const nx = DOC.data.b[DOC.data.order[idx(blk.id) + 1]]; let tail = nx && nx.k === 'paragraph' && !plainOf(nx.t) ? nx : null; if (!tail) { tail = newBlock('paragraph'); insertAfter(blk.id, tail); }
+    renderDoc(); focusBlock(tail.id, 'start');
+  };
+  inp.addEventListener('input', () => { i = 0; draw(); });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); i = (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % Math.max(1, items.length); draw(); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(i); } else if (e.key === 'Escape') { e.preventDefault(); closeTaskPicker(); focusBlock(b.id, 'end'); }
+  });
+  list.addEventListener('pointerdown', e => { const it = e.target.closest('[data-i]'); if (it) { e.preventDefault(); pick(+it.dataset.i); } });
+  setTimeout(() => document.addEventListener('pointerdown', _tpOutside, true), 0);
+  draw(); inp.focus();
+}
+function _tpOutside(e) { const m = byId('obx-tpick'); if (m && !m.contains(e.target)) closeTaskPicker(); }
+function closeTaskPicker() { const m = byId('obx-tpick'); if (m) m.remove(); document.removeEventListener('pointerdown', _tpOutside, true); }
+
+// ---- phones and tablets ---------------------------------------------------------------------------------
+// Narrow screens: a task's page opens full screen (back button or the phone's Back closes it), All tasks slides
+// in from the left (it slides away while you drag a task out of it), and while you write a toolbar sits above
+// the keyboard with what the shortcuts do on a PC: undo, redo, blocks, @, bold, italic, code, colour, link, indent.
+const MQ_SHEET = window.matchMedia('(max-width: 1219px)'), MQ_TREE = window.matchMedia('(max-width: 1579px)'), MQ_TOUCH = window.matchMedia('(pointer: coarse)');
+function sheetMode() { return MQ_SHEET.matches; }
+function openSheet() {
+  const info = byId('obx-info'); if (!info) return;
+  if (info.classList.contains('min')) setInfoFold(false);
+  if (!info._home) { info._home = document.createComment('obx-info'); info.parentNode.insertBefore(info._home, info); }
+  if (info.parentNode !== document.body) document.body.appendChild(info);
+  if (!document.body.classList.contains('obx-sheet')) { document.body.classList.add('obx-sheet'); try { history.pushState({ obxSheet: 1 }, ''); } catch (e) {} }
+  let x = byId('obx-sheet-x'); if (!x) { x = document.createElement('button'); x.type = 'button'; x.id = 'obx-sheet-x'; x.title = 'Close'; x.innerHTML = '<i class="ti ti-arrow-left"></i>'; x.addEventListener('click', () => closeSheet()); }
+  const h = info.querySelector('.obx-info-h'); if (h && x.parentNode !== h) h.insertBefore(x, h.firstChild);
+  paintDecor();
+}
+function closeSheet(fromPop) {
+  const info = byId('obx-info'); if (!document.body.classList.contains('obx-sheet')) return;
+  document.body.classList.remove('obx-sheet'); closeMbar();
+  try { const a = document.activeElement; if (a && a.blur) a.blur(); } catch (e) {}
+  if (info && info._home && info._home.parentNode) info._home.parentNode.insertBefore(info, info._home);
+  if (!fromPop) { try { if (history.state && history.state.obxSheet) history.back(); } catch (e) {} }
+  paintDecor();
+}
+function placeTree() {
+  const tree = byId('obx-tree'); if (!tree) return;
+  if (MQ_TREE.matches) {
+    if (!tree._home) { tree._home = document.createComment('obx-tree'); tree.parentNode.insertBefore(tree._home, tree); }
+    if (tree.parentNode !== document.body) document.body.appendChild(tree);
+    tree.classList.add('obx-drawer'); tree.classList.remove('min');
+  } else if (tree._home && tree._home.parentNode) { tree._home.parentNode.insertBefore(tree, tree._home); tree.classList.remove('obx-drawer'); document.body.classList.remove('obx-tree-open'); }
+}
+function toggleTree(on) {
+  const v = on == null ? !document.body.classList.contains('obx-tree-open') : on;
+  document.body.classList.toggle('obx-tree-open', v);
+  if (v) { if (!st.treeShow) setTreeOpen(true); const t = byId('obx-tree'); if (t) t.classList.remove('min'); _treeSig = ''; renderTree(); }
+}
+function mbarOn() { return MQ_TOUCH.matches || MQ_SHEET.matches; }
+function closeMbar() { const m = byId('obx-mbar'); if (m) m.classList.remove('on'); }
+function paintMbar() {
+  if (!mbarOn()) return;
+  const box = docBox(), on = box && document.activeElement === box && !!curEd();
+  let m = byId('obx-mbar');
+  if (!m) {
+    m = document.createElement('div'); m.id = 'obx-mbar';
+    const B = (a, i, t) => `<button type="button" data-a="${a}" title="${t}"><i class="ti ${i}"></i></button>`;
+    m.innerHTML = B('undo', 'ti-arrow-back-up', 'Undo') + B('redo', 'ti-arrow-forward-up', 'Redo') + '<i class="sep"></i>' + B('slash', 'ti-plus', 'Add a block') + B('at', 'ti-at', 'Mention someone') + B('task', 'ti-file-text', 'Put a task inside') + '<i class="sep"></i>'
+      + B('bold', 'ti-bold', 'Bold') + B('italic', 'ti-italic', 'Italic') + B('code', 'ti-code', 'Code') + B('color', 'ti-palette', 'Colour') + B('link', 'ti-link', 'Link') + '<i class="sep"></i>'
+      + B('out', 'ti-indent-decrease', 'Move left') + B('in', 'ti-indent-increase', 'Move right') + B('done', 'ti-keyboard-off', 'Done');
+    document.body.appendChild(m);
+    m.addEventListener('pointerdown', e => e.preventDefault());
+    m.addEventListener('click', e => {
+      const bt = e.target.closest('[data-a]'); if (!bt) return; const a = bt.dataset.a;
+      const key = (k, o) => onDocKey(Object.assign(new KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, o || {}))));
+      if (a === 'undo') docUndo(); else if (a === 'redo') docRedo();
+      else if (a === 'slash') { document.execCommand('insertText', false, '/'); onDocInput({}); }
+      else if (a === 'at') { document.execCommand('insertText', false, (curEd() && /\S$/.test(textBeforeCaret()) ? ' @' : '@')); onDocInput({}); }
+      else if (a === 'task') { const ed = curEd(), b = ed && blkOf(ed); if (b) taskPicker(b); }
+      else if (a === 'bold') fmtCmd('bold'); else if (a === 'italic') fmtCmd('italic'); else if (a === 'code') fmtCode(); else if (a === 'link') fmtLink();
+      else if (a === 'color') { const sel = window.getSelection(); if (sel.isCollapsed) toast('Select some text first, then pick a colour.'); else paintFmt(true); }
+      else if (a === 'in') key('Tab'); else if (a === 'out') key('Tab', { shiftKey: true });
+      else if (a === 'done') { try { docBox().blur(); } catch (er) {} closeMbar(); }
+    });
+    const vv = window.visualViewport; if (vv) { const pos = () => { const mm = byId('obx-mbar'); if (mm) mm.style.bottom = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px'; }; vv.addEventListener('resize', pos); vv.addEventListener('scroll', pos); }
+  }
+  m.classList.toggle('on', !!on);
+  if (on && window.visualViewport) { const vv = window.visualViewport; m.style.bottom = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px'; }
+}
+function textBeforeCaret() { const s = window.getSelection(); if (!s.rangeCount) return ''; const n = s.focusNode; return n && n.nodeType === 3 ? n.data.slice(0, s.focusOffset) : ''; }
+function initMobile() {
+  if (initMobile.done) return; initMobile.done = true;
+  document.body.classList.toggle('obx-touch', MQ_TOUCH.matches);
+  MQ_TOUCH.addEventListener && MQ_TOUCH.addEventListener('change', () => document.body.classList.toggle('obx-touch', MQ_TOUCH.matches));
+  placeTree(); MQ_TREE.addEventListener && MQ_TREE.addEventListener('change', () => { placeTree(); _treeSig = ''; renderTree(); });
+  MQ_SHEET.addEventListener && MQ_SHEET.addEventListener('change', () => { if (!MQ_SHEET.matches) closeSheet(); });
+  window.addEventListener('popstate', () => { if (document.body.classList.contains('obx-sheet')) closeSheet(true); });
+  // the All tasks drawer: a button on the tasks bar, a dimmed backdrop, swipe or tap outside to close
+  const head = document.querySelector('#obx-card .q-actions') || document.querySelector('#obx-card .q-header-block');
+  if (head && !byId('obx-treebtn')) { const bt = document.createElement('button'); bt.type = 'button'; bt.id = 'obx-treebtn'; bt.className = 'q-act'; bt.title = 'All tasks'; bt.innerHTML = '<i class="ti ti-list-tree"></i>'; head.insertBefore(bt, head.firstChild); bt.addEventListener('click', () => toggleTree()); }
+  if (!byId('obx-tree-bd')) { const bd = document.createElement('div'); bd.id = 'obx-tree-bd'; document.body.appendChild(bd); bd.addEventListener('click', () => toggleTree(false)); }
+  const tree = byId('obx-tree');
+  if (tree && !byId('obx-tree-x')) { const x = document.createElement('button'); x.type = 'button'; x.id = 'obx-tree-x'; x.title = 'Close'; x.innerHTML = '<i class="ti ti-x"></i>'; x.addEventListener('click', () => toggleTree(false)); const th = tree.querySelector('.obx-tree-h'); if (th) th.appendChild(x); }
+  document.addEventListener('selectionchange', () => { if (mbarOn()) requestAnimationFrame(paintMbar); });
+  document.addEventListener('focusout', () => setTimeout(paintMbar, 0), true);
+}
 function closeSlash() { DOC.slash = null; const m = byId('obx-slash'); if (m) m.remove(); }
 function slashKey(e) {
   const s = DOC.slash;
@@ -4460,6 +4580,7 @@ function slashPick() {
   const s = DOC.slash; if (!s) return; const b = DOC.data.b[s.b], k = s.items[s.i][0]; closeSlash(); if (!b) return;
   const ed = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"] .tx`);
   if (ed) { const off = caretOffset(ed); deleteRange(ed, off - s.cut, off); b.t = cleanHtml(ed.innerHTML); }
+  if (k === 'task') { touch(b.id); taskPicker(b); return; }
   if (k === 'divider' || k === 'table') {
     const empty = !plainOf(b.t) && b.k === 'paragraph';
     let target = b;

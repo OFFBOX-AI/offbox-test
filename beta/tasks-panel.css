@@ -2345,3 +2345,67 @@ body.obx-colres, body.obx-colres * { cursor: col-resize !important; user-select:
 .obx-pb .tlnote { height: var(--g); line-height: var(--g); padding-left: 8px; color: rgba(230,230,230,0.42); font-size: 12.5px; font-style: italic; }
 .obx-docscroll > .obx-tldrop { position: absolute; left: calc(var(--g) * 2); right: var(--g); top: 0; height: 2px; background: #43D9FF; box-shadow: 0 0 8px rgba(67,217,255,0.7); pointer-events: none; z-index: 6; transition: transform 0.08s ease-out; }
 #obx-docscroll.obx-dd-over { outline: none !important; }
+
+/* v109: phones and tablets ----------------------------------------------------------------------------- */
+#obx-treebtn { display: none; }
+#obx-tree-bd { display: none; }
+#obx-tree-x { display: none; }
+@media (max-width: 1579px) {
+  #obx-treebtn { display: inline-flex; }
+  .obx-c-tree.obx-drawer { display: flex !important; flex-direction: column; position: fixed; left: 0; top: 0; bottom: 0; width: min(340px, 88vw); z-index: 9000;
+    background: #141414; border-right: 1px solid rgba(230,230,230,0.12); box-shadow: 12px 0 40px rgba(0,0,0,0.55);
+    transform: translateX(-105%); transition: transform 0.28s cubic-bezier(0.22, 0.61, 0.36, 1); padding-top: env(safe-area-inset-top); }
+  body.obx-tree-open .obx-c-tree.obx-drawer { transform: none; }
+  body.obx-dd .obx-c-tree.obx-drawer { transform: translateX(-105%); }
+  .obx-c-tree.obx-drawer .obx-tree-rail, .obx-c-tree.obx-drawer .obx-tree-grip, .obx-c-tree.obx-drawer #obx-tree-min { display: none !important; }
+  .obx-c-tree.obx-drawer .obx-tree-h { display: flex !important; align-items: center; padding: 14px 12px 12px 16px; }
+  .obx-c-tree.obx-drawer .obx-tree-body { display: block !important; flex: 1; }
+  #obx-tree-x { display: inline-flex; align-items: center; justify-content: center; margin-left: auto; width: 34px; height: 34px; background: none; border: 1px solid rgba(230,230,230,0.14); color: #E6E6E6; cursor: pointer; }
+  #obx-tree-bd { display: block; position: fixed; inset: 0; z-index: 8999; background: rgba(0,0,0,0.5); opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+  body.obx-tree-open #obx-tree-bd { opacity: 1; pointer-events: auto; }
+  body.obx-dd #obx-tree-bd { opacity: 0; pointer-events: none; }
+  .obx-c-tree.obx-drawer .obx-tn { min-height: 34px; }
+}
+/* a task's page opens full screen; the small inline panel is not shown */
+@media (max-width: 1219px) {
+  body:not(.obx-sheet) .obx-cols #obx-info, body:not(.obx-sheet) #obx-row-grip { display: none !important; }
+  body.obx-sheet { overflow: hidden; }
+  body.obx-sheet > #obx-info { position: fixed; inset: 0; z-index: 9500; max-height: none !important; height: 100dvh; display: flex !important; flex-direction: column; border: none; background: #131313;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); animation: obxSheetIn 0.26s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+  body.obx-sheet > #obx-info .obx-info-h { padding: 8px 12px; min-height: 48px; }
+  body.obx-sheet > #obx-info #obx-info-fold { display: none; }
+  body.obx-sheet > #obx-info .obx-info-body { flex: 1; min-height: 0; }
+  #obx-sheet-x { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; margin-right: 6px; background: none; border: 1px solid rgba(230,230,230,0.14); color: #E6E6E6; font-size: 18px; cursor: pointer; }
+}
+@keyframes obxSheetIn { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 600px) {
+  .obx-docscroll { padding-left: var(--g) !important; padding-right: var(--g) !important; margin: 0 !important; }
+  #obx-tab { padding: 8px 12px; font-size: 11px; }
+}
+/* the writing toolbar above the keyboard */
+#obx-mbar { display: none; }
+#obx-mbar.on { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 9700; height: 46px; align-items: center; gap: 2px; padding: 0 6px; padding-bottom: env(safe-area-inset-bottom);
+  background: #1a1a1a; border-top: 1px solid rgba(230,230,230,0.12); overflow-x: auto; scrollbar-width: none; box-shadow: 0 -6px 20px rgba(0,0,0,0.4); }
+#obx-mbar::-webkit-scrollbar { display: none; }
+#obx-mbar button { flex: 0 0 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; color: #E6E6E6; font-size: 19px; border-radius: 6px; cursor: pointer; }
+#obx-mbar button:active { background: rgba(67,217,255,0.16); color: #6FE3FF; }
+#obx-mbar .sep { flex: 0 0 1px; height: 22px; background: rgba(230,230,230,0.14); margin: 0 4px; }
+body.obx-sheet:has(#obx-mbar.on) > #obx-info .obx-info-body { padding-bottom: 54px; }
+/* pick a task to put inside a page */
+#obx-tpick { position: fixed; z-index: 99999; left: 50%; top: 18vh; transform: translateX(-50%); width: min(420px, 92vw); max-height: 60vh; display: flex; flex-direction: column;
+  background: #1b1b1b; border: 1px solid rgba(230,230,230,0.14); border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); overflow: hidden; color: #E6E6E6; }
+#obx-tpick .tpq { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid rgba(230,230,230,0.1); }
+#obx-tpick input { flex: 1; background: none; border: none; outline: none; color: #fff; font-size: 15px; }
+#obx-tpick .tpl { overflow-y: auto; padding: 4px; }
+#obx-tpick .it { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border-radius: 5px; cursor: pointer; font-size: 13.5px; }
+#obx-tpick .it span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#obx-tpick .it small { font: 600 9px/1 'IBM Plex Mono', monospace; letter-spacing: 0.8px; text-transform: uppercase; color: rgba(230,230,230,0.5); }
+#obx-tpick .it.on, #obx-tpick .it:hover { background: rgba(67,217,255,0.12); }
+#obx-tpick .none { padding: 14px; color: rgba(230,230,230,0.5); font-size: 13px; }
+/* touch: what a mouse finds by hovering is simply shown, and handles are big enough for a finger */
+body.obx-touch .obx-pb .tadd { opacity: 1 !important; }
+body.obx-touch .obx-pb .colh { width: 18px; margin-left: -6px; }
+body.obx-touch .obx-pb .colh::after { background: rgba(67,217,255,0.35); left: 8px; }
+body.obx-touch .obx-pb.cur > .obx-bgrip { opacity: 1 !important; visibility: visible !important; }
+body.obx-touch #obx-mention .it { height: 40px; }
+body.obx-touch .obx-pb .tlgo, body.obx-touch .obx-pb .tlt { width: 32px; }
