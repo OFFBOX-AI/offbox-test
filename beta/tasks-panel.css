@@ -1622,3 +1622,47 @@ body.mode-meet .timeoff-day.is-past { opacity: 0.25; cursor: not-allowed; }
 .meet-point-n { height: auto; min-height: 30px; }
 textarea.meet-point-in { display: block; resize: none; overflow: hidden; height: 30px; min-height: 30px; padding: 6px 9px !important; line-height: 18px; box-sizing: border-box; white-space: pre-wrap; word-break: break-word; }
 .meet-point-x { height: auto; min-height: 30px; }
+/* v85: decide line, minutes per point, outcomes after the meeting */
+textarea.meet-goal { display: block; width: 100%; box-sizing: border-box; resize: none; overflow: hidden; min-height: 32px; height: 32px; padding: 6px 10px; line-height: 18px; background: rgba(255,184,0,0.06); border: 1px solid rgba(255,184,0,0.3); color: #FFE7A3; font: 500 12.5px 'Inter', system-ui, sans-serif; outline: none; white-space: pre-wrap; word-break: break-word; }
+textarea.meet-goal:focus { border-color: #FFB800; }
+textarea.meet-goal::placeholder { color: rgba(255,214,120,0.45); }
+.meet-point-min { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; padding: 0 6px 0 4px; border-left: 1px solid rgba(230,230,230,0.08); color: rgba(230,230,230,0.35); font: 600 9.5px 'IBM Plex Mono', monospace; text-transform: uppercase; cursor: text; }
+.meet-point-min input { width: 24px; height: 22px; padding: 0; text-align: right; background: transparent; border: 0; outline: none; color: #FFB800; font: 700 12px 'IBM Plex Mono', monospace; }
+.meet-point-min input::placeholder { color: rgba(230,230,230,0.25); }
+.meet-point-min:focus-within { color: #FFB800; }
+.meet-total { margin-top: 5px; display: flex; align-items: center; gap: 6px; font: 500 10.5px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.45); }
+.meet-total:empty { display: none; }
+.meet-total b { color: #fff; }
+.meet-total.full { color: #39D98A; }
+.meet-total.over { color: #FF6B9D; }
+.meet-need { color: #FF6B9D; font-weight: 600; }
+.meet-sum-min { font: 600 11px 'IBM Plex Mono', monospace; color: rgba(255,184,0,0.75); margin-left: 4px; }
+.mode-btn-meet { position: relative; }
+.meet-badge { position: absolute; top: 4px; right: 6px; min-width: 15px; height: 15px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #FFB800; color: #0F0F0F; font: 700 9px/15px 'IBM Plex Mono', monospace; text-align: center; }
+#meet-outcomes:empty { display: none; }
+#meet-outcomes { padding: 0 20px 18px; }
+.meet-oc-h { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding-top: 14px; border-top: 1px solid rgba(230,230,230,0.08); margin-bottom: 8px; font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: 1.6px; text-transform: uppercase; color: #FFB800; }
+.meet-oc-h span { padding: 1px 6px; background: rgba(255,184,0,0.16); }
+.meet-oc-h small { flex-basis: 100%; font: 500 11px 'Inter', system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: rgba(230,230,230,0.45); }
+.meet-oc { border: 1px solid rgba(255,184,0,0.22); background: rgba(255,184,0,0.03); margin-bottom: 6px; }
+.meet-oc.open { border-color: rgba(255,184,0,0.5); }
+.meet-oc-r { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+.meet-oc-open, .meet-oc-save { flex: none; height: 28px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; background: #FFB800; border: 0; color: #0F0F0F; font: 700 10.5px 'IBM Plex Mono', monospace; letter-spacing: 0.8px; text-transform: uppercase; cursor: pointer; }
+.meet-oc.open .meet-oc-open { background: transparent; color: rgba(230,230,230,0.6); border: 1px solid rgba(230,230,230,0.15); }
+.meet-oc-save { background: #39D98A; }
+.meet-oc-save:disabled { opacity: 0.5; cursor: default; }
+.meet-oc-form { padding: 2px 10px 10px; }
+.meet-oc-decs, .meet-oc-acts { display: flex; flex-direction: column; gap: 4px; }
+.meet-oc-form textarea { display: block; width: 100%; box-sizing: border-box; resize: none; overflow: hidden; min-height: 30px; height: 30px; padding: 6px 9px; line-height: 18px; background: rgba(255,255,255,0.03); border: 1px solid rgba(230,230,230,0.12); color: #E6E6E6; font: 500 12.5px 'Inter', system-ui, sans-serif; outline: none; white-space: pre-wrap; word-break: break-word; }
+.meet-oc-form textarea:focus { border-color: #FFB800; }
+.meet-oc-act { display: grid; grid-template-columns: 1fr 92px 128px; gap: 4px; }
+.meet-oc-act select, .meet-oc-act input[type=date] { height: 30px; box-sizing: border-box; background: #121417; border: 1px solid rgba(230,230,230,0.12); color: #E6E6E6; font: 500 12px 'Inter', system-ui, sans-serif; padding: 0 6px; outline: none; color-scheme: dark; }
+.meet-oc-act select:focus, .meet-oc-act input[type=date]:focus { border-color: #FFB800; }
+.meet-oc-parent { height: 30px; max-width: 100%; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; background: rgba(255,255,255,0.03); border: 1px dashed rgba(230,230,230,0.22); color: rgba(230,230,230,0.75); font: 500 12px 'Inter', system-ui, sans-serif; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meet-oc-parent:hover { border-color: #FFB800; color: #fff; }
+.meet-oc-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+.meet-oc-hint { flex: 1; font: 500 11px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.55); }
+.meet-oc-hint.warn { color: #FF6B9D; }
+.meet-point .meet-point-min { flex: 0 0 52px !important; width: 52px; justify-content: flex-end; box-sizing: border-box; }
+.meet-point .meet-point-min input { flex: 0 0 24px !important; width: 24px !important; min-width: 0 !important; max-width: 24px !important; height: 22px !important; padding: 0 !important; margin: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; text-align: right; }
+.meet-point textarea.meet-point-in { flex: 1 1 auto; min-width: 0; }

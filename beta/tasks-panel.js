@@ -320,7 +320,7 @@ function listen() {
     });
     st.today = next; renderToday(); scheduleRender();
   }, () => {}));
-  st.unsubs.push(onSnapshot(query(collection(db, 'meetings'), where('lastDay', '>=', todayStr())), s => {
+  st.unsubs.push(onSnapshot(query(collection(db, 'meetings'), where('lastDay', '>=', (() => { const d = new Date(Date.now() - 7 * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })())), s => {
     st.meetings = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.firstDay + a.from).localeCompare(String(b.firstDay + b.from)));
     try { if (typeof window.OBXMeetingsChanged === 'function') window.OBXMeetingsChanged(); } catch (e) {}
   }, e => console.warn('[OBX] meetings', e.code || e)));
@@ -2347,13 +2347,26 @@ window.OBXTasks = { onCredential: signInWithToken, signOut: () => fbSignOut(auth
   me: () => st.me || '',
   people: () => (st.people || []).map(p => ({ email: canonical(p.email), name: nameOf(p.email) })),
   avatar: email => avatarHTML(email),
-  tasks: () => [...st.open.values()].filter(t => !t.archived && Number(t.level || 2) >= 2 && !['hidden', 'done'].includes(bucket(t.status))).map(t => ({ id: t.id, name: t.name || '', where: (crumbsOf(t).list || []).slice(-1)[0] || t.pillarName || '', status: LABEL[bucket(t.status)] || '' })),
+  tasks: () => [...st.open.values()].filter(t => !t.archived && Number(t.level || 2) >= 2 && !['hidden', 'done'].includes(bucket(t.status))).map(t => ({ id: t.id, name: t.name || '', where: (crumbsOf(t).list || []).slice(-1)[0] || t.pillarName || '', status: LABEL[bucket(t.status)] || '', level: t.level, pillarName: t.pillarName || '', objectiveId: t.objectiveId || '' })),
+  pickObjective: (anchor, cb) => openPicker(null, anchor, o => cb({ id: o.id, name: o.name, level: 1, pillarName: o.pillar || '' })),
+  // After a meeting: decisions and action items. Each action item becomes a task in Notion (via the sync), owned by the person named.
+  saveOutcomes: async (id, out) => {
+    const m = (st.meetings || []).find(x => x.id === id); if (!m || !isMeEmail(m.by)) throw new Error('Only the person who booked it can close it.');
+    const made = [];
+    for (const a of (out.actions || [])) {
+      const tid = await createActionTask(a, out.parent, m.title);
+      made.push({ what: a.what, who: a.who, due: a.due, taskId: tid || '' });
+    }
+    await updateDoc(doc(db, 'meetings', id), { outcomes: { decisions: out.decisions || [], actions: made, parentName: (out.parent && out.parent.name) || '', at: serverTimestamp(), by: st.me } });
+    emit({ i: 'ti-checklist', c: '#48FFA2', v: 'closed the meeting', o: m.title || '', to: made.length + ' action' + (made.length === 1 ? '' : 's') });
+    return made.length;
+  },
   meetings: () => (st.meetings || []).slice(),
   bookMeeting: async m => {
     if (!st.user) throw new Error('Sign in first (top of the Tasks panel).');
     const ref2 = doc(collection(db, 'meetings'));
     const days = (m.days || []).slice().sort();
-    await setDoc(ref2, { title: m.title, where: m.where, attendees: m.attendees, agenda: m.agenda, tasks: m.tasks, notes: m.notes || '',
+    await setDoc(ref2, { title: m.title, goal: m.goal || '', where: m.where, attendees: m.attendees, agenda: m.agenda, agendaMin: m.agendaMin || [], tasks: m.tasks, notes: m.notes || '',
       days, firstDay: days[0] || '', lastDay: days[days.length - 1] || '', from: m.from || '', to: m.to || '',
       by: st.me, byName: nameOf(st.me), createdAt: serverTimestamp() });
     emit({ i: 'ti-calendar-event', c: '#43D9FF', v: 'booked a meeting', o: m.title, to: m.when || '' });
@@ -2761,4 +2774,28 @@ function purgeBacklogFromToday() {
     const ids = dayIdsOf(p.email), keep = ids.filter(x => !out(x));
     if (keep.length !== ids.length) writeDay(p.email, keep, true);
   });
+}
+
+
+// An action item from a meeting: a new task under the chosen parent, owned by the person named, due on the date given.
+async function createActionTask(a, parent, meetingTitle) {
+  if (!st.user || !parent || !a || !a.what) return '';
+  const pid = parent.notionId || parent.id;
+  if (!pid || /^local_/.test(pid)) throw new Error('The parent is not in Notion yet. Pick another one.');
+  const plevel = parent.level === undefined || parent.level === '' ? 1 : Number(parent.level);
+  const me = st.people.find(p => p.email === st.me || (p.alt || []).includes(st.me));
+  const rnd = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+  const id = 'local_' + rnd;
+  await setDoc(doc(db, 'tasks', id), {
+    name: String(a.what).slice(0, 200), status: 'TODO', open: true, parentId: pid, parentName: parent.name || '',
+    pillarName: plevel === 0 ? parent.name : (parent.pillarName || parent.pillar || ''),
+    objectiveId: plevel === 1 ? pid : (parent.objectiveId || ''), level: plevel + 1, assigneeEmails: [me ? me.email : st.me], assigneeNames: [me ? me.name : (st.user.displayName || '')],
+    deadline: a.due || todayStr(), priority: '', source: 'meeting', createdBy: st.me, createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: ['name', 'status', 'deadline'], notionId: null, closedDay: ''
+  });
+  const who = canonical(a.who || '');
+  if (who && !isMeEmail(who)) {   // hand it to its owner before it goes to Notion
+    await updateDoc(doc(db, 'tasks', id), { assigneeEmails: [who], assigneeNames: [nameOf(who)], updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: arrayUnion('assignee') });
+  }
+  return id;
 }
