@@ -463,6 +463,7 @@ function api(e, method) {
   if (action === 'help') return json({ ok: true, help: HELP });
   if (action === 'setContent') { try { return json(setPageContent(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
   if (action === 'content') { try { return json(pageContent(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
+  if (action === 'setDoc') { try { return json(setPageDoc(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
   var who = agentFor(args.key);
   if (!who) return json({ ok: false, error: 'Invalid or missing key' });
   if (rateLimited(who)) return json({ ok: false, error: 'Too many requests, slow down (60 per minute)' });
@@ -663,7 +664,9 @@ function blocksOut(id, depth, budget) {
     var res = notion('get', 'blocks/' + id + '/children?page_size=100' + (cursor ? '&start_cursor=' + cursor : ''));
     (res.results || []).forEach(function (b) {
       if (budget.n-- <= 0) return;
-      var v = b[b.type] || {}, o = { k: b.type, d: depth };
+      var v = b[b.type] || {}, o = { k: b.type, d: depth, nid: b.id };
+      if (b.type === 'table') { o.w = v.table_width || 0; o.hdr = v.has_column_header ? 1 : 0; }
+      if (b.type === 'table_row') o.cells = (v.cells || []).map(function (c) { return richOut(c); });
       if (v.rich_text) o.r = richOut(v.rich_text);
       if (b.type === 'to_do') o.x = v.checked ? 1 : 0;
       if (b.type === 'code') o.lang = v.language || '';
@@ -683,7 +686,7 @@ function pageContent(args) {
   if (!email) return { ok: false, error: 'Not signed in' };
   var id = String(args.id || '').replace(/[^a-zA-Z0-9-]/g, '');
   if (!id) return { ok: false, error: 'Missing id' };
-  var c = CacheService.getScriptCache(), ck = 'pc_' + id, hit = !args.fresh && c.get(ck);
+  var c = CacheService.getScriptCache(), ck = 'pc2_' + id, hit = !args.fresh && c.get(ck);
   if (hit) return JSON.parse(hit);
   var out = { ok: true, id: id, blocks: blocksOut(id, 0, { n: 300 }), at: new Date().toISOString() };
   var str = JSON.stringify(out); if (str.length < 90000) c.put(ck, str, 60);
@@ -754,4 +757,87 @@ function setPageContent(args) {
   var out = pageContent({ idToken: args.idToken, id: id, fresh: 1 });
   out.savedBy = email;
   return out;
+}
+
+
+// =====================================================================================
+// WRITE A WHOLE PAGE from the panel's live document (the live layer is the source; this runs in the background).
+// args.blocks: [{k, t (inline markdown), x, d (depth), rows ([[cell md]]), hdr, em, lang, nid (keep this Notion block as is)}]
+// Keeps the timeline ID line, the template "Description" heading and any block listed by nid (images, toggles...),
+// replaces everything else, in order. One write at a time per script.
+// =====================================================================================
+function richIn(md) {
+  var parts = String(md || '').split('\n'), out = [];
+  parts.forEach(function (p, i) { out = out.concat(mdInline(p)); if (i < parts.length - 1) out.push({ type: 'text', text: { content: '\n' } }); });
+  return out;
+}
+function docBlock(b) {
+  var k = b.k, o;
+  if (k === 'divider') o = { type: 'divider', divider: {} };
+  else if (k === 'table') {
+    var rows = (b.rows || []).filter(function (r) { return r && r.length; }), w = Math.max(1, rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0));
+    if (!rows.length) rows = [['']];
+    o = { type: 'table', table: { table_width: w, has_column_header: !!b.hdr, has_row_header: false, children: rows.map(function (r) {
+      var cells = []; for (var i = 0; i < w; i++) cells.push(richIn(r[i] || ''));
+      return { object: 'block', type: 'table_row', table_row: { cells: cells } };
+    }) } };
+  }
+  else if (k === 'code') o = { type: 'code', code: { rich_text: [{ type: 'text', text: { content: String(b.t || '').slice(0, 1900) } }], language: b.lang || 'plain text' } };
+  else if (k === 'callout') o = { type: 'callout', callout: { rich_text: richIn(b.t), icon: { type: 'emoji', emoji: b.em || '💡' } } };
+  else if (k === 'to_do') o = { type: 'to_do', to_do: { rich_text: richIn(b.t), checked: !!b.x } };
+  else if (/^(paragraph|heading_1|heading_2|heading_3|bulleted_list_item|numbered_list_item|quote)$/.test(k)) { o = { type: k }; o[k] = { rich_text: richIn(b.t) }; }
+  else { o = { type: 'paragraph', paragraph: { rich_text: richIn(b.t) } }; }
+  o.object = 'block';
+  return o;
+}
+function setPageDoc(args) {
+  var email = teamEmailFromToken(args.idToken);
+  if (!email) return { ok: false, error: 'Not signed in' };
+  var id = String(args.id || '').replace(/[^a-zA-Z0-9-]/g, '');
+  if (!id) return { ok: false, error: 'Missing id' };
+  var list = args.blocks || []; if (typeof list === 'string') list = JSON.parse(list);
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    var kids = [], cursor = null;
+    do { var res = notion('get', 'blocks/' + id + '/children?page_size=100' + (cursor ? '&start_cursor=' + cursor : '')); kids = kids.concat(res.results || []); cursor = res.has_more ? res.next_cursor : null; } while (cursor);
+    var keep = {}; list.forEach(function (b) { if (b.nid && b.k === 'raw') keep[String(b.nid).replace(/-/g, '')] = 1; });
+    var anchor = null, seen = false, drop = [];
+    for (var i = 0; i < kids.length; i++) {
+      var kb = kids[i], txt = plainOf(kb);
+      if (!seen && kb.type === 'paragraph' && /^OFF BOX (Timeline|Task) ID:/i.test(txt)) { anchor = kb.id; continue; }
+      if (!seen && /^heading_/.test(kb.type) && /^description$/i.test(txt)) { anchor = kb.id; continue; }
+      seen = true;
+      if (keep[String(kb.id).replace(/-/g, '')]) continue;
+      drop.push(kb.id);
+    }
+    var tok = prop('NOTION_TOKEN'), hdr = { Authorization: 'Bearer ' + tok, 'Notion-Version': CFG.NOTION_VERSION };
+    for (var j = 0; j < drop.length; j += 20) {
+      UrlFetchApp.fetchAll(drop.slice(j, j + 20).map(function (bid) { return { url: 'https://api.notion.com/v1/blocks/' + bid, method: 'delete', headers: hdr, muteHttpExceptions: true }; }));
+    }
+    // Build groups between kept blocks; nest by depth (Notion allows two levels in one request).
+    var prev = anchor, group = [];
+    var flush = function () {
+      if (!group.length) return;
+      for (var g = 0; g < group.length; g += 90) {
+        var body = { children: group.slice(g, g + 90) }; if (prev) body.after = prev;
+        var r = notion('patch', 'blocks/' + id + '/children', body), res2 = (r && r.results) || [];
+        if (res2.length) prev = res2[res2.length - 1].id;   // Notion returns the new top-level blocks
+      }
+      group = [];
+    };
+    var stack = [];   // [{d, block}]
+    list.forEach(function (b) {
+      if (b.k === 'raw') { flush(); stack = []; if (b.nid) prev = b.nid; return; }
+      var nb = docBlock(b), d = Math.max(0, Math.min(2, Number(b.d) || 0));
+      while (stack.length && stack[stack.length - 1].d >= d) stack.pop();
+      var parent = stack.length ? stack[stack.length - 1].block : null;
+      if (parent && d > 0 && parent.type !== 'table' && parent.type !== 'divider' && parent.type !== 'code') {
+        var pv = parent[parent.type]; pv.children = pv.children || []; pv.children.push(nb);
+      } else { group.push(nb); d = 0; }
+      stack.push({ d: d, block: nb });
+    });
+    flush();
+    CacheService.getScriptCache().remove('pc2_' + id);
+    return { ok: true, savedBy: email, at: new Date().toISOString() };
+  } finally { lock.releaseLock(); }
 }
