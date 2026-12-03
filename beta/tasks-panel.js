@@ -58,7 +58,7 @@ const LS = {
 const st = {
   user: null, me: '', myEmails: [], people: [], profiles: {}, objectives: [], today: null,
   open: new Map(), closedToday: new Map(), fromCache: true, sync: null, unsubs: [], editing: null,
-  presence: {}, myConn: null, focus: null, treeOrder: {},
+  presence: {}, myConn: null, focus: null, treeOrder: {}, meetings: [],
   team: LS.get('obx_team', false), side: LS.get('obx_side', 'left'), lastParent: LS.get('obx_last_parent', ''),
   sound: LS.get('obx_sound', true), todayCollapsed: LS.get('obx_today_collapsed', false),
   order: LS.get('obx_order', []), dragging: false, activity: {}, expanded: new Set(LS.get('obx_expanded', [])), secClosed: Object.assign({ backlog: true }, LS.get('obx_sec_closed', {})), filter: '', plan: { day: '', ids: [], check: {} },
@@ -320,6 +320,10 @@ function listen() {
     });
     st.today = next; renderToday(); scheduleRender();
   }, () => {}));
+  st.unsubs.push(onSnapshot(query(collection(db, 'meetings'), where('lastDay', '>=', todayStr())), s => {
+    st.meetings = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.firstDay + a.from).localeCompare(String(b.firstDay + b.from)));
+    try { if (typeof window.OBXMeetingsChanged === 'function') window.OBXMeetingsChanged(); } catch (e) {}
+  }, e => console.warn('[OBX] meetings', e.code || e)));
   st.unsubs.push(onSnapshot(doc(db, 'tree', 'order'), s => { st.treeOrder = (s.data() || {}).parents || {}; _treeSig = ''; renderTree(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'sync'), s => { st.sync = s.data() || null; paintFoot(); }, () => {}));
 }
@@ -2328,7 +2332,24 @@ function onCheckInput(e) {
   st.plan.day = todayStr(); LS.set('obx_plan_' + st.me, st.plan); applyPlanToLog();
 }
 
-window.OBXTasks = { onCredential: signInWithToken, signOut: () => fbSignOut(auth).catch(() => {}), show: () => setOpen(true) };
+window.OBXTasks = { onCredential: signInWithToken, signOut: () => fbSignOut(auth).catch(() => {}), show: () => setOpen(true),
+  // For the Meeting page of the daily log: who is on the team, open tasks to link, and booking.
+  me: () => st.me || '',
+  people: () => (st.people || []).map(p => ({ email: canonical(p.email), name: nameOf(p.email) })),
+  avatar: email => avatarHTML(email),
+  tasks: () => [...st.open.values()].filter(t => !t.archived && Number(t.level || 2) >= 2 && !['hidden', 'done'].includes(bucket(t.status))).map(t => ({ id: t.id, name: t.name || '', where: (crumbsOf(t).list || []).slice(-1)[0] || t.pillarName || '', status: LABEL[bucket(t.status)] || '' })),
+  meetings: () => (st.meetings || []).slice(),
+  bookMeeting: async m => {
+    if (!st.user) throw new Error('Sign in first (top of the Tasks panel).');
+    const ref2 = doc(collection(db, 'meetings'));
+    const days = (m.days || []).slice().sort();
+    await setDoc(ref2, { title: m.title, where: m.where, attendees: m.attendees, agenda: m.agenda, tasks: m.tasks, notes: m.notes || '',
+      days, firstDay: days[0] || '', lastDay: days[days.length - 1] || '', from: m.from || '', to: m.to || '',
+      by: st.me, byName: nameOf(st.me), createdAt: serverTimestamp() });
+    emit({ i: 'ti-calendar-event', c: '#43D9FF', v: 'booked a meeting', o: m.title, to: m.when || '' });
+    return ref2.id;
+  } };
+var _meetUnused = 0;
 mount();
 try {
   const a = JSON.parse(localStorage.getItem('offbox_auth_v1') || 'null');
@@ -2495,11 +2516,12 @@ function initIsland() {
   });
   // The daily log side: modes, answers, writing, submitting.
   const cardTitle = el => { if (el.closest('#notes-section')) return ((byId('notes-title') || {}).textContent || 'Notes').trim(); if (el.closest('#timeoff-section')) return 'Time off'; const c = el.closest('.question-card'); const t = c && c.querySelector('.q-header-block .title'); return t ? t.textContent.replace(/\s+/g, ' ').trim() : ''; };
-  const MODE = { 'btn-in': ['switched to', 'Log in', 'ti-login', '#48FFA2'], 'btn-off': ['opened', 'Time off', 'ti-calendar-off', '#FFDD43'], 'btn-out': ['switched to', 'Log out', 'ti-logout', '#FF4483'] };
+  const MODE = { 'btn-in': ['switched to', 'Log in', 'ti-login', '#48FFA2'], 'btn-off': ['opened', 'Time off', 'ti-calendar-off', '#FFDD43'], 'btn-meet': ['opened', 'Meeting', 'ti-calendar-event', '#43D9FF'], 'btn-out': ['switched to', 'Log out', 'ti-logout', '#FF4483'] };
   document.addEventListener('click', e => {
     const el = e.target; if (!e.isTrusted || !el || !el.closest || el.closest('#obx-col')) return;
     const mb = el.closest('.mode-btn'); if (mb && MODE[mb.id]) { const m = MODE[mb.id]; emit({ v: m[0], o: m[1], i: m[2], c: m[3] }); return; }
     if (el.closest('#submit-btn-late')) { emit({ v: 'submitted', o: 'yesterday\'s log', i: 'ti-send', c: '#48FFA2' }); return; }
+    if (el.closest('#submit-btn') && document.body.classList.contains('mode-meet')) return;   // booking a meeting reports itself
     if (el.closest('#submit-btn')) { const m = document.querySelector('.mode-btn.active-out') ? 'their log out' : document.querySelector('.mode-btn.active-off') ? 'time off' : 'their log in'; emit({ v: 'submitted', o: m, i: 'ti-send', c: '#48FFA2' }); return; }
     if (el.closest('#name-prefix')) { emitOnce('prefix', 6000, { v: 'is changing their title', o: '', i: 'ti-id-badge-2', c: '#A78BFA' }); return; }
     const nb = el.closest('.name-act-btn'); if (nb) { emit({ v: (nb.getAttribute('aria-label') || 'used a tool').toLowerCase(), o: '', i: 'ti-tool', c: '#8a8f98' }); return; }
