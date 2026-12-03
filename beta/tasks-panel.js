@@ -123,7 +123,7 @@ function mount() {
   SECTIONS.forEach(s => { st.sections[s.key] = { sec: byId('obx-sec-' + s.key), head: byId('obx-sec-h-' + s.key), num: byId('obx-sec-n-' + s.key), rows: byId('obx-rows-' + s.key) }; });
   { const tag = byId('name-saved-tag'), me = document.createElement('div'); me.id = 'obx-me'; me.className = 'obx-me-pfp'; me.innerHTML = '<i class="ti ti-user"></i>';
     if (tag && tag.parentNode) tag.parentNode.insertBefore(me, tag); else { const ns = byId('name-strip'); if (ns) ns.appendChild(me); } }
-  initDrag(); initTree(); initUndo(); initInfo(); initPresence(); initAvatarEdit(); initSelfUpdate(); initIsland(); initTrash();
+  initDrag(); initTree(); initUndo(); initInfo(); initPresence(); initAvatarEdit(); initSelfUpdate(); initIsland(); initTrash(); initMeetings();
   byId('obx-list').addEventListener('click', e => {
     const ad = e.target.closest('.obx-sec-add'); if (ad) { e.stopPropagation(); openSecAdd(ad.dataset.add); return; }
     const cr = e.target.closest('.obx-crumb');
@@ -323,6 +323,8 @@ function listen() {
   st.unsubs.push(onSnapshot(query(collection(db, 'meetings'), where('lastDay', '>=', (() => { const d = new Date(Date.now() - 7 * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })())), s => {
     st.meetings = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.firstDay + a.from).localeCompare(String(b.firstDay + b.from)));
     try { if (typeof window.OBXMeetingsChanged === 'function') window.OBXMeetingsChanged(); } catch (e) {}
+    scheduleRender(); { const bx = byId('obx-people'); if (bx) bx.dataset.html = ''; } renderToday(); _treeSig = ''; renderTree();
+    if (ROOM.id) paintRoom(true);
   }, e => console.warn('[OBX] meetings', e.code || e)));
   st.unsubs.push(onSnapshot(doc(db, 'tree', 'order'), s => { st.treeOrder = (s.data() || {}).parents || {}; _treeSig = ''; renderTree(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'sync'), s => { st.sync = s.data() || null; paintFoot(); }, () => {}));
@@ -494,7 +496,7 @@ function renderTree(live) {   // live: during a drag (a parent opened under the 
       rows.push(`<div class="obx-tn obj v2" data-node="${esc(n.id)}" style="--d:${depth};--pc:${color}">${g}${tgB('sq')}<span class="obx-tn-name" title="${esc(n.name)}">${esc(n.name)}</span><span class="obx-tn-n">${count(n) || ''}</span>${add(n)}${togR}</div>`);
     } else {
       const t = n.t, b = bucket(t.status);
-      rows.push(`<div class="obx-tn task v2${canEdit(t) ? '' : ' ro'}${t.id === st.sel ? ' sel' : ''}" data-node="${esc(n.id)}" data-id="${esc(t.id)}" style="--d:${depth};--pc:${color};--sc:${COLOR[b] || '#8A8F98'}" title="${esc(t.name + '\n' + (SECTIONS.find(s => s.key === b) || { title: '' }).title + ' · ' + nameOf(ownerOf(t)))}">${g}${tgB('')}<span class="obx-tn-name">${esc(t.name)}</span>${add(n)}${togR}</div>`);
+      rows.push(`<div class="obx-tn task v2${canEdit(t) ? '' : ' ro'}${t.id === st.sel ? ' sel' : ''}" data-node="${esc(n.id)}" data-id="${esc(t.id)}" style="--d:${depth};--pc:${color};--sc:${COLOR[b] || '#8A8F98'}" title="${esc(t.name + '\n' + (SECTIONS.find(s => s.key === b) || { title: '' }).title + ' · ' + nameOf(ownerOf(t)))}">${g}${tgB('')}<span class="obx-tn-name">${esc(t.name)}</span>${meetBadgeFor(t.id) ? '<i class="ti ti-calendar-event obx-tn-mtg" title="On a meeting agenda"></i>' : ''}${add(n)}${togR}</div>`);
     }
     const kg = guides.slice(); kg[depth] = !last;
     const box = has && (depth > 0 || open) ? { k: depth, color, start: depth === 0 ? rows.length : rows.length - 1 } : null;   // a parent wears its box even when closed
@@ -1434,7 +1436,7 @@ function openDescEditor(box) {
 function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
-const rowSig = t => [t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0]))].join('|');
+const rowSig = t => [t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0])), (meetBadgeFor(t.id) || {}).when].join('|');
 
 function nameOf(email) {
   const raw = String(email || '').toLowerCase(); email = canonical(raw);
@@ -1504,7 +1506,7 @@ function paintRow(el, t) {
   el.innerHTML = `<span class="obx-grip"></span>
     <button type="button" class="obx-chip"${ed ? ' title="Change status"' : ' tabindex="-1"'}>${lbl}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
     <div class="obx-text">${iconHTML(t.icon)}<div class="obx-tx"><span class="obx-name">${esc(t.name)}</span>${crumbHTML(t)}</div></div>
-    <div class="obx-meta">${due}${mark}<span class="obx-viewers"></span></div>
+    <div class="obx-meta">${meetBadgeHTML(t.id)}${due}${mark}<span class="obx-viewers"></span></div>
     <div class="obx-who" title="${esc(['Owner: ' + nameOf(ownerOf(t)), ...(t.assigneeEmails || []).slice(1).map(e => 'Helper: ' + nameOf(e))].join('\n'))}">${avatarHTML(ownerOf(t), 'owner')}${(t.assigneeEmails || []).slice(1, 4).map(e => avatarHTML(e, 'help')).join('')}</div>`;
 }
 function bindRow(el) {
@@ -1767,7 +1769,7 @@ function renderToday() {
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
     return `<div class="obx-person${open ? ' open' : ''}" data-email="${esc(p.email)}" data-sig="${esc([st.expanded.has(p.email), d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id))].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
-      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><span class="nm">${esc(p.name)}</span>${tags}${pillS}</div>${goal}${doing}</div></div>`;
+      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><span class="nm">${esc(p.name)}</span>${tags}${pillS}</div>${meetChipsHTML(p.email)}${goal}${doing}</div></div>`;
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
   if (box.dataset.html !== html) {
@@ -2347,7 +2349,7 @@ window.OBXTasks = { onCredential: signInWithToken, signOut: () => fbSignOut(auth
   me: () => st.me || '',
   people: () => (st.people || []).map(p => ({ email: canonical(p.email), name: nameOf(p.email) })),
   avatar: email => avatarHTML(email),
-  tasks: () => [...st.open.values()].filter(t => !t.archived && Number(t.level || 2) >= 2 && !['hidden', 'done'].includes(bucket(t.status))).map(t => ({ id: t.id, name: t.name || '', where: (crumbsOf(t).list || []).slice(-1)[0] || t.pillarName || '', status: LABEL[bucket(t.status)] || '', level: t.level, pillarName: t.pillarName || '', objectiveId: t.objectiveId || '' })),
+  tasks: () => [...st.open.values()].filter(t => !t.archived && Number(t.level || 2) >= 2 && !['hidden', 'done'].includes(bucket(t.status))).map(t => ({ id: t.id, name: t.name || '', where: (crumbsOf(t).list || []).slice(-1)[0] || t.pillarName || '', status: LABEL[bucket(t.status)] || '', bucket: bucket(t.status), deadline: t.deadline || '', owner: canonical(ownerOf(t) || ''), level: t.level, pillarName: t.pillarName || '', objectiveId: t.objectiveId || '' })),
   pickObjective: (anchor, cb) => openPicker(null, anchor, o => cb({ id: o.id, name: o.name, level: 1, pillarName: o.pillar || '' })),
   // After a meeting: decisions and action items. Each action item becomes a task in Notion (via the sync), owned by the person named.
   saveOutcomes: async (id, out) => {
@@ -2362,11 +2364,13 @@ window.OBXTasks = { onCredential: signInWithToken, signOut: () => fbSignOut(auth
     return made.length;
   },
   meetings: () => (st.meetings || []).slice(),
+  openRoom: id => openRoom(id),
+  offToday: () => { const d = (st.today && st.today.day === todayStr() && st.today.people) || {}; return Object.keys(d).map(e => ({ email: canonical(e), off: (d[e].off || []).map(w => ({ from: w.from || '', to: w.to || '', full: !!w.full })) })).filter(x => x.off.length); },
   bookMeeting: async m => {
     if (!st.user) throw new Error('Sign in first (top of the Tasks panel).');
     const ref2 = doc(collection(db, 'meetings'));
     const days = (m.days || []).slice().sort();
-    await setDoc(ref2, { title: m.title, goal: m.goal || '', where: m.where, attendees: m.attendees, agenda: m.agenda, agendaMin: m.agendaMin || [], tasks: m.tasks, notes: m.notes || '',
+    await setDoc(ref2, { title: m.title, goal: m.goal || '', where: m.where, attendees: m.attendees, agenda: m.agenda, agendaMin: m.agendaMin || [], items: m.items || [], followFrom: m.followFrom || '', tasks: m.tasks, notes: m.notes || '',
       days, firstDay: days[0] || '', lastDay: days[days.length - 1] || '', from: m.from || '', to: m.to || '',
       by: st.me, byName: nameOf(st.me), createdAt: serverTimestamp() });
     emit({ i: 'ti-calendar-event', c: '#43D9FF', v: 'booked a meeting', o: m.title, to: m.when || '' });
@@ -2798,4 +2802,348 @@ async function createActionTask(a, parent, meetingTitle) {
     await updateDoc(doc(db, 'tasks', id), { assigneeEmails: [who], assigneeNames: [nameOf(who)], updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: arrayUnion('assignee') });
   }
   return id;
+}
+
+
+// =====================================================================================================
+// MEETINGS v2: meetings feed tasks, tasks feed meetings.
+// A booked meeting shows in Today's goals with a countdown, its linked tasks carry a badge, and the
+// meeting itself runs here, live: one timeline, a playhead, host controls synced to everyone, and a
+// decision card that changes the task on the board the moment it is saved.
+// =====================================================================================================
+var ROOM = { id: '', tick: 0, drag: null, pinned: {}, endAsk: false, noDec: false, dform: null };
+var calToday = () => new Date().toLocaleDateString('en-CA', tz);   // the calendar date in Riyadh (todayStr is the work day, which flips at 9:00)
+var mKey = e => canonical(e || '').replace(/\./g, ',');                       // map keys can't hold dots
+var mDate = (day, hhmm) => new Date((day || todayStr()) + 'T' + (hhmm || '00:00') + ':00');
+var mStart = m => mDate(m.firstDay, m.from), mEnd = m => mDate(m.lastDay || m.firstDay, m.to);
+var mPeople = m => [...new Set([m.by, ...(m.attendees || [])].filter(Boolean).map(canonical))];
+var mItems = m => (Array.isArray(m.items) && m.items.length) ? m.items
+  : (m.agenda || []).map((t, i) => ({ id: 'a' + i, title: t, taskId: '', min: (m.agendaMin || [])[i] || 0 }));
+var mHost = m => !!m && isMeEmail(m.by);
+var mState = m => m.ended ? 'ended' : m.live && m.live.startedAt ? 'live' : (mEnd(m) < new Date() ? 'late' : 'booked');
+function mWhen(m) {
+  const s = mStart(m), today = calToday() === m.firstDay;
+  return (today ? 'Today' : s.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })) + ' ' + t12(m.from);
+}
+function mCountdown(m) {
+  const st2 = mState(m); if (st2 === 'live') return 'LIVE'; if (st2 === 'ended') return 'DONE';
+  const ms = mStart(m) - Date.now();
+  if (ms <= 0) return mEnd(m) > new Date() ? 'NOW' : 'NOT CLOSED';
+  const mins = Math.ceil(ms / 60000);
+  return mins >= 60 ? 'IN ' + Math.floor(mins / 60) + 'H ' + String(mins % 60).padStart(2, '0') + 'M' : 'IN ' + mins + ' MIN';
+}
+function meetingsToday(email) {
+  const k = canonical(email), tday = calToday();
+  return (st.meetings || []).filter(m => m.firstDay === tday && !m.ended && mPeople(m).includes(k)).sort((a, b) => String(a.from).localeCompare(String(b.from)));
+}
+// Which upcoming meeting puts a task on its agenda? Used for the calendar badge on task rows.
+function meetBadgeFor(taskId) {
+  const m = (st.meetings || []).filter(x => !x.ended && mEnd(x) > new Date() && mItems(x).some(i => i.taskId === taskId)).sort((a, b) => mStart(a) - mStart(b))[0];
+  return m ? { id: m.id, when: mWhen(m), title: m.title } : null;
+}
+function meetBadgeHTML(taskId) {
+  const b = meetBadgeFor(taskId);
+  return b ? `<span class="obx-mtg-badge" data-mid="${esc(b.id)}" title="${esc('On the agenda: ' + b.title + ', ' + b.when)}"><i class="ti ti-calendar-event"></i>${esc(b.when.replace(/^Today /, ''))}</span>` : '';
+}
+function meetChipsHTML(email) {
+  return meetingsToday(email).map(m => {
+    const cd = mCountdown(m), live = cd === 'LIVE';
+    return `<div class="obx-mtg-chip${live ? ' live' : ''}" data-mid="${esc(m.id)}" title="${esc(m.goal || m.title)}"><i class="ti ti-brand-discord"></i><span class="t">${esc(m.title)}</span><span class="w">${esc(t12(m.from))}</span><span class="cd">${esc(cd)}</span></div>`;
+  }).join('');
+}
+
+// ---- the room -------------------------------------------------------------------------------------
+function curMeeting() { return (st.meetings || []).find(m => m.id === ROOM.id) || null; }
+function openRoom(id) {
+  ROOM.id = id; ROOM.endAsk = false; ROOM.dform = null;
+  let r = byId('obx-room');
+  if (!r) {
+    r = document.createElement('div'); r.id = 'obx-room';
+    r.innerHTML = '<div class="rm-back"></div><div class="rm-card"><div class="rm-head" id="rm-head"></div><div class="rm-banner" id="rm-banner" hidden></div><div class="rm-tl" id="rm-tl"></div><div class="rm-body"><div class="rm-main" id="rm-main"></div><aside class="rm-side" id="rm-side"></aside></div></div>';
+    document.body.appendChild(r);
+    r.addEventListener('click', roomClick);
+    r.addEventListener('input', roomInput);
+    r.addEventListener('change', roomInput);
+    byId('rm-tl').addEventListener('pointerdown', tlDown);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && byId('obx-room') && byId('obx-room').classList.contains('on') && !e.target.closest('input, textarea, select')) closeRoom(); });
+  }
+  r.classList.add('on'); document.body.classList.add('obx-room-open');
+  paintRoom(true);
+  clearInterval(ROOM.tick); ROOM.tick = setInterval(() => paintRoom(false), 1000);
+  const m = curMeeting(); if (m) emit({ i: 'ti-door-enter', c: '#43D9FF', v: 'opened the meeting', o: m.title });
+}
+function closeRoom() { const r = byId('obx-room'); if (r) r.classList.remove('on'); document.body.classList.remove('obx-room-open'); clearInterval(ROOM.tick); ROOM.id = ''; }
+async function meetUpdate(fields) {
+  const m = curMeeting(); if (!m) return;
+  try { await updateDoc(doc(db, 'meetings', m.id), fields); }
+  catch (e) { toast('Not saved: ' + (e.code === 'permission-denied' ? 'only the host can do that' : (e.code || e.message))); }
+}
+
+// Timeline maths: done items use their real length, the current one grows past its plan (red), the rest are planned.
+function tlModel(m) {
+  const items = mItems(m), lv = m.live || {}, log = lv.log || [], now = Date.now();
+  const idx = m.ended ? items.length : (lv.startedAt ? (lv.idx || 0) : -1);
+  const blocks = items.map((it, i) => {
+    const plan = Math.max(1, Number(it.min) || 5);
+    const L = log.find(x => x.id === it.id);
+    if (L && L.end) { const act = Math.max(0.2, (L.end - L.start) / 60000); return { it, i, plan, len: act, state: act > plan + 0.25 ? 'over' : 'done', act }; }
+    if (i === idx && lv.itemAt) { const el = (now - lv.itemAt) / 60000; return { it, i, plan, len: Math.max(plan, el), el, state: el > plan ? 'running-over' : 'running' }; }
+    return { it, i, plan, len: plan, state: 'next' };
+  });
+  const total = blocks.reduce((s, b) => s + b.len, 0) || 1;
+  let head = null;
+  if (idx >= 0 && idx < items.length && lv.itemAt) head = blocks.slice(0, idx).reduce((s, b) => s + b.len, 0) + (now - lv.itemAt) / 60000;
+  const planned = items.reduce((s, it) => s + (Number(it.min) || 0), 0);
+  return { blocks, total, head, idx, planned };
+}
+function fmtMin(x) { const s = Math.max(0, Math.round(x * 60)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function paintRoom(full) {
+  const m = curMeeting(), r = byId('obx-room');
+  if (!r || !r.classList.contains('on')) return;
+  if (!m) { byId('rm-main').innerHTML = '<div class="rm-empty">This meeting was cancelled.</div>'; byId('rm-tl').innerHTML = ''; byId('rm-head').innerHTML = '<button type="button" class="rm-x" data-a="close"><i class="ti ti-x"></i></button>'; return; }
+  const host = mHost(m), state = mState(m), model = tlModel(m), items = mItems(m);
+  // header: title, goal, people (present or missing), I'm in, copy, end, close
+  const present = m.present || {};
+  const ppl = mPeople(m).map(e => `<span class="rm-p${present[mKey(e)] ? ' in' : ''}" title="${esc(nameOf(e) + (present[mKey(e)] ? ': here' : ': not here yet'))}">${avatarHTML(e)}</span>`).join('');
+  const amIn = !!present[mKey(st.me)];
+  const head = `<div class="rm-ttl"><span class="rm-state s-${state}">${state === 'live' ? '<i></i>LIVE' : state === 'ended' ? 'ENDED' : state === 'late' ? 'NOT STARTED' : esc(mCountdown(m))}</span><b>${esc(m.title)}</b><small><i class="ti ti-target-arrow"></i>${esc(m.goal || 'No goal written')}</small></div>
+    <div class="rm-ppl">${ppl}</div>
+    <div class="rm-acts">${state !== 'ended' ? `<button type="button" class="rm-btn${amIn ? ' on' : ''}" data-a="in">${amIn ? '<i class="ti ti-check"></i>I\'m in' : '<i class="ti ti-hand-stop"></i>I\'m in'}</button>` : ''}
+      <button type="button" class="rm-btn" data-a="copy" title="Copy for Discord, Telegram or Notion"><i class="ti ti-copy"></i>Copy</button>
+      ${host && state !== 'ended' ? (state === 'live' ? '<button type="button" class="rm-btn end" data-a="end"><i class="ti ti-player-stop"></i>End meeting</button>' : '<button type="button" class="rm-btn go" data-a="start"><i class="ti ti-player-play"></i>Start meeting</button>') : ''}
+      <button type="button" class="rm-x" data-a="close" title="Close (Esc)"><i class="ti ti-x"></i></button></div>`;
+  if (full || byId('rm-head').dataset.sig !== head) { byId('rm-head').innerHTML = head; byId('rm-head').dataset.sig = head; }
+  // 5-minute banner, or over time
+  const ban = byId('rm-banner'), left = (mEnd(m) - Date.now()) / 60000;
+  if (state === 'live' && left <= 5) { ban.hidden = false; ban.className = 'rm-banner' + (left < 0 ? ' over' : ''); ban.innerHTML = left < 0 ? `<i class="ti ti-alarm"></i>${Math.ceil(-left)} min over time. Confirm decisions and end it.` : `<i class="ti ti-hourglass-low"></i>Wrap up, confirm decisions. ${Math.max(0, Math.ceil(left))} min left.`; }
+  else ban.hidden = true;
+  if (!ROOM.drag) paintTimeline(m, model, host, state);
+  paintMain(m, model, host, state, full);
+}
+function paintTimeline(m, model, host, state) {
+  const tl = byId('rm-tl'), W = model.total;
+  const blocks = model.blocks.map(b => {
+    const w = (b.len / W) * 100, planW = (b.plan / b.len) * 100;
+    const cls = b.state === 'running' || b.state === 'running-over' ? 'cur' + (b.state === 'running-over' ? ' over' : '') : b.state;
+    const lbl = b.state === 'done' || b.state === 'over' ? fmtMin(b.act) + ' / ' + b.plan + 'm' : b.state.startsWith('running') ? fmtMin(b.el) + ' / ' + b.plan + 'm' : b.plan + 'm';
+    const canEdit = host && state !== 'ended' && (b.state === 'next' || b.state.startsWith('running'));
+    return `<div class="rm-blk ${cls}${canEdit ? ' ed' : ''}" data-i="${b.i}" style="width:${w}%;--plan:${planW}%" title="${esc(b.it.title)}">
+      <span class="pl"></span><span class="nm">${b.it.taskId ? '<i class="ti ti-file-text"></i>' : ''}${esc(b.it.title || 'Untitled point')}</span><span class="mn">${esc(lbl)}</span>${canEdit ? '<i class="rm-grip" data-i="' + b.i + '"></i>' : ''}</div>`;
+  }).join('');
+  const head = model.head != null ? `<i class="rm-ph" style="left:${Math.min(100, (model.head / W) * 100)}%"></i>` : '';
+  const html = `<div class="rm-bar">${blocks}${head}</div><div class="rm-tl-foot"><span>${model.planned} min planned</span><span>${state === 'live' ? 'Elapsed ' + fmtMin((Date.now() - m.live.startedAt) / 60000) : state === 'ended' ? 'Took ' + fmtMin(((m.ended.at || Date.now()) - (m.live ? m.live.startedAt : Date.now())) / 60000) : t12(m.from) + ' to ' + t12(m.to)}</span>${host && state !== 'ended' ? '<span class="hint">Drag a block\'s right edge to change its time, drag a block to reorder</span>' : ''}</div>`;
+  if (tl.dataset.sig !== html) { tl.innerHTML = html; tl.dataset.sig = html; }
+}
+function curItem(m, model) {
+  const items = mItems(m);
+  if (ROOM.view != null && items[ROOM.view]) return { it: items[ROOM.view], i: ROOM.view };
+  const i = model.idx >= 0 && model.idx < items.length ? model.idx : 0;
+  return items[i] ? { it: items[i], i } : null;
+}
+function decisionCard(dc) {
+  const t = dc.taskId ? find(dc.taskId) : null;
+  return `<div class="rm-dec k-${esc(dc.kind)}"><span class="rm-dec-k">${dc.kind === 'wont' ? 'WE WON\'T' : 'WE WILL'}</span><span class="rm-dec-t">${esc(dc.text)}</span>
+    <span class="rm-dec-m">${avatarHTML(dc.owner)}<b>${esc(nameOf(dc.owner).split(' ')[0])}</b> · ${dc.due ? esc(new Date(dc.due + 'T12:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short' })) : 'no deadline'}${dc.created ? ' · <em>new task</em>' : dc.status ? ' · task → ' + esc(LABEL[bucket(dc.status)] || dc.status) : ''}${t ? ' · ' + esc(t.name) : ''}</span></div>`;
+}
+function paintMain(m, model, host, state, full) {
+  const main = byId('rm-main'), side = byId('rm-side');
+  if (state === 'ended') { const html = summaryHTML(m); if (main.dataset.sig !== html) { main.innerHTML = html; main.dataset.sig = html; } side.innerHTML = ''; side.dataset.sig = ''; return; }
+  const c = curItem(m, model), decs = (m.decisions || []);
+  if (!c) { main.innerHTML = '<div class="rm-empty">No agenda points.</div>'; return; }
+  const isCur = model.idx === c.i && state === 'live';
+  const top = `<div class="rm-cur-h"><span class="rm-cur-n">${c.i + 1}/${mItems(m).length}</span><b>${esc(c.it.title || 'Untitled point')}</b><span class="rm-cur-t">${isCur ? fmtMin((Date.now() - m.live.itemAt) / 60000) + ' / ' + (c.it.min || 0) + ':00' : (c.it.min || 0) + ' min'}</span>
+    ${host && state === 'live' ? `<button type="button" class="rm-btn go" data-a="next">${model.idx >= mItems(m).length - 1 ? '<i class="ti ti-flag"></i>Finish last point' : '<i class="ti ti-player-skip-forward"></i>Next'}</button>` : ''}</div>`;
+  const mine = decs.filter(d => d.itemId === c.it.id);
+  const list = mine.length ? mine.map(decisionCard).join('') : '<div class="rm-nodec">No decision on this point yet.</div>';
+  const form = host && state === 'live' ? decideFormHTML(m, c.it) : (state !== 'live' ? `<div class="rm-wait">${host ? 'Press <b>Start meeting</b> when everyone is in.' : 'The host starts the meeting. Press <b>I\'m in</b> so they know you are here.'}</div>` : '');
+  const endAsk = ROOM.endAsk && host ? `<div class="rm-endask"><b>End the meeting?</b>${decs.length ? `<span>${decs.length} decision${decs.length > 1 ? 's' : ''} saved.</span>` : `<label><input type="checkbox" data-a="nodec"${ROOM.noDec ? ' checked' : ''}> No decision needed</label><span>Every meeting ends with a decision, or says it didn't need one.</span>`}<button type="button" class="rm-btn end" data-a="endgo"${decs.length || ROOM.noDec ? '' : ' disabled'}>End now</button><button type="button" class="rm-btn" data-a="endno">Keep going</button></div>` : '';
+  const html = `${endAsk}${top}<div class="rm-decs">${list}</div>`;
+  // keep the decision form out of the 1-second repaint, or typing would be wiped
+  if (main.dataset.sig !== html + '|' + (form ? 'f' : '')) {
+    const keep = main.querySelector('.rm-form');
+    main.innerHTML = html + '<div id="rm-formslot"></div>'; main.dataset.sig = html + '|' + (form ? 'f' : '');
+    const slot = main.querySelector('#rm-formslot');
+    if (form) { if (keep && keep.dataset.item === c.it.id) slot.replaceWith(keep); else { slot.outerHTML = form; } } else slot.remove();
+  }
+  // side panel: the linked task
+  const t = c.it.taskId ? find(c.it.taskId) : null;
+  const sid = (t ? t.id + t.status + t.deadline + ownerOf(t) : 'none') + c.it.id;
+  if (side.dataset.sig !== sid) {
+    side.dataset.sig = sid;
+    if (!t) side.innerHTML = `<div class="rm-side-h">Topic</div><div class="rm-side-empty">This point is not a task yet. A decision on it creates a new task in To do.</div>`;
+    else {
+      side.innerHTML = `<div class="rm-side-h">Linked task</div><div class="rm-side-n">${iconHTML(t.icon)}<b>${esc(t.name)}</b></div>${crumbHTML(t)}
+        <div class="rm-side-row"><span class="obx-chip-s" style="--s:${COLOR[bucket(t.status)] || '#8a8f98'}">${esc(bucket(t.status) === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[bucket(t.status)] || t.status)}</span>${t.deadline ? `<span class="rm-due${t.deadline < todayStr() ? ' late' : ''}"><i class="ti ti-calendar"></i>${esc(t.deadline < todayStr() ? 'Late · ' : '')}${esc(new Date(t.deadline + 'T12:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short' }))}</span>` : ''}${avatarHTML(ownerOf(t))}</div>
+        <div class="rm-side-desc" id="rm-side-desc"><span class="rm-load">Loading the description…</span></div>`;
+      loadContent(t).then(cn => { const box = byId('rm-side-desc'); if (!box || side.dataset.sig !== sid) return; const cb = cleanBlocks(cn.blocks || []); box.innerHTML = cn.error ? `<span class="rm-load">${esc(cn.error)}</span>` : (cb.blocks.length ? blocksHTML(cb.blocks) : '<span class="rm-load">No description.</span>'); });
+    }
+  }
+}
+function decideFormHTML(m, it) {
+  const ppl = mPeople(m), t = it.taskId ? find(it.taskId) : null, f = ROOM.dform && ROOM.dform.item === it.id ? ROOM.dform : (ROOM.dform = { item: it.id, kind: 'will', text: '', owner: t ? ownerOf(t) : st.me, due: '', none: false, status: t ? 'ACTIVE' : 'TODO', parent: null });
+  return `<div class="rm-form" data-item="${esc(it.id)}"><div class="rm-form-h">Decision</div>
+    <div class="rm-seg"><button type="button" data-a="kind" data-k="will" class="${f.kind === 'will' ? 'on' : ''}">We will</button><button type="button" data-a="kind" data-k="wont" class="${f.kind === 'wont' ? 'on' : ''}">We won't</button></div>
+    <input type="text" class="rm-in" data-f="text" maxlength="160" placeholder="${f.kind === 'wont' ? 'e.g. extend the deadline for the trailer' : 'e.g. ship the Steam page copy by Sunday'}" value="${esc(f.text)}">
+    <div class="rm-form-row"><label>Owner<select data-f="owner">${ppl.map(e => `<option value="${esc(e)}"${canonical(f.owner) === e ? ' selected' : ''}>${esc(nameOf(e).split(' ')[0])}</option>`).join('')}</select></label>
+      <label>Deadline<input type="date" data-f="due" value="${esc(f.due)}"${f.none ? ' disabled' : ''}></label><label class="rm-none"><input type="checkbox" data-f="none"${f.none ? ' checked' : ''}>None</label>
+      ${t ? `<label>Task becomes<select data-f="status">${[['ACTIVE', 'Active'], ['DONE', 'Done'], ['Cancelled', 'Cancelled'], ['TODO', 'To do'], ['', 'Keep as is']].map(([v, l]) => `<option value="${v}"${f.status === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : `<label>Goes under<button type="button" class="rm-under" data-a="under">${f.parent ? esc(String(f.parent.name).replace(/^\s*OBJ\s*[:\-]\s*/i, '')) : 'Pick'}</button></label>`}</div>
+    <div class="rm-form-foot"><span class="rm-form-hint"></span><button type="button" class="rm-btn go" data-a="decide"><i class="ti ti-gavel"></i>Save decision</button></div></div>`;
+}
+function summaryHTML(m) {
+  const items = mItems(m), log = (m.live && m.live.log) || [], decs = m.decisions || [];
+  const rows = items.map(it => { const L = log.find(x => x.id === it.id), act = L && L.end ? (L.end - L.start) / 60000 : 0; return `<tr><td>${esc(it.title)}</td><td>${it.min || 0}m</td><td class="${act > (it.min || 0) + 0.25 ? 'over' : ''}">${act ? fmtMin(act) : 'skipped'}</td></tr>`; }).join('');
+  const pl = items.reduce((s, it) => s + (Number(it.min) || 0), 0), ac = log.reduce((s, L) => s + (L.end ? (L.end - L.start) / 60000 : 0), 0);
+  const made = decs.filter(d => d.created), upd = decs.filter(d => !d.created && d.taskId);
+  return `<div class="rm-sum"><div class="rm-sum-h"><i class="ti ti-flag-check"></i>Meeting summary</div>
+    ${m.ended && m.ended.noDecision && !decs.length ? '<div class="rm-nodec">Ended with no decision needed.</div>' : ''}
+    <div class="rm-sum-sec"><span>Decisions</span>${decs.length ? decs.map(decisionCard).join('') : '<div class="rm-nodec">None</div>'}</div>
+    <div class="rm-sum-sec two"><div><span>New tasks</span>${made.length ? made.map(d => `<div class="rm-li"><i class="ti ti-square-plus"></i>${esc(d.text)}</div>`).join('') : '<div class="rm-nodec">None</div>'}</div>
+      <div><span>Updated tasks</span>${upd.length ? upd.map(d => { const t = find(d.taskId); return `<div class="rm-li"><i class="ti ti-refresh"></i>${esc(t ? t.name : d.taskName || 'task')}${d.status ? ' → ' + esc(LABEL[bucket(d.status)] || d.status) : ''}</div>`; }).join('') : '<div class="rm-nodec">None</div>'}</div></div>
+    <div class="rm-sum-sec"><span>Time</span><table class="rm-time"><tr><th>Point</th><th>Planned</th><th>Actual</th></tr>${rows}<tr class="tot"><td>Total</td><td>${pl}m</td><td class="${ac > pl ? 'over' : ''}">${fmtMin(ac)}</td></tr></table></div></div>`;
+}
+function copyText(m) {
+  const items = mItems(m), log = (m.live && m.live.log) || [], decs = m.decisions || [];
+  const L = [];
+  L.push('MEETING: ' + m.title);
+  L.push('When: ' + mStart(m).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + t12(m.from) + ' to ' + t12(m.to) + ' (Discord)');
+  if (m.goal) L.push('Goal: ' + m.goal);
+  L.push('People: ' + mPeople(m).map(e => nameOf(e)).join(', '));
+  L.push(''); L.push('AGENDA');
+  items.forEach((it, i) => { const lg = log.find(x => x.id === it.id), act = lg && lg.end ? ' (took ' + fmtMin((lg.end - lg.start) / 60000) + ')' : ''; L.push((i + 1) + '. ' + it.title + ' [' + (it.min || 0) + ' min]' + act); });
+  if (decs.length) {
+    L.push(''); L.push('DECISIONS');
+    decs.forEach(d => L.push('- ' + (d.kind === 'wont' ? "We won't " : 'We will ') + d.text.replace(/^we (will|won't)\s*/i, '') + ' (' + nameOf(d.owner) + (d.due ? ', by ' + d.due : '') + ')'));
+    const acts = decs.filter(d => d.created || d.taskId);
+    if (acts.length) { L.push(''); L.push('ACTIONS'); acts.forEach(d => { const t = d.taskId && find(d.taskId); L.push('- ' + (t ? t.name : d.text) + ': ' + nameOf(d.owner) + (d.due ? ', due ' + d.due : '') + (d.created ? ' (new task)' : d.status ? ' (' + (LABEL[bucket(d.status)] || d.status) + ')' : '')); }); }
+  } else if (m.ended && m.ended.noDecision) { L.push(''); L.push('No decision needed.'); }
+  const pl = items.reduce((s, it) => s + (Number(it.min) || 0), 0), ac = log.reduce((s, x) => s + (x.end ? (x.end - x.start) / 60000 : 0), 0);
+  if (ac) { L.push(''); L.push('Time used: ' + fmtMin(ac) + ' of ' + pl + ' min planned'); }
+  return L.join('\n');
+}
+
+// ---- host actions -----------------------------------------------------------------------------------
+function logClose(m, now) { const lv = m.live || {}, items = mItems(m), it = items[lv.idx || 0], log = (lv.log || []).slice(); if (it && lv.itemAt) { const k = log.findIndex(x => x.id === it.id); const row = { id: it.id, start: lv.itemAt, end: now }; if (k >= 0) log[k] = row; else log.push(row); } return log; }
+function roomClick(e) {
+  const m = curMeeting(), b = e.target.closest('[data-a]');
+  if (e.target.classList.contains('rm-back')) { closeRoom(); return; }
+  const blk = e.target.closest('.rm-blk'); if (blk && !b && !ROOM.moved) { ROOM.view = Number(blk.dataset.i) === (tlModel(m).idx) ? null : Number(blk.dataset.i); paintRoom(true); return; }
+  if (!b) return;
+  const a = b.dataset.a, now = Date.now();
+  if (a === 'close') { closeRoom(); return; }
+  if (!m) return;
+  if (a === 'in') { const k = mKey(st.me), pr = { ...(m.present || {}) }; if (pr[k]) delete pr[k]; else pr[k] = now; meetUpdate({ present: pr }); if (!pr[k]) return; emit({ i: 'ti-hand-stop', c: '#48FFA2', v: 'is in the meeting', o: m.title }); return; }
+  if (a === 'copy') { const txt = copyText(m); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied. Paste it in Discord, Telegram or Notion.')).catch(() => { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Copied.'); }); return; }
+  if (!mHost(m)) return;
+  if (a === 'start') { const pr = { ...(m.present || {}) }; pr[mKey(st.me)] = pr[mKey(st.me)] || now; meetUpdate({ live: { startedAt: now, idx: 0, itemAt: now, log: [] }, present: pr }); ROOM.view = null; emit({ i: 'ti-player-play', c: '#48FFA2', v: 'started the meeting', o: m.title }); return; }
+  if (a === 'next') { const lv = m.live || {}, log = logClose(m, now), items = mItems(m), nx = (lv.idx || 0) + 1; ROOM.view = null; ROOM.dform = null; meetUpdate({ live: { ...lv, idx: Math.min(nx, items.length), itemAt: nx < items.length ? now : 0, log } }); return; }
+  if (a === 'end') { ROOM.endAsk = true; ROOM.noDec = false; paintRoom(true); return; }
+  if (a === 'endno') { ROOM.endAsk = false; paintRoom(true); return; }
+  if (a === 'endgo') {
+    if (!(m.decisions || []).length && !ROOM.noDec) return;
+    const lv = m.live || {}, log = (lv.idx || 0) < mItems(m).length ? logClose(m, now) : (lv.log || []);
+    ROOM.endAsk = false;
+    meetUpdate({ live: { ...lv, itemAt: 0, log }, ended: { at: now, noDecision: !(m.decisions || []).length && ROOM.noDec, by: st.me } });
+    emit({ i: 'ti-flag-check', c: '#48FFA2', v: 'ended the meeting', o: m.title, to: (m.decisions || []).length + ' decisions' });
+    return;
+  }
+  if (a === 'kind') { ROOM.dform.kind = b.dataset.k; b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return; }
+  if (a === 'under') { openPicker(null, b, o => { ROOM.dform.parent = { id: o.id, name: o.name, level: 1, pillarName: o.pillar || '' }; b.textContent = String(o.name).replace(/^\s*OBJ\s*[:\-]\s*/i, ''); }); return; }
+  if (a === 'decide') saveDecision(m, b);
+}
+function roomInput(e) {
+  const el = e.target;
+  if (el.dataset && el.dataset.a === 'nodec') { ROOM.noDec = el.checked; paintRoom(true); return; }
+  const f = el.dataset && el.dataset.f; if (!f || !ROOM.dform) return;
+  if (f === 'none') { ROOM.dform.none = el.checked; const d = el.closest('.rm-form').querySelector('[data-f="due"]'); if (d) d.disabled = el.checked; return; }
+  ROOM.dform[f] = el.value;
+}
+async function saveDecision(m, btn) {
+  const f = ROOM.dform, form = btn.closest('.rm-form'), hint = form.querySelector('.rm-form-hint');
+  const it = mItems(m).find(x => x.id === f.item), t = it && it.taskId ? find(it.taskId) : null;
+  const say = (msg) => { hint.textContent = msg; hint.className = 'rm-form-hint warn'; };
+  if (!f.text.trim()) return say('Write the decision in one sentence.');
+  if (!f.owner) return say('Pick the owner.');
+  if (!f.none && !f.due) return say('Pick a deadline, or tick None.');
+  if (!t && !f.parent) return say('Pick where the new task goes.');
+  btn.disabled = true; hint.className = 'rm-form-hint'; hint.textContent = 'Saving…';
+  const due = f.none ? '' : f.due, owner = canonical(f.owner);
+  const sentence = (f.kind === 'wont' ? "We won't " : 'We will ') + f.text.trim().replace(/^we (will|won'?t)\s+/i, '');
+  const dc = { id: Math.random().toString(36).slice(2, 9), itemId: f.item, kind: f.kind, text: f.text.trim(), owner, due, at: Date.now() };
+  try {
+    if (t) {
+      const fields = { deadline: due };
+      if (f.status) { fields.status = f.status; fields.open = !['DONE', 'APPROVED', 'Cancelled'].includes(f.status); fields.closedDay = fields.open ? '' : todayStr(); }
+      const rest = (t.assigneeEmails || []).filter(e => canonical(e) !== owner);
+      fields.assigneeEmails = [owner, ...rest].slice(0, 6); fields.assigneeNames = fields.assigneeEmails.map(nameOf);
+      await write(t.id, fields, ['deadline', 'assignee', ...(f.status ? ['status'] : [])]);
+      dc.taskId = t.id; dc.taskName = t.name; dc.status = f.status || '';
+      pinDecision(t, sentence, m);
+    } else {
+      const id = await createActionTask({ what: sentence, who: owner, due }, f.parent, m.title);
+      dc.taskId = id; dc.created = true; dc.taskName = sentence;
+    }
+    await updateDoc(doc(db, 'meetings', m.id), { decisions: arrayUnion(dc) });
+    emit({ i: 'ti-gavel', c: '#FFB800', v: 'decided', o: sentence, to: nameOf(owner).split(' ')[0] });
+    ROOM.dform = null; form.remove(); byId('rm-main').dataset.sig = ''; paintRoom(true);
+  } catch (err) { btn.disabled = false; say('Not saved: ' + ((err && (err.code || err.message)) || err)); }
+}
+// The decision is pinned at the top of the task's description in Notion, with the meeting date.
+async function pinDecision(t, sentence, m) {
+  const nid = t.notionId || (/^local_/.test(t.id) ? '' : t.id); if (!nid) return;
+  try {
+    const cn = await loadContent(t, true); if (cn.error) return;
+    const body = blocksToMd(cleanBlocks(cn.blocks || []).blocks);
+    const day = mStart(m).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+    const md = '> **Decision · ' + day + ' · ' + m.title.replace(/[*_`]/g, '') + ':** ' + sentence.replace(/[*_`]/g, '') + (body ? '\n' + body : '');
+    const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : '';
+    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setContent', id: nid, idToken, md }) });
+    const j = await r.json();
+    if (!j.ok) toast(j.error === 'complex' ? 'Decision saved. Its Notion page is too complex to pin it to the description.' : 'Decision saved, but not pinned in Notion: ' + (j.detail || j.error));
+    else _content.set(nid, { at: Date.now(), blocks: j.blocks || [] });
+  } catch (e) { console.warn('[OBX] pin', e); }
+}
+
+// ---- timeline editing (host): drag a right edge to change minutes, drag a block to reorder ----------
+function tlDown(e) {
+  const m = curMeeting(); if (!m || !mHost(m) || m.ended) return;
+  const grip = e.target.closest('.rm-grip'), blk = e.target.closest('.rm-blk.ed');
+  if (!grip && !blk) return;
+  const bar = byId('rm-tl').querySelector('.rm-bar'), W = bar.getBoundingClientRect().width, model = tlModel(m);
+  const i = Number((grip || blk).dataset.i), b = model.blocks[i];
+  const pxPerMin = W / model.total;
+  ROOM.moved = false;
+  if (grip) {
+    e.preventDefault(); e.stopPropagation();
+    const x0 = e.clientX, el = grip.closest('.rm-blk'), base = b.plan;
+    ROOM.drag = { kind: 'size', i, min: base };
+    const mv = ev => { ROOM.moved = true; const v = Math.max(1, Math.min(120, Math.round(base + (ev.clientX - x0) / pxPerMin))); ROOM.drag.min = v; el.querySelector('.mn').textContent = v + 'm'; el.style.width = ((Math.max(v, b.len - b.plan + v) / model.total) * 100) + '%'; };
+    const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); const v = ROOM.drag.min; ROOM.drag = null; if (v !== base) { const items = mItems(m).map((x, k) => k === i ? { ...x, min: v } : x); meetUpdate({ items }); } setTimeout(() => { ROOM.moved = false; }, 0); };
+    document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+    return;
+  }
+  if (b.state !== 'next') return;   // only points not started yet can move
+  const x0 = e.clientX, el = blk, others = [...bar.querySelectorAll('.rm-blk')];
+  ROOM.drag = { kind: 'move', i, to: i };
+  const mv = ev => {
+    const dx = ev.clientX - x0; if (Math.abs(dx) > 4) ROOM.moved = true; if (!ROOM.moved) return;
+    el.classList.add('moving'); el.style.transform = `translateX(${dx}px)`;
+    const cx = el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
+    let to = i; others.forEach((o, k) => { if (o === el || model.blocks[k].state !== 'next') return; const r = o.getBoundingClientRect(); if (cx > r.left + r.width / 2 && k > i) to = Math.max(to, k); if (cx < r.left + r.width / 2 && k < i) to = Math.min(to, k); });
+    ROOM.drag.to = to;
+    others.forEach((o, k) => { o.classList.toggle('drop-before', k === to && to < i); o.classList.toggle('drop-after', k === to && to > i); });
+  };
+  const up = () => {
+    document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up);
+    const to = ROOM.drag.to; ROOM.drag = null; el.style.transform = ''; el.classList.remove('moving'); others.forEach(o => o.classList.remove('drop-before', 'drop-after'));
+    if (to !== i) { const items = mItems(m).slice(); const [x] = items.splice(i, 1); items.splice(to, 0, x); meetUpdate({ items }); }
+    byId('rm-tl').dataset.sig = ''; setTimeout(() => { ROOM.moved = false; }, 0);
+  };
+  document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+}
+function initMeetings() {
+  document.addEventListener('click', e => {
+    const c = e.target.closest && e.target.closest('.obx-mtg-chip, .obx-mtg-badge'); if (!c) return;
+    e.preventDefault(); e.stopPropagation(); openRoom(c.dataset.mid);
+  }, true);
+  setInterval(() => { if (!st.dd && (st.meetings || []).length) { const box = byId('obx-people'); if (box) box.dataset.html = ''; renderToday(); } }, 30000);
 }
