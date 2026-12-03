@@ -109,7 +109,7 @@ function mount() {
       <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion" aria-label="Open in Notion"><img src="notion-logo.png" alt="" width="18" height="18"></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
         </div>
       </div>
-      <div class="obx-trash" id="obx-trash" title="Trash: drop a task here to archive it. Click to see and restore."><span class="obx-trash-ic"><i class="ti ti-trash"></i></span><span class="obx-trash-tx"><b>Drop to archive</b><small>It leaves your lists. You can restore it.</small></span><span class="obx-trash-n" id="obx-trash-n"></span></div>
+      <div class="obx-trash" id="obx-trash" title="Trash: drop a task here to archive it. Click to see and restore."><span class="obx-trash-ic"><i class="ti ti-archive"></i></span><span class="obx-trash-tx"><b>Drop to archive</b><small>It leaves your lists. You can restore it.</small></span><span class="obx-trash-n" id="obx-trash-n"></span></div>
       <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><span class="obx-ver" id="obx-ver"></span><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
     </div>
   </div>`;
@@ -906,7 +906,7 @@ function ddEnd(evt) {
     return;
   }
   if (tg && tg.kind === 'trash') {
-    st._ddEndAt = Date.now(); fin('archived', '', 'ti-archive', '#FF4483');
+    st._ddEndAt = Date.now(); fin('archived', '', 'ti-archive', '#E6E6E6');
     finish(); archiveTask(id);
     ddFly(d, tg.el.querySelector('.obx-trash-ic') || tg.el, 'person', () => trashBounce());
     if (typeof haptic === 'function') haptic(18);
@@ -1270,7 +1270,7 @@ function ddTip(d, tgt) {
   else if (tgt.kind === 'today') txt = st.plan.ids.includes(d.id) ? 'Reorder today' : 'Add to my today';
   else if (tgt.kind === 'give') txt = daysWith(d.id).length === 1 && canonical(daysWith(d.id)[0]) === canonical(tgt.email) ? `Reorder ${nameOf(canonical(tgt.email))}'s day` : `Move to ${nameOf(canonical(tgt.email))}'s day`;
   else if (tgt.kind === 'remove') { txt = 'Take out of today'; cls = 'rm'; }
-  else if (tgt.kind === 'trash') { txt = 'Archive it'; cls = 'rm'; }
+  else if (tgt.kind === 'trash') { txt = 'Archive it'; cls = 'arch'; }
   else if (tgt.kind === 'tree') txt = tgt.into ? 'Put inside ' + tgt.pname : (tgt.same ? 'Move to place ' : 'Move into ' + tgt.pname + ', place ') + (tgt.index + 1);
   else if (tgt.kind === 'no') { txt = tgt.why || 'Can\'t drop here'; cls = 'no'; }
   if (tip.textContent !== txt) tip.textContent = txt;
@@ -2688,7 +2688,7 @@ function trashBounce() { const t = byId('obx-trash'); if (!t) return; t.classLis
 function paintTrashList() {
   const m = byId('obx-trash-pop'); if (!m || !m.classList.contains('on')) return;
   const list = LS.get(TRASH_KEY, []);
-  m.innerHTML = `<div class="h"><i class="ti ti-trash"></i>Trash<span>${list.length ? 'archived from this browser' : ''}</span></div>` + (list.length
+  m.innerHTML = `<div class="h"><i class="ti ti-archive"></i>Archive<span>${list.length ? 'archived from this browser' : ''}</span></div>` + (list.length
     ? list.map(e => `<div class="r"><i class="ti ti-file-text"></i><span title="${esc(e.name)}">${esc(e.name)}</span><small>${esc(presAgo(e.at))}</small><button type="button" data-id="${esc(e.id)}">Restore</button></div>`).join('')
     : '<div class="none">Empty. Drag a task here to archive it.</div>');
 }
