@@ -596,8 +596,9 @@ function initTreeResize() {
     e.preventDefault(); grip.setPointerCapture(e.pointerId);
     const x0 = e.clientX, w0 = tree.getBoundingClientRect().width; let w = w0;
     document.body.classList.add('obx-resizing');
-    const mv = ev => { w = setW(w0 + ev.clientX - x0); };
-    const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing'); LS.set('obx_tree_w', w); };
+    let raf = 0, want = w0;
+    const mv = ev => { want = w0 + ev.clientX - x0; if (!raf) raf = requestAnimationFrame(() => { raf = 0; w = setW(want); }); };
+    const up = () => { cancelAnimationFrame(raf); w = setW(want); grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing'); LS.set('obx_tree_w', w); };
     grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
   });
   grip.addEventListener('dblclick', () => { setW(DEF); LS.set('obx_tree_w', DEF); });
@@ -1671,7 +1672,7 @@ const dur = m => m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, 
 function t12(x) { const m = String(x || '').match(/(\d{1,2}):(\d{2})/); if (!m) return String(x || ''); let h = Number(m[1]); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${h}:${m[2]} ${ap}`; }
 function offText(o) {
   if (!o) return '';
-  if (o.kind === 'off') return o.full ? 'Off today' : `Back in ${dur(o.mins)} · ${t12(o.to)}`;
+  if (o.kind === 'off') return o.full ? 'Off today' : `${dur(o.mins)} · ${t12(o.to)}`;
   if (o.kind === 'back') return `Back since ${t12(o.to)}`;
   return `Off ${t12(o.from)}-${t12(o.to)}`;
 }
@@ -1780,10 +1781,8 @@ function renderToday() {
     const d = data[p.email] || {}, ub = unblockFor(p.email);
     const off = workday ? offState(p.email) : null;
     let goal;
+    // Time off shows once, in the status pill at the top right; their tasks for the day stay where they are.
     if (!workday) goal = '<div class="goal muted">Weekend</div>';
-    else if (off && off.kind === 'off') goal = off.full
-      ? `<div class="obx-offblk"><span class="l">OFF TODAY</span><span class="r">${esc(off.reason || 'Full day')}</span></div>`
-      : `<div class="obx-offblk"><span class="l">TIME OFF</span><span class="r">${esc(off.reason || '')}</span><span class="cd">BACK IN ${esc(dur(off.mins).toUpperCase())}</span><span class="at">${esc(t12(off.to))}</span></div>`;
     else if (dayItems(p, tday).length) {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
@@ -1792,9 +1791,10 @@ function renderToday() {
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
+    else if (off && off.kind === 'off') goal = '';
     else { goal = '<div class="goal missing">No tasks planned</div>'; missing++; }
     // One clear status pill: time off, logged out, logged in, or not in yet.
-    const pillS = off && off.kind === 'off' ? `<span class="obx-st off">${off.full ? 'OFF TODAY' : 'TIME OFF'}</span>`
+    const pillS = off && off.kind === 'off' ? `<span class="obx-st off" title="${esc((off.reason || 'Time off') + (off.full ? '' : ', back at ' + t12(off.to)))}">${off.full ? 'OFF TODAY' : 'TIME OFF · ' + esc(dur(off.mins).toUpperCase())}</span>`
       : d.loggedOut ? `<span class="obx-st out">OUT ${esc(t12(d.logoutAt))}</span>`
       : d.loginAt ? `<span class="obx-st in">IN ${esc(t12(d.loginAt))}</span>`
       : workday && now.min >= WORK.start ? '<span class="obx-st none">NOT IN</span>' : '';
@@ -3714,14 +3714,70 @@ function renderDoc(force) {
   const caret = saveCaret(), nums = numbers(list);
   box.innerHTML = list.map(b => blockHTML(b, nums[b.id])).join('');
   if (caret) restoreCaret(caret);
+  snapMedia(box);
   paintDocPeople();
+}
+// Everything on the page sits on the dotted grid: a picture is sized to a whole number of lines.
+const GRID = 24;
+function snapMedia(root) {
+  (root || document).querySelectorAll('#obx-doc .raw img').forEach(img => {
+    const fit = () => { const w = img.parentNode.clientWidth || 300, nw = img.naturalWidth || w, nh = img.naturalHeight || GRID; const h = Math.min(nh * Math.min(1, w / nw), 480); img.style.height = Math.max(GRID * 2, Math.round(h / GRID) * GRID) + 'px'; };
+    if (img.complete && img.naturalWidth) fit(); else img.addEventListener('load', fit, { once: true });
+  });
+}
+// Drag a block by its handle; the line shows where it lands, on the grid.
+function blockDragStart(e, grip) {
+  if (e.button !== 0) return;
+  const blk = grip.closest('.obx-pb'), id = blk && blk.dataset.b, box = byId('obx-doc'); if (!id || !box) return;
+  e.preventDefault();
+  const x0 = e.clientX, y0 = e.clientY; let drag = null, raf = 0, lastY = y0, lastX = x0;
+  const move = ev => {
+    lastX = ev.clientX; lastY = ev.clientY;
+    if (!drag) {
+      if (Math.abs(lastX - x0) + Math.abs(lastY - y0) < 5) return;
+      closeSlash(); closeBlockMenu();
+      const r = blk.getBoundingClientRect();
+      const ghost = blk.cloneNode(true); ghost.classList.add('obx-pb-ghost'); ghost.style.width = r.width + 'px'; ghost.querySelectorAll('[contenteditable]').forEach(x => x.removeAttribute('contenteditable'));
+      document.body.appendChild(ghost);
+      const line = document.createElement('div'); line.className = 'obx-pb-line'; box.appendChild(line);
+      drag = { ghost, line, dx: x0 - r.left, dy: y0 - r.top, at: -1 };
+      blk.classList.add('obx-pb-src'); document.body.classList.add('obx-pb-dragging');
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    }
+    if (!raf) raf = requestAnimationFrame(frame);
+  };
+  const frame = () => {
+    raf = 0; if (!drag) return;
+    drag.ghost.style.transform = `translate(${Math.round(lastX - drag.dx)}px, ${Math.round(lastY - drag.dy)}px)`;
+    const els = [...box.querySelectorAll(':scope > .obx-pb')], br = box.getBoundingClientRect();
+    let at = els.length, top = els.length ? els[els.length - 1].getBoundingClientRect().bottom : br.top + GRID;
+    for (let i = 0; i < els.length; i++) { const r = els[i].getBoundingClientRect(); if (lastY < r.top + r.height / 2) { at = i; top = r.top; break; } }
+    drag.at = at;
+    drag.line.style.transform = `translateY(${Math.round(top - br.top - 1)}px)`;
+    // keep the pointer's spot visible inside the scrolling details area
+    const sc = byId('obx-info-body'); if (sc) { const sr = sc.getBoundingClientRect(); if (lastY < sr.top + 30) sc.scrollTop -= 12; else if (lastY > sr.bottom - 30) sc.scrollTop += 12; }
+  };
+  const up = () => {
+    document.removeEventListener('pointermove', move, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', up, true);
+    cancelAnimationFrame(raf);
+    if (!drag) { blockMenu(blkOf(grip), grip); return; }
+    drag.ghost.remove(); drag.line.remove(); blk.classList.remove('obx-pb-src'); document.body.classList.remove('obx-pb-dragging');
+    const o = DOC.data.order, from = o.indexOf(id); let to = drag.at; if (from < 0) return;
+    // what's on the page may differ from the order list only by hidden items; map the visual slot to the order
+    const els = [...box.querySelectorAll(':scope > .obx-pb')].map(x => x.dataset.b);
+    const beforeId = els[to]; o.splice(from, 1);
+    let ni = beforeId && beforeId !== id ? o.indexOf(beforeId) : o.length; if (ni < 0) ni = o.length;
+    o.splice(ni, 0, id);
+    if (o.indexOf(id) !== from) { touchOrder(); renderDoc(); const moved = box.querySelector(`.obx-pb[data-b="${CSS.escape(id)}"]`); if (moved) { moved.classList.add('obx-pb-landed'); setTimeout(() => moved.classList.remove('obx-pb-landed'), 500); } }
+  };
+  document.addEventListener('pointermove', move, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
 }
 function renderBlockAt(id) {
   const box = byId('obx-doc'), b = DOC.data && DOC.data.b[id]; if (!box || !b) return;
   const el = box.querySelector(`.obx-pb[data-b="${CSS.escape(id)}"]`); if (!el) { renderDoc(true); return; }
   const nums = numbers(docList()), tmp = document.createElement('div'); tmp.innerHTML = blockHTML(b, nums[id]);
   const caret = el.contains(document.activeElement) ? saveCaret() : null;
-  el.replaceWith(tmp.firstElementChild);
+  const nel = tmp.firstElementChild; el.replaceWith(nel); snapMedia(nel);
   if (caret) restoreCaret(caret);
   paintDocPeople();
 }
@@ -3878,7 +3934,7 @@ function onDocClick(e) {
   if (ck) { const b = blkOf(ck); b.x = !b.x; touch(b.id); renderBlockAt(b.id); if (typeof haptic === 'function') haptic(8); return; }
   const ta = e.target.closest('#obx-doc .tadd');
   if (ta) { const b = blkOf(ta), w = Math.max(...b.rows.map(r => r.length)); if (ta.dataset.tadd === 'row') b.rows.push(Array(w).fill('')); else b.rows.forEach(r => { while (r.length < w) r.push(''); r.push(''); }); touch(b.id); renderBlockAt(b.id); return; }
-  const g = e.target.closest('#obx-doc .obx-bgrip'); if (g) { blockMenu(blkOf(g), g); return; }
+  if (e.target.closest('#obx-doc .obx-bgrip')) return;   // the handle has its own pointer handling (click = menu, drag = move)
   const box = byId('obx-doc');
   // clicking the empty space under the last block: continue writing there
   if (e.target === box) {
@@ -4032,6 +4088,7 @@ function initDocEditor() {
   body.addEventListener('click', e => { if (e.target.closest && e.target.closest('#obx-doc')) onDocClick(e); });
   body.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('#obx-doc')) onDocFocus(e); });
   body.addEventListener('focusout', e => { if (e.target.closest && e.target.closest('#obx-doc')) onDocBlur(e); });
+  body.addEventListener('pointerdown', e => { const g = e.target.closest && e.target.closest('#obx-doc .obx-bgrip'); if (g) blockDragStart(e, g); });
   document.addEventListener('selectionchange', () => { if (DOC.slash) { const ed = editableOf(document.activeElement); if (!ed || !ed.closest('.obx-pb') || ed.closest('.obx-pb').dataset.b !== DOC.slash.b) closeSlash(); } });
   window.addEventListener('beforeunload', () => { flushDoc(); });
 }
@@ -4049,8 +4106,9 @@ function initSplitters() {
     e.preventDefault(); grip.setPointerCapture(e.pointerId);
     const p0 = axis === 'x' ? e.clientX : e.clientY, v0 = get(); let v = v0;
     document.body.classList.add('obx-resizing', axis === 'x' ? 'obx-rs-x' : 'obx-rs-y');
-    const mv = ev => { v = set(v0 + (axis === 'x' ? p0 - ev.clientX : ev.clientY - p0)); };
-    const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing', 'obx-rs-x', 'obx-rs-y'); LS.set(key, v); };
+    let raf = 0, want = v0;
+    const mv = ev => { want = v0 + (axis === 'x' ? p0 - ev.clientX : ev.clientY - p0); if (!raf) raf = requestAnimationFrame(() => { raf = 0; v = set(want); }); };
+    const up = () => { cancelAnimationFrame(raf); v = set(want); grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing', 'obx-rs-x', 'obx-rs-y'); LS.set(key, v); };
     grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
   });
   drag(cg, 'x', () => team.getBoundingClientRect().width, setW, 'obx_team_w');

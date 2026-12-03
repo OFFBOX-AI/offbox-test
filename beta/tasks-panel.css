@@ -2028,3 +2028,61 @@ body.obx-rs-y, body.obx-rs-y * { cursor: row-resize !important; user-select: non
 .obx-info.min .obx-info-body { display: none; }
 .obx-c-team .obx-info.min { flex: 0 0 auto !important; min-height: 0 !important; }
 .obx-c-team .obx-today.grow { flex: 1 1 auto !important; max-height: none !important; }
+
+/* v98: the page is laid out on its dotted grid. One grid step = 24px, across and down.
+   Every line of text, list mark, checkbox, heading, table row, code line, divider and picture takes whole steps,
+   so the dots always show where the next line starts and where things line up. */
+.obx-doc {
+  --g: 24px;
+  margin: 0 -14px; padding: var(--g) var(--g) calc(var(--g) * 3) calc(var(--g) * 2);
+  font-size: 14px; line-height: var(--g);
+  background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.16) 0.9px, transparent 1.4px);
+  background-size: var(--g) var(--g); background-position: 0 0; background-repeat: repeat;
+}
+.obx-pb { padding: 0; margin: 0 0 0 calc(var(--d, 0) * var(--g)); gap: 0; border-radius: 0; line-height: var(--g); }
+.obx-pb .tx { min-height: var(--g); line-height: var(--g); margin: 0; padding: 0; }
+.obx-pb .tx.h1 { font-size: 26px; line-height: calc(var(--g) * 2); margin: 0; letter-spacing: -0.2px; }
+.obx-pb .tx.h2 { font-size: 20px; line-height: calc(var(--g) * 2); margin: 0; }
+.obx-pb .tx.h3 { font-size: 16px; line-height: var(--g); margin: 0; }
+.obx-pb .mk { width: var(--g); flex: 0 0 var(--g); line-height: var(--g); text-align: center; padding: 0; }
+.obx-pb .mk.num { text-align: center; font-size: 13px; padding: 0; }
+.obx-pb .ck { flex: 0 0 16px; margin: 4px 4px 4px 4px; }
+.obx-pb .em { flex: 0 0 var(--g); width: var(--g); line-height: var(--g); text-align: center; font-size: 15px; }
+.obx-pb.k-callout { padding: calc(var(--g) / 2) 0; margin-top: 0; margin-bottom: 0; background: rgba(255,255,255,0.045); border-radius: 0; }
+.obx-pb .tx.quote { border-left: 2px solid #E6E6E6; padding-left: calc(var(--g) / 2 - 2px); }
+.obx-pb .tx.code { margin: 0; padding: calc(var(--g) / 2) var(--g); line-height: var(--g); font-size: 12.5px; border: none; border-radius: 0; background: rgba(0,0,0,0.38); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); }
+.obx-pb .hr { height: var(--g); padding: 0; display: flex; align-items: center; } .obx-pb .hr hr { width: 100%; }
+/* tables: rows are one grid step tall per line of text, columns are whole steps wide; the grid scrolls with them */
+.obx-pb .tblw { padding: 0 var(--g) var(--g) 0; overflow-x: auto; overscroll-behavior-x: contain;
+  background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.16) 0.9px, transparent 1.4px); background-size: var(--g) var(--g); background-attachment: local; scrollbar-width: thin; }
+.obx-pb table { border-collapse: separate; border-spacing: 0; min-width: 0; width: auto; table-layout: fixed; font-size: 13px; line-height: var(--g); box-shadow: inset -1px -1px 0 rgba(230,230,230,0.16); }
+.obx-pb td { border: none; padding: 0; width: calc(var(--g) * 6); min-width: calc(var(--g) * 6); max-width: calc(var(--g) * 6); background: rgba(16,16,16,0.72); box-shadow: inset 1px 1px 0 rgba(230,230,230,0.16); }
+.obx-pb .cell { padding: 0 calc(var(--g) / 3); min-height: var(--g); line-height: var(--g); }
+.obx-pb table.hdr tr:first-child td { background: rgba(38,38,38,0.85); }
+.obx-pb .cell:focus { box-shadow: inset 0 0 0 1.5px rgba(67,217,255,0.7); }
+.obx-pb .tadd.col { top: 0; bottom: var(--g); width: var(--g); right: 0; }
+.obx-pb .tadd.row { height: var(--g); bottom: 0; left: 0; right: var(--g); }
+/* anything from Notion we only show (pictures, toggles...) also sits on the grid */
+.obx-pb .raw { padding: 0; background: transparent; line-height: var(--g); }
+.obx-pb .raw > * { margin: 0 !important; line-height: var(--g); }
+.obx-pb .raw img { display: block; width: 100%; object-fit: contain; border-radius: 0; background: rgba(0,0,0,0.25); }
+.obx-pb .raw p, .obx-pb .raw li, .obx-pb .raw div, .obx-pb .raw a { line-height: var(--g); margin: 0; }
+.obx-pb .raw ul, .obx-pb .raw ol { margin: 0; padding-left: var(--g); }
+.obx-pb .raw h3, .obx-pb .raw h4, .obx-pb .raw h5 { margin: 0; line-height: calc(var(--g) * 2); }
+.obx-bgrip { left: calc(var(--g) * -1); top: 0; width: var(--g); height: var(--g); cursor: grab; touch-action: none; }
+.obx-pb.k-heading_1 > .obx-bgrip, .obx-pb.k-heading_2 > .obx-bgrip { top: calc(var(--g) / 2); } .obx-pb.k-heading_3 > .obx-bgrip { top: 0; }
+.obx-pb.k-callout > .obx-bgrip { top: calc(var(--g) / 2); }
+.obx-pb.ed-other { box-shadow: -2px 0 0 0 var(--pc); }
+/* moving a block */
+.obx-pb-ghost { position: fixed; left: 0; top: 0; z-index: 10060; pointer-events: none; opacity: 0.85; background: #1A1A1A; box-shadow: 0 10px 30px rgba(0,0,0,0.55), 0 0 0 1px rgba(67,217,255,0.35); padding: 0 6px; will-change: transform; }
+.obx-pb-ghost .obx-bgrip, .obx-pb-ghost .obx-bwho { display: none; }
+.obx-pb.obx-pb-src { opacity: 0.3; }
+.obx-pb-line { position: absolute; left: calc(var(--g) * 2); right: var(--g); top: 0; height: 2px; background: #43D9FF; box-shadow: 0 0 8px rgba(67,217,255,0.7); pointer-events: none; will-change: transform; z-index: 3; }
+body.obx-pb-dragging, body.obx-pb-dragging * { cursor: grabbing !important; user-select: none !important; }
+.obx-pb.obx-pb-landed { animation: obxPbLand 0.5s ease-out; }
+@keyframes obxPbLand { 0% { background: rgba(67,217,255,0.16); } 100% { background: transparent; } }
+/* less work for the browser: rows out of view aren't laid out until you scroll to them */
+#obx-list .obx-row { content-visibility: auto; contain-intrinsic-size: auto 48px; }
+#obx-tree-body .obx-tn { content-visibility: auto; contain-intrinsic-size: auto 26px; }
+.obx-c-tasks, .obx-c-team { contain: layout style; }
+body.obx-resizing .obx-row, body.obx-rs-x .obx-row, body.obx-rs-y .obx-row { transition: none !important; animation: none !important; }
