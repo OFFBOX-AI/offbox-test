@@ -3509,7 +3509,8 @@ function storeB(b) { const o = JSON.parse(JSON.stringify(b)); if (o.rows) { o.rj
 function storeAll(bs) { return Object.fromEntries(bs.map(b => [b.id, storeB(b)])); }
 function loadDocData(d) { if (!d) return d; const b = {}; Object.entries(d.b || {}).forEach(([k, v]) => { const o = Object.assign({}, v); if (o.rj) { try { o.rows = JSON.parse(o.rj); } catch (e) { o.rows = [['']]; } delete o.rj; } b[k] = o; }); return Object.assign({}, d, { b }); }
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + s.length; }
-function docSig(blocks) { return hashStr(JSON.stringify((blocks || []).map(b => [b.k, b.k === 'raw' ? b.nid : (b.t || ''), b.x ? 1 : 0, b.d || 0, b.rows || 0, b.hdr ? 1 : 0, b.em || '', b.lang || '']))); }
+function trimBlocks(blocks) { const out = (blocks || []).slice(); const empty = b => b && b.k === 'paragraph' && !String(b.t || '').trim(); while (out.length && empty(out[out.length - 1])) out.pop(); while (out.length && empty(out[0])) out.shift(); return out; }
+function docSig(blocks) { return hashStr(JSON.stringify(trimBlocks(blocks).map(b => [b.k, b.k === 'raw' ? b.nid : (b.t || ''), b.x ? 1 : 0, b.d || 0, b.rows || 0, b.hdr ? 1 : 0, b.em || '', b.lang || '']))); }
 
 // inline markdown (what Notion's sync understands) <-> what the editor shows
 function mdToHtml(md) {
@@ -3669,7 +3670,7 @@ async function pushNotion(id) {
   DOC.pushing = true;
   try {
     const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : '';
-    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: blocks.map(b => ({ k: b.k, t: b.t || '', x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', nid: b.k === 'raw' ? b.nid : '' })) }) });
+    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(b => ({ k: b.k, t: b.t || '', x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', nid: b.k === 'raw' ? b.nid : '' })) }) });
     const j = await r.json();
     if (j.ok) { await updateDoc(docRef(id), { notionSig: sig, notionAt: j.at || '', updatedAt: serverTimestamp(), updatedBy: st.me }).catch(() => {}); _content.delete(nid); pendingPush(id, false); if (DOC.id === id) docState('Synced to Notion', 'ok'); }
     else { pendingPush(id, true); console.warn('[OBX] notion push', j.error); }
