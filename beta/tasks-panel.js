@@ -109,6 +109,7 @@ function mount() {
       <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion" aria-label="Open in Notion"><img src="notion-logo.png" alt="" width="18" height="18"></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
         </div>
       </div>
+      <div class="obx-trash" id="obx-trash" title="Trash: drop a task here to archive it. Click to see and restore."><span class="obx-trash-ic"><i class="ti ti-trash"></i></span><span class="obx-trash-tx"><b>Drop to archive</b><small>It leaves your lists. You can restore it.</small></span><span class="obx-trash-n" id="obx-trash-n"></span></div>
       <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><span class="obx-ver" id="obx-ver"></span><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
     </div>
   </div>`;
@@ -122,7 +123,7 @@ function mount() {
   SECTIONS.forEach(s => { st.sections[s.key] = { sec: byId('obx-sec-' + s.key), head: byId('obx-sec-h-' + s.key), num: byId('obx-sec-n-' + s.key), rows: byId('obx-rows-' + s.key) }; });
   { const tag = byId('name-saved-tag'), me = document.createElement('div'); me.id = 'obx-me'; me.className = 'obx-me-pfp'; me.innerHTML = '<i class="ti ti-user"></i>';
     if (tag && tag.parentNode) tag.parentNode.insertBefore(me, tag); else { const ns = byId('name-strip'); if (ns) ns.appendChild(me); } }
-  initDrag(); initTree(); initUndo(); initInfo(); initPresence(); initAvatarEdit(); initSelfUpdate(); initIsland();
+  initDrag(); initTree(); initUndo(); initInfo(); initPresence(); initAvatarEdit(); initSelfUpdate(); initIsland(); initTrash();
   byId('obx-list').addEventListener('click', e => {
     const ad = e.target.closest('.obx-sec-add'); if (ad) { e.stopPropagation(); openSecAdd(ad.dataset.add); return; }
     const cr = e.target.closest('.obx-crumb');
@@ -778,7 +779,8 @@ function ddUpdate(d) {
   let tgt = null;
   if (z && z.closest) {
     const per = z.closest('#obx-people .obx-person');
-    if (z.closest('.obx-rmzone')) tgt = { kind: 'remove', el: z.closest('.obx-rmzone') };
+    if (z.closest('#obx-trash')) tgt = trashTarget(d, z.closest('#obx-trash'));
+    else if (z.closest('.obx-rmzone')) tgt = { kind: 'remove', el: z.closest('.obx-rmzone') };
     else if (per) {
       // Every founder's day list shows the slot where the task will go (an empty day gets a list just for the drop).
       let ul = per.querySelector('.obx-dlist');
@@ -798,6 +800,7 @@ function ddUpdate(d) {
       const rows = st.sections.todo.rows; tgt = { kind: 'sec', key: 'todo', list: rows, sel: '.obx-row', h: 'sec', el: st.sections.todo.sec, end: true };
     } else if (z.closest('.obx-slot')) return;   // over the slot itself: keep it where it is
   }
+  document.body.classList.toggle('obx-dd-intrash', !!(tgt && tgt.kind === 'trash'));
   // Only today's tasks (To do / Active / Blocked / Backlog-by-owner) can go into today.
   if (tgt && tgt.kind === 'today') { const t = find(d.id); if (!t || (!st.plan.ids.includes(d.id) && !['todo', 'active', 'blocked', 'backlog'].includes(bucket(t.status)))) tgt = { kind: 'no', el: tgt.el, why: 'Done tasks can\'t go into today.' }; }
   if (tgt && tgt.kind === 'give') { const t = find(d.id); if (!t || ['done', 'hidden'].includes(bucket(t.status))) tgt = { kind: 'no', el: tgt.el, why: 'Done tasks can\'t go into a day.' }; }
@@ -848,7 +851,7 @@ function ddEnd(evt) {
   }
   ddTrack(d);
   st.dd = null; st.dragging = false; st.treeDrag = false;
-  document.body.classList.remove('obx-dd', 'obx-dd-' + d.src, 'obx-dd-intree');
+  document.body.classList.remove('obx-dd', 'obx-dd-' + d.src, 'obx-dd-intree', 'obx-dd-intrash');
   document.querySelectorAll('.obx-dd-over, .obx-dd-no').forEach(x => x.classList.remove('obx-dd-over', 'obx-dd-no'));
   document.querySelectorAll('.obx-zone-empty').forEach(x => { x.style.display = ''; });
   const tip = byId('obx-dd-tip'); if (tip) tip.classList.remove('on');
@@ -900,6 +903,13 @@ function ddEnd(evt) {
     ddFly(d, li || per, li ? 'today' : 'into');
     if (moved) toast(`${nameOf(email)} owns it now, it is in their day. Ctrl+Z to undo.`);
     if (typeof haptic === 'function') haptic(16);
+    return;
+  }
+  if (tg && tg.kind === 'trash') {
+    st._ddEndAt = Date.now(); fin('archived', '', 'ti-archive', '#FF4483');
+    finish(); archiveTask(id);
+    ddFly(d, tg.el.querySelector('.obx-trash-ic') || tg.el, 'person', () => trashBounce());
+    if (typeof haptic === 'function') haptic(18);
     return;
   }
   if (tg && tg.kind === 'tree') {
@@ -1260,10 +1270,11 @@ function ddTip(d, tgt) {
   else if (tgt.kind === 'today') txt = st.plan.ids.includes(d.id) ? 'Reorder today' : 'Add to my today';
   else if (tgt.kind === 'give') txt = daysWith(d.id).length === 1 && canonical(daysWith(d.id)[0]) === canonical(tgt.email) ? `Reorder ${nameOf(canonical(tgt.email))}'s day` : `Move to ${nameOf(canonical(tgt.email))}'s day`;
   else if (tgt.kind === 'remove') { txt = 'Take out of today'; cls = 'rm'; }
+  else if (tgt.kind === 'trash') { txt = 'Archive it'; cls = 'rm'; }
   else if (tgt.kind === 'tree') txt = tgt.into ? 'Put inside ' + tgt.pname : (tgt.same ? 'Move to place ' : 'Move into ' + tgt.pname + ', place ') + (tgt.index + 1);
   else if (tgt.kind === 'no') { txt = tgt.why || 'Can\'t drop here'; cls = 'no'; }
   if (tip.textContent !== txt) tip.textContent = txt;
-  if (d.isl !== txt) { d.isl = txt; const to = !tgt ? 'back where it was' : tgt.kind === 'sec' ? secName(tgt.key).charAt(0) + secName(tgt.key).slice(1).toLowerCase() : tgt.kind === 'today' ? 'my today' : tgt.kind === 'give' ? 'day' : tgt.kind === 'remove' ? 'out of today' : tgt.kind === 'tree' ? (tgt.into ? 'inside ' : '') + tgt.pname : 'nowhere (not allowed)';
+  if (d.isl !== txt) { d.isl = txt; const to = !tgt ? 'back where it was' : tgt.kind === 'sec' ? secName(tgt.key).charAt(0) + secName(tgt.key).slice(1).toLowerCase() : tgt.kind === 'today' ? 'my today' : tgt.kind === 'give' ? 'day' : tgt.kind === 'remove' ? 'out of today' : tgt.kind === 'trash' ? 'the trash' : tgt.kind === 'tree' ? (tgt.into ? 'inside ' : '') + tgt.pname : 'nowhere (not allowed)';
     emit({ tk: 1, live: 'dd:' + d.id, i: 'ti-arrows-move', c: tgt && tgt.kind === 'remove' ? '#FF4483' : tgt && tgt.kind === 'give' ? '#FFDD43' : '#43D9FF', v: 'is moving', o: t ? t.name : 'a task', to, te: tgt && tgt.kind === 'give' ? canonical(tgt.email) : '' }); }
   tip.className = 'on ' + cls;
   tip.style.transform = `translate(${Math.round(d.x + 18)}px, ${Math.round(d.y + 22)}px)`;
@@ -2641,4 +2652,56 @@ function treeReconcile(body, html) {
   next.forEach((el, i) => { if (body.children[i] !== el) body.insertBefore(el, body.children[i] || null); });
   old.forEach(o => { if (!(st.dd && o === st.dd.item) && !o.classList.contains('obx-dd-hide')) o.remove(); });
   [...body.children].forEach(c => { if (!c.dataset.node && !next.includes(c) && !c.classList.contains('obx-tline')) c.remove(); });
+}
+
+
+// ---- Trash: drop any task without sub-tasks here to archive it (status Archived, synced to Notion). Never deletes. ----
+var TRASH_KEY = 'obx_trash';
+function trashTarget(d, el) {
+  const t = find(d.id); if (!t) return { kind: 'no', el, why: 'That task is not loaded.' };
+  const m = d.tm || (d.tm2 = d.tm2 || treeMeta()), n = m.node.get(d.id);
+  if (n && n.kids && n.kids.length) return { kind: 'no', el, why: `It has ${n.kids.length} task${n.kids.length > 1 ? 's' : ''} under it. Move or archive those first.` };
+  return { kind: 'trash', el };
+}
+function archiveTask(id) {
+  const t = find(id); if (!t) return;
+  const list = LS.get(TRASH_KEY, []).filter(x => x.id !== id);
+  list.unshift({ id, name: t.name || '', prev: t.status || 'TODO', at: Date.now() });
+  LS.set(TRASH_KEY, list.slice(0, 40));
+  if (st.plan && st.plan.ids.includes(id)) removeToday(id);
+  daysWith(id).forEach(em => { if (!isMeEmail(em)) writeDay(em, dayIdsOf(em).filter(x => x !== id)); });
+  write(id, { status: 'Archived', open: false, closedDay: '' }, ['status']);
+  paintTrash();
+  toast(`Archived "${(t.name || '').slice(0, 40)}". Ctrl+Z, or open the trash to restore it.`);
+}
+function restoreTask(id) {
+  const list = LS.get(TRASH_KEY, []), e = list.find(x => x.id === id); if (!e) return;
+  LS.set(TRASH_KEY, list.filter(x => x.id !== id));
+  const back = e.prev && e.prev !== 'Archived' ? e.prev : 'TODO';
+  write(id, { status: back, open: !['DONE', 'APPROVED', 'Cancelled'].includes(back), closedDay: '' }, ['status'], true);
+  emit({ tk: 1, i: 'ti-arrow-back-up', c: '#48FFA2', v: 'restored', o: e.name, to: 'from the trash' });
+  paintTrash(); paintTrashList();
+  toast(`"${(e.name || '').slice(0, 40)}" is back.`);
+}
+function paintTrash() { const TRASH_KEY = 'obx_trash'; const n = byId('obx-trash-n'); if (!n) return; const c = LS.get(TRASH_KEY, []).length; n.textContent = c ? String(c) : ''; n.hidden = !c; }
+function trashBounce() { const t = byId('obx-trash'); if (!t) return; t.classList.remove('gulp'); void t.offsetWidth; t.classList.add('gulp'); }
+function paintTrashList() {
+  const m = byId('obx-trash-pop'); if (!m || !m.classList.contains('on')) return;
+  const list = LS.get(TRASH_KEY, []);
+  m.innerHTML = `<div class="h"><i class="ti ti-trash"></i>Trash<span>${list.length ? 'archived from this browser' : ''}</span></div>` + (list.length
+    ? list.map(e => `<div class="r"><i class="ti ti-file-text"></i><span title="${esc(e.name)}">${esc(e.name)}</span><small>${esc(presAgo(e.at))}</small><button type="button" data-id="${esc(e.id)}">Restore</button></div>`).join('')
+    : '<div class="none">Empty. Drag a task here to archive it.</div>');
+}
+function initTrash() {
+  const t = byId('obx-trash'); if (!t) return;
+  paintTrash();
+  t.addEventListener('click', () => {
+    if (st.dd) return;
+    let m = byId('obx-trash-pop');
+    if (!m) { m = document.createElement('div'); m.id = 'obx-trash-pop'; document.body.appendChild(m); m.addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) restoreTask(b.dataset.id); }); }
+    if (m.classList.contains('on')) { m.classList.remove('on'); return; }
+    const r = t.getBoundingClientRect(); m.style.left = Math.max(8, r.left) + 'px'; m.style.bottom = (window.innerHeight - r.top + 8) + 'px';
+    m.classList.add('on'); paintTrashList();
+    setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!ev.target.closest('#obx-trash-pop, #obx-trash')) { m.classList.remove('on'); document.removeEventListener('pointerdown', off, true); } }, true), 0);
+  });
 }

@@ -1459,3 +1459,43 @@ body.obx-dd-tree > .obx-drag .obx-tl, body.obx-dd-tree > .obx-drag::after { disp
 body.obx-dd-tree > .obx-drag { transition: margin 0.15s ease, scale 0.15s ease; }
 body.obx-dd-intree > .obx-drag { margin: 16px 0 0 26px !important; scale: 0.94; transform-origin: 0 0; }
 body.obx-dd-intree #obx-dd-tip { margin-top: -50px; }
+/* v78: Trash (archive) at the bottom left of the panel; it opens up while you drag */
+#obx-card .q-content { position: relative; }
+.obx-trash { position: absolute; left: 10px; bottom: 34px; z-index: 30; display: flex; align-items: center; gap: 0; width: 34px; height: 34px; border-radius: 8px; background: #0d1014; color: rgba(230,230,230,0.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.09), 0 6px 16px rgba(0,0,0,0.45); cursor: pointer; overflow: hidden; transition: width 0.32s cubic-bezier(0.3, 1.25, 0.5, 1), height 0.32s cubic-bezier(0.3, 1.25, 0.5, 1), background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease; }
+.obx-trash:hover { color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18), 0 6px 16px rgba(0,0,0,0.45); }
+.obx-trash-ic { flex: 0 0 34px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; font-size: 17px; transition: transform 0.25s ease, font-size 0.25s ease; }
+.obx-trash-tx { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; opacity: 0; transform: translateX(-6px); transition: opacity 0.2s ease, transform 0.25s ease; pointer-events: none; }
+.obx-trash-tx b { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: #fff; }
+.obx-trash-tx small { font-size: 10.5px; color: rgba(230,230,230,0.5); }
+.obx-trash-n { position: absolute; top: -1px; right: -1px; min-width: 15px; height: 15px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #FF4483; color: #0b0d11; font: 700 9px/15px 'IBM Plex Mono', monospace; text-align: center; }
+/* while anything is being dragged: the trash grows into a drop zone */
+body.obx-dd .obx-trash { width: 250px; height: 56px; background: #12090d; color: #FF4483; box-shadow: inset 0 0 0 1.5px rgba(255,68,131,0.45), 0 10px 26px rgba(0,0,0,0.55); }
+body.obx-dd .obx-trash .obx-trash-ic { flex-basis: 56px; width: 56px; height: 56px; font-size: 22px; }
+body.obx-dd .obx-trash .obx-trash-tx { opacity: 1; transform: none; transition-delay: 0.08s; }
+body.obx-dd .obx-trash .obx-trash-n { display: none; }
+.obx-trash.obx-dd-over { background: #2a0d18 !important; box-shadow: inset 0 0 0 2px #FF4483, 0 0 28px rgba(255,68,131,0.45), 0 10px 26px rgba(0,0,0,0.55) !important; }
+.obx-trash.obx-dd-over .obx-trash-ic { transform: scale(1.15) rotate(-8deg); animation: trashWiggle 0.5s ease-in-out infinite; }
+.obx-trash.obx-dd-no { background: #12090d; box-shadow: inset 0 0 0 1.5px rgba(230,230,230,0.25) !important; color: rgba(230,230,230,0.45); }
+.obx-trash.obx-dd-no .obx-trash-tx b { color: rgba(230,230,230,0.6); }
+@keyframes trashWiggle { 0%, 100% { transform: scale(1.15) rotate(-8deg); } 50% { transform: scale(1.15) rotate(8deg); } }
+.obx-trash.gulp { animation: trashGulp 0.45s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes trashGulp { 0% { transform: scale(1); } 30% { transform: scale(0.88); } 100% { transform: scale(1); } }
+.obx-tree-body { padding-bottom: 52px !important; }
+/* the list of archived tasks, with Restore */
+#obx-trash-pop { position: fixed; z-index: 100001; width: 330px; max-height: 360px; overflow: auto; padding: 6px; background: #0b0d11; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; box-shadow: 0 18px 40px rgba(0,0,0,0.6); font-size: 11.5px; color: rgba(230,230,230,0.8); opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity 0.18s ease, transform 0.22s ease; }
+#obx-trash-pop.on { opacity: 1; transform: none; pointer-events: auto; }
+#obx-trash-pop .h { display: flex; align-items: center; gap: 6px; padding: 6px 8px 8px; font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: 1.5px; text-transform: uppercase; color: #fff; }
+#obx-trash-pop .h i { color: #FF4483; font-size: 14px; }
+#obx-trash-pop .h span { margin-left: auto; font-weight: 500; letter-spacing: 0.3px; text-transform: none; color: rgba(230,230,230,0.4); }
+#obx-trash-pop .r { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 5px; }
+#obx-trash-pop .r:hover { background: rgba(255,255,255,0.04); }
+#obx-trash-pop .r > i { color: rgba(230,230,230,0.4); }
+#obx-trash-pop .r span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#obx-trash-pop .r small { color: rgba(230,230,230,0.35); font-size: 10px; }
+#obx-trash-pop .r button { font: 600 10px 'IBM Plex Mono', monospace; letter-spacing: 0.8px; text-transform: uppercase; padding: 4px 8px; border-radius: 4px; border: 1px solid rgba(72,255,162,0.4); background: rgba(72,255,162,0.08); color: #48FFA2; cursor: pointer; }
+#obx-trash-pop .r button:hover { background: rgba(72,255,162,0.18); }
+#obx-trash-pop .none { padding: 12px 8px; color: rgba(230,230,230,0.45); }
+/* over the trash the card shrinks and slides right of the pointer, so the trash stays readable */
+body.obx-dd > .obx-drag { transition: margin 0.15s ease, scale 0.15s ease, opacity 0.15s ease; }
+body.obx-dd-intrash > .obx-drag { margin: 30px 0 0 34px !important; scale: 0.7; transform-origin: 0 0; opacity: 0.85 !important; }
+body.obx-dd-intrash #obx-dd-tip { display: none; }
