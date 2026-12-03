@@ -1420,3 +1420,15 @@ img.obx-avatar, #obx-me img, .obx-person img, #obx-online img { background: #000
 /* v73: lighter layers, 5% each */
 .obx-tn > .obx-tl { background: color-mix(in srgb, var(--pc, #8A8F98) 5%, transparent); }
 .obx-tn.v2:hover > .obx-tl:last-of-type { background: color-mix(in srgb, var(--pc, #8A8F98) 9%, transparent); }
+/* v75: the bullet is the open/close button for a parent; the right side keeps only the + on hover */
+.obx-tn.v2 .obx-tn-b.tg { position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: visible; box-shadow: 0 0 0 2px color-mix(in srgb, var(--sc, var(--pc)) 30%, transparent) !important; transition: width 0.16s ease, height 0.16s ease, margin 0.16s ease, border-radius 0.16s ease, box-shadow 0.16s ease; }
+.obx-tn.v2 .obx-tn-b.sq.tg { --sc: var(--pc); }
+.obx-tn.v2 .obx-tn-b.tg.open { box-shadow: none !important; }
+.obx-tn.v2 .obx-tn-b.tg::before { content: ''; position: absolute; inset: -8px; }
+.obx-tn.v2 .obx-tn-b.tg > i { font-size: 10px; line-height: 1; color: #0b0d11; opacity: 0; transition: opacity 0.12s ease, transform 0.2s cubic-bezier(0.22, 0.61, 0.36, 1); }
+.obx-tn.v2 .obx-tn-b.tg.open > i { transform: rotate(90deg); }
+.obx-tn.v2 .obx-tn-b.tg:hover { width: 13px; height: 13px; margin-left: -3px; margin-right: 5px; border-radius: 3px; box-shadow: none !important; }
+.obx-tn.v2 .obx-tn-b.tg:hover > i { opacity: 1; }
+.obx-tn.v2 .obx-tn-b.tg:active { transform: scale(0.88); }
+.obx-tn.v2 .obx-tn-add { margin-left: auto; }
+.obx-tn.v2 .obx-tn-n + .obx-tn-add { margin-left: 2px; }

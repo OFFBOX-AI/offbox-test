@@ -470,16 +470,17 @@ function renderTree() {
     const open = st.treeOpen.has(n.id) || st.treeAdd === n.id, has = n.kids.length > 0 || st.treeAdd === n.id;
     st.treeIndex.set(n.id, n);
     const g = lines(depth, guides, last, open && has);
-    const togR = has ? `<i class="ti ti-chevron-right obx-tn-tog r${open ? ' open' : ''}"></i>` : '';
+    const togR = '';   // v75: the bullet itself opens and closes a parent
+    const tgB = cls => has ? `<i class="obx-tn-b ${cls} tg${open ? ' open' : ''}" title="${open ? 'Close' : 'Open'}"><i class="ti ti-chevron-right"></i></i>` : `<i class="obx-tn-b ${cls}"></i>`;
     const tog = has ? `<i class="ti ti-chevron-right obx-tn-tog${open ? ' open' : ''}"></i>` : '<i class="obx-tn-tog sp"></i>';
     if (n.lvl === 0) {
       const objN = n.kids.filter(k => k.lvl === 1).length;
       rows.push(`<div class="obx-tn pil${open ? ' open' : ''}" data-node="${esc(n.id)}" style="--pc:${n.color}">${n.key ? `<img class="obx-tn-logo" src="pillars/${n.key}.png" alt="">` : '<i class="ti ti-folder obx-tn-logo"></i>'}<span class="obx-tn-name">${esc(n.name)}</span><span class="obx-tn-n" title="${count(n)} open tasks">${objN} OBJ</span>${add(n)}${tog}</div>`);
     } else if (n.lvl === 1) {
-      rows.push(`<div class="obx-tn obj v2" data-node="${esc(n.id)}" style="--d:${depth};--pc:${color}">${g}<i class="obx-tn-b sq"></i><span class="obx-tn-name" title="${esc(n.name)}">${esc(n.name)}</span><span class="obx-tn-n">${count(n) || ''}</span>${add(n)}${togR}</div>`);
+      rows.push(`<div class="obx-tn obj v2" data-node="${esc(n.id)}" style="--d:${depth};--pc:${color}">${g}${tgB('sq')}<span class="obx-tn-name" title="${esc(n.name)}">${esc(n.name)}</span><span class="obx-tn-n">${count(n) || ''}</span>${add(n)}${togR}</div>`);
     } else {
       const t = n.t, b = bucket(t.status);
-      rows.push(`<div class="obx-tn task v2${canEdit(t) ? '' : ' ro'}${t.id === st.sel ? ' sel' : ''}" data-node="${esc(n.id)}" data-id="${esc(t.id)}" style="--d:${depth};--pc:${color};--sc:${COLOR[b] || '#8A8F98'}" title="${esc(t.name + '\n' + (SECTIONS.find(s => s.key === b) || { title: '' }).title + ' · ' + nameOf(ownerOf(t)))}">${g}<i class="obx-tn-b"></i><span class="obx-tn-name">${esc(t.name)}</span>${add(n)}${togR}</div>`);
+      rows.push(`<div class="obx-tn task v2${canEdit(t) ? '' : ' ro'}${t.id === st.sel ? ' sel' : ''}" data-node="${esc(n.id)}" data-id="${esc(t.id)}" style="--d:${depth};--pc:${color};--sc:${COLOR[b] || '#8A8F98'}" title="${esc(t.name + '\n' + (SECTIONS.find(s => s.key === b) || { title: '' }).title + ' · ' + nameOf(ownerOf(t)))}">${g}${tgB('')}<span class="obx-tn-name">${esc(t.name)}</span>${add(n)}${togR}</div>`);
     }
     const kg = guides.slice(); kg[depth] = !last;
     const box = has && (depth > 0 || open) ? { k: depth, color, start: depth === 0 ? rows.length : rows.length - 1 } : null;   // a parent wears its box even when closed
@@ -598,7 +599,7 @@ function initTree() {
     const r = e.target.closest('.obx-tn'); if (!r || r.classList.contains('adding')) return;
     const id = r.dataset.node, isTask = r.classList.contains('task');
     if (e.target.closest('.obx-tn-add')) { st.treeAdd = id; _treeSig = ''; renderTree(); if (typeof haptic === 'function') haptic(8); return; }
-    if (isTask && !e.target.closest('.obx-tn-tog')) {   // a task: show its details and jump to it in the list
+    if (isTask && !e.target.closest('.obx-tn-tog, .obx-tn-b.tg')) {   // a task: show its details and jump to it in the list
       selectTask(r.dataset.id);
       const row = st.rows.get(r.dataset.id);
       if (row && row.isConnected) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('obx-flash'); void row.offsetWidth; row.classList.add('obx-flash'); }
@@ -2476,7 +2477,7 @@ function initIsland() {
     if (el.closest('#obx-today-h') && !el.closest('#obx-allbtn')) { setTimeout(() => { const t = byId('obx-today'); flip(t && t.classList.contains('collapsed') ? 'collapsed' : 'expanded', 'Today\'s goals'); }, 60); return; }
     if (el.closest('#obx-tree-min')) { emit({ v: 'closed', o: 'All tasks', i: 'ti-layout-sidebar-left-collapse', c: '#8a8f98' }); return; }
     const tog = el.closest('#obx-tree-body .obx-tn');
-    if (tog && el.closest('.obx-tn-tog')) { const nid = tog.dataset.node, n = (tog.querySelector('.obx-tn-name') || tog).textContent.trim().replace(/^\s*OBJ\s*[:\-]\s*/i, ''); setTimeout(() => { const now = document.querySelector(`#obx-tree-body .obx-tn[data-node="${CSS.escape(nid || '')}"]`); const open = now && (now.classList.contains('open') || !!now.querySelector('.obx-tn-tog.open')); flip(open ? 'expanded' : 'collapsed', n); }, 60); return; }
+    if (tog && el.closest('.obx-tn-tog, .obx-tn-b.tg')) { const nid = tog.dataset.node, n = (tog.querySelector('.obx-tn-name') || tog).textContent.trim().replace(/^\s*OBJ\s*[:\-]\s*/i, ''); setTimeout(() => { const now = document.querySelector(`#obx-tree-body .obx-tn[data-node="${CSS.escape(nid || '')}"]`); const open = now && (now.classList.contains('open') || !!now.querySelector('.obx-tn-tog.open, .obx-tn-b.tg.open')); flip(open ? 'expanded' : 'collapsed', n); }, 60); return; }
     if (el.closest('#obx-tree-rail')) { emit({ v: 'opened', o: 'All tasks', i: 'ti-list-tree', c: '#43D9FF' }); return; }
     const tn = el.closest('#obx-tree-body .obx-tn');
     if (tn && !tn.classList.contains('task')) { const n = (tn.querySelector('.obx-tn-name') || tn).textContent.trim(); emitOnce('tree:' + n, 6000, { v: 'is browsing', o: n.replace(/^\s*OBJ\s*[:\-]\s*/i, ''), to: 'All tasks', i: 'ti-list-tree', c: '#43D9FF' }); }
