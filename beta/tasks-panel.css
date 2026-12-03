@@ -2415,3 +2415,14 @@ body.obx-touch .obx-pb .tlgo, body.obx-touch .obx-pb .tlt { width: 32px; }
 #obx-doc > .obx-pb > .obx-bgrip { left: calc((var(--d, 0) + 1) * var(--g) * -1) !important; top: 0 !important; bottom: 0 !important; height: auto !important; width: var(--g) !important;
   display: flex !important; align-items: center !important; justify-content: center !important; border-radius: 3px; }
 #obx-doc > .obx-pb > .obx-bgrip i { font-size: 14px; }
+
+/* v112: performance. The drifting colour blobs move on the GPU (no repaint per frame), and parts of the page
+   that are out of view or self-contained are laid out on their own. */
+.obx-isl-bg { contain: strict; }
+.obx-isl-bg i, .obx-hdr .obx-isl-bg i { will-change: transform; mix-blend-mode: normal !important; }
+#obx-decor { contain: layout style; }
+#obx-mention, #obx-tpick, #obx-slash, #obx-fmt { contain: layout style paint; }
+.obx-c-tree.obx-drawer { will-change: transform; }
+/* long lists: rows out of view are not drawn until you scroll to them */
+.obx-sec-rows > .obx-row { content-visibility: auto; contain-intrinsic-size: auto 48px; }
+#obx-tree-body .obx-tn { content-visibility: auto; contain-intrinsic-size: auto 34px; }

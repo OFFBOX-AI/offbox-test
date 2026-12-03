@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="tasks-panel.css?v=111">
+<link rel="stylesheet" href="tasks-panel.css?v=112">
 <style>
   .auth-gate { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
     background: rgba(10,10,10,0.96); padding: 24px; }
@@ -10427,6 +10427,12 @@
   // via the .pulse class so the bar's reset doesn't feel like it disappeared.
   let lastMsValue = 0;
   function msBarLoop() {
+    if (msBarLoop.css) return; msBarLoop.css = true;
+    { const f = document.getElementById('clock-progress-ms-fill'), t = document.getElementById('clock-progress-ms'), d = -(Date.now() % 1000) + 'ms';
+      if (!document.getElementById('obx-ms-css')) { const st = document.createElement('style'); st.id = 'obx-ms-css'; st.textContent = '@keyframes obxMsSweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes obxMsPulse{0%{background-color:rgba(255,255,255,0.32)}50%,100%{background-color:rgba(255,255,255,0.06)}}'; document.head.appendChild(st); }
+      if (f) { f.style.clipPath = 'none'; f.style.transformOrigin = 'left center'; f.style.willChange = 'transform'; f.style.animation = 'obxMsSweep 1s linear ' + d + ' infinite'; }
+      if (t) t.style.animation = 'obxMsPulse 1s ease-out ' + d + ' infinite'; }
+    return;
     const msFill = document.getElementById('clock-progress-ms-fill');
     const msTrack = document.getElementById('clock-progress-ms');
     const ms = Date.now() % 1000;
@@ -10597,6 +10603,6 @@
   }
 </script>
 
-<script type="module" src="tasks-panel.js?v=111"></script>
+<script type="module" src="tasks-panel.js?v=112"></script>
 </body>
 </html>

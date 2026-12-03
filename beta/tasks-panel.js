@@ -42,9 +42,16 @@ const SECTIONS = [
 const WORK = { days: [0, 1, 2, 3, 4], start: 9 * 60, end: 17 * 60 };   // Sun-Thu, 9:00-17:00 Riyadh
 
 const tz = { timeZone: 'Asia/Riyadh' };
-const todayStr = () => new Date(Date.now() - 9 * 3600e3).toLocaleDateString('en-CA', tz);   // the work day resets at 9:00 Riyadh
+const FMT_DAY = new Intl.DateTimeFormat('en-CA', Object.assign({ year: 'numeric', month: '2-digit', day: '2-digit' }, tz));
+const FMT_NOW = new Intl.DateTimeFormat('en-GB', Object.assign({ weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, tz));
+let _tdS = 0, _tdV = '', _rnS = 0, _rnV = null;
+const todayStr = () => { const s = Math.floor(Date.now() / 1000); if (s !== _tdS) { _tdS = s; _tdV = FMT_DAY.format(new Date(Date.now() - 9 * 3600e3)); } return _tdV; };   // the work day resets at 9:00 Riyadh
 function riyadhNow() {
-  const p = new Intl.DateTimeFormat('en-GB', { ...tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  const sec = Math.floor(Date.now() / 1000); if (sec === _rnS && _rnV) return _rnV;
+  _rnS = sec; _rnV = riyadhNow0(); return _rnV;
+}
+function riyadhNow0() {
+  const p = FMT_NOW.formatToParts(new Date());
   const g = t => (p.find(x => x.type === t) || {}).value;
   return { day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')), min: Number(g('hour')) * 60 + Number(g('minute')) };
 }
@@ -1799,7 +1806,7 @@ function renderToday() {
   const data = (st.today && st.today.day === todayStr() && st.today.people) || {};
   const founders = st.people.length ? st.people : Object.keys(data).map(e => ({ email: e, name: data[e].name }));
   // "Working on" = a task the founder set to Active themselves, today, after logging in today. Never inferred from Notion.
-  const dayOf = dayOfTs; const _unused = ts => { try { const d = ts && (ts.toDate ? ts.toDate() : ts.seconds ? new Date(ts.seconds * 1000) : typeof ts === 'string' ? new Date(ts) : null); return d ? d.toLocaleDateString('en-CA', tz) : ''; } catch (e) { return ''; } };
+  const dayOf = dayOfTs; const _unused = ts => { try { const d = ts && (ts.toDate ? ts.toDate() : ts.seconds ? new Date(ts.seconds * 1000) : typeof ts === 'string' ? new Date(ts) : null); return d ? FMT_DAY.format(d) : ''; } catch (e) { return ''; } };
   const tday = todayStr(), active = {}, activeAt = {};
   allTasks().forEach(t => {
     if (bucket(t.status) !== 'active' || !t.updatedBy || (dayOf(t.updatedAt) !== tday && !(t._pending && !t.updatedAt))) return;
@@ -2169,7 +2176,7 @@ function pickOutside(e) { if (!e.target.closest('#obx-pick') && !e.target.closes
 function closePicker() { const p = byId('obx-pick'); if (p) { p.id = ''; p.classList.add('closing'); setTimeout(() => p.remove(), 140); } document.querySelectorAll('#obx-parent, .obx-pick-anchor').forEach(b => b.classList.remove('open')); document.removeEventListener('mousedown', pickOutside, true); }
 
 // ---- What got done: done tasks drop in by themselves; reopening takes them out ---------------------
-function dayOfTs(ts) { try { const d = ts && (ts.toDate ? ts.toDate() : ts.seconds ? new Date(ts.seconds * 1000) : typeof ts === 'string' ? new Date(ts) : null); return d ? d.toLocaleDateString('en-CA', tz) : ''; } catch (e) { return ''; } }
+function dayOfTs(ts) { try { const d = ts && (ts.toDate ? ts.toDate() : ts.seconds ? new Date(ts.seconds * 1000) : typeof ts === 'string' ? new Date(ts) : null); return d ? FMT_DAY.format(d) : ''; } catch (e) { return ''; } }
 // Old bug: finished tasks were copied into What Got Done. Take those copies out once; extras are typed by hand only.
 function cleanOldWgd() {
   if (typeof state === 'undefined' || !Array.isArray(state.completed)) return;
@@ -2931,7 +2938,7 @@ async function createActionTask(a, parent, meetingTitle) {
 // decision card that changes the task on the board the moment it is saved.
 // =====================================================================================================
 var ROOM = { id: '', tick: 0, drag: null, pinned: {}, endAsk: false, noDec: false, dform: null };
-var calToday = () => new Date().toLocaleDateString('en-CA', tz);   // the calendar date in Riyadh (todayStr is the work day, which flips at 9:00)
+var _ctS = 0, _ctV = ''; var calToday = () => { const x = Math.floor(Date.now() / 1000); if (x !== _ctS) { _ctS = x; _ctV = FMT_DAY.format(new Date()); } return _ctV; };   // the calendar date in Riyadh (todayStr is the work day, which flips at 9:00)
 var mKey = e => canonical(e || '').replace(/\./g, ',');                       // map keys can't hold dots
 var mDate = (day, hhmm) => new Date((day || todayStr()) + 'T' + (hhmm || '00:00') + ':00');
 var mStart = m => mDate(m.firstDay, m.from), mEnd = m => mDate(m.lastDay || m.firstDay, m.to);
@@ -3598,7 +3605,8 @@ function mdToHtml(md) {
 function mentionHtml(email, name) { return `<span class="mention" data-m="${esc(email)}" contenteditable="false">@${esc(name || nameOf(email))}</span>`; }
 function gapHtml(col) { return `<span class="gap" data-col="${Math.max(1, Math.min(60, col | 0))}" contenteditable="false"></span>`; }
 function layoutGaps(root) {
-  (root || document).querySelectorAll('#obx-doc .gap').forEach(g => {
+  const gs = (root || document).querySelectorAll('#obx-doc .gap'); if (!gs.length) return;
+  gs.forEach(g => {
     const tx = g.closest('.tx'); if (!tx) return;
     g.style.width = '0px';
     const left = g.getBoundingClientRect().left - tx.getBoundingClientRect().left, col = +g.dataset.col || 1;
@@ -3783,7 +3791,7 @@ async function pushNotion(id) {
 }
 function pendingPush(id, on) { const s = new Set(LS.get('obx_doc_push', [])); if (on) s.add(id); else s.delete(id); LS.set('obx_doc_push', [...s]); }
 setInterval(() => { if (!st.user) return; LS.get('obx_doc_push', []).forEach(id => { const t = find(id); if (t && (t.notionId || !/^local_/.test(t.id))) pushNotion(id); }); }, 30000);
-function docState(txt, cls) { const el = byId('obx-ix-save'); if (!el) return; el.textContent = txt; el.className = 'obx-ix-save ' + (cls || ''); clearTimeout(el._t); if (cls === 'ok') el._t = setTimeout(() => { el.textContent = ''; }, 1800); }
+function docState(txt, cls) { const el = byId('obx-ix-save'); if (!el) return; if (el.textContent === txt && el.className === 'obx-ix-save ' + (cls || '') && cls !== 'ok') return; el.textContent = txt; el.className = 'obx-ix-save ' + (cls || ''); clearTimeout(el._t); if (cls === 'ok') el._t = setTimeout(() => { el.textContent = ''; }, 1800); }
 
 // ---- drawing ---------------------------------------------------------------------------------------------
 const NE = 'contenteditable="false"';
@@ -3846,7 +3854,7 @@ function blockHTML(b, num, hidden) {
 function numbers(list) { const n = {}, c = {}; let prev = null; list.forEach(b => { const d = b.d || 0; if (b.k === 'numbered_list_item') { c[d] = prev && prev.k === 'numbered_list_item' && (prev.d || 0) >= d ? (c[d] || 0) + 1 : (prev && (prev.d || 0) > d && c[d] ? c[d] + 1 : 1); n[b.id] = c[d]; } else if ((b.d || 0) <= d) delete c[d]; prev = b; }); return n; }
 function hiddenSet(list) { const h = new Set(); let hideBelow = null; list.forEach(b => { const d = b.d || 0; if (hideBelow !== null && d > hideBelow) { h.add(b.id); return; } hideBelow = null; if (b.k === 'toggle' && DOC.closed.has(b.id)) hideBelow = d; }); return h; }
 function renderDoc() {
-  const box = byId('obx-doc'); if (!box || !DOC.data) return;
+  const box = byId('obx-doc'); if (!box || !DOC.data) return; DOC.dver = (DOC.dver || 0) + 1;
   const list = docList(); if (!list.length) { const b = newBlock('paragraph'); DOC.data.order = [b.id]; DOC.data.b = Object.assign({}, DOC.data.b, { [b.id]: b }); list.push(b); }
   DOC.blocks = list;
   const caret = saveCaret(), nums = numbers(list), hid = hiddenSet(list);
@@ -3922,6 +3930,7 @@ function gridScroll(sc, box) {
 function snapGrid(box) {
   const sc = box.parentNode;
   if (sc && !sc._ro) { sc._ro = new ResizeObserver(() => paintDecor()); sc._ro.observe(sc); gridScroll(sc, box); }
+  if (!box._ro) { box._ro = new ResizeObserver(() => paintDecor()); box._ro.observe(box); }
   if (sc) { const cs = getComputedStyle(sc), avail = sc.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2, w = Math.max(GRID * 8, Math.floor(avail / GRID) * GRID); if (box.style.width !== w + 'px') box.style.width = w + 'px'; }
   layoutGaps(box);
   // the page's bottom room is sized so even the furthest scroll lands on a grid line
@@ -3937,17 +3946,23 @@ function snapGrid(box) {
     if (rb) rb.style.cssText = `left:${Math.round(r.left - p.left)}px;width:${Math.round(right - r.left)}px;top:${Math.round(r.bottom - p.top)}px;height:${GRID}px`;
     if (cb) cb.style.cssText = `left:${Math.round(right - p.left)}px;width:${GRID}px;top:${Math.round(r.top - p.top)}px;height:${Math.round(r.height)}px`;
   });
-  box.querySelectorAll(':scope > .obx-pb').forEach(el => {
-    if (el.classList.contains('tg-hidden')) return;
+  const fix = [];
+  for (const el of box.children) {
+    if (!el.classList.contains('obx-pb') || el.classList.contains('tg-hidden')) continue;
     const cur = parseFloat(el.style.paddingBottom) || 0, h = el.getBoundingClientRect().height - cur;
     const need = Math.max(0, Math.ceil((h - 0.5) / GRID) * GRID - h);
-    if (Math.abs(need - cur) > 0.4) el.style.setProperty('padding-bottom', need.toFixed(2) + 'px', 'important');
-  });
+    if (Math.abs(need - cur) > 0.4) fix.push([el, need]);
+  }
+  fix.forEach(([el, need]) => el.style.setProperty('padding-bottom', need.toFixed(2) + 'px', 'important'));
 }
 function paintDecor() { if (!_decorRaf) _decorRaf = requestAnimationFrame(() => { _decorRaf = 0; drawDecor(); }); }
 function drawDecor() {
   const sc = byId('obx-docscroll'), box = docBox(); if (!sc || !box || !DOC.data) return;
+  // nothing moved since the last time: skip the whole pass (typing inside a line usually changes nothing here)
+  const sig = (DOC.dver || 0) + '|' + box.offsetHeight + '|' + sc.clientWidth + '|' + box.childElementCount + '|' + DOC.closed.size + '|' + DOC.topen.size;
+  if (sig === DOC.dsig && byId('obx-decor')) return;
   snapGrid(box);
+  DOC.dsig = (DOC.dver || 0) + '|' + box.offsetHeight + '|' + sc.clientWidth + '|' + box.childElementCount + '|' + DOC.closed.size + '|' + DOC.topen.size;
   let layer = byId('obx-decor'); if (!layer) { layer = document.createElement('div'); layer.id = 'obx-decor'; layer.setAttribute('contenteditable', 'false'); sc.insertBefore(layer, sc.firstChild); }
   const pr = sc.getBoundingClientRect(), br = box.getBoundingClientRect(), Y = y => Math.round(y - pr.top + sc.scrollTop), X = x => Math.round(x - pr.left + sc.scrollLeft);
   const els = [...box.querySelectorAll(':scope > .obx-pb')], list = els.map(el => ({ el, b: DOC.data.b[el.dataset.b] })).filter(x => x.b);
@@ -3986,7 +4001,7 @@ function renderBlockAt(id) {
   const el = box.querySelector(`.obx-pb[data-b="${CSS.escape(id)}"]`); if (!el) { renderDoc(); return; }
   const list = docList(), tmp = document.createElement('div'); tmp.innerHTML = blockHTML(b, numbers(list)[id], hiddenSet(list).has(id));
   const caret = el.contains(window.getSelection().anchorNode) ? saveCaret() : null;
-  const nel = tmp.firstElementChild; el.replaceWith(nel); snapMedia(nel); fillTaskLinks(nel);
+  const nel = tmp.firstElementChild; el.replaceWith(nel); snapMedia(nel); fillTaskLinks(nel); DOC.dver = (DOC.dver || 0) + 1;
   if (caret) restoreCaret(caret);
   paintDocPeople(); moveCaretSoon(); paintDecor();
 }
@@ -4319,7 +4334,7 @@ function colDragStart(e, h) {
   const tbl = el.querySelector('table'), cols = [...tbl.querySelectorAll('col')], ci = +h.dataset.ci;
   const cw = cols.map(c => Math.round(parseFloat(c.style.width) / GRID)), w0 = cw[ci], x0 = e.clientX;
   document.body.classList.add('obx-colres'); h.classList.add('on');
-  const apply = () => { let acc = 0; cols.forEach((c, i) => { c.style.width = cw[i] * GRID + 'px'; }); tbl.style.width = cw.reduce((a, c) => a + c, 0) * GRID + 'px'; el.querySelectorAll('.colh').forEach((x, i) => { acc += cw[i]; x.style.left = acc * GRID - 3 + 'px'; }); paintDecor(); };
+  const apply = () => { let acc = 0; cols.forEach((c, i) => { c.style.width = cw[i] * GRID + 'px'; }); tbl.style.width = cw.reduce((a, c) => a + c, 0) * GRID + 'px'; el.querySelectorAll('.colh').forEach((x, i) => { acc += cw[i]; x.style.left = acc * GRID - 3 + 'px'; }); DOC.dver = (DOC.dver || 0) + 1; paintDecor(); };
   const mv = ev => { const nw = Math.max(2, Math.round((w0 * GRID + ev.clientX - x0) / GRID)); if (nw !== cw[ci]) { cw[ci] = nw; apply(); } };
   const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); document.body.classList.remove('obx-colres'); h.classList.remove('on'); b.cw = cw.slice(); touch(b.id); paintDecor(); };
   window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
