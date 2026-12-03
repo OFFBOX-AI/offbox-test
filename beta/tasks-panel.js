@@ -695,6 +695,8 @@ function ddStart(src, item) {
   const fromToday = src === 'plan' || (src === 'mini' && item.closest('.obx-person') && isMeEmail(item.closest('.obx-person').dataset.email));
   if (fromToday) document.querySelectorAll('.obx-zone[data-zone="goal"], .obx-zone[data-zone="more"]').forEach(z => {
     if (!z.offsetParent) return;
+    // Hold the box at a fixed height (with room for one slot) so the take-out zone below never jumps away from the pointer.
+    z.style.height = (z.offsetHeight + (z.dataset.zone === 'more' ? DD_H.check : DD_H.goal) + 8) + 'px'; z.classList.add('obx-zfix');
     const rm = document.createElement('div'); rm.className = 'obx-rmzone'; rm.innerHTML = '<i class="ti ti-circle-minus"></i><span>Drop here to take it out of today</span>';
     z.parentNode.insertBefore(rm, z.nextSibling);
   });
@@ -818,6 +820,12 @@ function ddUpdate(d) {
     } else if (d.src === 'tree' && z.closest('#obx-list')) {
       const rows = st.sections.todo.rows; tgt = { kind: 'sec', key: 'todo', list: rows, sel: '.obx-row', h: 'sec', el: st.sections.todo.sec, end: true };
     } else if (z.closest('.obx-slot')) return;   // over the slot itself: keep it where it is
+    else if (z.closest('#obx-list')) {
+      // Between sections (a heading, a gap): the section nearest the pointer takes it, so there is no dead zone.
+      let best = null, bd = 1e9;
+      document.querySelectorAll('#obx-list .obx-sec:not([hidden])').forEach(sec => { const r = sec.getBoundingClientRect(); if (!r.height) return; const dd = d.y < r.top ? r.top - d.y : d.y > r.bottom ? d.y - r.bottom : 0; if (dd < bd) { bd = dd; best = sec; } });
+      if (best && bd < 60) { const rows = best.querySelector('.obx-sec-rows'); tgt = best.classList.contains('collapsed') ? { kind: 'sec', key: rows.dataset.sec, list: null, el: best } : { kind: 'sec', key: rows.dataset.sec, list: rows, sel: '.obx-row', h: 'sec', el: best }; }
+    }
   }
   document.body.classList.toggle('obx-dd-intrash', !!(tgt && tgt.kind === 'trash'));
   // Only today's tasks (To do / Active / Blocked / Backlog-by-owner) can go into today.
@@ -829,7 +837,9 @@ function ddUpdate(d) {
     if (d.tgt && d.tgt.el) d.tgt.el.classList.remove('obx-dd-over', 'obx-dd-no');
     if (tgt && tgt.el) tgt.el.classList.add(tgt.kind === 'no' ? 'obx-dd-no' : 'obx-dd-over');
   }
+  const changed = (d.tgt && d.tgt.el) !== (tgt && tgt.el) || (d.tgt && d.tgt.kind) !== (tgt && tgt.kind);
   d.tgt = tgt;
+  if (changed && (d.settle || 0) < 3) { d.settle = (d.settle || 0) + 1; requestAnimationFrame(() => { if (st.dd === d && !d.raf) { ddUpdate(d); } }); setTimeout(() => { d.settle = 0; }, 200); }
   // Place the slot.
   if (!tgt || !tgt.list) {
     if (d.slot && d.slot.parentNode) {
@@ -877,6 +887,7 @@ function ddEnd(evt) {
   const id = d.id, t = find(id), tg = d.tgt, slot = d.slot, item = d.item;
   const rmz = tg && tg.kind === 'remove' ? tg.el.getBoundingClientRect() : null;
   document.querySelectorAll('.obx-rmzone').forEach(x => x.remove());
+  document.querySelectorAll('.obx-zfix').forEach(z => { z.style.height = ''; z.classList.remove('obx-zfix'); });
   window.__obxLastDrop = { id, src: d.src, kind: tg && tg.kind, key: tg && tg.key, at: [d.x, d.y] };
   const finish = () => { if (d.tslot && d.tslot.parentNode) d.tslot.remove(); document.querySelectorAll('#obx-tree-body .obx-dd-hide, #obx-tree-body .obx-tn-dragging').forEach(x => x.classList.remove('obx-dd-hide', 'obx-tn-dragging')); if (slot && slot.parentNode) slot.remove(); document.querySelectorAll('.obx-dd-temp').forEach(x => x.remove()); item.classList.remove('obx-dd-hide', 'obx-dd-src', 'obx-chosen'); document.querySelectorAll('.obx-dd-hide').forEach(x => x.classList.remove('obx-dd-hide')); scheduleRender(); renderToday(); if (d.src === 'tree') { _treeSig = ''; renderTree(); } };
   // Where did it land? Fly the card there so you can see it.
@@ -893,6 +904,12 @@ function ddEnd(evt) {
     saveOrderFromDom();
     if (tg.key !== from) fin('moved', (SECTIONS.find(x => x.key === tg.key) || {}).title || tg.key, 'ti-arrow-right', COLOR[tg.key]); else fin('reordered', '', 'ti-arrows-sort');
     if (tg.key !== from) setStatus(t, tg.key === 'blocked' ? 'BLOCKED' : SEC_STATUS[tg.key]);
+    // Dragged out of a day onto This week or the Backlog: it leaves that day (Done stays: it was done today).
+    if (tg.key !== 'done' && (d.src === 'plan' || d.src === 'mini')) {
+      const owner = d.src === 'mini' && item.closest('.obx-person') ? canonical(item.closest('.obx-person').dataset.email) : canonical(st.me);
+      if (isMeEmail(owner) || owner === canonical(st.me)) { if (st.plan.ids.includes(id)) removeToday(id); }
+      else writeDay(owner, dayIdsOf(owner).filter(x => x !== id));
+    }
     finish();
     const land = row && row.offsetParent ? row : tg.el && tg.el.querySelector('.obx-sec-btn');
     ddFly(d, land, row && row.offsetParent ? 'row' : 'into', () => { if (tg.key === 'blocked' && tg.key !== from) { const r2 = st.rows.get(id); openMenu(id, (r2 && r2.querySelector('.obx-chip')) || r2, true); } });
@@ -3467,3 +3484,4 @@ function unblockFor(email) {
   const k = canonical(email);
   return allTasks().filter(t => t.block && canonical(t.block.by) === k && bucket(t.status) === 'blocked' && !t.archived);
 }
+window.__obxdd = () => st.dd && { x: st.dd.x, y: st.dd.y, src: st.dd.src, tgt: st.dd.tgt && (st.dd.tgt.kind + ':' + (st.dd.tgt.key || '')) };

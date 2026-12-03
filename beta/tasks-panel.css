@@ -1936,3 +1936,4 @@ body.meet-room .notes-section, body.meet-room #notes-section, body.meet-room .bo
 .obx-dlist.obx-ublist li.k-unblock .kl { color: #0F0F0F; background: #FFB800; padding: 1px 5px; }
 .obx-dlist.obx-ublist li.k-unblock .tx em { font-style: normal; color: rgba(255,184,0,0.75); }
 .obx-dlist.obx-ublist + .obx-dlist { margin-top: 3px; }
+.obx-zone.obx-zfix { overflow: visible; }
