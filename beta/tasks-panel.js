@@ -3625,7 +3625,7 @@ function docList() { const d = DOC.data || {}; return (d.order || []).map(id => 
 // ---- open / live updates ---------------------------------------------------------------------------------
 function docOpen(t) {
   const box = byId('obx-doc'); if (!box) return;
-  if (DOC.id === t.id && DOC.data) { renderDoc(true); return; }
+  if (DOC.id === t.id && DOC.data) { renderDoc(true); if (HIST.id !== DOC.id) histReset(); return; }
   docClose();
   DOC.id = t.id; DOC.data = null; DOC.blocks = []; box.innerHTML = '<div class="obx-info-load" contenteditable="false"><i></i><i></i><i></i></div>';
   const id = t.id;
@@ -3646,7 +3646,7 @@ async function seedDoc(id) {
   const t = find(id); if (!t) return;
   const blank = [newBlock('paragraph')];
   DOC.data = { order: blank.map(b => b.id), b: Object.fromEntries(blank.map(b => [b.id, b])), notionSig: '' };
-  renderDoc(true);
+  renderDoc(true); histReset();
   const nid = t.notionId || (/^local_/.test(t.id) ? '' : t.id);
   let blocks = blank, nsig = '';
   if (nid) { const v = await loadContent(t, true); if (!v.error && v.blocks) { blocks = notionToDoc(v.blocks); nsig = docSig(blocks); } }
@@ -3657,6 +3657,10 @@ async function seedDoc(id) {
 }
 // Someone else changed it (or our own write came back): update only what changed, never under your cursor.
 function mergeIncoming(inc) {
+  if (HIST.t) histCommit();
+  try { return mergeIncoming0(inc); } finally { if (DOC.data) { if (HIST.id !== DOC.id) histReset(); else HIST.snap = histSnap(); } }
+}
+function mergeIncoming0(inc) {
   const prev = DOC.data;
   if (!prev || !DOC.blocks.length) { DOC.data = inc; renderDoc(true); return; }
   const editing = DOC.cur && Date.now() - DOC.typedAt < 2500;
@@ -3685,8 +3689,8 @@ async function pullNotion(id) {
 }
 
 // ---- saving: the live layer right away, Notion in the background ----------------------------------------
-function touch(id) { DOC.dirty.add(id); DOC.lastLocal = Date.now(); clearTimeout(DOC.saveT); DOC.saveT = setTimeout(flushDoc, 280); docState('Saving', 'busy'); }
-function touchOrder() { DOC.orderDirty = true; DOC.lastLocal = Date.now(); clearTimeout(DOC.saveT); DOC.saveT = setTimeout(flushDoc, 200); }
+function touch(id) { histSoon(); DOC.dirty.add(id); DOC.lastLocal = Date.now(); clearTimeout(DOC.saveT); DOC.saveT = setTimeout(flushDoc, 280); docState('Saving', 'busy'); }
+function touchOrder() { histSoon(); DOC.orderDirty = true; DOC.lastLocal = Date.now(); clearTimeout(DOC.saveT); DOC.saveT = setTimeout(flushDoc, 200); }
 async function flushDoc() {
   clearTimeout(DOC.saveT);
   const id = DOC.id, data = DOC.data; if (!id || !data) return;
@@ -3787,7 +3791,7 @@ var _decorRaf = 0;
 // anything whose height isn't set by text (tables with wrapped cells or a scrollbar, code, callouts, pictures)
 // gets padded to a whole number of grid lines, so every line after it stays on the dots
 function snapGrid(box) {
-  box.querySelectorAll(':scope > .obx-pb.k-table, :scope > .obx-pb.k-code, :scope > .obx-pb.k-callout, :scope > .obx-pb.k-raw, :scope > .obx-pb.k-quote').forEach(el => {
+  box.querySelectorAll(':scope > .obx-pb').forEach(el => {
     if (el.classList.contains('tg-hidden')) return;
     const cur = parseFloat(el.style.paddingBottom) || 0, h = el.getBoundingClientRect().height - cur;
     const need = Math.max(0, Math.ceil((h - 0.5) / GRID) * GRID - h);
@@ -3844,6 +3848,41 @@ function snapMedia(root) {
 function docBox() { return byId('obx-doc'); }
 function edOf(node) { const el = node && (node.nodeType === 1 ? node : node.parentNode); const ed = el && el.closest && el.closest('#obx-doc .tx, #obx-doc .cell'); return ed || null; }
 function curEd() { const s = window.getSelection(); return s.rangeCount ? edOf(s.anchorNode) : null; }
+// ---- undo / redo for the page: Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y). Typing is grouped into short bursts;
+// formatting, new lines, moves and deletes each become one step. Someone else's edits are never undone.
+const HIST = { id: '', snap: null, u: [], r: [], t: 0, caret: null };
+function histSnap() { return DOC.data ? JSON.stringify({ o: DOC.data.order, b: DOC.data.b }) : null; }
+function histReset() { HIST.id = DOC.id; HIST.snap = histSnap(); HIST.u = []; HIST.r = []; clearTimeout(HIST.t); HIST.t = 0; HIST.caret = saveCaret(); }
+function histSoon() {
+  if (HIST.id !== DOC.id) histReset();
+  if (!HIST.t) HIST.pre = HIST.caret;
+  clearTimeout(HIST.t); HIST.t = setTimeout(histCommit, 450);
+}
+function histCommit() {
+  clearTimeout(HIST.t); HIST.t = 0;
+  const s = histSnap(); if (s == null) return;
+  if (HIST.snap != null && s !== HIST.snap) { HIST.u.push({ s: HIST.snap, c: HIST.pre || null }); if (HIST.u.length > 200) HIST.u.shift(); HIST.r = []; }
+  HIST.snap = s; HIST.caret = saveCaret();
+}
+function histApply(s, c) {
+  const o = JSON.parse(s), old = DOC.data.b || {};
+  Object.keys(old).forEach(id => { if (!o.b[id]) { DOC.del.add(id); DOC.dirty.delete(id); } });
+  Object.keys(o.b).forEach(id => { if (JSON.stringify(o.b[id]) !== JSON.stringify(old[id])) { DOC.dirty.add(id); DOC.del.delete(id); } });
+  DOC.data.order = o.o; DOC.data.b = o.b; DOC.orderDirty = true; HIST.snap = s;
+  DOC.lastLocal = Date.now(); clearTimeout(DOC.saveT); DOC.saveT = setTimeout(flushDoc, 250); docState('Saving', 'busy');
+  closeSlash(); closeFmt(); renderDoc(); renumber();
+  if (c) restoreCaret(c); HIST.caret = c || saveCaret();
+}
+function docUndo() {
+  if (HIST.id !== DOC.id) return; if (HIST.t) histCommit();
+  const e = HIST.u.pop(); if (!e) return;
+  HIST.r.push({ s: HIST.snap, c: saveCaret() }); histApply(e.s, e.c);
+}
+function docRedo() {
+  if (HIST.id !== DOC.id) return; if (HIST.t) histCommit();
+  const e = HIST.r.pop(); if (!e) return;
+  HIST.u.push({ s: HIST.snap, c: saveCaret() }); histApply(e.s, e.c);
+}
 function saveCaret() {
   const sel = window.getSelection(); if (!sel.rangeCount) return null;
   const ed = edOf(sel.focusNode); if (!ed) return null;
@@ -3975,6 +4014,8 @@ function deleteSelection() {
 function onDocKey(e) {
   if (DOC.slash && slashKey(e)) return;
   const sel = window.getSelection(), mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.altKey && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) { e.preventDefault(); if (e.key.toLowerCase() === 'y' || e.shiftKey) docRedo(); else docUndo(); return; }
+  if (!mod && HIST.id === DOC.id && !HIST.t) HIST.caret = saveCaret();
   // several lines selected: typing, deleting, Enter and cutting act on the whole selection
   if (sel.rangeCount && !sel.isCollapsed && selBlocks().length > 1) {
     const printable = e.key.length === 1 && !mod && !e.altKey;
@@ -4073,6 +4114,7 @@ function cellKey(e, ed, b) {
   if (e.key === 'ArrowLeft' && !e.shiftKey && caretAtStart(ed)) { e.preventDefault(); if (c > 0) go(r, c - 1); else if (r > 0) go(r - 1, w - 1); else { const pv = DOC.data.order[idx(b.id) - 1]; if (pv) focusBlock(pv, 'end'); } return; }
 }
 function onDocBeforeInput(e) {
+  if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); if (e.inputType === 'historyUndo') docUndo(); else docRedo(); return; }
   // never let the browser type outside a line (between blocks, in the margin)
   if (!/^insert|^delete/.test(e.inputType || '')) return;
   const sel = window.getSelection(); if (!sel.rangeCount) return;

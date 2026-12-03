@@ -2287,3 +2287,10 @@ body.obx-resizing .obx-row, body.obx-rs-x .obx-row, body.obx-rs-y .obx-row { tra
 .obx-pb::before { display: none !important; }
 #obx-decor .dots { position: absolute; background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.34) 1.05px, transparent 1.6px); background-size: 24px 24px; background-position: 0 0; }
 #obx-decor .indcov { position: absolute; background: #131313; }
+
+/* v105 ------------------------------------------------------------------------------------------------- */
+/* code, links and other inline marks never make a line taller than its grid line */
+.obx-pb .tx code, .obx-pb .tx a, .obx-pb .tx span, .obx-pb .tx b, .obx-pb .tx i, .obx-pb .tx u, .obx-pb .tx s { line-height: 1 !important; }
+.obx-pb .tx.h1 code, .obx-pb .tx.h2 code, .obx-pb .tx.h3 code { font-size: 0.78em !important; }
+/* divider: one continuous line through the middle of its grid line */
+.obx-pb .hr i { height: 1px !important; top: calc(var(--g) / 2 - 0.5px) !important; background: rgba(230,230,230,0.32) !important; }
