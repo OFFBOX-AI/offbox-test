@@ -1538,7 +1538,8 @@ function paintRow(el, t) {
   const lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
   if (b === 'blocked' && hasBlock(t)) mark = `<span class="obx-blkby" title="${esc('Waiting on ' + nameOf(t.block.by) + ': ' + t.block.why)}">${avatarHTML(t.block.by, 'sm')}${esc(String(nameOf(t.block.by)).split(/\s+/)[0].toUpperCase())}</span>` + mark;
   const off = b !== 'done' ? offState((t.assigneeEmails || [])[0] || '') : null;
-  if (off && off.kind === 'off') mark = `<span class="obx-off" title="${esc((off.reason ? off.reason + ' · ' : '') + offText(off))}">OFF · ${off.full ? 'TODAY' : esc(off.mins >= 60 ? dur(off.mins).replace(' ', '') : off.mins + 'M')}</span>` + mark;
+  // time off shows once, on the person in Today's goals; the cards stay clean
+
   const ed = canEdit(t), n = (t.assigneeEmails || []).length;
   el.title = ed ? '' : (isMine(t) ? 'Shared team task: view only here, change it in Notion' : 'Not your task: view only');
   el.innerHTML = `<span class="obx-grip"></span>

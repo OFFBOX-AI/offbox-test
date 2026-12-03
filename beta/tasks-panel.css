@@ -2134,3 +2134,9 @@ body.obx-resizing .obx-row, body.obx-rs-x .obx-row, body.obx-rs-y .obx-row { tra
 #obx-bform .f .go { background: #FFB800; color: #0F0F0F; } #obx-bform .f .go:disabled { opacity: 0.35; cursor: default; }
 .obx-blkby { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 5px 0 2px; margin-right: 4px; background: rgba(255,184,0,0.12); color: #FFB800; font-family: 'IBM Plex Mono', monospace; font-size: 8.5px; font-weight: 700; letter-spacing: 0.6px; white-space: nowrap; }
 .obx-blkby .obx-avatar { width: 14px !important; height: 14px !important; }
+/* v99: the task bar stays on one line in a narrow column (owner name gives way first) */
+.obx-ix-bar { flex-wrap: nowrap; min-width: 0; }
+.obx-ix-bar > * { flex-shrink: 0; }
+.obx-ix-bar .obx-ix-pick { flex-shrink: 1; min-width: 0; overflow: hidden; }
+.obx-ix-bar .obx-ix-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obx-ix-bar .obx-ix-helpers { margin-left: auto; }
