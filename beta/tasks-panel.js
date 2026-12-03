@@ -171,7 +171,8 @@ function mount() {
     const row = e.target.closest('.obx-person'); if (!row) return;
     const em = row.dataset.email; if (typeof haptic === 'function') haptic(6);
     if (e.target.closest('[data-more]')) { st.expanded.has(em) ? st.expanded.delete(em) : st.expanded.add(em); LS.set('obx_expanded', [...st.expanded]); byId('obx-people').dataset.html = ''; renderToday(); return; }
-    const li = e.target.closest('li[data-id]'); if (li) { selectTask(li.dataset.id); return; }   // a task in someone's day: show its details
+    const li = e.target.closest('li[data-id]'); if (li) { selectTask(li.dataset.id); return; }
+    const ubl = e.target.closest('li[data-ub]'); if (ubl) { selectTask(ubl.dataset.ub); return; }   // a task in someone's day: show its details
     st.filter = em; render();
   });
 ;
@@ -754,6 +755,7 @@ function ddHomeTarget(item) {
   if (rows) return { kind: 'sec', key: rows.dataset.sec, list: rows };
   if (item.closest('.obx-dlist')) return { kind: 'today', list: item.parentNode, sel: 'li[data-id]', h: 'mini', el: item.closest('.obx-person') };
   if (item.closest('#obx-check')) return { kind: 'today', list: byId('obx-check'), sel: '.obx-chk', h: 'check' };
+  if (item.closest('#obx-blk')) return { kind: 'blk', list: byId('obx-blk'), sel: '.obx-blkrow', h: 'goal' };
   return { kind: 'today', list: item.parentNode, sel: '.obx-zchip', h: 'goal' };
 }
 function ddSlot(kind, h) {
@@ -803,6 +805,9 @@ function ddUpdate(d) {
       tgt = me ? { kind: 'today', list: ul, sel: 'li[data-id]', h: 'mini', el: per } : { kind: 'give', email: per.dataset.email, list: ul, sel: 'li[data-id]', h: 'mini', el: per };
     } else if (z.closest('#obx-check') || z.closest('.obx-zone[data-zone="more"]')) {
       const box = byId('obx-check'); tgt = box ? { kind: 'today', list: box, sel: '.obx-chk', h: 'check', el: z.closest('.obx-zone') || box } : null;
+    } else if (z.closest('.obx-zone[data-zone="blocker"]')) {
+      const zn = z.closest('.obx-zone'), t0 = find(d.id);
+      tgt = t0 && ['done', 'hidden'].includes(bucket(t0.status)) ? { kind: 'no', el: zn, why: 'Done tasks can\'t be blocked.' } : { kind: 'blk', list: byId('obx-blk'), sel: '.obx-blkrow', h: 'goal', el: zn };
     } else if (z.closest('.obx-zone[data-zone="goal"]')) {
       const zn = z.closest('.obx-zone'); tgt = { kind: 'today', list: zn, sel: '.obx-zchip', h: 'goal', el: zn };
     } else if (z.closest('.obx-sec')) {
@@ -892,6 +897,15 @@ function ddEnd(evt) {
     const land = row && row.offsetParent ? row : tg.el && tg.el.querySelector('.obx-sec-btn');
     ddFly(d, land, row && row.offsetParent ? 'row' : 'into', () => { if (tg.key === 'blocked' && tg.key !== from) { const r2 = st.rows.get(id); openMenu(id, (r2 && r2.querySelector('.obx-chip')) || r2, true); } });
     if (typeof haptic === 'function') haptic(14);
+    return;
+  }
+  if (tg && tg.kind === 'blk') {
+    if (!canEdit(t)) { toast('Only the owner can block this task.'); back(); return; }
+    fin('marked blocked', '', 'ti-hand-stop', COLOR.blocked);
+    addBlocker(id);
+    finish();
+    ddFly(d, document.querySelector(`#obx-blk .obx-blkrow[data-id="${CSS.escape(id)}"]`) || tg.el, 'today', () => { const r = document.querySelector(`#obx-blk .obx-blkrow[data-id="${CSS.escape(id)}"] .obx-blkwhy`); if (r && !r.value) r.focus(); });
+    if (typeof haptic === 'function') haptic(16);
     return;
   }
   if (tg && tg.kind === 'today') {
@@ -1031,7 +1045,7 @@ function recordWrite(id, fields, dirtyFields) {
   const k = Object.keys(fields).find(x => FIELD_LBL[x]) || 'status';
   record({ label: `${FIELD_LBL[k] || 'Change'}: "${t.name || ''}"`, undo: () => write(id, prev, dirtyFields, true), redo: () => write(id, next, dirtyFields, true) });
 }
-const planCopy = p => JSON.parse(JSON.stringify({ day: p.day, ids: p.ids || [], check: p.check || {}, removed: p.removed || [] }));
+const planCopy = p => JSON.parse(JSON.stringify({ day: p.day, ids: p.ids || [], check: p.check || {}, removed: p.removed || [], blk: p.blk || {}, clear: !!p.clear }));
 function recordPlan() {
   const now = planCopy(st.plan), prev = UNDO.planSnap; UNDO.planSnap = now;
   if (!prev || JSON.stringify(prev) === JSON.stringify(now)) return;
@@ -1300,6 +1314,7 @@ function ddTip(d, tgt) {
   else if (tgt.kind === 'today') txt = st.plan.ids.includes(d.id) ? 'Reorder today' : 'Add to my today';
   else if (tgt.kind === 'give') txt = daysWith(d.id).length === 1 && canonical(daysWith(d.id)[0]) === canonical(tgt.email) ? `Reorder ${nameOf(canonical(tgt.email))}'s day` : `Move to ${nameOf(canonical(tgt.email))}'s day`;
   else if (tgt.kind === 'remove') { txt = 'Take out of today'; cls = 'rm'; }
+  else if (tgt.kind === 'blk') { txt = st.plan.blk && st.plan.blk[d.id] ? 'Reorder' : 'It\'s blocked'; cls = 'rm'; }
   else if (tgt.kind === 'trash') { txt = 'Archive it'; cls = 'arch'; }
   else if (tgt.kind === 'meetlink') txt = 'Put on the agenda';
   else if (tgt.kind === 'roomadd') txt = 'Add to this meeting\'s agenda';
@@ -1753,7 +1768,7 @@ function renderToday() {
   });
   let missing = 0, withGoal = 0;
   const html = founders.map(p => {
-    const d = data[p.email] || {};
+    const d = data[p.email] || {}, ub = unblockFor(p.email);
     const off = workday ? offState(p.email) : null;
     let goal;
     if (!workday) goal = '<div class="goal muted">Weekend</div>';
@@ -1762,7 +1777,7 @@ function renderToday() {
       : `<div class="obx-offblk"><span class="l">TIME OFF</span><span class="r">${esc(off.reason || '')}</span><span class="cd">BACK IN ${esc(dur(off.mins).toUpperCase())}</span><span class="at">${esc(t12(off.to))}</span></div>`;
     else if (dayItems(p, tday).length) {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
-      const items = dayItems(p, tday), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
+      const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
       const showAll = st.expanded.has(p.email), cut = showAll ? items.length : 5;
       goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? esc(BLOCK_TYPES[t.status] || 'BLOCKED') : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
       withGoal++;
@@ -1778,15 +1793,19 @@ function renderToday() {
       off && off.kind === 'back' ? '<span class="obx-tag backw">BACK</span>' : off && off.kind === 'later' ? `<span class="obx-tag offg" title="${esc(off.reason || '')}">OFF ${esc(t12(off.from))}–${esc(t12(off.to))}</span>` : ''].join('');
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = '';
+    if (ub.length) {
+      const rows = ub.map(t => `<li class="k-unblock" data-ub="${esc(t.id)}" title="${esc(t.block.why || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}<em> · ${esc(String(nameOf(t.block.from || t.block.owner)).split(/\s+/)[0])} is waiting</em></span><span class="kl">UNBLOCK</span></li>`).join('');
+      goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
+    }
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
-    return `<div class="obx-person${open ? ' open' : ''}" data-email="${esc(p.email)}" data-sig="${esc([st.expanded.has(p.email), d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id))].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
+    return `<div class="obx-person${open ? ' open' : ''}" data-email="${esc(p.email)}" data-sig="${esc([st.expanded.has(p.email), d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id)), ub.map(t => t.id).join()].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
       ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><span class="nm">${esc(p.name)}</span>${tags}${pillS}</div>${meetChipsHTML(p.email)}${goal}${doing}</div></div>`;
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
   if (box.dataset.html !== html) {
     box.innerHTML = html; box.dataset.html = html; paintFilter(); applyPresRings();
-    box.querySelectorAll('.obx-dlist').forEach(peopleListSortable);
+    box.querySelectorAll('.obx-dlist:not(.obx-ublist)').forEach(peopleListSortable);
     [...box.children].forEach(c => { if (prev[c.dataset.email] !== undefined && prev[c.dataset.email] !== c.dataset.sig) c.classList.add('changed'); });
   }
   const pill = byId('obx-goal-count');
@@ -1832,7 +1851,7 @@ async function write(id, fields, dirtyFields, quiet) {
     } }
   { const t = find(id); if (t && !String(id).startsWith('tree')) Object.assign(t, fields); }   // show it right away; the saved copy follows
   { const t = find(id); markAction((fields.status ? 'Set ' + (LABEL[bucket(fields.status)] || fields.status).toLowerCase() + ': ' : fields.name ? 'Renamed: ' : fields.assigneeEmails ? 'Handed over: ' : 'Edited: ') + (t ? (fields.name || t.name) : '')); }
-  try { await updateDoc(doc(db, 'tasks', id), { ...fields, updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: arrayUnion(...dirtyFields) }); }
+  try { await updateDoc(doc(db, 'tasks', id), dirtyFields.length ? { ...fields, updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: arrayUnion(...dirtyFields) } : { ...fields, updatedAt: serverTimestamp(), updatedBy: st.me }); }
   catch (e) { toast('Not saved: ' + (e.code === 'permission-denied' ? 'not allowed' : (e.code || e.message)) + '. Try again.'); console.warn(e); }
 }
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
@@ -1846,7 +1865,13 @@ function setStatus(t, status, el) {
     if (typeof runScanEffect === 'function' && status === 'DONE') runScanEffect(el, '#39D98A');
   }
   if (typeof haptic === 'function') haptic(closed ? 24 : 10);
-  write(t.id, { status, open: !closed, closedDay: closed ? todayStr() : '' }, ['status']);
+  const f = { status, open: !closed, closedDay: closed ? todayStr() : '' }, dirty = ['status'];
+  if (t.block && t.block.by && bucket(status) !== 'blocked') {   // unblocked: the person who was unblocking it steps off
+    f.block = null;
+    if (t.block.added) { const left = (t.assigneeEmails || []).filter(e => canonical(e) !== canonical(t.block.by)); if (left.length) { f.assigneeEmails = left; f.assigneeNames = left.map(nameOf); dirty.push('assignee'); } }
+  }
+  if (bucket(status) !== 'blocked' && st.plan && st.plan.blk && st.plan.blk[t.id]) { delete st.plan.blk[t.id]; setTimeout(savePlan, 0); }
+  write(t.id, f, dirty);
 }
 function startRename(id, el) {
   { const t0 = find(id); if (t0) { markAction('Renaming ' + t0.name); emit({ tk: 1, i: 'ti-cursor-text', c: '#A78BFA', v: 'renaming', o: t0.name }); } }
@@ -1993,6 +2018,7 @@ function dropTarget(evt, loose) {
   const z = pt && pt.clientX != null && document.elementFromPoint(pt.clientX, pt.clientY);
   if (!z || !z.closest) return null;
   const per = z.closest('#obx-people .obx-person'); if (per) return { kind: 'person', email: per.dataset.email };
+  if (z.closest('.obx-zone[data-zone="blocker"]')) return { kind: 'blk' };
   if (z.closest('.obx-zone') || z.closest('#obx-check')) return { kind: 'today' };
   const sec = z.closest('.obx-sec'), rows = sec && sec.querySelector('.obx-sec-rows');
   if (rows && rows.dataset.sec) return { kind: 'sec', key: rows.dataset.sec };
@@ -2002,6 +2028,7 @@ function dropTarget(evt, loose) {
 function applyDrop(id, tg) {
   const t = find(id); if (!t || !tg) return;
   if (tg.kind === 'person') { handoff(t, tg.email); return; }
+  if (tg.kind === 'blk') { if (canEdit(t) && !['done', 'hidden'].includes(bucket(t.status))) addBlocker(id); return; }
   if (tg.kind === 'today') {
     if (['backlog', 'todo'].includes(bucket(t.status))) { if (!canEdit(t)) { toast('Only the owner can plan this task.'); return; } setStatus(t, 'ACTIVE'); setTimeout(() => addToday(id), 0); return; }
     addToday(id); return;
@@ -2237,7 +2264,7 @@ const LEVELS = [['fully', 'Done'], ['mostly', 'Mostly'], ['partially', 'Partly']
 const LV_NUM = { not: 0, partially: 1, mostly: 2, fully: 3 }, NUM_LV = ['not', 'partially', 'mostly', 'fully'];
 function loadPlan() {
   const p = LS.get('obx_plan_' + st.me, null);
-  st.plan = p && p.day === todayStr() ? { day: p.day, ids: p.ids || [], check: p.check || {}, removed: p.removed || [] } : { day: todayStr(), ids: [], check: {}, removed: [] };
+  st.plan = p && p.day === todayStr() ? { day: p.day, ids: p.ids || [], check: p.check || {}, removed: p.removed || [], blk: p.blk || {}, clear: !!p.clear } : { day: todayStr(), ids: [], check: {}, removed: [], blk: {}, clear: false };
   UNDO.planSnap = planCopy(st.plan);
   paintZones(); applyPlanToLog();
 }
@@ -2258,12 +2285,17 @@ function addToday(id) {
   if (!st.plan.ids.includes(id)) { st.plan.ids.push(id); if (typeof haptic === 'function') haptic(14); }
   savePlan();
 }
-function removeToday(id) { st.plan.ids = st.plan.ids.filter(x => x !== id); delete st.plan.check[id]; st.plan.removed = [...new Set([...(st.plan.removed || []), id])]; savePlan(); }
+function removeToday(id) { st.plan.ids = st.plan.ids.filter(x => x !== id); delete st.plan.check[id]; if (st.plan.blk) delete st.plan.blk[id]; st.plan.removed = [...new Set([...(st.plan.removed || []), id])]; savePlan(); }
 function planTasks() { return st.plan.day === todayStr() ? st.plan.ids.map(find).filter(Boolean) : []; }
 function applyPlanToLog() {
   if (typeof state === 'undefined' || !st.user) return;
   const tasks = planTasks(), m = typeof mode !== 'undefined' ? mode : '';
   if (m === 'in') {
+    const items = blkItems(), done = items.length ? items.every(x => x.who && x.why.trim()) : !!st.plan.clear;
+    const nb = items.length
+      ? (done ? { has: true, what: items.map(x => `${x.t.name}: ${x.why.trim()}`).join(' | ').slice(0, 480), unblocker: [...new Set(items.map(x => nameOf(x.who)))].join(', ') } : { has: null, what: '', unblocker: '' })
+      : (st.plan.clear ? { has: false, what: '', unblocker: '' } : { has: null, what: '', unblocker: '' });
+    if (JSON.stringify(state.blocker) !== JSON.stringify(nb)) { state.blocker = nb; try { updateCard('blocker', done); updateSubmitState(); saveDraft && saveDraft(); } catch (e) {} }
     const g = tasks.map(t => t.name).join(' | ').slice(0, 480);
     if (state.goal !== g) { state.goal = g; try { updateCard('goal', !!g); updateSubmitState(); saveDraft && saveDraft(); } catch (e) {} }
   }
@@ -2288,7 +2320,7 @@ function hookLoginSubmit() {
   window.submit = function (...a) {
     const wasIn = typeof mode !== 'undefined' && mode === 'in', before = typeof isSubmitting !== 'undefined' && isSubmitting;
     const r = orig.apply(this, a);
-    try { if (wasIn && !before && typeof isSubmitting !== 'undefined' && isSubmitting) planTasks().filter(t => bucket(t.status) === 'todo' && canEdit(t)).forEach(t => setStatus(t, 'ACTIVE')); } catch (e) { console.warn('[OBX] login activate', e); }
+    try { if (wasIn && !before && typeof isSubmitting !== 'undefined' && isSubmitting) { planTasks().filter(t => bucket(t.status) === 'todo' && canEdit(t) && !(st.plan.blk || {})[t.id]).forEach(t => setStatus(t, 'ACTIVE')); sendBlockers(); } } catch (e) { console.warn('[OBX] login activate', e); }
     return r;
   };
   window.submit._obx = true;
@@ -2320,6 +2352,19 @@ function enhanceCards() {
     w.querySelector('#obx-check').addEventListener('click', onCheckClick); checkSortable(w.querySelector('#obx-check'));
     w.querySelector('#obx-check').addEventListener('input', onCheckInput);
   }
+  const bq = byId('content-blocker');
+  if (bq && !bq.querySelector('.obx-plan')) {
+    [...bq.children].forEach(x => { x.style.display = 'none'; });
+    const w = document.createElement('div'); w.className = 'obx-plan obx-blkq';
+    w.innerHTML = `<div class="q-prompt">Is anything blocking you?</div>
+      <div class="obx-zone blkzone" data-zone="blocker"><div class="obx-blk" id="obx-blk"></div><div class="obx-zone-empty blk-hint">Drag the blocked task here</div></div>
+      <button type="button" class="obx-allclear" id="obx-allclear"><i class="ti ti-check"></i>All clear, nothing is blocking me</button>
+      <div class="obx-zone-hint">Pick who can unblock it and say why. It goes to them under their name. Drag a task out to take it off.</div>`;
+    bq.appendChild(w);
+    const list = w.querySelector('#obx-blk');
+    if (typeof Sortable !== 'undefined') ddSortable(list, 'plan', { draggable: '.obx-blkrow', filter: 'input, button, .obx-blkwho' });
+    w.addEventListener('click', onBlkClick); w.addEventListener('input', onBlkInput);
+  }
   const wg = byId('content-completed'), wp = wg && wg.querySelector('.q-prompt');
   if (wp && !wp.dataset.obx) { wp.dataset.obx = '1'; wp.textContent = 'Anything extra you did that isn\'t in your tasks?'; }
   paintZones(); applyPlanToLog(); hookLoginSubmit();
@@ -2331,6 +2376,7 @@ function chipHTML(t, removable) {
 }
 function paintZones() {
   if (st.dd) return;
+  paintBlockers();
   const tasks = planTasks();
   document.querySelectorAll('.obx-zone[data-zone="goal"]').forEach(z => {
     const html = tasks.length ? tasks.map(t => chipHTML(t, true)).join('') : '<div class="obx-zone-empty">Drop today\'s tasks here</div>';
@@ -3361,4 +3407,63 @@ function downloadTranscript(m) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + txt], { type: 'text/plain;charset=utf-8' }));
   a.download = (m.title || 'meeting').replace(/[^\w؀-ۿ -]+/g, '').trim().replace(/\s+/g, '-') + '-transcript.txt';
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+
+// ---- Log In question 2: blockers are tasks. Drop one in, pick who can unblock it, say why. -------------
+// On submit the task is Blocked, it sits in your day, and the person unblocking it gets it under their name.
+function blkItems() { const b = st.plan.blk || {}; return Object.keys(b).map(id => ({ id, t: find(id), who: b[id].who || '', why: b[id].why || '' })).filter(x => x.t); }
+function addBlocker(id) {
+  const t = find(id); if (!t) return;
+  if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {}, removed: [], blk: {}, clear: false };
+  st.plan.blk = st.plan.blk || {}; st.plan.clear = false;
+  if (!st.plan.blk[id]) st.plan.blk[id] = { who: (t.block && t.block.by) || '', why: (t.block && t.block.why) || '' };
+  st.plan.removed = (st.plan.removed || []).filter(x => x !== id);
+  if (!st.plan.ids.includes(id)) st.plan.ids.push(id);
+  if (bucket(t.status) !== 'blocked') setStatus(t, 'BLOCKED');
+  savePlan();
+}
+function paintBlockers() {
+  const box = byId('obx-blk'); if (!box) return;
+  const items = blkItems(), me = canonical(st.me);
+  const ppl = (st.people || []).filter(p => canonical(p.email) !== me);
+  const sig = JSON.stringify([items.map(x => [x.id, x.t.name, x.t.status, x.who]), ppl.map(p => p.email), !!st.plan.clear]);
+  const zone = box.closest('.obx-zone'); if (zone) zone.classList.toggle('has', !!items.length);
+  const ac = byId('obx-allclear'); if (ac) { ac.classList.toggle('on', !items.length && !!st.plan.clear); ac.hidden = !!items.length; }
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  box.innerHTML = items.map(x => {
+    const lbl = bucket(x.t.status) === 'blocked' ? (BLOCK_TYPES[x.t.status] || 'BLOCKED') : 'BLOCKED';
+    return `<div class="obx-blkrow${x.who && x.why.trim() ? ' ok' : ''}" data-id="${esc(x.id)}">
+      <div class="top"><span class="cgrip" title="Drag out to take it off"><i class="ti ti-grip-vertical"></i></span><span class="nm">${esc(x.t.name)}</span><button type="button" class="obx-chip sm" style="--s:${COLOR.blocked}" title="What kind of blocker">${esc(lbl)}<i class="ti ti-chevron-down"></i></button></div>
+      <div class="obx-blkwho"><span class="l">Who can unblock it?</span>${ppl.map(p => `<button type="button" class="obx-blkp${canonical(x.who) === canonical(p.email) ? ' on' : ''}" data-who="${esc(p.email)}" title="${esc(nameOf(p.email))}">${avatarHTML(p.email, 'sm')}<span>${esc(String(nameOf(p.email)).split(/\s+/)[0])}</span></button>`).join('')}</div>
+      <input type="text" class="obx-blkwhy" maxlength="300" placeholder="What's blocking it? One line" value="${esc(x.why)}"></div>`;
+  }).join('');
+}
+function onBlkClick(e) {
+  if (e.target.closest('#obx-allclear')) { st.plan.clear = !st.plan.clear; if (typeof haptic === 'function') haptic(8); savePlan(); return; }
+  const row = e.target.closest('.obx-blkrow'); if (!row) return; const id = row.dataset.id, b = (st.plan.blk || {})[id]; if (!b) return;
+  const pb = e.target.closest('.obx-blkp');
+  if (pb) { b.who = canonical(b.who) === canonical(pb.dataset.who) ? '' : pb.dataset.who; if (typeof haptic === 'function') haptic(8); savePlan(); const inp = document.querySelector(`#obx-blk .obx-blkrow[data-id="${CSS.escape(id)}"] .obx-blkwhy`); if (inp && b.who && !inp.value.trim()) inp.focus(); return; }
+  const chip = e.target.closest('.obx-chip'); if (chip) { e.stopPropagation(); openMenu(id, chip, true); }
+}
+function onBlkInput(e) {
+  const inp = e.target.closest('.obx-blkwhy'); if (!inp) return; const row = inp.closest('.obx-blkrow'), b = (st.plan.blk || {})[row.dataset.id]; if (!b) return;
+  b.why = inp.value; row.classList.toggle('ok', !!(b.who && b.why.trim()));
+  st.plan.day = todayStr(); LS.set('obx_plan_' + st.me, st.plan); applyPlanToLog();
+}
+function sendBlockers() {
+  blkItems().forEach(x => {
+    if (!x.who || !x.why.trim()) return;
+    const t = x.t, has = (t.assigneeEmails || []).some(e => canonical(e) === canonical(x.who));
+    const f = { block: { by: canonical(x.who), why: x.why.trim().slice(0, 300), owner: canonical(ownerOf(t) || st.me), from: canonical(st.me), day: todayStr(), added: !has } }, dirty = [];
+    if (bucket(t.status) !== 'blocked') { f.status = 'BLOCKED'; f.open = true; f.closedDay = ''; dirty.push('status'); }
+    if (!has) { const em = [...(t.assigneeEmails || []), canonical(x.who)].slice(0, 6); f.assigneeEmails = em; f.assigneeNames = em.map(nameOf); dirty.push('assignee'); }
+    write(t.id, f, dirty);
+    emit({ i: 'ti-hand-stop', c: COLOR.blocked, v: 'is blocked on', o: t.name, to: '', te: canonical(x.who) });
+  });
+}
+// Under the unblocker's name in Today's goals: the tasks they have to unblock for someone.
+function unblockFor(email) {
+  const k = canonical(email);
+  return allTasks().filter(t => t.block && canonical(t.block.by) === k && bucket(t.status) === 'blocked' && !t.archived);
 }
