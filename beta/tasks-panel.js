@@ -778,6 +778,15 @@ function ddMove(e) {
   if (!d.lifted && d.lift && d.ghost) d.lift();
   if (!d.raf) d.raf = requestAnimationFrame(() => { d.raf = 0; if (st.dd === d) { ddUpdate(d); ddTrack(d); } });
 }
+function docDropTarget(d) {
+  const sc = byId('obx-docscroll'), box = docBox(); if (!sc || !box) return null;
+  if (d.id === DOC.id) return { kind: 'no', el: sc, why: 'A page can\'t hold itself.' };
+  const els = [...box.querySelectorAll(':scope > .obx-pb:not(.tg-hidden)')]; let after = '', y = box.getBoundingClientRect().top;
+  for (const el of els) { const r = el.getBoundingClientRect(); if (d.y > r.top + r.height / 2) { after = el.dataset.b; y = r.bottom; } }
+  let ln = sc.querySelector(':scope > .obx-tldrop'); if (!ln) { ln = document.createElement('div'); ln.className = 'obx-tldrop'; sc.appendChild(ln); }
+  const pr = sc.getBoundingClientRect(); ln.style.transform = `translateY(${Math.round(y - pr.top + sc.scrollTop - 1)}px)`;
+  return { kind: 'doc', el: sc, after };
+}
 function ddUpdate(d) {
   const z = document.elementFromPoint(d.x, d.y);
   const inTree = d.src === 'tree' && d.tm && z && z.closest && !!z.closest('#obx-tree-body');
@@ -799,6 +808,7 @@ function ddUpdate(d) {
   if (z && z.closest) {
     const per = z.closest('#obx-people .obx-person');
     if (z.closest('#obx-trash')) tgt = trashTarget(d, z.closest('#obx-trash'));
+    else if (z.closest('#obx-docscroll') && DOC.data) tgt = docDropTarget(d);
     else if (z.closest('#obx-room') && ROOM.id) { const mm = curMeeting(); tgt = mm && mHost(mm) && !mm.ended ? { kind: 'roomadd', el: z.closest('.question-card') || z.closest('#obx-room') } : { kind: 'no', el: z.closest('.question-card'), why: 'Only the host can add to the agenda.' }; }
     else if (z.closest('#card-meetinfo') && window.OBXMeeting && window.OBXMeeting.active()) tgt = { kind: 'meetlink', el: z.closest('#card-meetinfo') };
     else if (z.closest('.obx-rmzone')) tgt = { kind: 'remove', el: z.closest('.obx-rmzone') };
@@ -834,6 +844,7 @@ function ddUpdate(d) {
   // Only today's tasks (To do / Active / Blocked / Backlog-by-owner) can go into today.
   if (tgt && tgt.kind === 'today') { const t = find(d.id); if (!t || (!st.plan.ids.includes(d.id) && !['todo', 'active', 'blocked', 'backlog'].includes(bucket(t.status)))) tgt = { kind: 'no', el: tgt.el, why: 'Done tasks can\'t go into today.' }; }
   if (tgt && tgt.kind === 'give') { const t = find(d.id); if (!t || ['done', 'hidden'].includes(bucket(t.status))) tgt = { kind: 'no', el: tgt.el, why: 'Done tasks can\'t go into a day.' }; }
+  if (!tgt || tgt.kind !== 'doc') document.querySelectorAll('.obx-tldrop').forEach(x => x.remove());
   ddTip(d, tgt);
   // Highlight the target.
   if ((d.tgt && d.tgt.el) !== (tgt && tgt.el)) {
@@ -887,6 +898,7 @@ function ddEnd(evt) {
   document.querySelectorAll('.obx-dd-over, .obx-dd-no').forEach(x => x.classList.remove('obx-dd-over', 'obx-dd-no'));
   document.querySelectorAll('.obx-zone-empty').forEach(x => { x.style.display = ''; });
   const tip = byId('obx-dd-tip'); if (tip) tip.classList.remove('on');
+  document.querySelectorAll('.obx-tldrop').forEach(x => x.remove());
   const id = d.id, t = find(id), tg = d.tgt, slot = d.slot, item = d.item;
   const rmz = tg && tg.kind === 'remove' ? tg.el.getBoundingClientRect() : null;
   document.querySelectorAll('.obx-rmzone').forEach(x => x.remove());
@@ -917,6 +929,14 @@ function ddEnd(evt) {
     const land = row && row.offsetParent ? row : tg.el && tg.el.querySelector('.obx-sec-btn');
     ddFly(d, land, row && row.offsetParent ? 'row' : 'into');
     if (typeof haptic === 'function') haptic(14);
+    return;
+  }
+  if (tg && tg.kind === 'doc') {
+    if (!DOC.data) { back(); return; }
+    const nb = newBlock('task', '', { task: id, name: t.name }); insertAfter(tg.after || (DOC.data.order[0] ? null : null), nb);
+    if (!tg.after) { DOC.data.order.splice(DOC.data.order.indexOf(nb.id), 1); DOC.data.order.unshift(nb.id); }
+    renderDoc(); fin('added to the page', '', 'ti-file-text');
+    finish(); ddFly(d, document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(nb.id)}"]`), 'into');
     return;
   }
   if (tg && tg.kind === 'blk') {
@@ -1326,7 +1346,8 @@ function ddTip(d, tgt) {
   if (!tip) { tip = document.createElement('div'); tip.id = 'obx-dd-tip'; document.body.appendChild(tip); }
   const t = find(d.id); let txt = '', cls = '';
   const secName = k => ((SECTIONS.find(x => x.key === k) || {}).title || k).toUpperCase();
-  if (!tgt) txt = 'Let go to put it back';
+  if (tgt && tgt.kind === 'doc') txt = 'Add to this page';
+  else if (!tgt) txt = 'Let go to put it back';
   else if (tgt.kind === 'sec') txt = t && bucket(t.status) === tgt.key ? 'Reorder' : 'Move to ' + secName(tgt.key);
   else if (tgt.kind === 'today') txt = st.plan.ids.includes(d.id) ? 'Reorder today' : 'Add to my today';
   else if (tgt.kind === 'give') txt = daysWith(d.id).length === 1 && canonical(daysWith(d.id)[0]) === canonical(tgt.email) ? `Reorder ${nameOf(canonical(tgt.email))}'s day` : `Move to ${nameOf(canonical(tgt.email))}'s day`;
@@ -3505,7 +3526,7 @@ window.__obxdd = () => st.dd && { x: st.dd.x, y: st.dd.y, src: st.dd.src, tgt: s
 // Pages edited in Notion come back the next time the task is opened.
 // The page is one writing surface (select across lines, move with the arrows like a document), laid out on
 // a 24px dotted grid: every line, heading, list, table row, code line, divider and picture takes whole steps.
-var DOC = { id: '', unsub: null, data: null, blocks: [], dirty: new Set(), del: new Set(), orderDirty: false, saveT: 0, pushT: 0, pushing: false,
+var DOC = { topen: new Set(), id: '', unsub: null, data: null, blocks: [], dirty: new Set(), del: new Set(), orderDirty: false, saveT: 0, pushT: 0, pushing: false,
   focus: '', typedAt: 0, slash: null, seeded: {}, lastLocal: 0, closed: new Set(), cur: '' };
 const DOC_TEXT = new Set(['paragraph', 'heading_1', 'heading_2', 'heading_3', 'bulleted_list_item', 'numbered_list_item', 'to_do', 'quote', 'callout', 'toggle']);
 const LISTY = new Set(['bulleted_list_item', 'numbered_list_item', 'to_do', 'toggle']);
@@ -3546,6 +3567,18 @@ function loadDocData(d) {
   return Object.assign({}, d, { b });
 }
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + s.length; }
+function taskAsLine(b) {
+  if (!b || b.k !== 'task') return b;
+  const t = find(b.task), nm = t ? t.name : b.name || 'Task', nid = String((t && t.notionId) || (/^local_/.test(b.task) ? '' : b.task)).replace(/-/g, '');
+  return Object.assign({}, b, { k: 'paragraph', t: nid ? `<a href="https://www.notion.so/${nid}">▸ ${esc(nm)}</a>` : '▸ ' + esc(nm) });
+}
+function taskFromLine(b) {
+  const r = b.r || []; if (b.k !== 'paragraph' || r.length !== 1 || !/^▸ /.test(r[0].t || '') || !r[0].h) return null;
+  const hex = (String(r[0].h).match(/[0-9a-f]{32}/i) || [])[0]; if (!hex) return null;
+  let id = ''; for (const m of [st.open, st.closedToday]) m.forEach((t, k) => { if (!id && String(t.notionId || k).replace(/-/g, '').toLowerCase() === hex.toLowerCase()) id = k; });
+  if (!id) id = hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+  return newBlock('task', '', { task: id, name: r[0].t.replace(/^▸ /, ''), d: Math.min(b.d || 0, 8), nid: b.nid });
+}
 function trimBlocks(blocks) { const out = (blocks || []).slice(); const empty = b => b && b.k === 'paragraph' && !plainOf(b.t); while (out.length && empty(out[out.length - 1])) out.pop(); while (out.length && empty(out[0])) out.shift(); return out; }
 function docSig(blocks) { return hashStr(JSON.stringify(trimBlocks(blocks).map(b => [b.k, b.k === 'raw' ? b.nid : JSON.stringify(b.k === 'code' ? b.t : htmlToRich(b.t)), b.x ? 1 : 0, b.d || 0, b.rows ? JSON.stringify(b.rows.map(r => r.map(c => htmlToRich(c)))) : 0, b.hdr ? 1 : 0, b.em || '', b.lang || '', b.lv || 0]))); }
 function plainOf(html) { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent.replace(/ /g, ' ').trim(); }
@@ -3559,6 +3592,7 @@ function mdToHtml(md) {
   return h.replace(/\n/g, '<br>');
 }
 // a gap: click anywhere on the grid and the text starts on that dot. It is a stop at a grid column, like a tab.
+function mentionHtml(email, name) { return `<span class="mention" data-m="${esc(email)}" contenteditable="false">@${esc(name || nameOf(email))}</span>`; }
 function gapHtml(col) { return `<span class="gap" data-col="${Math.max(1, Math.min(60, col | 0))}" contenteditable="false"></span>`; }
 function layoutGaps(root) {
   (root || document).querySelectorAll('#obx-doc .gap').forEach(g => {
@@ -3572,6 +3606,7 @@ function layoutGaps(root) {
 function richToHtml(r) {
   return (r || []).map(x => {
     if (x.g) return gapHtml(x.g);
+    if (x.m) return mentionHtml(x.m, String(x.t || '').replace(/^@/, ''));
     let t = esc(x.t || '').replace(/\n/g, '<br>'); if (!t) return '';
     if (x.c) t = `<code>${t}</code>`; if (x.b) t = `<b>${t}</b>`; if (x.i) t = `<i>${t}</i>`; if (x.u) t = `<u>${t}</u>`; if (x.s) t = `<s>${t}</s>`;
     if (x.bg) t = `<span data-c="${esc(x.bg)}">${t}</span>`;
@@ -3588,6 +3623,7 @@ function htmlToRich(html) {
     if (n.nodeType !== 1) return;
     const tg = n.tagName, g = Object.assign({}, f), sty = n.style || {};
     if (tg === 'BR') { out.push(Object.assign({ t: '\n' }, f)); return; }
+    if (n.classList && n.classList.contains('mention')) { out.push(Object.assign({ t: n.textContent || '@', m: n.dataset.m || '' }, f)); return; }
     if (n.classList && n.classList.contains('gap')) { out.push(Object.assign({ t: '  ', g: Math.max(1, Math.min(60, +n.dataset.col || 1)) }, f)); return; }
     if (n.getAttribute && n.getAttribute('contenteditable') === 'false') return;
     if (tg === 'B' || tg === 'STRONG' || Number(sty.fontWeight) >= 600 || sty.fontWeight === 'bold') g.b = 1;
@@ -3604,7 +3640,7 @@ function htmlToRich(html) {
   [...root.childNodes].forEach(x => walk(x, {}));
   // join neighbours that look the same; drop a trailing newline
   const m = [];
-  out.forEach(x => { const p = m[m.length - 1], k = o => JSON.stringify([o.b, o.i, o.u, o.s, o.c, o.h, o.col, o.bg]); if (p && !p.g && !x.g && k(p) === k(x)) p.t += x.t; else m.push(Object.assign({}, x)); });
+  out.forEach(x => { const p = m[m.length - 1], k = o => JSON.stringify([o.b, o.i, o.u, o.s, o.c, o.h, o.col, o.bg]); if (p && !p.g && !x.g && !p.m && !x.m && k(p) === k(x)) p.t += x.t; else m.push(Object.assign({}, x)); });
   if (m.length && m[m.length - 1].t.endsWith('\n')) { m[m.length - 1].t = m[m.length - 1].t.slice(0, -1); if (!m[m.length - 1].t) m.pop(); }
   return m;
 }
@@ -3621,6 +3657,7 @@ function notionToDoc(raw) {
       out.push(newBlock('table', '', { rows: rows.length ? rows : [['', ''], ['', '']], hdr: !!b.hdr, d: Math.min(d, 2), nid: b.nid }));
       continue;
     }
+    { const tb = taskFromLine(b); if (tb) { out.push(tb); continue; } }
     if (/^heading_/.test(b.k) && b.tg) { out.push(newBlock('toggle', richToHtml(b.r), { lv: +b.k.slice(-1), d: Math.min(d, 8), nid: b.nid })); continue; }
     if (DOC_TEXT.has(b.k) || b.k === 'code' || b.k === 'divider') {
       const x = newBlock(b.k, b.k === 'code' ? (b.r || []).map(r => r.t).join('') : richToHtml(b.r), { d: Math.min(d, 3), nid: b.nid });
@@ -3734,7 +3771,7 @@ async function pushNotion(id) {
   DOC.pushing = true;
   try {
     const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : '';
-    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(b => ({ k: b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '' })) }) });
+    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(taskAsLine).map(b => ({ k: b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; delete o.m; return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '' })) }) });
     const j = await r.json();
     if (j.ok) { await updateDoc(docRef(id), { notionSig: sig, notionAt: j.at || '', updatedAt: serverTimestamp(), updatedBy: st.me }).catch(() => {}); _content.delete(nid); pendingPush(id, false); if (DOC.id === id) docState('Synced to Notion', 'ok'); }
     else { pendingPush(id, true); console.warn('[OBX] notion push', j.error); }
@@ -3760,6 +3797,7 @@ function blockInner(b, num) {
     case 'callout': return `<span class="em" ${NE}>${esc(b.em || '💡')}</span>${tx('callout')}`;
     case 'code': return `<pre class="tx code" spellcheck="false" data-ph="Code">${esc(b.t || '')}</pre>`;
     case 'divider': return `<div class="hr" ${NE}><i></i></div>`;
+    case 'task': return taskLinkHTML(b.task, b.name, DOC.topen.has(b.id));
     case 'table': {
       const rows = b.rows && b.rows.length ? b.rows : [['', ''], ['', '']], w = Math.max(...rows.map(r => r.length));
       const cw = Array.from({ length: w }, (_, ci) => Math.max(2, (b.cw && b.cw[ci]) || 7)); let acc = 0;
@@ -3776,6 +3814,28 @@ const BGHEX = { gray: 'rgba(155,155,155,0.16)', brown: 'rgba(194,154,122,0.16)',
 function lineColors(t) { const s = String(t || ''); const fg = (s.match(/data-c="([a-z]+)"/) || [])[1], bg = (s.match(/data-c="([a-z]+)_background"/) || [])[1]; return { fg: COLHEX[fg] || '', bg: BGHEX[bg] || '' }; }
 function lineStyle(b) { const c = lineColors(b.t); return (c.fg ? `--bc:${c.fg};` : '') + (c.bg ? `--bgc:${c.bg};` : ''); }
 function paintLineColors(el, b) { const c = lineColors(b.t); el.style.setProperty('--bc', c.fg || ''); if (!c.fg) el.style.removeProperty('--bc'); if (c.bg) el.style.setProperty('--bgc', c.bg); else el.style.removeProperty('--bgc'); el.classList.toggle('has-fg', !!c.fg); el.classList.toggle('has-bg', !!c.bg); }
+// ---- a task inside a page: opens like a toggle and shows that task's own page; nest pages as deep as you like
+function taskLinkHTML(id, name, open) {
+  const t = find(id), nm = t ? t.name : name || 'Task', stt = t ? bucket(t.status) : '';
+  return `<div class="tl${open ? ' open' : ''}" data-task="${esc(id)}" ${NE}><div class="tlh"><button type="button" class="tg tlt${open ? ' open' : ''}" data-tl="toggle" tabindex="-1" title="${open ? 'Close' : 'Show its page'}"><i class="ti ti-chevron-right"></i></button><i class="ti ti-file-text tli"></i><span class="tln">${esc(nm)}</span>${stt ? `<span class="tls s-${stt}">${esc((SECTIONS.find(x => x.key === stt) || {}).title || stt)}</span>` : ''}<button type="button" class="tlgo" data-tl="go" tabindex="-1" title="Open this task"><i class="ti ti-arrow-up-right"></i></button></div>${open ? '<div class="tlbody" data-pending="1"></div>' : ''}</div>`;
+}
+const TLCACHE = new Map();
+async function fillTaskLinks(root) {
+  (root || document).querySelectorAll('#obx-doc .tlbody[data-pending]').forEach(async body => {
+    body.removeAttribute('data-pending');
+    const tl = body.closest('.tl'), id = tl.dataset.task, chain = []; for (let x = tl; x; x = x.parentNode && x.parentNode.closest && x.parentNode.closest('.tl')) chain.push(x.dataset.task);
+    if (id === DOC.id || chain.slice(1).includes(id)) { body.innerHTML = '<div class="tlnote">This page is already open above.</div>'; paintDecor(); return; }
+    if (chain.length > 5) { body.innerHTML = '<div class="tlnote">Open the task to see deeper pages.</div>'; paintDecor(); return; }
+    const c = TLCACHE.get(id); let data = c && Date.now() - c.at < 20000 ? c.data : null;
+    if (!data) { body.innerHTML = '<div class="tlnote">Loading…</div>'; paintDecor(); try { const sn = await getDoc(docRef(id)); data = sn.exists() ? loadDocData(sn.data()) : { order: [], b: {} }; TLCACHE.set(id, { at: Date.now(), data }); } catch (e) { body.innerHTML = '<div class="tlnote">Couldn\'t load this page.</div>'; paintDecor(); return; } }
+    if (!body.isConnected) return;
+    const list = (data.order || []).map(k => data.b && data.b[k]).filter(Boolean), shown = trimBlocks(list);
+    if (!shown.length) { body.innerHTML = '<div class="tlnote">Nothing written on this page yet.</div>'; paintDecor(); return; }
+    const nums = numbers(shown);
+    body.innerHTML = shown.map(b => b.k === 'task' ? `<div class="obx-pb k-task" style="--d:${b.d || 0}">${taskLinkHTML(b.task, b.name, false)}</div>` : blockHTML(b, nums[b.id], false).replace(' cur"', '"')).join('');
+    paintDecor();
+  });
+}
 function blockHTML(b, num, hidden) {
   const c = lineColors(b.t);
   return `<div class="obx-pb k-${b.k}${b.k === 'toggle' && b.lv ? ' tgh tgh' + b.lv : ''}${hidden ? ' tg-hidden' : ''}${b.id === DOC.cur ? ' cur' : ''}${c.fg ? ' has-fg' : ''}${c.bg ? ' has-bg' : ''}" data-b="${esc(b.id)}" style="--d:${b.d || 0};${lineStyle(b)}"><span class="obx-bgrip" ${NE} title="Drag to move. Click for options."><i class="ti ti-grip-vertical"></i></span>${blockInner(b, num)}</div>`;
@@ -3788,8 +3848,11 @@ function renderDoc() {
   DOC.blocks = list;
   const caret = saveCaret(), nums = numbers(list), hid = hiddenSet(list);
   box.setAttribute('contenteditable', 'true'); box.spellcheck = true;
+  const scr = byId('obx-docscroll'), st0 = scr ? scr.scrollTop : 0;
   box.innerHTML = list.map(b => blockHTML(b, nums[b.id], hid.has(b.id))).join('');
   if (caret) restoreCaret(caret);
+  if (scr && Math.abs(scr.scrollTop - st0) > 1) scr.scrollTop = st0;
+  fillTaskLinks(box);
   snapMedia(box);
   ensureTrailing();
   paintDocPeople(); moveCaretSoon(); paintDecor();
@@ -3854,7 +3917,7 @@ function gridScroll(sc, box) {
 function snapGrid(box) {
   const sc = box.parentNode;
   if (sc && !sc._ro) { sc._ro = new ResizeObserver(() => paintDecor()); sc._ro.observe(sc); gridScroll(sc, box); }
-  if (sc) { const prevW = box.style.width; box.style.width = ''; const cs = getComputedStyle(sc), avail = sc.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), w = Math.max(GRID * 8, Math.floor(avail / GRID) * GRID); box.style.width = w + 'px'; void prevW; }
+  if (sc) { const cs = getComputedStyle(sc), avail = sc.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2, w = Math.max(GRID * 8, Math.floor(avail / GRID) * GRID); if (box.style.width !== w + 'px') box.style.width = w + 'px'; }
   layoutGaps(box);
   // the page's bottom room is sized so even the furthest scroll lands on a grid line
   if (sc) {
@@ -3884,7 +3947,9 @@ function drawDecor() {
   const pr = sc.getBoundingClientRect(), br = box.getBoundingClientRect(), Y = y => Math.round(y - pr.top + sc.scrollTop), X = x => Math.round(x - pr.left + sc.scrollLeft);
   const els = [...box.querySelectorAll(':scope > .obx-pb')], list = els.map(el => ({ el, b: DOC.data.b[el.dataset.b] })).filter(x => x.b);
   // the dotted grid lives here (under the toggle boxes); a tabbed line clears the dots under its indent
-  let html = `<div class="dots" style="left:${X(br.left)}px;top:${Y(br.top)}px;width:${Math.round(br.width)}px;height:${Math.round(br.height)}px"></div>`;
+  // the page's outline sits on the outer grid lines; the dots fill the inside
+  const fl = X(br.left) - GRID, fw = Math.round(br.width) + GRID * 2;
+  let html = `<div class="dots" style="left:${fl + 2}px;top:${Y(br.top) + 2}px;width:${fw - 4}px;height:${Math.round(br.height) - 4}px"></div><div class="frame" style="left:${fl}px;top:${Y(br.top)}px;width:${fw + 1}px;height:${Math.round(br.height) + 1}px"></div>`;
   list.forEach(x => {
     const d = x.b.d || 0; if (!d || x.el.classList.contains('tg-hidden') || x.b.k === 'table' || x.b.k === 'raw') return;
     const r = x.el.getBoundingClientRect();
@@ -3916,11 +3981,11 @@ function renderBlockAt(id) {
   const el = box.querySelector(`.obx-pb[data-b="${CSS.escape(id)}"]`); if (!el) { renderDoc(); return; }
   const list = docList(), tmp = document.createElement('div'); tmp.innerHTML = blockHTML(b, numbers(list)[id], hiddenSet(list).has(id));
   const caret = el.contains(window.getSelection().anchorNode) ? saveCaret() : null;
-  const nel = tmp.firstElementChild; el.replaceWith(nel); snapMedia(nel);
+  const nel = tmp.firstElementChild; el.replaceWith(nel); snapMedia(nel); fillTaskLinks(nel);
   if (caret) restoreCaret(caret);
   paintDocPeople(); moveCaretSoon(); paintDecor();
 }
-function renumber() { const list = docList(), nums = numbers(list); document.querySelectorAll('#obx-doc .obx-pb.k-numbered_list_item').forEach(el => { const m = el.querySelector('.mk.num'); if (m) m.textContent = nums[el.dataset.b] + '.'; }); }
+function renumber() { const list = docList(), nums = numbers(list); document.querySelectorAll('#obx-doc > .obx-pb.k-numbered_list_item').forEach(el => { const m = el.querySelector('.mk.num'); if (m) m.textContent = nums[el.dataset.b] + '.'; }); }
 function snapMedia(root) {
   (root || document).querySelectorAll('.raw img').forEach(img => {
     const fit = () => { const w = img.parentNode.clientWidth || 300, nw = img.naturalWidth || w, nh = img.naturalHeight || GRID; const h = Math.min(nh * Math.min(1, w / nw), 480); img.style.height = Math.max(GRID * 2, Math.round(h / GRID) * GRID) + 'px'; };
@@ -3976,9 +4041,9 @@ function saveCaret() {
 function restoreCaret(c) {
   const blk = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(c.b)}"]`); if (!blk) return;
   const ed = c.cell ? blk.querySelector(`.cell[data-r="${c.cell[0]}"][data-c="${c.cell[1]}"]`) : blk.querySelector('.tx'); if (!ed) return;
-  placeCaret(ed, c.off);
+  placeCaret(ed, c.off, true);
 }
-function placeCaret(ed, off) {
+function placeCaret(ed, off, still) {
   const box = docBox(); if (box && document.activeElement !== box) box.focus({ preventScroll: true });
   const sel = window.getSelection(), r = document.createRange();
   if (off === 'end' || off == null) { r.selectNodeContents(ed); r.collapse(false); }
@@ -3988,6 +4053,7 @@ function placeCaret(ed, off) {
     if (node) { r.setStart(node, o); r.collapse(true); } else { r.selectNodeContents(ed); r.collapse(off > 0 ? false : true); }
   }
   sel.removeAllRanges(); sel.addRange(r);
+  if (still) return;
   const blk = ed.closest('.obx-pb'); if (blk) blk.scrollIntoView({ block: 'nearest' });
 }
 function caretOffset(ed) { const sel = window.getSelection(); if (!sel.rangeCount) return 0; const r = sel.getRangeAt(0), pre = document.createRange(); pre.selectNodeContents(ed); try { pre.setEnd(r.startContainer, r.startOffset); } catch (e) { return 0; } return pre.toString().length; }
@@ -4051,6 +4117,7 @@ function onDocInput(e) {
   const ed = curEd();
   DOC.typedAt = Date.now();
   if (ed && ed.querySelector('.gap')) layoutGaps(ed);
+  if (ed) setTimeout(mentionCheck, 0); else closeMention();
   if (!ed) { const els = selBlocks(); if (els.length) els.forEach(syncBlockFromDom); else repairDoc(); moveCaretSoon(); return; }
   const blkEl = ed.closest('.obx-pb'), b = blkOf(ed); if (!b) return;
   if (e.inputType && /^format/.test(e.inputType)) { selBlocks().forEach(syncBlockFromDom); moveCaretSoon(); return; }
@@ -4097,6 +4164,7 @@ function deleteSelection() {
   return true;
 }
 function onDocKey(e) {
+  if (DOC.mention && mentionKey(e)) return;
   if (DOC.slash && slashKey(e)) return;
   const sel = window.getSelection(), mod = e.ctrlKey || e.metaKey;
   if (mod && !e.altKey && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) { e.preventDefault(); if (e.key.toLowerCase() === 'y' || e.shiftKey) docRedo(); else docUndo(); return; }
@@ -4211,6 +4279,18 @@ function onDocCut(e) {
   e.clipboardData.setData('text/plain', sel.toString()); e.clipboardData.setData('text/html', d.innerHTML); e.preventDefault(); deleteSelection();
 }
 function onDocClick(e) {
+  const tlb = e.target.closest('#obx-doc [data-tl]');
+  if (tlb) {
+    e.preventDefault(); const tl = tlb.closest('.tl'), id = tl.dataset.task;
+    if (tlb.dataset.tl === 'go') { if (find(id)) selectTask(id); else toast('That task isn\'t on the board right now.'); return; }
+    const top = tl.parentNode && tl.parentNode.matches('#obx-doc > .obx-pb') ? DOC.data.b[tl.parentNode.dataset.b] : null;
+    const open = !tl.classList.contains('open');
+    if (top) { if (open) DOC.topen.add(top.id); else DOC.topen.delete(top.id); }
+    tl.classList.toggle('open', open); tlb.classList.toggle('open', open);
+    const body = tl.querySelector(':scope > .tlbody'); if (body) body.remove();
+    if (open) { tl.insertAdjacentHTML('beforeend', '<div class="tlbody" data-pending="1"></div>'); fillTaskLinks(tl); }
+    paintDecor(); return;
+  }
   const ck = e.target.closest('#obx-doc .ck');
   if (ck) { const b = blkOf(ck); b.x = !b.x; touch(b.id); renderBlockAt(b.id); if (typeof haptic === 'function') haptic(8); return; }
   const tg = e.target.closest('#obx-doc .tg');
@@ -4264,7 +4344,6 @@ function onDocPointerDown(e) {
   const g = e.target.closest && e.target.closest('#obx-doc .obx-bgrip'); if (g) { blockDragStart(e, g); return; }
   const ch = e.target.closest && e.target.closest('#obx-doc .colh'); if (ch) { colDragStart(e, ch); return; }
   const box = docBox(); if (!box || !DOC.data) return;
-  if (clickOnGrid(e, box)) return;
   const els = [...box.querySelectorAll(':scope > .obx-pb:not(.tg-hidden)')]; if (!els.length) return;
   const lastEl = els[els.length - 1], lr = lastEl.getBoundingClientRect();
   if (e.clientY <= lr.bottom) return;
@@ -4275,8 +4354,6 @@ function onDocPointerDown(e) {
   let anchor = last.id, to = null;
   // reuse empty lines already at the end
   for (let i = 0; i < n; i++) { const p = newBlock('paragraph'); insertAfter(anchor, p); anchor = p.id; to = p; }
-  const col = Math.round((e.clientX - box.getBoundingClientRect().left) / GRID);
-  if (col >= 1) to.t = gapHtml(col);
   renderDoc(); focusBlock(to.id, 'end');
 }
 
@@ -4335,6 +4412,41 @@ function slashCheck(ed, b) {
   const top = rr.bottom + 6 + 330 > innerHeight ? Math.max(8, rr.top - 6 - menu.offsetHeight) : rr.bottom + 6;
   menu.style.left = Math.min(rr.left, innerWidth - 270) + 'px'; menu.style.top = top + 'px';
   const on = menu.querySelector('.it.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+}
+// ---- @ mentions: type @ and a name, pick a teammate
+function closeMention() { DOC.mention = null; const m = byId('obx-mention'); if (m) m.remove(); }
+function mentionCheck() {
+  const sel = window.getSelection(); if (!sel.rangeCount || !sel.isCollapsed) { closeMention(); return; }
+  const n = sel.focusNode, o = sel.focusOffset; if (!n || n.nodeType !== 3 || !edOf(n)) { closeMention(); return; }
+  const m = n.data.slice(0, o).match(/(?:^|[\s\u00a0])@([^\s\u00a0@]{0,24})$/); if (!m) { closeMention(); return; }
+  const q = m[1].toLowerCase(), seen = new Set();
+  const items = st.people.map(p => canonical(p.email)).filter(e => e && !seen.has(e) && seen.add(e))
+    .map(e => ({ e, n: nameOf(e) })).filter(x => !q || x.n.toLowerCase().split(/\s+/).some(w => w.startsWith(q)) || x.n.toLowerCase().includes(q) || x.e.startsWith(q)).slice(0, 8);
+  if (!items.length) { closeMention(); return; }
+  const prev = DOC.mention; DOC.mention = { node: n, start: o - m[1].length - 1, end: o, items, i: prev && prev.node === n ? Math.min(prev.i, items.length - 1) : 0 };
+  let menu = byId('obx-mention'); if (!menu) { menu = document.createElement('div'); menu.id = 'obx-mention'; document.body.appendChild(menu); menu.addEventListener('pointerdown', ev => { ev.preventDefault(); const it = ev.target.closest('[data-i]'); if (it) mentionPick(+it.dataset.i); }); }
+  menu.innerHTML = items.map((x, i) => `<div class="it${i === DOC.mention.i ? ' on' : ''}" data-i="${i}">${avatarHTML(x.e, 'mav')}<span>${esc(x.n)}</span></div>`).join('');
+  const r = document.createRange(); r.setStart(n, DOC.mention.start); r.collapse(true); const rr = r.getClientRects()[0] || n.parentNode.getBoundingClientRect();
+  menu.style.left = Math.round(Math.min(rr.left, window.innerWidth - 230)) + 'px'; menu.style.top = Math.round(rr.bottom + 4) + 'px';
+  const mh = menu.offsetHeight; if (rr.bottom + 4 + mh > window.innerHeight - 8) menu.style.top = Math.round(rr.top - mh - 4) + 'px';
+}
+function mentionKey(e) {
+  const m = DOC.mention;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); m.i = (m.i + (e.key === 'ArrowDown' ? 1 : -1) + m.items.length) % m.items.length; byId('obx-mention').querySelectorAll('.it').forEach((x, i) => x.classList.toggle('on', i === m.i)); return true; }
+  if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); mentionPick(m.i); return true; }
+  if (e.key === 'Escape') { e.preventDefault(); closeMention(); return true; }
+  return false;
+}
+function mentionPick(i) {
+  const m = DOC.mention; if (!m || !m.items[i] || !m.node.isConnected) { closeMention(); return; }
+  const ed = edOf(m.node), b = blkOf(ed); if (!ed || !b) { closeMention(); return; }
+  const r = document.createRange(); r.setStart(m.node, m.start); r.setEnd(m.node, m.end); r.deleteContents();
+  const tmp = document.createElement('span'); tmp.innerHTML = mentionHtml(m.items[i].e, m.items[i].n); const chip = tmp.firstChild, sp = document.createTextNode('\u00a0');
+  r.insertNode(sp); r.insertNode(chip);
+  const sel = window.getSelection(), c = document.createRange(); c.setStart(sp, 1); c.collapse(true); sel.removeAllRanges(); sel.addRange(c);
+  closeMention();
+  if (ed.classList.contains('cell')) b.rows[+ed.dataset.r][+ed.dataset.c] = cleanHtml(ed.innerHTML); else b.t = cleanHtml(ed.innerHTML);
+  touch(b.id); moveCaretSoon();
 }
 function closeSlash() { DOC.slash = null; const m = byId('obx-slash'); if (m) m.remove(); }
 function slashKey(e) {
@@ -4545,6 +4657,7 @@ function paintCaret() {
   const cur = on ? ed.closest('.obx-pb') : null;
   box.querySelectorAll('.obx-pb.cur').forEach(x => { if (x !== cur) x.classList.remove('cur'); }); if (cur) cur.classList.add('cur');
   const id = cur ? cur.dataset.b : '';
+  if (DOC.mention && (!sel.rangeCount || sel.focusNode !== DOC.mention.node)) closeMention();
   if (id !== DOC.cur) { const was = DOC.cur; DOC.cur = id; setEdit(DOC.id, id); if (was) setTimeout(() => leftLine(was), 0); }
   if (!on || !sel.isCollapsed) {
     c.classList.add('off');

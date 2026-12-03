@@ -2314,3 +2314,34 @@ body.obx-colres, body.obx-colres * { cursor: col-resize !important; user-select:
 /* a gap: the text after it starts on a grid column */
 .obx-pb .gap { display: inline-block; height: 1px; vertical-align: baseline; }
 .obx-pb.k-table:hover { z-index: 6; }
+
+/* v108 ------------------------------------------------------------------------------------------------- */
+/* the page outline: a thin frame on the outer grid lines, dots inside */
+#obx-decor .dots { background-position: -2px -2px !important; }
+#obx-decor .frame { position: absolute; box-sizing: border-box; border: 1px solid rgba(230,230,230,0.14); border-radius: 2px; pointer-events: none; }
+/* @ mentions */
+.obx-pb .mention { display: inline; color: #6FE3FF; background: rgba(67,217,255,0.1); border-radius: 3px; padding: 0 3px; font-weight: 500; white-space: nowrap; cursor: default; }
+#obx-mention { position: fixed; z-index: 99999; min-width: 200px; max-width: 260px; padding: 4px; background: #1b1b1b; border: 1px solid rgba(230,230,230,0.14); border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); font-size: 13px; color: #E6E6E6; }
+#obx-mention .it { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 4px; cursor: pointer; }
+#obx-mention .it.on, #obx-mention .it:hover { background: rgba(67,217,255,0.12); }
+#obx-mention .mav { width: 20px !important; height: 20px !important; flex: 0 0 20px; border-radius: 50%; overflow: hidden; font-size: 10px; }
+#obx-mention .mav img { width: 100%; height: 100%; object-fit: cover; }
+/* a task inside a page */
+.obx-pb.k-task { display: block; }
+.obx-pb .tl { display: block; width: 100%; }
+.obx-pb .tlh { display: flex; align-items: center; height: var(--g); gap: 4px; border-radius: 3px; }
+.obx-pb .tlh:hover { background: rgba(255,255,255,0.04); }
+.obx-pb .tlt { width: var(--g); height: var(--g); flex: 0 0 var(--g); display: inline-flex; align-items: center; justify-content: center; background: none; border: none; color: #E6E6E6; cursor: pointer; padding: 0; }
+.obx-pb .tlt i { font-size: 14px; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); } .obx-pb .tlt.open i { transform: rotate(90deg); }
+.obx-pb .tli { font-size: 15px; color: rgba(230,230,230,0.6); }
+.obx-pb .tln { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; text-decoration: underline; text-decoration-color: rgba(230,230,230,0.25); text-underline-offset: 3px; }
+.obx-pb .tls { font: 600 9.5px/16px 'JetBrains Mono', monospace; letter-spacing: 0.6px; text-transform: uppercase; padding: 0 5px; border-radius: 3px; background: rgba(255,255,255,0.06); color: rgba(230,230,230,0.7); }
+.obx-pb .tls.s-active { color: #43D9FF; } .obx-pb .tls.s-blocked { color: #FFB020; } .obx-pb .tls.s-done { color: #3ddc84; }
+.obx-pb .tlgo { margin-left: auto; width: var(--g); height: var(--g); display: inline-flex; align-items: center; justify-content: center; background: none; border: none; color: rgba(230,230,230,0.55); border-radius: 3px; cursor: pointer; padding: 0; }
+.obx-pb .tlgo:hover { color: #6FE3FF; background: rgba(67,217,255,0.1); }
+.obx-pb .tlbody { margin-left: var(--g); border-left: 1px solid rgba(230,230,230,0.12); padding-left: 0; }
+.obx-pb .tlbody .obx-bgrip { display: none !important; }
+.obx-pb .tlbody .obx-pb { cursor: default; }
+.obx-pb .tlnote { height: var(--g); line-height: var(--g); padding-left: 8px; color: rgba(230,230,230,0.42); font-size: 12.5px; font-style: italic; }
+.obx-docscroll > .obx-tldrop { position: absolute; left: calc(var(--g) * 2); right: var(--g); top: 0; height: 2px; background: #43D9FF; box-shadow: 0 0 8px rgba(67,217,255,0.7); pointer-events: none; z-index: 6; transition: transform 0.08s ease-out; }
+#obx-docscroll.obx-dd-over { outline: none !important; }
