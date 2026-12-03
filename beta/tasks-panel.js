@@ -6,7 +6,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut as fbSignOut }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where,
-  onSnapshot, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion }
+  onSnapshot, doc, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, arrayUnion }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getDatabase, ref, onValue, set, update, onDisconnect, serverTimestamp as rtNow }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
@@ -259,7 +259,7 @@ function joinPresence() {
     try { onDisconnect(last).set({ email: st.me, at: rtNow() }).catch(() => {}); } catch (e) {}
     onDisconnect(st.myConn).remove().then(() => set(st.myConn, {
       email: st.me, name: (auth.currentUser.displayName || ''), photo: st.myPhoto || '', focus: st.focus || '', at: rtNow(),
-      state: PRES.state || 'active', act: PRES.sentAct || '', idle: PRES.lastInput, ping: PRES.ping
+      state: PRES.state || 'active', act: PRES.sentAct || '', idle: PRES.lastInput, ping: PRES.ping, voice: (typeof VO !== 'undefined' && VO.pub) || null
     })).catch(e => console.warn('[OBX] presence', e.code || e));
   }));
   st.unsubs.push(onValue(ref(rtdb, 'presence'), s => {
@@ -275,9 +275,11 @@ function joinPresence() {
       if (!cur.state || (PRES_RANK[stt] || 0) > (PRES_RANK[cur.state] || 0)) { cur.state = stt; cur.act = c.act || ''; cur.since = c.at || 0; cur.idle = c.idle || 0; }
       cur.ping = (cur.ping || 0) + (Number(c.ping) || 0);
       if (c.ev && c.ev.id && (!cur.ev || (Number(c.ev.at) || 0) > (Number(cur.ev.at) || 0))) cur.ev = c.ev;
+      if (c.voice && c.voice.m && (!cur.voice || (Number(c.voice.u) || 0) > (Number(cur.voice.u) || 0))) cur.voice = c.voice;
       byEmail[c.email] = cur;
     }));
     st.presence = byEmail; renderOnline(); renderViewers(); renderToday(); islIngest();
+    if (typeof VO !== 'undefined' && ROOM.id) paintVoice();
   }, e => console.warn('[OBX] presence read', e.code || e)));
 }
 let _focusT = 0;
@@ -2873,9 +2875,10 @@ function openRoom(id) {
   if (window.OBXMeeting && window.OBXMeeting.showRoom) window.OBXMeeting.showRoom(id);
   clearInterval(ROOM.tick); ROOM.tick = setInterval(() => paintRoom(false), 1000);
   const m = curMeeting(); if (m) emit({ i: 'ti-door-enter', c: '#43D9FF', v: 'opened the meeting', o: m.title });
+  voiceEnter(id);
   setTimeout(() => { const r = byId('obx-room'); const c = r && r.querySelector('.question-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
 }
-function closeRoom() { clearInterval(ROOM.tick); ROOM.id = ''; if (window.OBXMeeting && window.OBXMeeting.hideRoom) window.OBXMeeting.hideRoom(); }
+function closeRoom() { clearInterval(ROOM.tick); voiceLeave(); ROOM.id = ''; if (window.OBXMeeting && window.OBXMeeting.hideRoom) window.OBXMeeting.hideRoom(); }
 function roomMounted() { const r = byId('obx-room'); return !!(r && r.isConnected); }
 async function meetUpdate(fields) {
   const m = curMeeting(); if (!m) return;
@@ -2908,7 +2911,7 @@ function paintRoom(full) {
   const host = mHost(m), state = mState(m), model = tlModel(m), items = mItems(m);
   // header: title, goal, people (present or missing), I'm in, copy, end, close
   const present = m.present || {};
-  const ppl = mPeople(m).map(e => `<span class="rm-p${present[mKey(e)] ? ' in' : ''}" title="${esc(nameOf(e) + (present[mKey(e)] ? ': here' : ': not here yet'))}">${avatarHTML(e)}</span>`).join('');
+  const ppl = mPeople(m).map(e => { const v = voiceOf(e, m); return `<span class="rm-p${present[mKey(e)] ? ' in' : ''} v-${v.k}${v.talk ? ' talk' : ''}" data-email="${esc(e)}" title="${esc(nameOf(e) + ': ' + v.label)}">${avatarHTML(e)}<em class="rm-vs">${v.k === 'muted' || v.k === 'blocked' ? '<i class="ti ti-microphone-off"></i>' : ''}${esc(v.label)}</em></span>`; }).join('');
   const amIn = !!present[mKey(st.me)];
   const head = `<div class="rm-ttl"><span class="rm-state s-${state}">${state === 'live' ? '<i></i>LIVE' : state === 'ended' ? 'ENDED' : state === 'late' ? 'NOT STARTED' : esc(mCountdown(m))}</span><b>${esc(m.title)}</b><small><i class="ti ti-target-arrow"></i>${esc(m.goal || 'No goal written')}</small></div>
     <div class="rm-ppl">${ppl}</div>
@@ -2924,6 +2927,7 @@ function paintRoom(full) {
   if (!ROOM.drag) paintTimeline(m, model, host, state);
   paintMain(m, model, host, state, full);
   paintRoomSummary(m, model, state);
+  paintVoice(full);
 }
 function paintRoomSummary(m, model, state) {
   const body = byId('timeoff-summary-body'); if (!body) return;
@@ -3034,6 +3038,7 @@ function copyText(m) {
   } else if (m.ended && m.ended.noDecision) { L.push(''); L.push('No decision needed.'); }
   const pl = items.reduce((s, it) => s + (Number(it.min) || 0), 0), ac = log.reduce((s, x) => s + (x.end ? (x.end - x.start) / 60000 : 0), 0);
   if (ac) { L.push(''); L.push('Time used: ' + fmtMin(ac) + ' of ' + pl + ' min planned'); }
+  const tr = transcriptText(m); if (tr) { L.push(''); L.push('TRANSCRIPT'); L.push(tr); }
   return L.join('\n');
 }
 
@@ -3046,10 +3051,15 @@ function roomClick(e) {
   const a = b.dataset.a, now = Date.now();
   if (a === 'close') { closeRoom(); return; }
   if (!m) return;
-  if (a === 'in') { const k = mKey(st.me), pr = { ...(m.present || {}) }; if (pr[k]) delete pr[k]; else pr[k] = now; meetUpdate({ present: pr }); if (!pr[k]) return; emit({ i: 'ti-hand-stop', c: '#48FFA2', v: 'is in the meeting', o: m.title }); return; }
+  if (a === 'in') { const k = mKey(st.me), pr = { ...(m.present || {}) }; if (pr[k]) delete pr[k]; else pr[k] = now; meetUpdate({ present: pr }); if (!pr[k]) { micStop('room'); return; } micAsk(); emit({ i: 'ti-hand-stop', c: '#48FFA2', v: 'is in the meeting', o: m.title }); return; }
+  if (a === 'mute') { if (VO.on) micStop('muted'); else micAsk(); return; }
+  if (a === 'lang') { VO.lang = VO.lang === 'ar-SA' ? 'en-US' : 'ar-SA'; try { localStorage.setItem('obx_tr_lang', VO.lang); } catch (x) {} if (VO.rec) { try { VO.rec.stop(); } catch (x) {} } pubVoice(); paintVoice(true); return; }
+  if (a === 'trok') { try { localStorage.setItem('obx_tr_ok', '1'); } catch (x) {} VO.notice = false; paintVoice(true); micStart(); return; }
+  if (a === 'trdl') { downloadTranscript(m); return; }
+  if (a === 'trlive') { VO.follow = true; const f = byId('rm-feed'); if (f) f.scrollTop = f.scrollHeight; paintVoice(true); return; }
   if (a === 'copy') { const txt = copyText(m); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied. Paste it in Discord, Telegram or Notion.')).catch(() => { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Copied.'); }); return; }
   if (!mHost(m)) return;
-  if (a === 'start') { const pr = { ...(m.present || {}) }; pr[mKey(st.me)] = pr[mKey(st.me)] || now; meetUpdate({ live: { startedAt: now, idx: 0, itemAt: now, log: [] }, present: pr }); ROOM.view = null; emit({ i: 'ti-player-play', c: '#48FFA2', v: 'started the meeting', o: m.title }); return; }
+  if (a === 'start') { const pr = { ...(m.present || {}) }; pr[mKey(st.me)] = pr[mKey(st.me)] || now; meetUpdate({ live: { startedAt: now, idx: 0, itemAt: now, log: [] }, present: pr }); ROOM.view = null; emit({ i: 'ti-player-play', c: '#48FFA2', v: 'started the meeting', o: m.title }); if (!VO.on) micAsk(); return; }
   if (a === 'next') { const lv = m.live || {}, log = logClose(m, now), items = mItems(m), nx = (lv.idx || 0) + 1; ROOM.view = null; ROOM.dform = null; meetUpdate({ live: { ...lv, idx: Math.min(nx, items.length), itemAt: nx < items.length ? now : 0, log } }); return; }
   if (a === 'end') { ROOM.endAsk = true; ROOM.noDec = false; paintRoom(true); return; }
   if (a === 'endno') { ROOM.endAsk = false; paintRoom(true); return; }
@@ -3166,4 +3176,174 @@ function initMeetings() {
     e.preventDefault(); e.stopPropagation(); openRoom(c.dataset.mid);
   }, true);
   setInterval(() => { if (!st.dd && (st.meetings || []).length) { const box = byId('obx-people'); if (box) box.dataset.html = ''; renderToday(); } }, 30000);
+}
+
+
+// ---- live transcript and who's talking ---------------------------------------------------------------
+// Speech to text: the browser's own SpeechRecognition (Chrome and Edge; Chrome sends the audio to Google).
+// Talking glow: the mic level from the Web Audio API. Status and the grey "still talking" text go
+// through live presence; finished lines are saved under the meeting (meetings/{id}/lines).
+var VO = { on: false, running: false, rec: null, stream: null, ctx: null, an: null, lvlT: 0, above: 0, below: 0, talk: false, interim: '', fails: 0, warn: '',
+  lang: (() => { try { return localStorage.getItem('obx_tr_lang') || 'ar-SA'; } catch (e) { return 'ar-SA'; } })(),
+  pub: null, pubT: 0, mid: '', lines: [], unsub: null, follow: true, notice: false, status: 'room' };
+function SRc() { return window.SpeechRecognition || window.webkitSpeechRecognition; }
+var VLABEL = { room: 'In the room', live: 'Live', muted: 'Muted', blocked: 'Mic blocked', away: 'Away' };
+function pubVoice(now) {
+  VO.pub = VO.mid ? { m: VO.mid, s: VO.status, t: !!VO.talk, i: (VO.interim || '').slice(-240), l: VO.lang.slice(0, 2), u: Date.now() } : null;
+  clearTimeout(VO.pubT);
+  const go = () => { if (st.myConn) update(st.myConn, { voice: VO.pub }).catch(e => console.warn('[OBX] voice', e.code || e)); };
+  if (now) go(); else VO.pubT = setTimeout(go, 250);
+}
+function voiceEnter(id) {
+  if (VO.mid === id) { pubVoice(true); return; }
+  voiceLeave(true);
+  VO.mid = id; VO.status = 'room'; VO.lines = []; VO.follow = true; VO.warn = '';
+  VO.unsub = onSnapshot(collection(db, 'meetings', id, 'lines'), sn => {
+    VO.lines = sn.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.at || 0) - (b.at || 0));
+    paintVoice();
+  }, e => { VO.warn = e.code === 'permission-denied' ? 'The transcript is not switched on in the database yet.' : 'Could not load the transcript.'; paintVoice(true); });
+  pubVoice(true);
+}
+function voiceLeave(keepPub) {
+  micStop('room', true);
+  if (VO.unsub) { try { VO.unsub(); } catch (e) {} VO.unsub = null; }
+  VO.mid = ''; VO.lines = []; VO.interim = ''; VO.notice = false;
+  if (!keepPub) pubVoice(true);
+}
+window.addEventListener('pagehide', () => { if (VO.mid) { VO.mid = ''; pubVoice(true); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && VO.on && !VO.running) recStart(); });
+
+function micAsk() {
+  let ok = false; try { ok = localStorage.getItem('obx_tr_ok') === '1'; } catch (e) {}
+  if (!ok) { VO.notice = true; paintVoice(true); const c = byId('rm-tr'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  micStart();
+}
+async function micStart() {
+  if (VO.on) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { VO.status = 'blocked'; VO.warn = 'This browser has no mic access.'; pubVoice(true); paintVoice(true); return; }
+  try {
+    VO.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (e) { VO.status = 'blocked'; VO.warn = 'Mic blocked. Allow the microphone for this site (the icon in the address bar), then press Unmute.'; pubVoice(true); paintVoice(true); return; }
+  if (!VO.mid) { VO.stream.getTracks().forEach(t => t.stop()); VO.stream = null; return; }
+  VO.on = true; VO.status = 'live'; VO.warn = ''; VO.fails = 0;
+  try {
+    VO.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = VO.ctx.createMediaStreamSource(VO.stream); VO.an = VO.ctx.createAnalyser(); VO.an.fftSize = 512; src.connect(VO.an);
+    const buf = new Uint8Array(VO.an.fftSize);
+    VO.lvlT = setInterval(() => {   // 10 times a second: 300 ms above the line = talking, 800 ms below = stopped
+      VO.an.getByteTimeDomainData(buf); let sum = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
+      const rms = Math.sqrt(sum / buf.length), now = Date.now();
+      if (rms > 0.035) { VO.below = 0; VO.above = VO.above || now; if (!VO.talk && now - VO.above >= 300) { VO.talk = true; pubVoice(true); paintVoice(); } }
+      else { VO.above = 0; VO.below = VO.below || now; if (VO.talk && now - VO.below >= 800) { VO.talk = false; pubVoice(true); paintVoice(); } }
+    }, 100);
+  } catch (e) { console.warn('[OBX] meter', e); }
+  if (!SRc()) VO.warn = 'Live transcript works in Chrome or Edge. Your talking light still works here.';
+  else recStart();
+  pubVoice(true); paintVoice(true);
+  const m = curMeeting(); if (m) emit({ i: 'ti-microphone', c: '#48FFA2', v: 'is live in the meeting', o: m.title });
+}
+function micStop(status, quiet) {
+  VO.on = false; VO.running = false;
+  if (VO.rec) { const r = VO.rec; VO.rec = null; try { r.onend = null; r.onresult = null; r.abort(); } catch (e) {} }
+  clearInterval(VO.lvlT); VO.lvlT = 0;
+  if (VO.stream) { VO.stream.getTracks().forEach(t => t.stop()); VO.stream = null; }
+  if (VO.ctx) { try { VO.ctx.close(); } catch (e) {} VO.ctx = null; }
+  VO.talk = false; VO.interim = ''; VO.status = status || 'room';
+  if (!quiet) { pubVoice(true); paintVoice(true); }
+}
+function recStart() {
+  const SR = SRc(); if (!SR || !VO.on || VO.running) return;
+  let r = VO.rec;
+  if (!r) {
+    r = VO.rec = new SR();
+    r.continuous = true; r.interimResults = true;
+    r.onresult = e => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i], txt = ((res[0] && res[0].transcript) || '').trim();
+        if (!txt) continue;
+        if (res.isFinal) saveLine(txt); else interim += (interim ? ' ' : '') + txt;
+      }
+      if (VO.fails >= 3) VO.warn = '';
+      VO.fails = 0; VO.interim = interim; pubVoice(); paintVoice();
+    };
+    r.onerror = e => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { micStop('blocked'); VO.warn = 'Speech to text is blocked in this browser.'; paintVoice(true); return; }
+      if (e.error !== 'no-speech' && e.error !== 'aborted') VO.fails++;
+      if (VO.fails >= 3) { VO.warn = 'The transcript keeps stopping (' + e.error + '). Still trying to restart.'; paintVoice(true); }
+    };
+    r.onend = () => { VO.running = false; if (VO.on && VO.rec === r && !document.hidden) setTimeout(recStart, 250); };   // Chrome stops after silence or about a minute
+  }
+  r.lang = VO.lang;
+  try { r.start(); VO.running = true; } catch (e) { VO.running = true; }
+}
+function curItemId(m) { const lv = m && m.live; if (!lv || !lv.startedAt || m.ended) return ''; const it = mItems(m)[lv.idx || 0]; return it ? it.id : ''; }
+function isArabic(t) { return /[؀-ۿ]/.test(t || ''); }
+function saveLine(text) {
+  const m = curMeeting(); if (!m || !VO.mid) return;
+  const line = { by: st.me, name: nameOf(st.me) || '', text: text.slice(0, 2000), lang: isArabic(text) ? 'ar' : 'en', at: Date.now(), item: curItemId(m), createdAt: serverTimestamp() };
+  VO.lines.push({ id: 'p' + line.at, ...line, _pending: true }); paintVoice();
+  addDoc(collection(db, 'meetings', VO.mid, 'lines'), line).catch(e => { console.warn('[OBX] line', e.code || e); VO.warn = e.code === 'permission-denied' ? 'Lines are not being saved: the transcript is not switched on in the database yet.' : 'A line failed to save.'; paintVoice(true); });
+}
+function voiceOf(email, m) {
+  if (isMeEmail(email) && m && VO.mid === m.id) return { k: VO.status, talk: VO.talk, label: VLABEL[VO.status], i: VO.interim };
+  const pres = st.presence || {}, p = pres[email] || Object.values(pres).find(x => canonical(x.email) === canonical(email));
+  const v = p && p.voice && m && p.voice.m === m.id ? p.voice : null;
+  if (!v) return { k: 'away', talk: false, label: m && (m.present || {})[mKey(email)] ? 'Away' : 'Not here', i: '' };
+  return { k: v.s || 'room', talk: !!v.t && v.s === 'live', label: VLABEL[v.s] || 'In the room', i: v.s === 'live' ? (v.i || '') : '' };
+}
+function hm12(ms) { const d = new Date(ms); let h = d.getHours(); const mi = String(d.getMinutes()).padStart(2, '0'), ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + mi + ' ' + ap; }
+function paintVoice(full) {
+  const box = byId('rm-tr'), m = curMeeting(); if (!box || !m) return;
+  const vs = mPeople(m).map(e => ({ e, v: voiceOf(e, m) }));
+  document.querySelectorAll('#rm-head .rm-p[data-email]').forEach(el => {
+    const x = vs.find(y => y.e === el.dataset.email); if (!x) return;
+    el.classList.toggle('talk', !!x.v.talk); ['room', 'live', 'muted', 'blocked', 'away'].forEach(k => el.classList.toggle('v-' + k, x.v.k === k));
+    const em = el.querySelector('.rm-vs'); if (em && em.dataset.t !== x.v.label) { em.dataset.t = x.v.label; em.innerHTML = (x.v.k === 'muted' || x.v.k === 'blocked' ? '<i class="ti ti-microphone-off"></i>' : '') + esc(x.v.label); }
+  });
+  const anyLive = vs.some(x => x.v.k === 'live'), talking = vs.filter(x => x.v.talk).map(x => firstName(x.e));
+  const mine = VO.status === 'live' || VO.status === 'muted' || VO.status === 'blocked';
+  const top = `<span class="rm-tr-badge${anyLive ? ' on' : ''}"><i></i>${anyLive ? 'Transcribing' : 'Transcript off'}</span>
+    <span class="rm-tr-talk">${talking.length ? `<i class="ti ti-microphone"></i>Talking now: <b>${esc(talking.join(', '))}</b>` : ''}</span>
+    <span class="rm-tr-acts">${mine ? `<button type="button" class="rm-btn${VO.on ? '' : ' end'}" data-a="mute">${VO.on ? '<i class="ti ti-microphone-off"></i>Mute' : '<i class="ti ti-microphone"></i>Unmute'}</button>` : ''}
+      <button type="button" class="rm-btn" data-a="lang" title="The language you speak in">${VO.lang === 'ar-SA' ? 'عربي' : 'English'}</button>
+      <button type="button" class="rm-btn" data-a="trdl" title="Download the transcript"${VO.lines.length ? '' : ' disabled'}><i class="ti ti-download"></i>.txt</button></span>`;
+  const tb = byId('rm-tr-top'); if (tb && (full || tb.dataset.sig !== top)) { tb.innerHTML = top; tb.dataset.sig = top; }
+  const nb = byId('rm-tr-note');
+  if (nb) {
+    const nh = VO.notice ? `<div class="rm-tr-notice"><i class="ti ti-info-circle"></i><div><b>This meeting is transcribed.</b> What you say is written down with your name and saved with the meeting. Chrome sends the audio to Google to turn it into text. Headphones on, and keep this tab open and in front.</div><button type="button" class="rm-btn go" data-a="trok">OK</button></div>`
+      : VO.warn ? `<div class="rm-tr-warn"><i class="ti ti-alert-triangle"></i>${esc(VO.warn)}</div>` : !SRc() ? '<div class="rm-tr-warn"><i class="ti ti-alert-triangle"></i>Live transcript works in Chrome or Edge only.</div>' : '';
+    if (nb.dataset.sig !== nh) { nb.innerHTML = nh; nb.dataset.sig = nh; }
+  }
+  const feed = byId('rm-feed'); if (!feed) return;
+  const items = mItems(m), title = id => { const it = items.find(x => x.id === id); return it ? it.title : ''; };
+  const sig = VO.lines.length + ':' + VO.lines.filter(l => l._pending).length + ':' + m.id + ':' + (m.ended ? 1 : 0);
+  if (full || feed.dataset.sig !== sig) {
+    let last = null;
+    const html = VO.lines.map(l => {
+      let h = ''; if (l.item !== last) { last = l.item; h += `<div class="rm-fsec">${esc(title(l.item) || (l.item ? 'Topic' : 'Before the agenda'))}</div>`; }
+      const ar = l.lang === 'ar' || isArabic(l.text);
+      return h + `<div class="rm-fl${l._pending ? ' pend' : ''}" dir="${ar ? 'rtl' : 'ltr'}"><span class="rm-fl-m" dir="ltr">${hm12(l.at)}</span> <b>${esc(String(l.name || nameOf(l.by)).split(/\s+/)[0])}:</b> <span class="rm-fl-t">${esc(l.text)}</span></div>`;
+    }).join('');
+    const live = byId('rm-feed-live') || Object.assign(document.createElement('div'), { id: 'rm-feed-live' });
+    feed.innerHTML = html || `<div class="rm-fempty">${m.ended ? 'Nothing was said with the mic on.' : 'Press <b>I\'m in</b> to turn your mic on. Every line shows here with who said it.'}</div>`;
+    feed.appendChild(live); feed.dataset.sig = sig;
+  }
+  const live = byId('rm-feed-live');
+  if (live) { const ih = vs.filter(x => x.v.i).map(x => `<div class="rm-fl interim" dir="${isArabic(x.v.i) ? 'rtl' : 'ltr'}"><span class="rm-fl-m" dir="ltr"><i class="ti ti-wave-sine"></i></span> <b>${esc(String(nameOf(x.e) || '').split(/\s+/)[0])}:</b> <span class="rm-fl-t">${esc(x.v.i)}</span></div>`).join(''); if (live.dataset.sig !== ih) { live.innerHTML = ih; live.dataset.sig = ih; } }
+  if (!feed._obxScroll) { feed._obxScroll = 1; feed.addEventListener('scroll', () => { const atEnd = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 30; if (VO.follow !== atEnd) { VO.follow = atEnd; const j = byId('rm-jump'); if (j) j.hidden = atEnd; } }); }
+  if (VO.follow) feed.scrollTop = feed.scrollHeight;
+  const j = byId('rm-jump'); if (j) j.hidden = VO.follow;
+}
+function transcriptText(m) {
+  const lines = VO.mid === m.id ? VO.lines : []; if (!lines.length) return '';
+  const items = mItems(m), out = []; let last = null;
+  lines.forEach(l => { if (l.item !== last) { last = l.item; const it = items.find(x => x.id === l.item); out.push('', '## ' + (it ? it.title : 'Before the agenda')); } out.push('[' + hm12(l.at) + '] ' + String(l.name || nameOf(l.by)).split(/\s+/)[0] + ': ' + l.text); });
+  return out.join('\n').trim();
+}
+function downloadTranscript(m) {
+  const txt = 'MEETING: ' + m.title + '\n' + (m.goal ? 'DECIDE: ' + m.goal + '\n' : '') + '\n' + (transcriptText(m) || '(no lines)') + '\n';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + txt], { type: 'text/plain;charset=utf-8' }));
+  a.download = (m.title || 'meeting').replace(/[^\w؀-ۿ -]+/g, '').trim().replace(/\s+/g, '-') + '-transcript.txt';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }

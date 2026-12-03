@@ -606,6 +606,10 @@
       '<div class="question-card rm-q" style="--q-color:#8C9EFF">' +
         '<div class="q-header-block" style="background:#8C9EFF"><div class="num">3</div><i class="ti ti-file-text q-icon" aria-hidden="true"></i><div class="title">Task</div></div>' +
         '<div class="q-content active"><aside id="rm-side" class="rm-side"></aside></div></div>' +
+      '<div class="question-card rm-q rm-q-live" id="rm-tr" style="--q-color:#FF4483">' +
+        '<div class="q-header-block" style="background:#FF4483"><div class="num">4</div><i class="ti ti-microphone q-icon" aria-hidden="true"></i><div class="title">Transcript</div></div>' +
+        '<div class="q-content active"><div id="rm-tr-top" class="rm-tr-top"></div><div id="rm-tr-note"></div>' +
+        '<div class="rm-feed-wrap"><div id="rm-feed" class="rm-feed"></div><button type="button" id="rm-jump" class="rm-jump" data-a="trlive" hidden><i class="ti ti-arrow-down"></i>Jump to live</button></div></div></div>' +
       '</div>';
   }
   renderLogoff = function () { return meetMode ? (roomId ? roomHTML() : renderWhen(_renderLogoff()) + renderInfo()) : _renderLogoff(); };
