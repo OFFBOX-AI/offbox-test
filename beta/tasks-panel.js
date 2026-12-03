@@ -455,7 +455,9 @@ function renderTree() {
   // Geometry (px): bullet of depth d starts at XB(d) and is 7 wide, so its centre line is XB(d)+3.
   // Children hang off that centre line; objectives hang off the pillar's left bar (x = 1).
   const XB = d => 8 + d * 14, CX = d => XB(d) + 3, TX = j => j === 1 ? 1 : CX(j - 1);
-  const lines = (d, guides, last, stem) => {
+  const lines = () => '%%L%%';   // v72: layered boxes instead of branch lines (filled in below)
+  const boxes = [];
+  const _oldLines = (d, guides, last, stem) => {
     if (!d) return '';
     let h = '';
     for (let j = 1; j < d; j++) if (guides[j]) h += `<i class="v" style="left:${TX(j)}px"></i>`;
@@ -480,11 +482,18 @@ function renderTree() {
       rows.push(`<div class="obx-tn task v2${canEdit(t) ? '' : ' ro'}${t.id === st.sel ? ' sel' : ''}" data-node="${esc(n.id)}" data-id="${esc(t.id)}" style="--d:${depth};--pc:${color};--sc:${COLOR[b] || '#8A8F98'}" title="${esc(t.name + '\n' + (SECTIONS.find(s => s.key === b) || { title: '' }).title + ' · ' + nameOf(ownerOf(t)))}">${g}<i class="obx-tn-b"></i><span class="obx-tn-name">${esc(t.name)}</span>${add(n)}${togR}</div>`);
     }
     const kg = guides.slice(); kg[depth] = !last;
+    const box = open && has ? { k: depth, color, start: depth === 0 ? rows.length : rows.length - 1 } : null;
     if (st.treeAdd === n.id) rows.push(`<div class="obx-tn adding v2" style="--d:${depth + 1};--pc:${color}">${lines(depth + 1, kg, !(open && n.kids.length), false)}<i class="obx-tn-b ghost"></i><input class="obx-tn-input" maxlength="200" placeholder="${n.lvl === 0 ? 'New objective' : 'New task'}, Enter" data-parent="${esc(n.id)}"></div>`);
     if (open) n.kids.forEach((k, i) => walk(k, depth + 1, color, kg, i === n.kids.length - 1));
+    if (box) { box.end = rows.length - 1; if (box.end >= box.start) boxes.push(box); }
   };
   out.forEach(p => walk(p, 0, p.color));
-  const html = rows.join('');
+  // Each open branch is a see-through box in its pillar's colour; boxes inside boxes stack, so deeper reads darker.
+  const BX = k => k === 0 ? 0 : 12 * k - 8, BR = k => k === 0 ? 0 : 2 + 2 * k;
+  const html = rows.map((r, i) => r.replace('%%L%%', boxes.filter(b => b.start <= i && i <= b.end).sort((a, b) => a.k - b.k).map(b => {
+    const top = i === b.start && b.k > 0, bot = i === b.end, rad = 4;
+    return `<i class="obx-tl" style="left:${BX(b.k)}px;right:${BR(b.k)}px;top:${top ? 2 : 0}px;bottom:${bot ? 2 : 0}px;border-radius:${top ? rad : 0}px ${top ? rad : 0}px ${bot ? rad : 0}px ${bot ? rad : 0}px;--pc:${b.color}"></i>`;
+  }).join(''))).join('');
   if (html === _treeSig) return;
   _treeSig = html; body.innerHTML = html;
   const inp = body.querySelector('.obx-tn-input'); if (inp) inp.focus();

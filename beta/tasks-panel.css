@@ -1407,3 +1407,13 @@ img.obx-avatar, #obx-me img, .obx-person img, #obx-online img { background: #000
 .obx-hdr .obx-isl-glow { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 0.6s ease; background: radial-gradient(160px 90px at var(--mx, 50%) var(--my, 50%), rgba(67,217,255,0.10), transparent 70%); }
 .obx-hdr.lit .obx-isl-glow { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .obx-hdr .obx-isl-bg i, .obx-hdr .obx-isl-bg::after { animation: none !important; } }
+/* v72: All tasks nesting as layered see-through boxes in the pillar colour (no branch lines) */
+.obx-tn.v2 { position: relative; padding-left: calc(var(--d, 0) * 12px - 2px) !important; }
+.obx-tn > .obx-tl { position: absolute; z-index: 0 !important; pointer-events: none; display: block; background: color-mix(in srgb, var(--pc, #8A8F98) 9%, transparent); transition: background 0.2s ease; }
+.obx-tn.v2:hover > .obx-tl:last-of-type { background: color-mix(in srgb, var(--pc, #8A8F98) 14%, transparent); }
+.obx-tn.v2.sel, .obx-tn.v2.hl, .obx-tn.v2:hover { background: transparent; }
+.obx-tn.v2.sel .obx-tn-name, .obx-tn.v2.hl .obx-tn-name { color: #fff; }
+.obx-tn.v2.sel::after, .obx-tn.v2.hl::after { content: ''; position: absolute; z-index: 0; left: calc(var(--d, 0) * 12px - 8px); right: calc(4px + var(--d, 0) * 2px); top: 3px; bottom: 3px; border-radius: 4px; background: rgba(67,217,255,0.12); box-shadow: inset 0 0 0 1px rgba(67,217,255,0.35); pointer-events: none; }
+.obx-tn.v2:hover .obx-tn-name { color: #fff; }
+.obx-tn-g { display: none !important; }
+.obx-tn.v2.hl { box-shadow: none !important; }
