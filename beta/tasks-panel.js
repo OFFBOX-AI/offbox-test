@@ -3518,6 +3518,9 @@ const SLASH = [
   ['numbered_list_item', 'Numbered list', 'ti-list-numbers', 'Type 1. and a space'],
   ['to_do', 'To-do list', 'ti-square-check', 'Type [] and a space'],
   ['toggle', 'Toggle list', 'ti-caret-right', 'Type > and a space. Hides what\'s inside'],
+  ['toggle_h1', 'Toggle heading 1', 'ti-h-1', 'A big heading that opens and closes'],
+  ['toggle_h2', 'Toggle heading 2', 'ti-h-2', 'A medium heading that opens and closes'],
+  ['toggle_h3', 'Toggle heading 3', 'ti-h-3', 'A small heading that opens and closes'],
   ['table', 'Table', 'ti-table', 'Rows and columns'],
   ['quote', 'Quote', 'ti-quote', 'Type " and a space'],
   ['callout', 'Callout', 'ti-info-square-rounded', 'Make it stand out'],
@@ -3544,7 +3547,7 @@ function loadDocData(d) {
 }
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + s.length; }
 function trimBlocks(blocks) { const out = (blocks || []).slice(); const empty = b => b && b.k === 'paragraph' && !plainOf(b.t); while (out.length && empty(out[out.length - 1])) out.pop(); while (out.length && empty(out[0])) out.shift(); return out; }
-function docSig(blocks) { return hashStr(JSON.stringify(trimBlocks(blocks).map(b => [b.k, b.k === 'raw' ? b.nid : JSON.stringify(b.k === 'code' ? b.t : htmlToRich(b.t)), b.x ? 1 : 0, b.d || 0, b.rows ? JSON.stringify(b.rows.map(r => r.map(c => htmlToRich(c)))) : 0, b.hdr ? 1 : 0, b.em || '', b.lang || '']))); }
+function docSig(blocks) { return hashStr(JSON.stringify(trimBlocks(blocks).map(b => [b.k, b.k === 'raw' ? b.nid : JSON.stringify(b.k === 'code' ? b.t : htmlToRich(b.t)), b.x ? 1 : 0, b.d || 0, b.rows ? JSON.stringify(b.rows.map(r => r.map(c => htmlToRich(c)))) : 0, b.hdr ? 1 : 0, b.em || '', b.lang || '', b.lv || 0]))); }
 function plainOf(html) { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent.replace(/ /g, ' ').trim(); }
 
 // ---- rich text: what the editor shows (a small, clean HTML) <-> what Notion holds (annotated runs) --------
@@ -3559,6 +3562,7 @@ function richToHtml(r) {
   return (r || []).map(x => {
     let t = esc(x.t || '').replace(/\n/g, '<br>'); if (!t) return '';
     if (x.c) t = `<code>${t}</code>`; if (x.b) t = `<b>${t}</b>`; if (x.i) t = `<i>${t}</i>`; if (x.u) t = `<u>${t}</u>`; if (x.s) t = `<s>${t}</s>`;
+    if (x.bg) t = `<span data-c="${esc(x.bg)}">${t}</span>`;
     if (x.col && x.col !== 'default') t = `<span data-c="${esc(x.col)}">${t}</span>`;
     if (x.h && /^https?:/.test(x.h)) t = `<a href="${esc(x.h)}">${t}</a>`;
     return t;
@@ -3579,7 +3583,7 @@ function htmlToRich(html) {
     if (tg === 'S' || tg === 'STRIKE' || tg === 'DEL' || /line-through/.test(sty.textDecoration || '')) g.s = 1;
     if (tg === 'CODE') g.c = 1;
     if (tg === 'A' && /^https?:/.test(n.getAttribute('href') || '')) g.h = n.getAttribute('href');
-    if (n.dataset && n.dataset.c) g.col = n.dataset.c;
+    if (n.dataset && n.dataset.c) { if (/_background$/.test(n.dataset.c)) g.bg = n.dataset.c; else g.col = n.dataset.c; }
     const block = (tg === 'DIV' || tg === 'P') && out.length && out[out.length - 1].t.slice(-1) !== '\n';
     if (block) out.push(Object.assign({ t: '\n' }, f));
     [...n.childNodes].forEach(x => walk(x, g));
@@ -3587,7 +3591,7 @@ function htmlToRich(html) {
   [...root.childNodes].forEach(x => walk(x, {}));
   // join neighbours that look the same; drop a trailing newline
   const m = [];
-  out.forEach(x => { const p = m[m.length - 1], k = o => JSON.stringify([o.b, o.i, o.u, o.s, o.c, o.h, o.col]); if (p && k(p) === k(x)) p.t += x.t; else m.push(Object.assign({}, x)); });
+  out.forEach(x => { const p = m[m.length - 1], k = o => JSON.stringify([o.b, o.i, o.u, o.s, o.c, o.h, o.col, o.bg]); if (p && k(p) === k(x)) p.t += x.t; else m.push(Object.assign({}, x)); });
   if (m.length && m[m.length - 1].t.endsWith('\n')) { m[m.length - 1].t = m[m.length - 1].t.slice(0, -1); if (!m[m.length - 1].t) m.pop(); }
   return m;
 }
@@ -3604,6 +3608,7 @@ function notionToDoc(raw) {
       out.push(newBlock('table', '', { rows: rows.length ? rows : [['', ''], ['', '']], hdr: !!b.hdr, d: Math.min(d, 2), nid: b.nid }));
       continue;
     }
+    if (/^heading_/.test(b.k) && b.tg) { out.push(newBlock('toggle', richToHtml(b.r), { lv: +b.k.slice(-1), d: Math.min(d, 8), nid: b.nid })); continue; }
     if (DOC_TEXT.has(b.k) || b.k === 'code' || b.k === 'divider') {
       const x = newBlock(b.k, b.k === 'code' ? (b.r || []).map(r => r.t).join('') : richToHtml(b.r), { d: Math.min(d, 3), nid: b.nid });
       if (b.k === 'to_do') x.x = !!b.x; if (b.k === 'callout') x.em = b.em || '💡'; if (b.k === 'code') x.lang = b.lang || '';
@@ -3712,7 +3717,7 @@ async function pushNotion(id) {
   DOC.pushing = true;
   try {
     const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : '';
-    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(b => ({ k: b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', nid: b.k === 'raw' ? b.nid : '' })) }) });
+    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(b => ({ k: b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '' })) }) });
     const j = await r.json();
     if (j.ok) { await updateDoc(docRef(id), { notionSig: sig, notionAt: j.at || '', updatedAt: serverTimestamp(), updatedBy: st.me }).catch(() => {}); _content.delete(nid); pendingPush(id, false); if (DOC.id === id) docState('Synced to Notion', 'ok'); }
     else { pendingPush(id, true); console.warn('[OBX] notion push', j.error); }
@@ -3733,11 +3738,11 @@ function blockInner(b, num) {
     case 'bulleted_list_item': return `<span class="mk bul" ${NE}>${['•', '◦', '▪'][(b.d || 0) % 3]}</span>${tx()}`;
     case 'numbered_list_item': return `<span class="mk num" ${NE}>${num}.</span>${tx()}`;
     case 'to_do': return `<span class="ckw" ${NE}><button type="button" class="ck${b.x ? ' on' : ''}" tabindex="-1">${b.x ? '<i class="ti ti-check"></i>' : ''}</button></span>${tx(b.x ? 'done' : '')}`;
-    case 'toggle': return `<span class="tgw" ${NE}><button type="button" class="tg${DOC.closed.has(b.id) ? '' : ' open'}" tabindex="-1" title="${DOC.closed.has(b.id) ? 'Open' : 'Close'}"><i class="ti ti-caret-right-filled"></i></button></span>${tx()}`;
+    case 'toggle': return `<span class="tgw" ${NE}><button type="button" class="tg${DOC.closed.has(b.id) ? '' : ' open'}" tabindex="-1" title="${DOC.closed.has(b.id) ? 'Open' : 'Close'}"><i class="ti ti-chevron-right"></i></button></span>${tx(b.lv ? 'h' + b.lv : '')}`;
     case 'quote': return tx('quote');
     case 'callout': return `<span class="em" ${NE}>${esc(b.em || '💡')}</span>${tx('callout')}`;
     case 'code': return `<pre class="tx code" spellcheck="false" data-ph="Code">${esc(b.t || '')}</pre>`;
-    case 'divider': return `<div class="hr" ${NE}><hr></div>`;
+    case 'divider': return `<div class="hr" ${NE}><i></i></div>`;
     case 'table': {
       const rows = b.rows && b.rows.length ? b.rows : [['', ''], ['', '']], w = Math.max(...rows.map(r => r.length));
       return `<div class="tblw"><table class="${b.hdr ? 'hdr' : ''}">${rows.map((r, ri) => `<tr>${Array.from({ length: w }, (_, ci) => `<td><div class="cell" data-r="${ri}" data-c="${ci}">${r[ci] || ''}</div></td>`).join('')}</tr>`).join('')}</table>
@@ -3747,8 +3752,14 @@ function blockInner(b, num) {
     default: return tx();
   }
 }
+const COLHEX = { gray: '#9B9B9B', brown: '#C29A7A', orange: '#FF9A3C', yellow: '#FFDD43', green: '#48FFA2', blue: '#43D9FF', purple: '#A78BFA', pink: '#FF6FB0', red: '#FF5A5A' };
+const BGHEX = { gray: 'rgba(155,155,155,0.16)', brown: 'rgba(194,154,122,0.16)', orange: 'rgba(255,154,60,0.15)', yellow: 'rgba(255,221,67,0.14)', green: 'rgba(72,255,162,0.12)', blue: 'rgba(67,217,255,0.13)', purple: 'rgba(167,139,250,0.15)', pink: 'rgba(255,111,176,0.15)', red: 'rgba(255,90,90,0.15)' };
+function lineColors(t) { const s = String(t || ''); const fg = (s.match(/data-c="([a-z]+)"/) || [])[1], bg = (s.match(/data-c="([a-z]+)_background"/) || [])[1]; return { fg: COLHEX[fg] || '', bg: BGHEX[bg] || '' }; }
+function lineStyle(b) { const c = lineColors(b.t); return (c.fg ? `--bc:${c.fg};` : '') + (c.bg ? `--bgc:${c.bg};` : ''); }
+function paintLineColors(el, b) { const c = lineColors(b.t); el.style.setProperty('--bc', c.fg || ''); if (!c.fg) el.style.removeProperty('--bc'); if (c.bg) el.style.setProperty('--bgc', c.bg); else el.style.removeProperty('--bgc'); el.classList.toggle('has-fg', !!c.fg); el.classList.toggle('has-bg', !!c.bg); }
 function blockHTML(b, num, hidden) {
-  return `<div class="obx-pb k-${b.k}${hidden ? ' tg-hidden' : ''}${b.id === DOC.cur ? ' cur' : ''}" data-b="${esc(b.id)}" style="--d:${b.d || 0}"><span class="obx-bgrip" ${NE} title="Drag to move. Click for options."><i class="ti ti-grip-vertical"></i></span>${blockInner(b, num)}</div>`;
+  const c = lineColors(b.t);
+  return `<div class="obx-pb k-${b.k}${b.k === 'toggle' && b.lv ? ' tgh tgh' + b.lv : ''}${hidden ? ' tg-hidden' : ''}${b.id === DOC.cur ? ' cur' : ''}${c.fg ? ' has-fg' : ''}${c.bg ? ' has-bg' : ''}" data-b="${esc(b.id)}" style="--d:${b.d || 0};${lineStyle(b)}"><span class="obx-bgrip" ${NE} title="Drag to move. Click for options."><i class="ti ti-grip-vertical"></i></span>${blockInner(b, num)}</div>`;
 }
 function numbers(list) { const n = {}, c = {}; let prev = null; list.forEach(b => { const d = b.d || 0; if (b.k === 'numbered_list_item') { c[d] = prev && prev.k === 'numbered_list_item' && (prev.d || 0) >= d ? (c[d] || 0) + 1 : (prev && (prev.d || 0) > d && c[d] ? c[d] + 1 : 1); n[b.id] = c[d]; } else if ((b.d || 0) <= d) delete c[d]; prev = b; }); return n; }
 function hiddenSet(list) { const h = new Set(); let hideBelow = null; list.forEach(b => { const d = b.d || 0; if (hideBelow !== null && d > hideBelow) { h.add(b.id); return; } hideBelow = null; if (b.k === 'toggle' && DOC.closed.has(b.id)) hideBelow = d; }); return h; }
@@ -3761,7 +3772,36 @@ function renderDoc() {
   box.innerHTML = list.map(b => blockHTML(b, nums[b.id], hid.has(b.id))).join('');
   if (caret) restoreCaret(caret);
   snapMedia(box);
-  paintDocPeople(); moveCaretSoon();
+  ensureTrailing();
+  paintDocPeople(); moveCaretSoon(); paintDecor();
+}
+// There is always one empty line after the last written one, so you can just click and write.
+function ensureTrailing() {
+  if (!DOC.data) return; const o = DOC.data.order, last = DOC.data.b[o[o.length - 1]];
+  if (last && last.k === 'paragraph' && !plainOf(last.t) && !(last.d)) return;
+  const p = newBlock('paragraph'); DOC.data.b[p.id] = p; o.push(p.id); touch(p.id); touchOrder();
+  const box = docBox(); if (box) { const tmp = document.createElement('div'); tmp.innerHTML = blockHTML(p, 0, false); box.appendChild(tmp.firstElementChild); }
+}
+// Boxes around toggles (header line, and everything inside when open) and the faded grid after the last line.
+var _decorRaf = 0;
+function paintDecor() { if (!_decorRaf) _decorRaf = requestAnimationFrame(() => { _decorRaf = 0; drawDecor(); }); }
+function drawDecor() {
+  const sc = byId('obx-docscroll'), box = docBox(); if (!sc || !box || !DOC.data) return;
+  let layer = byId('obx-decor'); if (!layer) { layer = document.createElement('div'); layer.id = 'obx-decor'; layer.setAttribute('contenteditable', 'false'); sc.insertBefore(layer, sc.firstChild); }
+  const pr = sc.getBoundingClientRect(), br = box.getBoundingClientRect(), Y = y => Math.round(y - pr.top + sc.scrollTop), X = x => Math.round(x - pr.left + sc.scrollLeft);
+  const els = [...box.querySelectorAll(':scope > .obx-pb')], list = els.map(el => ({ el, b: DOC.data.b[el.dataset.b] })).filter(x => x.b);
+  let html = '';
+  list.forEach((x, i) => {
+    if (x.b.k !== 'toggle' || x.el.classList.contains('tg-hidden')) return;
+    const d = x.b.d || 0; let j = i + 1; while (j < list.length && (list[j].b.d || 0) > d) j++;
+    const kids = j - i - 1, open = !DOC.closed.has(x.b.id), r = x.el.getBoundingClientRect();
+    x.el.classList.toggle('tg-empty', kids === 0);
+    const lastR = open && kids ? list[j - 1].el.getBoundingClientRect() : r;
+    html += `<div class="tgbox${open ? ' open' : ''}${kids ? '' : ' empty'}" style="left:${X(r.left)}px;width:${Math.round(br.right - r.left)}px;top:${Y(r.top)}px;height:${Math.round(lastR.bottom - r.top)}px;--hh:${Math.round(r.height)}px"></div>`;
+  });
+  const last = els[els.length - 1];
+  if (last) { const lr = last.getBoundingClientRect(); html += `<div class="docend" style="left:${X(br.left)}px;width:${Math.round(br.width)}px;top:${Y(lr.bottom)}px;height:${Math.max(0, Math.round(br.bottom - lr.bottom))}px"></div>`; }
+  if (layer.innerHTML !== html) layer.innerHTML = html;
 }
 function renderBlockAt(id) {
   const box = byId('obx-doc'), b = DOC.data && DOC.data.b[id]; if (!box || !b) return;
@@ -3770,7 +3810,7 @@ function renderBlockAt(id) {
   const caret = el.contains(window.getSelection().anchorNode) ? saveCaret() : null;
   const nel = tmp.firstElementChild; el.replaceWith(nel); snapMedia(nel);
   if (caret) restoreCaret(caret);
-  paintDocPeople(); moveCaretSoon();
+  paintDocPeople(); moveCaretSoon(); paintDecor();
 }
 function renumber() { const list = docList(), nums = numbers(list); document.querySelectorAll('#obx-doc .obx-pb.k-numbered_list_item').forEach(el => { const m = el.querySelector('.mk.num'); if (m) m.textContent = nums[el.dataset.b] + '.'; }); }
 function snapMedia(root) {
@@ -3871,6 +3911,9 @@ function onDocInput(e) {
   b.t = cleanHtml(ed.innerHTML);
   if (!ed.textContent && ed.innerHTML) ed.innerHTML = '';   // keep the "empty line" hint working
   touch(b.id);
+  if (blkEl) paintLineColors(blkEl, b);
+  if (DOC.data.order[DOC.data.order.length - 1] === b.id && plainOf(b.t)) ensureTrailing();
+  paintDecor();
   slashCheck(ed, b);
   moveCaretSoon();
   if (blkEl) blkEl.classList.add('cur');
@@ -3969,7 +4012,7 @@ function onDocKey(e) {
   if (e.key === 'Tab' && DOC_TEXT.has(b.k) && !b.k.startsWith('heading')) {
     e.preventDefault();
     const i = idx(b.id), prev = DOC.data.b[DOC.data.order[i - 1]];
-    const max = prev && DOC_TEXT.has(prev.k) ? Math.min(3, (prev.d || 0) + 1) : 0, off = caretOffset(ed);
+    const max = 8, off = caretOffset(ed);
     b.d = e.shiftKey ? Math.max(0, (b.d || 0) - 1) : Math.min(max, (b.d || 0) + 1); touch(b.id); renderBlockAt(b.id); renumber(); focusBlock(b.id, off); return;
   }
 }
@@ -3987,6 +4030,12 @@ function cellKey(e, ed, b) {
   if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); document.execCommand('insertLineBreak'); return; }
   if (e.key === 'Backspace' && caretAtStart(ed)) { e.preventDefault(); if (!ed.textContent && rows.every(x => x.every(y => !plainOf(y)))) { const pv = DOC.data.order[idx(b.id) - 1]; removeBlock(b.id); renderDoc(); if (pv) focusBlock(pv, 'end'); } return; }
   if (e.key === 'Delete' && caretAtEnd(ed)) e.preventDefault();
+  const lines = () => { const rs = ed.getClientRects(); const sel = window.getSelection(); const cr = sel.rangeCount ? (sel.getRangeAt(0).getClientRects()[0] || null) : null; const er = ed.getBoundingClientRect(); return { top: !cr || cr.top - er.top < 18, bottom: !cr || er.bottom - cr.bottom < 18 }; };
+  const goStart = (rr, cc) => { const el = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"] .cell[data-r="${rr}"][data-c="${cc}"]`); if (el) placeCaret(el, 0); };
+  if (e.key === 'ArrowDown' && !e.shiftKey && lines().bottom) { e.preventDefault(); if (r + 1 < rows.length) goStart(r + 1, c); else { const nx = DOC.data.order[idx(b.id) + 1]; if (nx) focusBlock(nx, 'start'); } return; }
+  if (e.key === 'ArrowUp' && !e.shiftKey && lines().top) { e.preventDefault(); if (r > 0) go(r - 1, c); else { const pv = DOC.data.order[idx(b.id) - 1]; if (pv) focusBlock(pv, 'end'); } return; }
+  if (e.key === 'ArrowRight' && !e.shiftKey && caretAtEnd(ed)) { e.preventDefault(); if (c + 1 < w) goStart(r, c + 1); else if (r + 1 < rows.length) goStart(r + 1, 0); else { const nx = DOC.data.order[idx(b.id) + 1]; if (nx) focusBlock(nx, 'start'); } return; }
+  if (e.key === 'ArrowLeft' && !e.shiftKey && caretAtStart(ed)) { e.preventDefault(); if (c > 0) go(r, c - 1); else if (r > 0) go(r - 1, w - 1); else { const pv = DOC.data.order[idx(b.id) - 1]; if (pv) focusBlock(pv, 'end'); } return; }
 }
 function onDocBeforeInput(e) {
   // never let the browser type outside a line (between blocks, in the margin)
@@ -4022,8 +4071,7 @@ function onDocPointerDown(e) {
   const last = DOC.data.b[lastEl.dataset.b];
   let anchor = last.id, to = null;
   // reuse empty lines already at the end
-  if (n === 1 && last.k === 'paragraph' && !plainOf(last.t)) to = last;
-  else for (let i = 0; i < n; i++) { const p = newBlock('paragraph'); insertAfter(anchor, p); anchor = p.id; to = p; }
+  for (let i = 0; i < n; i++) { const p = newBlock('paragraph'); insertAfter(anchor, p); anchor = p.id; to = p; }
   renderDoc(); focusBlock(to.id, 'start');
 }
 
@@ -4098,20 +4146,21 @@ function slashPick() {
   if (k === 'divider' || k === 'table') {
     const empty = !plainOf(b.t) && b.k === 'paragraph';
     let target = b;
-    if (empty) { b.k = k; b.t = ''; if (k === 'table') { b.rows = [['', '', ''], ['', '', ''], ['', '', '']]; b.hdr = true; } touch(b.id); }
-    else { target = newBlock(k, '', k === 'table' ? { rows: [['', '', ''], ['', '', ''], ['', '', '']], hdr: true } : {}); touch(b.id); insertAfter(b.id, target); }
+    if (empty) { b.k = k; b.t = ''; if (k === 'table') { b.rows = [['', ''], ['', ''], ['', '']]; b.hdr = true; } touch(b.id); }
+    else { target = newBlock(k, '', k === 'table' ? { rows: [['', ''], ['', ''], ['', '']], hdr: true } : {}); touch(b.id); insertAfter(b.id, target); }
     const nx = DOC.data.b[DOC.data.order[idx(target.id) + 1]];
     let tail = nx && nx.k === 'paragraph' && !plainOf(nx.t) ? nx : null; if (!tail) { tail = newBlock('paragraph'); insertAfter(target.id, tail); }
     renderDoc();
     if (k === 'table') { const c = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(target.id)}"] .cell`); if (c) placeCaret(c, 0); } else focusBlock(tail.id, 'start');
     return;
   }
-  b.k = k; if (k === 'to_do') b.x = false; if (k === 'callout') b.em = b.em || '💡'; if (k === 'code') b.t = plainOf(b.t);
+  if (/^toggle_h/.test(k)) { b.k = 'toggle'; b.lv = +k.slice(-1); } else { b.k = k; if (k === 'toggle') delete b.lv; }
+  if (k === 'to_do') b.x = false; if (k === 'callout') b.em = b.em || '💡'; if (k === 'code') b.t = plainOf(b.t);
   touch(b.id); renderBlockAt(b.id); renumber(); focusBlock(b.id, 'end');
 }
 
 // ---- text formatting: a small bar over your selection (bold, italic, underline, strike, code, link, colour) --
-function fmtSyncSoon() { setTimeout(() => { selBlocks().forEach(syncBlockFromDom); const ed = curEd(); if (ed) syncBlockFromDom(ed.closest('.obx-pb')); paintFmt(); }, 0); }
+function fmtSyncSoon() { setTimeout(() => { const els = selBlocks(); const ed = curEd(); if (ed) els.push(ed.closest('.obx-pb')); els.forEach(el => { syncBlockFromDom(el); const b = DOC.data.b[el.dataset.b]; if (b) paintLineColors(el, b); }); paintFmt(); paintDecor(); }, 0); }
 function fmtCmd(cmd) { document.execCommand('styleWithCSS', false, false); document.execCommand(cmd); fmtSyncSoon(); }
 function wrapSelection(make, unwrapSel) {
   const sel = window.getSelection(); if (!sel.rangeCount || sel.isCollapsed) return;
@@ -4132,7 +4181,11 @@ function wrapSelection(make, unwrapSel) {
   fmtSyncSoon();
 }
 function fmtCode() { const sel = window.getSelection(); const inCode = sel.anchorNode && sel.anchorNode.parentNode && sel.anchorNode.parentNode.closest && sel.anchorNode.parentNode.closest('#obx-doc .tx code'); if (inCode) wrapSelection(null, 'code'); else wrapSelection(() => document.createElement('code')); }
-function fmtColor(c) { wrapSelection(c ? () => { const s = document.createElement('span'); s.dataset.c = c; return s; } : null, 'span[data-c]'); }
+function fmtColor(c) {
+  // text colours and background colours are separate: changing one keeps the other
+  const bg = /_background$/.test(c || ''), sel = c === '' ? 'span[data-c]:not([data-c$="_background"])' : bg ? 'span[data-c$="_background"]' : 'span[data-c]:not([data-c$="_background"])';
+  wrapSelection(c ? () => { const s = document.createElement('span'); s.dataset.c = c; return s; } : null, sel);
+}
 function fmtLink() {
   const sel = window.getSelection(); if (!sel.rangeCount || sel.isCollapsed) return;
   const cur = sel.anchorNode && sel.anchorNode.parentNode && sel.anchorNode.parentNode.closest && sel.anchorNode.parentNode.closest('#obx-doc a');
@@ -4234,7 +4287,7 @@ function blockDragStart(e, grip) {
     if (o.indexOf(id) !== from || intoId) {
       // nesting follows the new spot: no deeper than the line above allows
       const nl = docList(), i = nl.findIndex(b => b.id === id), prev = nl[i - 1], b = DOC.data.b[id];
-      const maxD = prev && DOC_TEXT.has(prev.k) ? Math.min(3, (prev.d || 0) + 1) : 0;
+      const maxD = 8;
       if ((b.d || 0) > maxD) { const shift = (b.d || 0) - maxD; group.forEach(g => { const x = DOC.data.b[g]; x.d = Math.max(0, (x.d || 0) - shift); touch(g); }); }
       touchOrder(); renderDoc();
       group.forEach(g => { const m = box.querySelector(`.obx-pb[data-b="${CSS.escape(g)}"]`); if (m) { m.classList.add('obx-pb-landed'); setTimeout(() => m.classList.remove('obx-pb-landed'), 500); } });
@@ -4245,7 +4298,7 @@ function blockDragStart(e, grip) {
 function blockMenu(b, anchor) {
   if (!b) return; closeBlockMenu();
   const m = document.createElement('div'); m.id = 'obx-bmenu';
-  m.innerHTML = `<div class="h">Turn into</div>${SLASH.filter(s => s[0] !== 'divider' && s[0] !== 'table' && (DOC_TEXT.has(b.k) || b.k === 'code')).map(s => `<button type="button" data-k="${s[0]}"${s[0] === b.k ? ' class="on"' : ''}><i class="ti ${s[2]}"></i>${esc(s[1])}</button>`).join('')}
+  m.innerHTML = `<div class="h">Turn into</div>${SLASH.filter(s => s[0] !== 'divider' && s[0] !== 'table' && (DOC_TEXT.has(b.k) || b.k === 'code')).map(s => `<button type="button" data-k="${s[0]}"${s[0] === (b.k === 'toggle' && b.lv ? 'toggle_h' + b.lv : b.k) ? ' class="on"' : ''}><i class="ti ${s[2]}"></i>${esc(s[1])}</button>`).join('')}
     ${b.k === 'table' ? `<button type="button" data-a="addrow"><i class="ti ti-row-insert-bottom"></i>Add a row</button><button type="button" data-a="addcol"><i class="ti ti-column-insert-right"></i>Add a column</button><button type="button" data-a="hdr"><i class="ti ti-table-row"></i>${b.hdr ? 'No header row' : 'Header row'}</button><button type="button" data-a="delrow"><i class="ti ti-row-remove"></i>Remove last row</button><button type="button" data-a="delcol"><i class="ti ti-column-remove"></i>Remove last column</button>` : ''}
     <hr><button type="button" data-a="dup"><i class="ti ti-copy"></i>Duplicate</button><button type="button" data-a="up"><i class="ti ti-arrow-up"></i>Move up</button><button type="button" data-a="down"><i class="ti ti-arrow-down"></i>Move down</button><button type="button" data-a="del" class="danger"><i class="ti ti-trash"></i>Delete</button>`;
   document.body.appendChild(m);
@@ -4253,7 +4306,7 @@ function blockMenu(b, anchor) {
   m.addEventListener('click', ev => {
     const bt = ev.target.closest('button'); if (!bt) return; closeBlockMenu();
     const i = idx(b.id);
-    if (bt.dataset.k) { setKind(b, bt.dataset.k); focusBlock(b.id, 'end'); return; }
+    if (bt.dataset.k) { if (/^toggle_h/.test(bt.dataset.k)) { b.lv = +bt.dataset.k.slice(-1); setKind(b, 'toggle'); } else { if (bt.dataset.k === 'toggle') delete b.lv; setKind(b, bt.dataset.k); } focusBlock(b.id, 'end'); return; }
     const a = bt.dataset.a;
     if (a === 'del') { const pv = DOC.data.order[i - 1]; removeBlock(b.id); renderDoc(); if (pv) focusBlock(pv, 'end'); }
     if (a === 'dup') { const c = JSON.parse(JSON.stringify(b)); c.id = bid(); delete c.nid; insertAfter(b.id, c); renderDoc(); }
@@ -4339,7 +4392,9 @@ function initDocEditor() {
   body.addEventListener('cut', e => { if (inDoc(e)) onDocCut(e); });
   body.addEventListener('click', e => { if (inDoc(e)) onDocClick(e); });
   body.addEventListener('pointerdown', e => { if (e.target.closest && (e.target.closest('#obx-doc') || e.target.id === 'obx-docscroll')) onDocPointerDown(e); });
-  body.addEventListener('focusout', e => { if (inDoc(e)) setTimeout(() => { if (document.activeElement !== docBox()) { DOC.cur = ''; setEdit(DOC.id, ''); paintCaret(); flushDoc(); closeFmt(); } }, 0); });
+  body.addEventListener('focusout', e => { if (inDoc(e)) setTimeout(() => { const ae = document.activeElement; if (ae !== docBox() && !(ae && ae.closest && ae.closest('#obx-fmt'))) { DOC.cur = ''; setEdit(DOC.id, ''); paintCaret(); flushDoc(); closeFmt(); } }, 0); });
+  body.addEventListener('scroll', () => paintDecor(), true);
+  window.addEventListener('resize', () => paintDecor());
   body.addEventListener('scroll', () => moveCaretSoon(), true);
   document.addEventListener('selectionchange', () => {
     const box = docBox(); if (!box || !DOC.id) return;

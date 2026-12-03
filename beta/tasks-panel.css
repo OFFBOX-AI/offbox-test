@@ -2218,3 +2218,53 @@ body.obx-resizing .obx-row, body.obx-rs-x .obx-row, body.obx-rs-y .obx-row { tra
 #obx-fmt .pal button:hover { background: rgba(255,255,255,0.08); }
 #obx-fmt .pal .sw { display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(230,230,230,0.14); }
 #obx-fmt .lk { width: 240px; height: 28px; padding: 0 8px; background: rgba(0,0,0,0.35); border: 1px solid rgba(67,217,255,0.5); color: #E6E6E6; font-size: 12.5px; outline: none; }
+
+/* v103 ------------------------------------------------------------------------------------------------- */
+/* only our cursor: the browser's own caret is hidden everywhere on the page so they can never drift apart */
+.obx-doc, .obx-doc * { caret-color: transparent !important; }
+/* tab stops: a faint guide at each step you indented */
+.obx-pb::before { content: ''; position: absolute; top: 0; bottom: 0; right: 100%; width: calc(var(--d, 0) * var(--g, 24px)); pointer-events: none;
+  background: repeating-linear-gradient(to right, transparent 0 11px, rgba(67,217,255,0.22) 11px 12px, transparent 12px var(--g, 24px)); }
+.obx-pb.k-table::before, .obx-pb.k-raw::before { display: none; }
+/* a line's colour carries to its mark (bullet, number, checkbox, toggle arrow, quote bar);
+   a background colours the whole line, on the grid */
+.obx-pb.has-fg .mk, .obx-pb.has-fg .tg, .obx-pb.has-fg .em { color: var(--bc) !important; }
+.obx-pb.has-fg .ck { border-color: var(--bc) !important; } .obx-pb.has-fg .ck.on { background: var(--bc) !important; border-color: var(--bc) !important; }
+.obx-pb.has-fg .tx.quote { border-left-color: var(--bc) !important; }
+.obx-pb.has-bg { background-color: var(--bgc) !important; }
+.obx-pb.has-bg .tx span[data-c$="_background"] { background: none !important; }
+/* toggles: a clean box around the line; open shows a line under the header and the box holds what's inside;
+   an empty toggle's arrow is greyed out. Toggle headings use the heading sizes. */
+#obx-decor { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 0; pointer-events: none; }
+.obx-doc { position: relative; z-index: 1; }
+#obx-decor .tgbox { position: absolute; box-sizing: border-box; border: 1px solid rgba(230,230,230,0.16); border-radius: 4px; background: rgba(255,255,255,0.015); transition: height 0.18s ease; }
+#obx-decor .tgbox.open { border-color: rgba(67,217,255,0.32); background: rgba(67,217,255,0.025); }
+#obx-decor .tgbox.open:not(.empty)::after { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--hh) - 1px); border-top: 1px dashed rgba(67,217,255,0.25); }
+#obx-decor .docend { position: absolute; background: linear-gradient(to bottom, rgba(20,20,20,0.55), rgba(20,20,20,0.72)); }
+.obx-pb .tg { width: 22px; height: 22px; border-radius: 3px; color: #E6E6E6; }
+.obx-pb .tg i { font-size: 14px; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.obx-pb .tg.open { color: #43D9FF; } .obx-pb .tg.open i { transform: rotate(90deg); }
+.obx-pb.tg-empty .tg { color: rgba(230,230,230,0.3) !important; }
+.obx-pb.tgh1 .tgw, .obx-pb.tgh2 .tgw { height: calc(var(--g) * 2); }
+.obx-pb.tgh1 > .obx-bgrip, .obx-pb.tgh2 > .obx-bgrip { top: calc(var(--g) / 2); }
+/* divider: a dashed line through the middle of its grid line, dashes sitting between the dots */
+.obx-pb .hr { position: relative; height: var(--g) !important; padding: 0 !important; display: block !important; }
+.obx-pb .hr hr { display: none !important; }
+.obx-pb .hr i { position: absolute; left: 0; right: 0; top: calc(var(--g) / 2 - 1px); height: 2px;
+  background: repeating-linear-gradient(to right, transparent 0 5px, rgba(230,230,230,0.42) 5px 19px, transparent 19px var(--g)); }
+.obx-pb.k-divider .obx-bgrip { top: 0; }
+/* tables: no grid under them, crisp lines, header row; add column in the right margin, add row along the bottom on hover */
+.obx-pb.k-table { position: relative; }
+.obx-pb .tblw { position: static; background: #141414; overflow-x: auto; padding: 0 !important; }
+.obx-pb table { box-shadow: none !important; border-collapse: collapse; }
+.obx-pb td { background: transparent !important; box-shadow: none !important; border: 1px solid rgba(230,230,230,0.16) !important; }
+.obx-pb table.hdr tr:first-child td { background: rgba(255,255,255,0.055) !important; }
+.obx-pb table.hdr tr:first-child .cell { font-weight: 600; color: #fff; }
+.obx-pb .cell { padding: 0 8px; min-height: calc(var(--g) - 1px); line-height: calc(var(--g) - 1px); }
+.obx-pb .cell:focus, .obx-pb .cell:focus-within { box-shadow: none; }
+.obx-pb .tadd.col { top: 0; bottom: 0; right: calc(var(--g) * -1) !important; left: auto; width: 18px; border-radius: 3px; }
+.obx-pb .tadd.row { left: 0; right: 0; bottom: -6px; height: 12px; border-radius: 3px; }
+/* table lines drawn without taking space, so every row is exactly one grid step */
+.obx-pb td { border: none !important; box-shadow: inset -1px -1px 0 rgba(230,230,230,0.16) !important; }
+.obx-pb table { box-shadow: inset 1px 1px 0 rgba(230,230,230,0.16) !important; border-collapse: separate !important; border-spacing: 0 !important; }
+.obx-pb .cell { min-height: var(--g) !important; line-height: var(--g) !important; }
