@@ -485,7 +485,7 @@ function treeData() {
     n.kids.sort((a, b) => { if (ix) { const ia = ix.has(a.id) ? ix.get(a.id) : 1e6, ib = ix.has(b.id) ? ix.get(b.id) : 1e6; if (ia !== ib) return ia - ib; } const x = sortK(a), y = sortK(b); return x[0] - y[0] || x[1] - y[1] || String(x[2]).localeCompare(String(y[2])); });
     n.kids.forEach(sortAll);
   };
-  { const ord = (st.treeOrder || {}).__root; if (ord && ord.length) { const ix = new Map(ord.map((x, i) => [x, i])); pillars.sort((a, b) => (ix.has(a.id) ? ix.get(a.id) : 1e6) - (ix.has(b.id) ? ix.get(b.id) : 1e6)); } }
+  { const ord = LS.get('obx_pillar_order', null); if (ord && ord.length) { const ix = new Map(ord.map((x, i) => [x, i])); pillars.sort((a, b) => (ix.has(a.id) ? ix.get(a.id) : 1e6) - (ix.has(b.id) ? ix.get(b.id) : 1e6)); } }
   const out = pillars.concat(other.kids.length ? [other] : []);
   out.forEach(sortAll);
   return { out, count };
@@ -2806,7 +2806,7 @@ function treeSlot(d, tg) {   // a thin line at the exact spot and depth; rows ne
 // Save the drop: the new order of that parent's children (shared with the team) and, if it changed, the parent itself (goes to Notion).
 function treeApply(d, tg) {
   const m = d.tm, id = d.id;
-  if (/^p:/.test(id)) { const ord = treeData().out.map(p => p.id).filter(x => x !== id && x !== 'p:other'); ord.splice(Math.min(tg.index, ord.length), 0, id); setTreeOrder('__root', ord); return false; }
+  if (/^p:/.test(id)) { const ord = treeData().out.map(p => p.id).filter(x => x !== id && x !== 'p:other'); ord.splice(Math.min(tg.index, ord.length), 0, id); LS.set('obx_pillar_order', ord); _treeSig = ''; renderTree(); return false; }   // pillar order is yours alone, on this device
   const t = find(id); if (!t) return false;
   const pn = m.node.get(tg.parent), ks = (pn.kids || []).map(k => k.id).filter(x => x !== id);
   ks.splice(Math.min(tg.index, ks.length), 0, id);
