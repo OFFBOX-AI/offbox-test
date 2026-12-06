@@ -2452,6 +2452,7 @@ function savePlan() {
 }
 function addToday(id) {
   const t = find(id); if (!t || !['todo', 'active', 'blocked'].includes(bucket(t.status))) { toast('Only To do, Active or Blocked tasks can go into today.'); return; }
+  if (bucket(t.status) === 'todo') { if (!canEdit(t)) { toast('Only the owner can plan this task.'); return; } setStatus(t, 'ACTIVE'); }   // anything in today is Active
   if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {} };
   st.plan.removed = (st.plan.removed || []).filter(x => x !== id);
   if (!st.plan.ids.includes(id)) { st.plan.ids.push(id); if (typeof haptic === 'function') haptic(14); }
@@ -3047,7 +3048,7 @@ function initTrash() {
 // your Today's Goal, your Goal check, and every founder's day.
 function purgeBacklogFromToday() {
   if (!st.user || !st.plan || !st.ready) return;
-  const out = id => { const t = find(id); return !!t && ['backlog', 'hidden'].includes(bucket(t.status)); };
+  const out = id => { const t = find(id); return !!t && ['backlog', 'todo', 'hidden'].includes(bucket(t.status)); };   // Active is today; To do is this week, so it leaves today's goals
   const mine = (st.plan.ids || []).filter(out);
   if (mine.length) { st.plan.ids = st.plan.ids.filter(x => !mine.includes(x)); mine.forEach(id => { delete st.plan.check[id]; }); savePlan(); }
   (st.people || []).forEach(p => {
