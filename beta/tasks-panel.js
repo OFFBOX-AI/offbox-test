@@ -341,7 +341,12 @@ function listen() {
     scheduleRender(); { const bx = byId('obx-people'); if (bx) bx.dataset.html = ''; } renderToday(); _treeSig = ''; renderTree();
     if (ROOM.id) paintRoom(true);
   }, e => console.warn('[OBX] meetings', e.code || e)));
-  st.unsubs.push(onSnapshot(doc(db, 'tree', 'order'), s => { st.treeOrder = (s.data() || {}).parents || {}; _treeSig = ''; renderTree(); }, () => {}));
+  st.unsubs.push(onSnapshot(doc(db, 'tree', 'order'), s => {
+    st.treeOrder = (s.data() || {}).parents || {};
+    // pillar order is personal: a shared one left behind by an older version is cleared
+    if (st.treeOrder.__root) { delete st.treeOrder.__root; updateDoc(doc(db, 'tree', 'order'), { 'parents.__root': deleteField(), by: st.me, updatedAt: serverTimestamp() }).catch(() => {}); }
+    _treeSig = ''; renderTree();
+  }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'sync'), s => { st.sync = s.data() || null; paintFoot(); }, () => {}));
 }
 const isMeEmail = e => st.myEmails.includes(e);
@@ -4609,6 +4614,19 @@ function paintMbar() {
   if (on && window.visualViewport) { const vv = window.visualViewport; m.style.bottom = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px'; }
 }
 function textBeforeCaret() { const s = window.getSelection(); if (!s.rangeCount) return ''; const n = s.focusNode; return n && n.nodeType === 3 ? n.data.slice(0, s.focusOffset) : ''; }
+// Everyone runs the same version: when a newer one is published, a tab in the background reloads itself,
+// and a tab you're using shows a small "Update" button.
+const MY_V = (() => { try { const s = [...document.scripts].find(x => /tasks-panel\.js\?v=\d+/.test(x.src)); return s ? +s.src.match(/v=(\d+)/)[1] : 0; } catch (e) { return 0; } })();
+async function checkVersion() {
+  if (!MY_V || !navigator.onLine) return;
+  try {
+    const html = await fetch(location.pathname + '?vcheck=' + Date.now(), { cache: 'no-store' }).then(r => r.text());
+    const m = html.match(/tasks-panel\.js\?v=(\d+)/); const v = m ? +m[1] : 0; if (v <= MY_V) return;
+    if (document.hidden && Date.now() - (PRES.lastInput || 0) > 60000) { location.reload(); return; }
+    if (!byId('obx-newv')) { const b = document.createElement('button'); b.id = 'obx-newv'; b.type = 'button'; b.innerHTML = '<i class="ti ti-refresh"></i> Update'; b.title = 'A newer version is ready'; b.addEventListener('click', () => location.reload()); document.body.appendChild(b); }
+  } catch (e) {}
+}
+setInterval(checkVersion, 3 * 60 * 1000); document.addEventListener('visibilitychange', () => { if (document.hidden) checkVersion(); });
 function initMobile() {
   if (initMobile.done) return; initMobile.done = true;
   document.body.classList.toggle('obx-touch', MQ_TOUCH.matches);

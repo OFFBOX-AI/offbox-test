@@ -2426,3 +2426,4 @@ body.obx-touch .obx-pb .tlgo, body.obx-touch .obx-pb .tlt { width: 32px; }
 /* long lists: rows out of view are not drawn until you scroll to them */
 .obx-sec-rows > .obx-row { content-visibility: auto; contain-intrinsic-size: auto 48px; }
 #obx-tree-body .obx-tn { content-visibility: auto; contain-intrinsic-size: auto 34px; }
+#obx-newv { position: fixed; right: 16px; bottom: 16px; z-index: 9800; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; background: #43D9FF; color: #071318; border: none; font: 700 11px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; box-shadow: 0 8px 24px rgba(67,217,255,0.35); animation: obxSheetIn 0.3s ease both; }
