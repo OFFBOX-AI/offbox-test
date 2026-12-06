@@ -424,7 +424,7 @@ function healGoals() {
 function render() {
   paintFoot();
   if (!st.user) return;
-  setTimeout(healGoals, 0); setTimeout(rollupParents, 0);
+  setTimeout(leafPlan, 0); setTimeout(healGoals, 0); setTimeout(rollupParents, 0);
   purgeBacklogFromToday();
   const all = allTasks();
   if (st.sel === undefined) st.sel = LS.get('obx_sel', '');
@@ -446,7 +446,7 @@ function render() {
     // Backlog is a pool: highest priority first, then the closest deadline.
     const pr = t => { const m = String(t.priority || '').match(/P(\d)/); return m ? Number(m[1]) : /milestone/i.test(t.priority || '') ? -1 : 9; };
     const bkey = t => [String(pr(t) + 1).padStart(2, '0'), t.deadline || '9999-99-99', t.name || ''].join('|');
-    const rows = tasks.filter(t => bucket(t.status) === s.key).sort((a, b) => { const ka = s.key === 'backlog' ? bkey(a) : key(a), kb = s.key === 'backlog' ? bkey(b) : key(b); return ka < kb ? -1 : 1; });
+    const rows = tasks.filter(t => bucket(t.status) === s.key && !isParent(t)).sort((a, b) => { const ka = s.key === 'backlog' ? bkey(a) : key(a), kb = s.key === 'backlog' ? bkey(b) : key(b); return ka < kb ? -1 : 1; });
     const box = st.sections[s.key];
     box.sec.hidden = false; box.sec.classList.toggle('empty', !rows.length);
     const head = s.title, cnt = `${rows.length} ${rows.length === 1 ? 'TASK' : 'TASKS'}`;
@@ -1834,7 +1834,7 @@ function dayItems(p, tday) {
 }
 function planOf(p, tday) {
   if ([p.email, ...(p.alt || [])].some(e => isMeEmail(e)) && st.plan.day === tday) return planTasks();
-  return [...new Set(dayIdsOf(p.email, tday))].map(find).filter(Boolean);
+  return [...new Set(dayIdsOf(p.email, tday))].map(find).filter(t => t && !isParent(t));
 }
 // ---- Shared days: every founder's today list lives in days/{email}, and anyone can change it -------------
 // (moving a task from Rakan's day to yours writes both lists, so it can never sit in two days at once)
@@ -2439,7 +2439,21 @@ function addToday(id) {
   savePlan();
 }
 function removeToday(id) { st.plan.ids = st.plan.ids.filter(x => x !== id); delete st.plan.check[id]; if (st.plan.blk) delete st.plan.blk[id]; st.plan.removed = [...new Set([...(st.plan.removed || []), id])]; savePlan(); }
-function planTasks() { return st.plan.day === todayStr() ? st.plan.ids.map(find).filter(Boolean) : []; }
+function planTasks() { return st.plan.day === todayStr() ? st.plan.ids.map(find).filter(t => t && !isParent(t)) : []; }
+// a goal that grew subtasks hands its place in today's goals to its subtasks that are yours
+function leafPlan() {
+  if (!st.plan || st.plan.day !== todayStr() || !st.ready) return;
+  let changed = false; const out = [];
+  st.plan.ids.forEach(id => {
+    const t = find(id);
+    if (t && isParent(t)) {
+      changed = true;
+      kidsOf(id).filter(k => st.open.has(k.id) && bucket(k.status) !== 'done' && (k.assigneeEmails || []).some(e => isMeEmail(e) || isMeEmail(canonical(e))))
+        .forEach(k => { if (!out.includes(k.id) && !st.plan.ids.includes(k.id)) out.push(k.id); });
+    } else if (!out.includes(id)) out.push(id);
+  });
+  if (changed) { st.plan.ids = out; savePlan(); }
+}
 function applyPlanToLog() {
   if (typeof state === 'undefined' || !st.user) return;
   const tasks = planTasks(), m = typeof mode !== 'undefined' ? mode : '';
