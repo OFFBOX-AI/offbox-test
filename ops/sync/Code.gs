@@ -17,7 +17,7 @@ var CFG = {
   LOG_SHEET_ID: '1GYCxqJK8JrrkqirsZ7U2U3_bSzrjtrdirUgJOg4SBy4',
   CLOSED: ['DONE', 'APPROVED', 'Cancelled', 'Archived'],
   STATUSES: ['Backlog', 'TODO', 'ACTIVE', 'Review', 'Testing', 'Changes Requested', 'Decision Needed',
-             'BLOCKED', 'DONE', 'APPROVED', 'Cancelled', 'Archived', 'ㅤ']
+             'BLOCKED', 'Changes', 'Decision', 'Dependency', 'Waiting', 'DONE', 'APPROVED', 'Cancelled', 'Archived', 'ㅤ']
 };
 
 // Team list (Notion user id <-> email) is kept in Script Properties as PEOPLE_JSON, not in code:
