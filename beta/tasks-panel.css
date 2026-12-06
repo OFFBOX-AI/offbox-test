@@ -2566,6 +2566,6 @@ body.obx-dd .obx-foot .obx-trash .obx-trash-ic { flex-basis: 46px; width: 46px; 
 body.obx-dd .obx-foot .obx-trash .obx-trash-lb { display: none; }
 body.obx-dd .obx-foot .obx-trash .obx-trash-tx { display: flex; opacity: 1; transform: none; }
 /* v138: a soft shadow where task details meets the list above it, so the two never blur together */
-body.obx-infounder .obx-c-tasks > .obx-info { position: relative; z-index: 2; box-shadow: 0 -18px 30px -4px rgba(0,0,0,0.95), 0 -1px 0 rgba(230,230,230,0.16); }
+body.obx-infounder .obx-c-tasks > .obx-info { position: relative; z-index: 2; box-shadow: 0 -12px 24px -6px rgba(0,0,0,0.7), 0 -1px 0 rgba(230,230,230,0.12); }
 body.obx-infounder .obx-c-tasks > .obx-info.min { box-shadow: 0 -8px 16px -6px rgba(0,0,0,0.6), 0 -1px 0 rgba(230,230,230,0.10); }
 body.obx-infounder .obx-c-tasks > .obx-row-grip { position: relative; z-index: 3; }
