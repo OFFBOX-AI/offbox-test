@@ -23,7 +23,18 @@ const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabMana
 const rtdb = getDatabase(app);
 
 // ---- the four states the founders see; the rest map onto them -----------------------------
-const BLOCK_TYPES = { 'Review': 'REVIEW', 'Testing': 'TESTING', 'Changes Requested': 'CHANGES', 'Decision Needed': 'DECIDE', 'BLOCKED': 'BLOCKED' };
+const BLOCK_TYPES = { 'Review': 'REVIEW', 'Testing': 'REVIEW', 'Changes': 'CHANGES', 'Changes Requested': 'CHANGES', 'Decision': 'DECISION', 'Decision Needed': 'DECISION', 'Dependency': 'DEPENDENCY', 'Waiting': 'WAITING', 'BLOCKED': 'WAITING' };
+// Five kinds of blocker cover everything; each is its own status in Notion. Older names (Testing, Changes Requested,
+// Decision Needed, BLOCKED) are still read and shown under the new five.
+const BLOCK_KINDS = [
+  { k: 'review', label: 'Review', status: 'Review', hint: 'Someone is checking or testing it' },
+  { k: 'changes', label: 'Changes', status: 'Changes', hint: 'Sent back to fix something' },
+  { k: 'decision', label: 'Decision', status: 'Decision', hint: 'Waiting on someone to decide' },
+  { k: 'dependency', label: 'Dependency', status: 'Dependency', hint: 'Another task has to finish first' },
+  { k: 'waiting', label: 'Waiting', status: 'Waiting', hint: 'Someone outside the team, money, or a missing tool or file' }
+];
+const blockKind = t => { if (!t) return 'waiting'; const s = t.status; if (s === 'Review' || s === 'Testing') return 'review'; if (s === 'Changes' || s === 'Changes Requested') return 'changes'; if (s === 'Decision' || s === 'Decision Needed') return 'decision'; if (s === 'Dependency') return 'dependency'; return t.block && t.block.kind === 'dependency' ? 'dependency' : 'waiting'; };
+const blockLabel = t => (BLOCK_KINDS.find(x => x.k === blockKind(t)) || {}).label.toUpperCase();
 const bucket = s => {
   if (s === 'ACTIVE') return 'active';
   if (BLOCK_TYPES[s]) return 'blocked';
@@ -389,7 +400,7 @@ function rolledStatus(t) {
   const ks = kidsOf(t.id); if (!ks.length) return null;
   const open = ks.filter(k => st.open.has(k.id) && bucket(k.status) !== 'done'), b = open.map(k => bucket(k.status));
   if (!open.length) return ks.some(k => st.closedToday.has(k.id)) ? 'DONE' : null;
-  if (b.includes('blocked')) return 'BLOCKED';
+  if (b.includes('blocked')) { const bk = open.find(k => bucket(k.status) === 'blocked'); return (BLOCK_KINDS.find(x => x.k === blockKind(bk)) || BLOCK_KINDS[4]).status; }
   if (b.includes('active')) return 'ACTIVE';
   if (b.every(x => x === 'backlog')) return 'Backlog';
   return 'TODO';
@@ -403,7 +414,7 @@ function rollupParents() {
     const want = rolledStatus(p); if (!want || bucket(want) === bucket(p.status)) return;
     if (Date.now() - (_roll.get(pid) || 0) < 15000) return; _roll.set(pid, Date.now());
     const closed = want === 'DONE', f = { status: want, open: !closed, closedDay: closed ? todayStr() : '' };
-    if (want === 'BLOCKED') { const bk = ks.find(k => bucket(k.status) === 'blocked'); f.block = bk && bk.block ? Object.assign({}, bk.block, { from: 'subtask', why: (bk.block.why || '') ? bk.block.why : 'A subtask is blocked: ' + bk.name }) : { by: '', why: 'A subtask is blocked: ' + (bk ? bk.name : ''), owner: '', from: 'subtask', day: todayStr(), added: false }; }
+    if (bucket(want) === 'blocked') { const bk = ks.find(k => bucket(k.status) === 'blocked'); f.block = bk && bk.block ? Object.assign({}, bk.block, { from: 'subtask', why: (bk.block.why || '') ? bk.block.why : 'A subtask is blocked: ' + bk.name }) : { by: '', why: 'A subtask is blocked: ' + (bk ? bk.name : ''), owner: '', from: 'subtask', day: todayStr(), added: false }; }
     else if (p.block) f.block = null;
     write(pid, f, ['status']);
   });
@@ -1379,7 +1390,7 @@ async function paintInfo(fresh) {
   const owner = ownerOf(t), helpers = (t.assigneeEmails || []).slice(1);
   const sig = [t.id, t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId].join('|');
   if (body.dataset.sig !== sig || fresh) {
-    const lbl = b === 'blocked' ? (BLOCK_TYPES[t.status] || 'BLOCKED') : LABEL[b] || t.status;
+    const lbl = b === 'blocked' ? blockLabel(t) : LABEL[b] || t.status;
     const late = b !== 'done' && t.deadline && t.deadline < today, due = b !== 'done' && t.deadline === today;
     const keep = body.querySelector('.obx-info-content'), keepHTML = keep && body.dataset.sig && body.dataset.sig.split('|')[0] === t.id ? keep.innerHTML : '';
     body.dataset.sig = sig;
@@ -1671,7 +1682,7 @@ function paintRow(el, t) {
   if (t._pending) mark = '<i class="obx-mark pending" title="Saving"></i>';
   else if (t.syncError) mark = `<i class="obx-mark err" title="${esc('Notion: ' + t.syncError + ' (retrying)')}"></i>`;
   else if (t.dirty) mark = '<i class="obx-mark live" title="Saved. Notion updates within a minute"></i>';
-  const lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
+  const lbl = b === 'blocked' ? blockLabel(t) : LABEL[b];
   if (b === 'blocked' && hasBlock(t)) mark = `<span class="obx-blkby" title="${esc('Waiting on ' + nameOf(t.block.by) + ': ' + t.block.why)}">${avatarHTML(t.block.by, 'sm')}${esc(String(nameOf(t.block.by)).split(/\s+/)[0].toUpperCase())}</span>` + mark;
   const off = b !== 'done' ? offState((t.assigneeEmails || [])[0] || '') : null;
   // time off shows once, on the person in Today's goals; the cards stay clean
@@ -1926,7 +1937,7 @@ function renderToday() {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
       const showAll = st.expanded.has(p.email), cut = showAll ? items.length : 5;
-      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? esc(BLOCK_TYPES[t.status] || 'BLOCKED') : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
+      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? esc(blockLabel(t)) : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
@@ -1977,7 +1988,7 @@ function detectChanges(all) {
       el.classList.remove('flash', 'flash-red'); void el.offsetWidth;
       el.classList.add(becameBlocked ? 'flash-red' : 'flash');
       const person = st.people.find(p => p.email === canonical(by));
-      const what = !prev ? 'ADDED' : prev.split('|')[0] !== t.status ? (bucket(t.status) === 'blocked' ? BLOCK_TYPES[t.status] : bucket(t.status).toUpperCase()) : 'RENAMED';
+      const what = !prev ? 'ADDED' : prev.split('|')[0] !== t.status ? (bucket(t.status) === 'blocked' ? blockLabel(t) : bucket(t.status).toUpperCase()) : 'RENAMED';
       const tag = document.createElement('div'); tag.className = 'obx-by';
       tag.innerHTML = `${avatarHTML(by, 'sm')}${esc((person && person.name) || by.split('@')[0])} · ${esc(what)}`;
       el.appendChild(tag); setTimeout(() => tag.remove(), 2700);
@@ -2052,7 +2063,7 @@ function openMenu(id, anchor, blockOnly) {
   const cur = t.status;
   const it = (s, label, color, cls) => `<button type="button" data-s="${esc(s)}" class="${cls || ''}${s === cur ? ' cur' : ''}"><i class="sw" style="--s:${color}"></i><span>${esc(label)}</span>${s === cur ? '<i class="ti ti-check tick"></i>' : ''}</button>`;
   const blockers = `<div class="obx-menu-h" style="--s:${COLOR.blocked}">BLOCKED · WHAT KIND?</div>`
-    + Object.keys(BLOCK_TYPES).map(s => it(s, s === 'BLOCKED' ? 'Other blocker' : s === 'Decision Needed' ? 'Decision needed' : s === 'Changes Requested' ? 'Changes requested' : s, COLOR.blocked, 'sub')).join('');
+    + BLOCK_KINDS.map(x => it(x.status + '|' + x.k, x.label, COLOR.blocked, 'sub' + (bucket(cur) === 'blocked' && blockKind(t) === x.k ? ' cur' : ''))).join('');
   const inToday = st.plan.ids.includes(id), canPlan = ['todo', 'active', 'blocked'].includes(bucket(t.status));
   m.innerHTML = blockOnly ? blockers : it('TODO', 'To do', COLOR.todo) + it('ACTIVE', 'Active', COLOR.active) + blockers + it('DONE', 'Done', COLOR.done)
     + '<hr>' + it('Backlog', 'Back to backlog', COLOR.backlog)
@@ -2068,7 +2079,8 @@ function openMenu(id, anchor, blockOnly) {
   m.onclick = e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const el = st.rows.get(id);
-    if (b.dataset.s && b.dataset.s !== cur) setStatus(t, b.dataset.s, el);
+    if (b.dataset.s && b.dataset.s.includes('|')) { const [s2, k2] = b.dataset.s.split('|'); if (!(bucket(cur) === 'blocked' && blockKind(t) === k2)) openBlockForm(t, s2, el, k2); }
+    else if (b.dataset.s && b.dataset.s !== cur) setStatus(t, b.dataset.s, el);
     if (b.dataset.a === 'today') { if (bucket(t.status) === 'todo') setStatus(t, 'ACTIVE', el); addToday(id); }
     if (b.dataset.a === 'notion') window.open(t.notionUrl, '_blank', 'noopener');
     if (b.dataset.a === 'cancel') { setStatus(t, 'Cancelled', el); toast('Cancelled. It stays in Notion as Cancelled.'); }
@@ -2537,7 +2549,7 @@ function enhanceCards() {
   paintZones(); applyPlanToLog(); hookLoginSubmit();
 }
 function chipHTML(t, removable) {
-  const b = bucket(t.status), lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b];
+  const b = bucket(t.status), lbl = b === 'blocked' ? blockLabel(t) : LABEL[b];
   const ed = canEdit(t);
   return `<div class="obx-zchip" data-id="${esc(t.id)}" style="--s:${COLOR[b]}" title="Drag out to remove from today"><span class="zg"><i class="ti ti-grip-vertical"></i></span><span class="nm">${esc(t.name)}</span><button type="button" class="obx-chip sm" style="--s:${COLOR[b]}" ${ed ? '' : 'disabled'} title="Change status">${esc(lbl)}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button></div>`;
 }
@@ -2559,7 +2571,7 @@ function paintZones() {
   const ordered = tasks.filter(t => bucket(t.status) !== 'done').concat(tasks.filter(t => bucket(t.status) === 'done'));
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   box.innerHTML = tasks.length ? ordered.map(t => {
-    const c = st.plan.check[t.id] || {}, b = bucket(t.status), lbl = b === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[b], ed = canEdit(t);
+    const c = st.plan.check[t.id] || {}, b = bucket(t.status), lbl = b === 'blocked' ? blockLabel(t) : LABEL[b], ed = canEdit(t);
     if (b === 'done') return `<div class="obx-chk done-row" data-id="${esc(t.id)}"><div class="top"><span class="cgrip" title="Drag out to remove from today"><i class="ti ti-grip-vertical"></i></span><button type="button" class="obx-tick on" ${ed ? '' : 'disabled'} title="Done. Tap to reopen"><i class="ti ti-check"></i></button><span class="nm">${esc(t.name)}</span><span class="dn">DONE</span></div></div>`;
     return `<div class="obx-chk${String(c.reason || '').trim() ? ' rated' : ''}" data-id="${esc(t.id)}">
       <div class="top"><span class="cgrip" title="Drag out to remove from today"><i class="ti ti-grip-vertical"></i></span><button type="button" class="obx-tick" ${ed ? '' : 'disabled'} title="Mark done"><i class="ti ti-check"></i></button><span class="nm">${esc(t.name)}</span><button type="button" class="obx-chip sm" style="--s:${COLOR[b]}" ${ed ? '' : 'disabled'} title="Status it stays in">${esc(lbl)}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button></div>
@@ -3236,7 +3248,7 @@ function paintMain(m, model, host, state, full) {
     if (!t) side.innerHTML = `<div class="rm-side-h">Topic</div><div class="rm-side-empty">This point is not a task yet. A decision on it creates a new task in To do.</div>`;
     else {
       side.innerHTML = `<div class="rm-side-h">Linked task</div><div class="rm-side-n">${iconHTML(t.icon)}<b>${esc(t.name)}</b></div>${crumbHTML(t)}
-        <div class="rm-side-row"><span class="obx-chip-s" style="--s:${COLOR[bucket(t.status)] || '#8a8f98'}">${esc(bucket(t.status) === 'blocked' ? BLOCK_TYPES[t.status] : LABEL[bucket(t.status)] || t.status)}</span>${t.deadline ? `<span class="rm-due${t.deadline < todayStr() ? ' late' : ''}"><i class="ti ti-calendar"></i>${esc(t.deadline < todayStr() ? 'Late · ' : '')}${esc(new Date(t.deadline + 'T12:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short' }))}</span>` : ''}${avatarHTML(ownerOf(t))}</div>
+        <div class="rm-side-row"><span class="obx-chip-s" style="--s:${COLOR[bucket(t.status)] || '#8a8f98'}">${esc(bucket(t.status) === 'blocked' ? blockLabel(t) : LABEL[bucket(t.status)] || t.status)}</span>${t.deadline ? `<span class="rm-due${t.deadline < todayStr() ? ' late' : ''}"><i class="ti ti-calendar"></i>${esc(t.deadline < todayStr() ? 'Late · ' : '')}${esc(new Date(t.deadline + 'T12:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short' }))}</span>` : ''}${avatarHTML(ownerOf(t))}</div>
         <div class="rm-side-desc" id="rm-side-desc"><span class="rm-load">Loading the description…</span></div>`;
       loadContent(t).then(cn => { const box = byId('rm-side-desc'); if (!box || side.dataset.sig !== sid) return; const cb = cleanBlocks(cn.blocks || []); box.innerHTML = cn.error ? `<span class="rm-load">${esc(cn.error)}</span>` : (cb.blocks.length ? blocksHTML(cb.blocks) : '<span class="rm-load">No description.</span>'); });
     }
@@ -3613,7 +3625,7 @@ function paintBlockers() {
   const ac = byId('obx-allclear'); if (ac) { ac.classList.toggle('on', !items.length && !!st.plan.clear); ac.hidden = !!items.length; }
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   box.innerHTML = items.map(x => {
-    const lbl = bucket(x.t.status) === 'blocked' ? (BLOCK_TYPES[x.t.status] || 'BLOCKED') : 'BLOCKED';
+    const lbl = bucket(x.t.status) === 'blocked' ? blockLabel(x.t) : 'BLOCKED';
     return `<div class="obx-blkrow${x.who && x.why.trim() ? ' ok' : ''}" data-id="${esc(x.id)}">
       <div class="top"><span class="cgrip" title="Drag out to take it off"><i class="ti ti-grip-vertical"></i></span><span class="nm">${esc(x.t.name)}</span><button type="button" class="obx-chip sm" style="--s:${COLOR.blocked}" title="What kind of blocker">${esc(lbl)}<i class="ti ti-chevron-down"></i></button></div>
       <div class="obx-blkwho"><span class="l">Who can unblock it?</span>${ppl.map(p => `<button type="button" class="obx-blkp${canonical(x.who) === canonical(p.email) ? ' on' : ''}" data-who="${esc(p.email)}" title="${esc(nameOf(p.email))}">${avatarHTML(p.email, 'sm')}<span>${esc(String(nameOf(p.email)).split(/\s+/)[0])}</span></button>`).join('')}</div>
@@ -5048,14 +5060,14 @@ function setInfoFold(min) { const info = byId('obx-info'), rg = byId('obx-row-gr
 
 
 // ---- Blocked always says who unblocks it and what will. Asked wherever a task is set to Blocked. --------
-function openBlockForm(t, status, anchor) {
+function openBlockForm(t, status, anchor, kindKey) {
   closeBlockForm();
   const id = t.id, me = canonical(st.me), owner = canonical(ownerOf(t) || st.me);
-  let who = (t.block && t.block.by) || '', kind = BLOCK_TYPES[status] ? status : 'BLOCKED';
+  let who = (t.block && t.block.by) || '', kind = kindKey || (BLOCK_TYPES[status] ? blockKind(Object.assign({}, t, { status })) : 'waiting');
   const ppl = (st.people || []).filter(p => canonical(p.email) !== owner);
   const m = document.createElement('div'); m.id = 'obx-bform';
   m.innerHTML = `<div class="h"><i class="ti ti-hand-stop"></i><span>Blocked: ${esc(t.name)}</span></div>
-    <div class="l">What kind</div><div class="kinds">${Object.keys(BLOCK_TYPES).map(k => `<button type="button" data-k="${esc(k)}"${k === kind ? ' class="on"' : ''}>${esc(k === 'BLOCKED' ? 'Other' : k === 'Decision Needed' ? 'Decision' : k === 'Changes Requested' ? 'Changes' : k)}</button>`).join('')}</div>
+    <div class="l">What kind</div><div class="kinds">${BLOCK_KINDS.map(x => `<button type="button" data-k="${x.k}" title="${esc(x.hint)}"${x.k === kind ? ' class="on"' : ''}>${esc(x.label)}</button>`).join('')}</div>
     <div class="l">Who can unblock it</div><div class="ppl">${ppl.map(p => `<button type="button" data-who="${esc(p.email)}" title="${esc(nameOf(p.email))}"${canonical(who) === canonical(p.email) ? ' class="on"' : ''}>${avatarHTML(p.email, 'sm')}<span>${esc(String(nameOf(p.email)).split(/\s+/)[0])}</span></button>`).join('')}</div>
     <div class="l">What will unblock it</div><input type="text" class="why" maxlength="300" placeholder="e.g. Rakan sends the Q1 numbers" value="${esc((t.block && t.block.why) || '')}">
     <div class="f"><button type="button" class="x" data-a="cancel">Cancel</button><button type="button" class="go" data-a="save" disabled><i class="ti ti-check"></i>Block it</button></div>`;
@@ -5077,7 +5089,8 @@ function openBlockForm(t, status, anchor) {
   const save = () => {
     const tt = find(id); if (!tt) { closeBlockForm(); return; }
     const has = (tt.assigneeEmails || []).some(e => canonical(e) === canonical(who));
-    const f = { status: kind, open: true, closedDay: '', block: { by: canonical(who), why: inp.value.trim().slice(0, 300), owner, from: me, day: todayStr(), added: !has } }, dirty = ['status'];
+    const kd = BLOCK_KINDS.find(x => x.k === kind) || BLOCK_KINDS[4];
+    const f = { status: kd.status, open: true, closedDay: '', block: { by: canonical(who), why: inp.value.trim().slice(0, 300), owner, from: me, day: todayStr(), added: !has, kind: kd.k } }, dirty = ['status'];
     if (!has) { const em = [...(tt.assigneeEmails || []), canonical(who)].slice(0, 6); f.assigneeEmails = em; f.assigneeNames = em.map(nameOf); dirty.push('assignee'); }
     closeBlockForm();
     if (typeof haptic === 'function') haptic(12);
