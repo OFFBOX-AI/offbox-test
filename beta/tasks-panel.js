@@ -187,6 +187,7 @@ function mount() {
   byId('obx-people').addEventListener('click', e => {
     const row = e.target.closest('.obx-person'); if (!row) return;
     const em = row.dataset.email; if (typeof haptic === 'function') haptic(6);
+    if (e.target.closest('.obx-pfold') || (e.target.closest('.who') && !e.target.closest('a, button, .obx-tag, .obx-st, .obx-av'))) { const f = new Set(LS.get('obx_pfold', [])); f.has(em) ? f.delete(em) : f.add(em); LS.set('obx_pfold', [...f]); byId('obx-people').dataset.html = ''; renderToday(); return; }
     if (e.target.closest('[data-more]')) { st.expanded.has(em) ? st.expanded.delete(em) : st.expanded.add(em); LS.set('obx_expanded', [...st.expanded]); byId('obx-people').dataset.html = ''; renderToday(); return; }
     const li = e.target.closest('li[data-id]'); if (li) { selectTask(li.dataset.id); return; }
     const ubl = e.target.closest('li[data-ub]'); if (ubl) { selectTask(ubl.dataset.ub); return; }   // a task in someone's day: show its details
@@ -1852,7 +1853,7 @@ function dayItems(p, tday) {
 }
 function planOf(p, tday) {
   if ([p.email, ...(p.alt || [])].some(e => isMeEmail(e)) && st.plan.day === tday) return planTasks();
-  return [...new Set(dayIdsOf(p.email, tday))].map(find).filter(t => t && !isParent(t));
+  return [...new Set(dayIdsOf(p.email, tday))].map(find).filter(t => t && !isParent(t) && bucket(t.status) !== 'todo');   // To do is this week, not today
 }
 // ---- Shared days: every founder's today list lives in days/{email}, and anyone can change it -------------
 // (moving a task from Rakan's day to yours writes both lists, so it can never sit in two days at once)
@@ -1963,15 +1964,21 @@ function renderToday() {
       const rows = ub.map(t => `<li class="k-unblock" data-ub="${esc(t.id)}" title="${esc(t.block.why || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}<em> · ${esc(String(nameOf(t.block.from || t.block.owner)).split(/\s+/)[0])} is waiting</em></span><span class="kl">UNBLOCK</span></li>`).join('');
       goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
     }
+    const folded = new Set(LS.get('obx_pfold', [])).has(p.email);
+    if (folded && workday) {   // folded: their first task, plus one coloured line per task so you see how many and where they stand
+      const all = [...ub.map(t => ({ t, k: 'unblock' })), ...dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id))];
+      const first = all[0];
+      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.t.name)}</span></li></ul><div class="obx-flines" title="${all.length} task${all.length === 1 ? '' : 's'} today">${all.map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}<b>${all.length}</b></div>` : goal;
+    }
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
-    return `<div class="obx-person${open ? ' open' : ''}" data-email="${esc(p.email)}" data-sig="${esc([st.expanded.has(p.email), d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id)), ub.map(t => t.id).join()].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
-      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><span class="nm">${esc(p.name)}</span>${tags}${pillS}</div>${meetChipsHTML(p.email)}${goal}${doing}</div></div>`;
+    return `<div class="obx-person${open ? ' open' : ''}" data-email="${esc(p.email)}" data-sig="${esc([folded, st.expanded.has(p.email), d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id)), ub.map(t => t.id).join()].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
+      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><button type="button" class="obx-pfold${folded ? ' on' : ''}" title="${folded ? 'Show all their tasks' : 'Fold'}"><i class="ti ti-chevron-down"></i></button><span class="nm">${esc(p.name)}</span>${tags}${pillS}</div>${meetChipsHTML(p.email)}${goal}${doing}</div></div>`;
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
   if (box.dataset.html !== html) {
     box.innerHTML = html; box.dataset.html = html; paintFilter(); applyPresRings();
-    box.querySelectorAll('.obx-dlist:not(.obx-ublist)').forEach(peopleListSortable);
+    box.querySelectorAll('.obx-dlist:not(.obx-ublist):not(.obx-fold1)').forEach(peopleListSortable);
     [...box.children].forEach(c => { if (prev[c.dataset.email] !== undefined && prev[c.dataset.email] !== c.dataset.sig) c.classList.add('changed'); });
   }
   const pill = byId('obx-goal-count');
@@ -3051,9 +3058,10 @@ function purgeBacklogFromToday() {
   const out = id => { const t = find(id); return !!t && ['backlog', 'todo', 'hidden'].includes(bucket(t.status)); };   // Active is today; To do is this week, so it leaves today's goals
   const mine = (st.plan.ids || []).filter(out);
   if (mine.length) { st.plan.ids = st.plan.ids.filter(x => !mine.includes(x)); mine.forEach(id => { delete st.plan.check[id]; }); savePlan(); }
+  const gone = id => { const t = find(id); return !!t && ['backlog', 'hidden'].includes(bucket(t.status)); };   // their own page drops their To do tasks; we only clear what's truly gone
   (st.people || []).forEach(p => {
     if (isMeEmail(p.email)) return;
-    const ids = dayIdsOf(p.email), keep = ids.filter(x => !out(x));
+    const ids = dayIdsOf(p.email), keep = ids.filter(x => !gone(x));
     if (keep.length !== ids.length) writeDay(p.email, keep, true);
   });
 }

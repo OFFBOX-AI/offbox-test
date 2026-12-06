@@ -2569,3 +2569,16 @@ body.obx-dd .obx-foot .obx-trash .obx-trash-tx { display: flex; opacity: 1; tran
 body.obx-infounder .obx-c-tasks > .obx-info { position: relative; z-index: 2; box-shadow: 0 -12px 24px -6px rgba(0,0,0,0.7), 0 -1px 0 rgba(230,230,230,0.12); }
 body.obx-infounder .obx-c-tasks > .obx-info.min { box-shadow: 0 -8px 16px -6px rgba(0,0,0,0.6), 0 -1px 0 rgba(230,230,230,0.10); }
 body.obx-infounder .obx-c-tasks > .obx-row-grip { position: relative; z-index: 3; }
+/* v141: fold a person in Today's goals: name, first task, and one coloured line per task */
+.obx-pfold { background: none; border: none; padding: 0; margin: 0 2px 0 -2px; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; color: rgba(230,230,230,0.4); cursor: pointer; font-size: 13px; transition: transform 0.2s ease, color 0.15s ease; }
+.obx-pfold:hover { color: #E6E6E6; }
+.obx-pfold.on { transform: rotate(-90deg); }
+.obx-person .who { cursor: pointer; }
+.obx-flines { display: flex; align-items: center; gap: 3px; margin-top: 6px; }
+.obx-flines i { width: 16px; height: 3px; background: var(--k); opacity: 0.9; }
+.obx-flines i.k-plan { opacity: 0.5; }
+.obx-flines i.k-done { opacity: 0.6; }
+.obx-flines .k-unblock { --k: #FFB800; }
+.obx-flines i.k-active { animation: obxBreatheBar 2.2s ease-in-out infinite; }
+.obx-flines b { margin-left: 4px; font: 600 9.5px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.45); letter-spacing: 0.5px; }
+.obx-fold1 li.k-unblock { --k: #FFB800; }
