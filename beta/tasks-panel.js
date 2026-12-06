@@ -4060,7 +4060,18 @@ function gridScroll(sc, box) {
   sc.addEventListener('scroll', () => requestAnimationFrame(() => stickFrame(sc)), { passive: true });
   const offY = () => { const b = docBox(); if (!b) return 0; const v = (b.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop) % GRID; return (v + GRID) % GRID; };
   const snapY = v => { const o = offY(), max = sc.scrollHeight - sc.clientHeight; return Math.max(0, Math.min(max, Math.round((v - o) / GRID) * GRID + o)); };
-  let acc = 0, tgt = null, ttl = 0, hacc = 0;
+  let acc = 0, tgt = null, ttl = 0, hacc = 0, raf = 0;
+  // one smooth glide that keeps up with fast scrolling: each frame closes a share of the gap, and lands exactly on the line
+  const glide = () => {
+    if (raf) return;
+    const step = () => {
+      const cur = sc.scrollTop, d = tgt - cur;
+      if (Math.abs(d) < 0.6) { sc.scrollTop = tgt; raf = 0; return; }
+      sc.scrollTop = cur + d * 0.28 + Math.sign(d) * Math.min(Math.abs(d), 0.5);
+      ttl = Date.now(); raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  };
   sc.addEventListener('wheel', e => {
     if (e.ctrlKey) return;
     const unit = e.deltaMode === 1 ? GRID : e.deltaMode === 2 ? sc.clientHeight : 1;
@@ -4077,10 +4088,10 @@ function gridScroll(sc, box) {
     if (Math.abs(dy) >= 40) { n = Math.sign(dy) * Math.max(1, Math.round(Math.abs(dy) / 100)); acc = 0; }   // each notch is one line, even when the browser bundles several notches into one event else { acc += dy; n = Math.trunc(acc / GRID); if (!n) return; acc -= n * GRID; }
     const base = tgt != null && Date.now() - ttl < 400 ? tgt : snapY(sc.scrollTop);
     tgt = snapY(base + n * GRID); ttl = Date.now();
-    sc.scrollTo({ top: tgt, behavior: 'smooth' });
+    glide();
   }, { passive: false });
   const settle = el => {
-    if (el === sc) { if (Date.now() - ttl < 400 && tgt != null && Math.abs(sc.scrollTop - tgt) < 1) return; const v = snapY(sc.scrollTop); if (Math.abs(v - sc.scrollTop) >= 1) sc.scrollTo({ top: v, behavior: 'smooth' }); }
+    if (el === sc) { if (raf || (Date.now() - ttl < 400 && tgt != null)) return; const v = snapY(sc.scrollTop); if (Math.abs(v - sc.scrollTop) >= 1) sc.scrollTo({ top: v, behavior: 'smooth' }); }
     else if (el.classList && el.classList.contains('tblw')) { const v = Math.round(el.scrollLeft / GRID) * GRID; if (Math.abs(v - el.scrollLeft) >= 1) el.scrollTo({ left: v, behavior: 'smooth' }); }
   };
   if ('onscrollend' in window) sc.addEventListener('scrollend', e => settle(e.target), true);
