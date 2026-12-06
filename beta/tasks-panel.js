@@ -696,7 +696,7 @@ function setTreeOpen(on) {
   if (typeof haptic === 'function') haptic(8);
 }
 function initTree() {
-  initTreeResize(); initSplitters(); setTimeout(initMobile, 0);
+  initTreeResize(); initSplitters(); setTimeout(initMobile, 0); setTimeout(initSide, 0);
   st.treeShow = LS.get('obx_tree_show', false);
   byId('obx-tree').classList.toggle('min', !st.treeShow);
   byId('obx-tree-rail').onclick = () => setTreeOpen(true);
@@ -4696,7 +4696,7 @@ function closeSheet(fromPop) {
   try { const a = document.activeElement; if (a && a.blur) a.blur(); } catch (e) {}
   if (info && info._home && info._home.parentNode) info._home.parentNode.insertBefore(info, info._home);
   if (!fromPop) { try { if (history.state && history.state.obxSheet) history.back(); } catch (e) {} }
-  paintDecor();
+  placeInfo();
 }
 function placeTree() {
   const tree = byId('obx-tree'); if (!tree) return;
@@ -5093,15 +5093,63 @@ function initSplitters() {
     grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
   });
   drag(cg, 'x', () => team.getBoundingClientRect().width, setW, 'obx_team_w');
-  drag(rg, 'y', () => today.getBoundingClientRect().height, setH, 'obx_today_h');
+  const setIH = h => { if (!h) { info.style.flex = ''; return 0; } const tot = (info.parentNode || team).getBoundingClientRect().height; h = Math.max(120, Math.min(tot - 120, Math.round(h))); info.style.flex = `0 0 ${h}px`; return h; };
+  const under = () => rg.parentNode === document.querySelector('.obx-c-tasks');
+  setIH(LS.get('obx_info_h', 0));
+  rg.addEventListener('pointerdown', e => {
+    e.preventDefault(); rg.setPointerCapture(e.pointerId);
+    const u = under(), p0 = e.clientY, v0 = u ? info.getBoundingClientRect().height : today.getBoundingClientRect().height; let want = v0, raf = 0;
+    document.body.classList.add('obx-resizing', 'obx-rs-y'); rg.classList.add('on');
+    const fn = u ? setIH : setH, key = u ? 'obx_info_h' : 'obx_today_h';
+    const mv = ev => { want = u ? v0 - (ev.clientY - p0) : v0 + (ev.clientY - p0); if (!raf) raf = requestAnimationFrame(() => { raf = 0; fn(want); }); };
+    const up = () => { cancelAnimationFrame(raf); const v = fn(want); rg.removeEventListener('pointermove', mv); rg.removeEventListener('pointerup', up); rg.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing', 'obx-rs-y'); rg.classList.remove('on'); LS.set(key, v); };
+    rg.addEventListener('pointermove', mv); rg.addEventListener('pointerup', up); rg.addEventListener('pointercancel', up);
+  });
   cg.addEventListener('dblclick', () => { setW(0); LS.set('obx_team_w', 0); });
-  rg.addEventListener('dblclick', () => { setH(0); LS.set('obx_today_h', 0); });
+  rg.addEventListener('dblclick', () => { if (under()) { setIH(0); LS.set('obx_info_h', 0); } else { setH(0); LS.set('obx_today_h', 0); } });
   // the task page can be folded away (open by default)
   const h = info.querySelector('.obx-info-h');
   if (h && !byId('obx-info-fold')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'obx-info-fold'; b.className = 'obx-info-fold'; b.title = 'Fold the task page'; b.innerHTML = '<i class="ti ti-chevron-down"></i>'; h.prepend(b); b.addEventListener('click', () => setInfoFold(!info.classList.contains('min'))); h.addEventListener('dblclick', e => { if (!e.target.closest('a,button')) setInfoFold(!info.classList.contains('min')); }); }
   setInfoFold(LS.get('obx_info_min', false));
 }
-function setInfoFold(min) { const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'); if (!info) return; info.classList.toggle('min', !!min); if (rg) rg.hidden = !!min; if (today) today.classList.toggle('grow', !!min); LS.set('obx_info_min', !!min); const b = byId('obx-info-fold'); if (b) b.title = min ? 'Open the task page' : 'Fold the task page'; }
+// Task details lives under the Backlog in the This week column (drag the line above it to size it).
+// The expand icon opens it as a full working page on the right, over the log card; a click on empty space puts it back.
+function infoHome() { return !sheetMode() && !!document.querySelector('.obx-c-tasks'); }
+function sideBox() {
+  let sd = byId('obx-wide'); if (sd) return sd;
+  const c = document.querySelector('.container'); if (!c) return null;
+  sd = document.createElement('div'); sd.id = 'obx-wide'; sd.innerHTML = '<div id="obx-wide-in"></div>'; c.appendChild(sd); return sd;
+}
+function placeInfo() {
+  const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'), tasks = document.querySelector('.obx-c-tasks'), list = byId('obx-list'); if (!info) return;
+  if (!info._home) { info._home = document.createComment('obx-info'); info.parentNode.insertBefore(info._home, info); }
+  if (document.body.classList.contains('obx-sheet')) return;
+  const under = infoHome(), wide = under && document.body.classList.contains('obx-side-on');
+  document.body.classList.toggle('obx-infounder', under);
+  if (wide) { sideBox(); const inn = byId('obx-wide-in'); if (inn && info.parentNode !== inn) { info.classList.remove('min'); inn.appendChild(info); } fitSide(); }
+  else if (under && tasks && list) { if (info.parentNode !== tasks) { tasks.appendChild(info); const m = !!LS.get('obx_info_min', false); info.classList.toggle('min', m); } if (rg && rg.parentNode !== tasks) list.after(rg); if (rg) rg.hidden = info.classList.contains('min'); }
+  else if (info._home.parentNode && info.parentNode !== info._home.parentNode) { info._home.parentNode.insertBefore(info, info._home); if (rg && today) today.after(rg); }
+  if (today) today.classList.toggle('grow', under || info.classList.contains('min'));
+  const h = info.querySelector('.obx-info-h');
+  let xb = byId('obx-info-wide'); if (h && !xb) { xb = document.createElement('button'); xb.type = 'button'; xb.id = 'obx-info-wide'; xb.className = 'obx-info-fold'; xb.addEventListener('click', () => document.body.classList.contains('obx-side-on') ? closeSide() : openSide()); const op = byId('obx-info-open'); op ? op.before(xb) : h.appendChild(xb); }
+  if (xb) { xb.hidden = !under; xb.innerHTML = wide ? '<i class="ti ti-arrows-minimize"></i>' : '<i class="ti ti-arrows-maximize"></i>'; xb.title = wide ? 'Put it back under the Backlog' : 'Open as a full page on the right'; }
+  paintDecor();
+}
+function openSide() { if (!infoHome()) return; document.body.classList.add('obx-side-on'); placeInfo(); }
+function closeSide() { if (!document.body.classList.contains('obx-side-on')) return; try { const a = document.activeElement; if (a && byId('obx-wide') && byId('obx-wide').contains(a) && a.blur) a.blur(); } catch (e) {} document.body.classList.remove('obx-side-on'); placeInfo(); }
+function fitSide() { const card = byId('obx-card'), inn = byId('obx-wide-in'); if (card && inn) inn.style.height = Math.round(card.getBoundingClientRect().height) + 'px'; }
+function initSide() {
+  placeInfo();
+  if (initSide._on) return; initSide._on = 1;
+  window.addEventListener('resize', () => { if (!infoHome()) document.body.classList.remove('obx-side-on'); placeInfo(); });
+  document.addEventListener('pointerdown', e => {
+    if (!document.body.classList.contains('obx-side-on') || e.button !== 0) return;
+    const t = e.target; if (!(t instanceof Element)) return;
+    if (t.closest('#obx-wide, button, a, input, textarea, select, label, [contenteditable], [role="menu"], .obx-row, .obx-tn, .obx-person, li, .obx-gh, [class*="grip"], [class*="menu"], [class*="pop"], [class*="modal"], [class*="sheet"]')) return;
+    closeSide();
+  }, true);
+}
+function setInfoFold(min) { const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'); if (!info) return; info.classList.toggle('min', !!min); if (rg) rg.hidden = !!min; if (today) today.classList.toggle('grow', !!min || document.body.classList.contains('obx-infounder')); LS.set('obx_info_min', !!min); const b = byId('obx-info-fold'); if (b) b.title = min ? 'Open the task page' : 'Fold the task page'; }
 
 
 // ---- Blocked always says who unblocks it and what will. Asked wherever a task is set to Blocked. --------

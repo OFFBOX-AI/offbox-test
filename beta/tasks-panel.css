@@ -2537,3 +2537,18 @@ body.obx-resizing .obx-tree-grip::after, body.obx-rs-x .obx-col-grip::after, bod
 .obx-cols { position: relative; }
 .obx-cols > .obx-col-grip, .obx-cols > .obx-tree-grip { position: absolute; width: 9px; z-index: 6; }
 .obx-cols > .obx-tree-grip::after, .obx-cols > .obx-col-grip::after { left: 4px !important; width: 1px !important; }
+/* v136: task details lives under the Backlog; the expand icon opens it as a full page on the right, over the log card */
+body.obx-infounder .obx-c-tasks > #obx-list { flex: 1 1 0; min-height: 0; }
+body.obx-infounder .obx-c-tasks > .obx-info { flex: 0 0 42%; max-height: none; border-top: none; }
+body.obx-infounder .obx-c-tasks > .obx-info.min { flex: 0 0 auto !important; }
+body.obx-infounder .obx-c-tasks > .obx-row-grip { flex: 0 0 8px; }
+#obx-wide { display: none; }
+body.obx-side-on #obx-wide { display: block; position: absolute; top: 20px; bottom: 0; left: 0; right: 0; z-index: 7; pointer-events: none; }
+#obx-wide-in { position: sticky; top: 20px; height: calc(100vh - 40px); display: flex; flex-direction: column; background: #141414; border: 1px solid rgba(230,230,230,0.1); box-shadow: -18px 0 48px rgba(0,0,0,0.55); pointer-events: auto; animation: obxSideIn 0.32s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+@keyframes obxSideIn { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+#obx-wide-in > .obx-info { flex: 1 1 auto !important; min-height: 0; max-height: none; border-top: none; }
+body.obx-side-on #obx-info-fold { display: none; }
+body.obx-side-on .obx-c-tasks > .obx-row-grip { display: none; }
+#obx-info-wide { margin-left: auto; }
+#obx-info-wide[hidden] { display: none; }
+.obx-info-h > .obx-label { margin-right: auto; }
