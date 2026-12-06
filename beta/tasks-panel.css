@@ -2512,3 +2512,9 @@ body.obx-touch .obx-pb .tlgo, body.obx-touch .obx-pb .tlt { width: 32px; }
 .obx-c-team { position: relative; z-index: 3; }
 .obx-col-grip .obx-gh { left: 4px; transform: translate(0, -50%); }
 .obx-col-grip:hover .obx-gh { transform: translate(0, -50%) scaleY(1.12); }
+/* v132: handles easier to see */
+.obx-gh { border-color: rgba(230,230,230,0.32); background-color: #262626; background-image: radial-gradient(circle, rgba(230,230,230,0.85) 1px, transparent 1.4px); background-size: 4px 5px; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+.obx-col-grip .obx-gh, .obx-tree-grip .obx-gh { width: 12px; height: 56px; }
+.obx-row-grip .obx-gh { width: 56px; height: 12px; background-size: 5px 4px; }
+.obx-tree-grip .obx-gh { left: auto; right: 0; transform: translate(0, -50%); }
+.obx-tree-grip:hover .obx-gh { transform: translate(0, -50%) scaleY(1.12); }
