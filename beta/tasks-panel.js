@@ -362,9 +362,22 @@ const find = id => st.open.get(id) || st.closedToday.get(id);
 let _raf = 0;
 function scheduleRender() { if (_raf) return; _raf = requestAnimationFrame(() => { _raf = 0; render(); }); }
 
+// The live layer is the truth: a task you put in today's goals stays Active. If anything else (a late copy
+// coming back from Notion) puts it back to To do, it is set Active again, unless To do was your own choice.
+const _heal = new Map();
+function healGoals() {
+  const mine = LS.get('obx_mystat', {});
+  planTasks().forEach(t => {
+    if (!['backlog', 'todo'].includes(bucket(t.status)) || !canEdit(t) || (st.plan.blk || {})[t.id]) return;
+    const my = mine[t.id]; if (my && ['backlog', 'todo'].includes(bucket(my.s))) return;
+    if (Date.now() - (_heal.get(t.id) || 0) < 20000) return; _heal.set(t.id, Date.now());
+    setStatus(t, 'ACTIVE');
+  });
+}
 function render() {
   paintFoot();
   if (!st.user) return;
+  setTimeout(healGoals, 0);
   purgeBacklogFromToday();
   const all = allTasks();
   if (st.sel === undefined) st.sel = LS.get('obx_sel', '');
@@ -447,12 +460,13 @@ function treeData() {
   const docs = [...m.values()].filter(t => !t.archived);
   const pillars = PILLARS.map(([key, name, color]) => ({ id: 'p:' + key, key, name, color, kids: [], lvl: 0 }));
   const pBy = k => pillars.find(p => p.key === k);
-  const nodes = new Map();
+  const nodes = new Map(), byNid = new Map();
+  docs.forEach(t => { if (t.notionId && t.notionId !== t.id) byNid.set(t.notionId, t.id); });
   docs.filter(t => Number(t.level) === 0).forEach(t => { const p = pBy(PILLAR_IMG(t.name)); if (p) { nodes.set(t.id, p); p.doc = t; } });
   // Objectives: from the task docs, plus the objectives list (some objectives are closed or not synced as docs).
   const objs = new Map();
   docs.filter(t => Number(t.level) === 1).forEach(t => objs.set(t.id, { id: t.id, name: stripObj(t.name), pillar: t.pillarName, kids: [], lvl: 1, doc: t }));
-  (st.objectives || []).forEach(o => { if (!objs.has(o.id)) objs.set(o.id, { id: o.id, name: stripObj(o.name), pillar: o.pillar, kids: [], lvl: 1, doc: { id: o.id, name: o.name, level: 1, pillarName: o.pillar } }); });
+  (st.objectives || []).forEach(o => { if (!objs.has(o.id) && !objs.has(byNid.get(o.id))) objs.set(o.id, { id: o.id, name: stripObj(o.name), pillar: o.pillar, kids: [], lvl: 1, doc: { id: o.id, name: o.name, level: 1, pillarName: o.pillar } }); });
   objs.forEach(o => nodes.set(o.id, o));
   const tasks = docs.filter(t => (t.level === undefined || Number(t.level) >= 2) && bucket(t.status) !== 'hidden' && bucket(t.status) !== 'done');
   tasks.forEach(t => nodes.set(t.id, { id: t.id, t, doc: t, kids: [], lvl: 2 }));
@@ -460,7 +474,7 @@ function treeData() {
   objs.forEach(o => (pBy(PILLAR_IMG(o.pillar)) || other).kids.push(o));
   tasks.forEach(t => {
     const n = nodes.get(t.id);
-    const par = (t.parentId && nodes.get(t.parentId)) || (t.objectiveId && nodes.get(t.objectiveId)) || pBy(PILLAR_IMG(t.pillarName)) || other;
+    const par = (t.parentId && (nodes.get(t.parentId) || nodes.get(byNid.get(t.parentId)))) || (t.objectiveId && (nodes.get(t.objectiveId) || nodes.get(byNid.get(t.objectiveId)))) || pBy(PILLAR_IMG(t.pillarName)) || other;
     (par === n ? other : par).kids.push(n);
   });
   const count = n => n.kids.reduce((a, k) => a + (k.lvl >= 2 ? 1 : 0) + count(k), 0);
@@ -554,10 +568,11 @@ async function submitTreeAdd(inp) {
   if (!name || !n || !n.doc) { closeTreeAdd(); return; }
   inp.value = ''; inp.blur();
   const lv = n.lvl === 0 ? 0 : n.lvl === 1 ? 1 : (n.doc.level === undefined ? 2 : Number(n.doc.level));
-  const ok = await createTask({ name, parent: { ...n.doc, level: lv }, status: 'TODO' });
   st.treeOpen.add(n.id); LS.set('obx_tree_open', [...st.treeOpen]);
-  if (!ok) { st.treeAdd = n.id; _treeSig = ''; renderTree(); const i2 = byId('obx-tree-body').querySelector('.obx-tn-input'); if (i2) i2.value = name; return; }
   closeTreeAdd();
+  const pending = createTask({ name, parent: { ...n.doc, id: n.doc.id || n.id, level: lv }, status: 'TODO' });   // shows at once; saving runs behind
+  const ok = await pending;
+  if (!ok) { st.treeAdd = n.id; _treeSig = ''; renderTree(); const i2 = byId('obx-tree-body').querySelector('.obx-tn-input'); if (i2) i2.value = name; }
 }
 // Click a breadcrumb: open the tree down to that task and put a box around it.
 function revealNode(nid, from) {
@@ -1912,6 +1927,7 @@ function setStatus(t, status, el, force) {
   if (!force && bucket(status) === 'blocked' && canEdit(t) && !hasBlock(t)) { openBlockForm(t, status, el); return; }
   if (status === 'DONE' && canEdit(t) && st.plan && !st.plan.ids.includes(t.id)) { if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {} }; st.plan.ids.push(t.id); setTimeout(savePlan, 0); }
   if (!canEdit(t)) { toast('View only: you can only change tasks that are yours alone.'); scheduleRender(); return; }
+  { const m = LS.get('obx_mystat', {}); m[t.id] = { s: status, at: Date.now() }; const ks = Object.keys(m); if (ks.length > 300) ks.sort((a, b) => m[a].at - m[b].at).slice(0, ks.length - 300).forEach(k => delete m[k]); LS.set('obx_mystat', m); }
   const closed = ['DONE', 'APPROVED', 'Cancelled'].includes(status);
   if (el) {
     const cls = status === 'DONE' ? 'just-done' : 'obx-bump';
@@ -2043,8 +2059,8 @@ async function addTask() {
 async function createTask({ name, parent, status }) {
   if (!st.user || !parent) return false;
   emit({ tk: 1, i: 'ti-square-plus', c: '#48FFA2', v: 'added', o: name, to: parent.name ? 'under ' + String(parent.name).replace(/^\s*OBJ\s*[:\-]\s*/i, '') : '' });
-  const pid = parent.notionId || parent.id;
-  if (!pid || /^local_/.test(pid)) { toast('That parent is not in Notion yet. Try again in a minute.'); return false; }
+  const pid = parent.id || parent.notionId;   // the live layer's id; the sync finds the Notion page itself
+  if (!pid) return false;
   const plevel = parent.level === undefined || parent.level === '' ? 1 : Number(parent.level);
   const level = plevel + 1;
   if (level === 1 && !/^\s*OBJ\s*[:\-]/i.test(name)) name = 'OBJ: ' + name;
@@ -2056,13 +2072,14 @@ async function createTask({ name, parent, status }) {
     record({ label: `New task "${nm}"`, undo: () => write(nid, { status: 'Cancelled', open: false, closedDay: todayStr() }, ['status'], true), redo: () => write(nid, { status: stt, open: !cl, closedDay: cl ? todayStr() : '' }, ['status'], true) }); }
   if (typeof haptic === 'function') haptic(12);
   try {
-    await setDoc(doc(db, 'tasks', 'local_' + rnd), {
+    const w = setDoc(doc(db, 'tasks', 'local_' + rnd), {
       name: name.slice(0, 200), status: status || 'TODO', open: !closed, parentId: pid, parentName: parent.name,
       pillarName: plevel === 0 ? parent.name : (parent.pillarName || parent.pillar || ''),
       objectiveId: plevel === 1 ? pid : (parent.objectiveId || ''), level, assigneeEmails: [me ? me.email : st.me], assigneeNames: [me ? me.name : (st.user.displayName || '')],
       deadline: todayStr(), priority: '', source: 'panel', createdBy: st.me, createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: ['name', 'status', 'deadline'], notionId: null, closedDay: closed ? todayStr() : ''
     });
+    w.catch(e => { toast('Not added: ' + (e.code || e.message)); console.warn(e); });
     return true;
   } catch (e) { toast('Not added: ' + (e.code || e.message)); console.warn(e); return false; }
 }

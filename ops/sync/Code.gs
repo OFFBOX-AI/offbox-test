@@ -109,6 +109,17 @@ function fsCommit(ops) {
   }
 }
 
+function fsCommitSafe(ops) {
+  try { fsCommit(ops); return; } catch (e) { if (String(e.message || e).indexOf('FAILED_PRECONDITION') < 0 && String(e.message || e).indexOf('NOT_FOUND') < 0) throw e; }
+  ops.forEach(function (op) { try { fsCommit([op]); } catch (e) { var m = String(e.message || e); if (m.indexOf('FAILED_PRECONDITION') < 0 && m.indexOf('NOT_FOUND') < 0) throw e; } });
+}
+// The live layer uses its own ids for tasks made in the panel (local_...). Notion uses page ids.
+function docIdOf(notionId, lm) { return notionId ? ((lm || getLocalMap())[notionId] || notionId) : notionId; }
+function notionIdOf(docId) {
+  if (!docId || /^p:/.test(docId)) return '';
+  if (!/^local_/.test(docId)) return docId;
+  var p = fsGet('tasks/' + docId); return (p && p.notionId) || '';
+}
 function fsQuery(where) {
   var q = { structuredQuery: { from: [{ collectionId: 'tasks' }], limit: 2000 } };
   if (where) q.structuredQuery.where = where;
@@ -241,9 +252,11 @@ function fullReconcile() {
       var cur = existing[docId];
       if (cur && cur.dirty) return;                       // a panel edit is waiting to go to Notion: it wins
       var data = taskDoc(t, cur);
-      ops.push({ path: 'tasks/' + docId, data: data });
+      data.parentId = docIdOf(data.parentId, localMap); data.objectiveId = docIdOf(data.objectiveId, localMap);
+      var op = { path: 'tasks/' + docId, data: data }; if (cur && cur._updateTime) op.precondition = cur._updateTime;
+      ops.push(op);
     });
-    fsCommit(ops);
+    fsCommitSafe(ops);
     writeObjectives(tasks);
     fsCommit([{ path: 'meta/people', data: { list: people(), updatedAt: new Date() } }]);
     setProp('LAST_PULL', startedAt);
@@ -306,7 +319,7 @@ function pullChanged() {
     var docId = localMap[t.notionId] || t.notionId;
     var cur = fsGet('tasks/' + docId);
     if (cur && cur.dirty) return;                          // panel wins until it is pushed
-    if (t.archived) { if (cur) ops.push({ path: 'tasks/' + docId, data: { open: false, status: 'Archived', archived: true }, mask: ['open', 'status', 'archived'] }); return; }
+    if (t.archived) { if (cur) ops.push({ path: 'tasks/' + docId, data: { open: false, status: 'Archived', archived: true }, mask: ['open', 'status', 'archived'], precondition: cur._updateTime }); return; }
     if (cur && cur.notionEditedAt === t.notionEditedAt) return;  // nothing new
     // hierarchy from the parent doc (cheap) instead of a full walk
     var parent = t.parentId ? fsGet('tasks/' + (localMap[t.parentId] || t.parentId)) : null;
@@ -315,10 +328,13 @@ function pullChanged() {
     t.pillarName = parent ? (parent.level === 0 ? parent.name : (parent.pillarName || '')) : '';
     t.crumbs = parent ? (parent.crumbs || []).concat([parent.name]) : [];
     t.objectiveId = t.level === 1 ? t.notionId : (parent ? (parent.level === 1 ? parent._id : (parent.objectiveId || '')) : '');
-    ops.push({ path: 'tasks/' + docId, data: taskDoc(t, cur) });
+    var data = taskDoc(t, cur);
+    data.parentId = docIdOf(data.parentId, localMap); data.objectiveId = docIdOf(data.objectiveId, localMap);
+    var op = { path: 'tasks/' + docId, data: data }; if (cur && cur._updateTime) op.precondition = cur._updateTime;   // a panel edit in between wins
+    ops.push(op);
     count++;
   });
-  fsCommit(ops);
+  fsCommitSafe(ops);
   setProp('LAST_PULL', startedAt);
   return count;
 }
@@ -326,6 +342,7 @@ function pullChanged() {
 // Push panel / agent edits to Notion.
 function pushDirty(onlyDocId) {
   var docs = onlyDocId ? [fsGet('tasks/' + onlyDocId)].filter(Boolean) : fsQuery(eq('dirty', true));
+  docs.sort(function (a, b) { return (Number(a.level) || 0) - (Number(b.level) || 0); });
   var n = 0;
   docs.forEach(function (d) {
     if (!d.dirty) return;
@@ -338,8 +355,8 @@ function pushDirty(onlyDocId) {
       if (creating || fields.indexOf('deadline') >= 0) props['Deadline'] = d.deadline ? { date: { start: d.deadline } } : { date: null };
       if (fields.indexOf('priority') >= 0 && d.priority) props['Priority'] = { select: { name: d.priority } };
       if (!creating && fields.indexOf('parent') >= 0) {   // moved in All tasks: new parent in Notion
-        if (!d.parentId || /^local_|^p:/.test(d.parentId)) throw new Error('New parent is not in Notion yet');
-        props['Parent item'] = { relation: [{ id: d.parentId }] };
+        var mp = notionIdOf(d.parentId); if (!mp) throw new Error('Waiting for the new parent to reach Notion');
+        props['Parent item'] = { relation: [{ id: mp }] };
       }
       if (!creating && fields.indexOf('assignee') >= 0) {   // hand-off from the panel: new owner first, helpers after
         var ppl = (d.assigneeEmails || []).map(personByEmail).filter(Boolean).map(function (p) { return { id: p.id }; });
@@ -348,7 +365,8 @@ function pushDirty(onlyDocId) {
       var notionId = d.notionId, url = d.notionUrl || '', edited = '';
       if (creating) {
         if (!d.parentId) throw new Error('No parent picked; Notion tasks must sit under an objective');
-        props['Parent item'] = { relation: [{ id: d.parentId }] };
+        var pn = notionIdOf(d.parentId); if (!pn) throw new Error('Waiting for the parent to reach Notion');
+        props['Parent item'] = { relation: [{ id: pn }] };
         var people = (d.assigneeEmails || []).map(personByEmail).filter(Boolean).map(function (p) { return { id: p.id }; });
         if (people.length) props['Assignee'] = { people: people };
         var page = notion('post', 'pages', { parent: { database_id: CFG.NOTION_DB }, properties: props });
