@@ -680,10 +680,10 @@ function initTreeResize() {
   grip.addEventListener('pointerdown', e => {
     e.preventDefault(); grip.setPointerCapture(e.pointerId);
     const x0 = e.clientX, w0 = tree.getBoundingClientRect().width; let w = w0;
-    document.body.classList.add('obx-resizing');
+    document.body.classList.add('obx-resizing'); grip.classList.add('on');
     let raf = 0, want = w0;
     const mv = ev => { want = w0 + ev.clientX - x0; if (!raf) raf = requestAnimationFrame(() => { raf = 0; w = setW(want); }); };
-    const up = () => { cancelAnimationFrame(raf); w = setW(want); grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing'); LS.set('obx_tree_w', w); };
+    const up = () => { cancelAnimationFrame(raf); w = setW(want); grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing'); grip.classList.remove('on'); LS.set('obx_tree_w', w); };
     grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
   });
   grip.addEventListener('dblclick', () => { setW(DEF); LS.set('obx_tree_w', DEF); });
@@ -5073,10 +5073,10 @@ function initSplitters() {
   const drag = (grip, axis, get, set, key) => grip.addEventListener('pointerdown', e => {
     e.preventDefault(); grip.setPointerCapture(e.pointerId);
     const p0 = axis === 'x' ? e.clientX : e.clientY, v0 = get(); let v = v0;
-    document.body.classList.add('obx-resizing', axis === 'x' ? 'obx-rs-x' : 'obx-rs-y');
+    document.body.classList.add('obx-resizing', axis === 'x' ? 'obx-rs-x' : 'obx-rs-y'); grip.classList.add('on');
     let raf = 0, want = v0;
     const mv = ev => { want = v0 + (axis === 'x' ? p0 - ev.clientX : ev.clientY - p0); if (!raf) raf = requestAnimationFrame(() => { raf = 0; v = set(want); }); };
-    const up = () => { cancelAnimationFrame(raf); v = set(want); grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing', 'obx-rs-x', 'obx-rs-y'); LS.set(key, v); };
+    const up = () => { cancelAnimationFrame(raf); v = set(want); grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing', 'obx-rs-x', 'obx-rs-y'); grip.classList.remove('on'); LS.set(key, v); };
     grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
   });
   drag(cg, 'x', () => team.getBoundingClientRect().width, setW, 'obx_team_w');
