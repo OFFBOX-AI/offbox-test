@@ -2427,3 +2427,18 @@ body.obx-touch .obx-pb .tlgo, body.obx-touch .obx-pb .tlt { width: 32px; }
 
 /* v122: the first grid line of a page stays empty, like the column on the left and right: writing starts on the second line */
 #obx-doc.obx-doc { padding-top: var(--g) !important; }
+
+/* v123: live statuses. Active (blue) breathes; blocked (yellow) flickers to catch the eye. */
+@keyframes obxBreathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(67,217,255,0); filter: brightness(1); } 50% { box-shadow: 0 0 10px 1px rgba(67,217,255,0.55); filter: brightness(1.18); } }
+@keyframes obxBreatheDot { 0%, 100% { box-shadow: 0 0 0 0 rgba(67,217,255,0); transform: scale(1); } 50% { box-shadow: 0 0 7px 2px rgba(67,217,255,0.75); transform: scale(1.25); } }
+@keyframes obxFlicker { 0%, 84%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(255,184,0,0); } 86% { opacity: 0.35; } 88% { opacity: 1; box-shadow: 0 0 10px 1px rgba(255,184,0,0.6); } 90% { opacity: 0.5; } 92% { opacity: 1; box-shadow: 0 0 12px 2px rgba(255,184,0,0.7); } 95% { opacity: 0.8; } }
+/* status chips everywhere: week lists, today's goals, goal check, task details, people */
+.obx-row[style*="43D9FF"] .obx-chip, .obx-chip[style*="43D9FF"], .obx-chip-s[style*="43D9FF"], .obx-pb .tls.s-active { animation: obxBreathe 2.6s ease-in-out infinite; }
+.obx-row[style*="FFB800"] .obx-chip, .obx-chip[style*="FFB800"], .obx-chip-s[style*="FFB800"], .obx-pb .tls.s-blocked { animation: obxFlicker 3.4s linear infinite; }
+/* the dots in All tasks */
+.obx-tn.task[style*="--sc:#43D9FF"] .obx-tn-b, .obx-tn.task[style*="--sc:#43D9FF"] .obx-tn-dot { animation: obxBreatheDot 2.6s ease-in-out infinite; }
+.obx-tn.task[style*="--sc:#FFB800"] .obx-tn-b, .obx-tn.task[style*="--sc:#FFB800"] .obx-tn-dot { animation: obxFlicker 3.4s linear infinite; }
+/* the section headers */
+#obx-sec-active .obx-sec-h::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: #43D9FF; vertical-align: middle; animation: obxBreatheDot 2.6s ease-in-out infinite; }
+#obx-sec-blocked .obx-sec-h { animation: obxFlicker 3.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .obx-row .obx-chip, .obx-chip, .obx-chip-s, .obx-pb .tls, .obx-tn-b, .obx-tn-dot, #obx-sec-active .obx-sec-h::before, #obx-sec-blocked .obx-sec-h { animation: none !important; } }
