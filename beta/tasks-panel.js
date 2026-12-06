@@ -522,7 +522,8 @@ function renderTree(live) {   // live: during a drag (a parent opened under the 
       const objN = n.kids.filter(k => k.lvl === 1).length;
       rows.push(`<div class="obx-tn pil${open ? ' open' : ''}" data-node="${esc(n.id)}" style="--pc:${n.color}">${n.key ? `<img class="obx-tn-logo" src="pillars/${n.key}.png" alt="">` : '<i class="ti ti-folder obx-tn-logo"></i>'}<span class="obx-tn-name">${esc(n.name)}</span><span class="obx-tn-n" title="${count(n)} open tasks">${objN} OBJ</span>${add(n)}${tog}</div>`);
     } else if (n.lvl === 1) {
-      rows.push(`<div class="obx-tn obj v2" data-node="${esc(n.id)}" style="--d:${depth};--pc:${color}">${g}${tgB('sq')}<span class="obx-tn-name" title="${esc(n.name)}">${esc(n.name)}</span><span class="obx-tn-n">${count(n) || ''}</span>${add(n)}${togR}</div>`);
+      const mvo = n.doc && find(n.id);
+      rows.push(`<div class="obx-tn obj v2${mvo ? ' mv' : ''}" data-node="${esc(n.id)}"${mvo ? ` data-id="${esc(n.id)}"` : ''} style="--d:${depth};--pc:${color}">${g}${tgB('sq')}<span class="obx-tn-name" title="${esc(n.name)}">${esc(n.name)}</span><span class="obx-tn-n">${count(n) || ''}</span>${add(n)}${togR}</div>`);
     } else {
       const t = n.t, b = bucket(t.status);
       rows.push(`<div class="obx-tn task v2${canEdit(t) ? '' : ' ro'}${t.id === st.sel ? ' sel' : ''}" data-node="${esc(n.id)}" data-id="${esc(t.id)}" style="--d:${depth};--pc:${color};--sc:${COLOR[b] || '#8A8F98'}" title="${esc(t.name + '\n' + (SECTIONS.find(s => s.key === b) || { title: '' }).title + ' · ' + nameOf(ownerOf(t)))}">${g}${tgB('')}<span class="obx-tn-name">${esc(t.name)}</span>${meetBadgeFor(t.id) ? '<i class="ti ti-calendar-event obx-tn-mtg" title="On a meeting agenda"></i>' : ''}${add(n)}${togR}</div>`);
@@ -665,7 +666,7 @@ function initTree() {
   });
   body.addEventListener('focusout', e => { if (e.target.classList && e.target.classList.contains('obx-tn-input') && !e.target.value.trim()) setTimeout(() => { if (st.treeAdd && !(document.activeElement && document.activeElement.classList.contains('obx-tn-input'))) closeTreeAdd(); }, 150); });
   if (typeof Sortable === 'undefined') return;
-  ddSortable(body, 'tree', { draggable: '.obx-tn.task', filter: '.obx-tn-add, input' });
+  ddSortable(body, 'tree', { draggable: '.obx-tn.task, .obx-tn.obj.mv', filter: '.obx-tn-add, input' });
 }
 
 // ---- Drag and drop: one controller for every list ----------------------------------------------------
@@ -2761,7 +2762,7 @@ function treeTarget(d) {
   const b = r.getBoundingClientRect(), rel = (d.y - b.top) / b.height, dep = m.depth.get(id);
   const no = why => ({ kind: 'no', el: r, why });
   if (id === d.id || treeUnder(m, id, d.id)) return no('A task can\'t go inside itself.');
-  if (dep === 0) return no('Tasks go under an objective or another task.');
+  if (dep === 0 && rel <= 0.28) return no('Drop it inside a pillar, an objective or a task.');
   const kidsOf = pid => ((m.node.get(pid) || {}).kids || []).map(k => k.id).filter(x => x !== d.id);
   const open = st.treeOpen.has(id) && n.kids.some(k => k.id !== d.id);
   const nextVis = x => { x = x.nextElementSibling; while (x && !vis(x)) x = x.nextElementSibling; return x; };
@@ -2771,9 +2772,9 @@ function treeTarget(d) {
   else if (rel <= 0.28) { parent = m.parent.get(id); index = kidsOf(parent).indexOf(id); before = r; }
   else if (open) { parent = id; index = 0; before = nextVis(r); }
   else { parent = m.parent.get(id); index = kidsOf(parent).indexOf(id) + 1; before = afterTree(r); }
-  if (!parent || String(parent).startsWith('p:') || m.depth.get(parent) === 0) return no('Tasks go under an objective or another task.');
-  if (/^local_/.test(parent)) return no('That one is still saving to Notion. Try again in a minute.');
+  if (!parent) return no('Drop it inside a pillar, an objective or a task.');
   const pn = m.node.get(parent);
+  if (m.depth.get(parent) === 0 && !(pn && pn.doc && pn.doc.id)) return no('This pillar isn\'t linked to Notion yet.');
   return { kind: 'tree', parent, index: Math.max(0, index), before, into, el: into, depth: m.depth.get(parent) + 1, color: (m.pillar.get(parent) || {}).color || '#43D9FF', pname: treeNm(pn), same: m.parent.get(d.id) === parent };
 }
 function treeSlot(d, tg) {   // a thin line at the exact spot and depth; rows never move
@@ -2802,8 +2803,14 @@ function treeApply(d, tg) {
     const chain = []; for (let p = tg.parent, g = 0; p && g < 40; p = m.parent.get(p), g++) chain.unshift(p);
     const pil = m.node.get(chain[0]) || {}, obj = chain.find(x => m.depth.get(x) === 1) || '';
     const raw = x => { const nn = m.node.get(x) || {}; return x === chain[0] ? (pil.name || '') : String((nn.doc && nn.doc.name) || nn.name || ''); };
-    const fields = { parentId: tg.parent, parentName: raw(tg.parent), objectiveId: obj, pillarName: pil.name || '', level: m.depth.get(tg.parent) + 1, crumbs: chain.map(raw) };
-    write(id, fields, ['parent']);
+    const toPillar = m.depth.get(tg.parent) === 0, pid = toPillar ? ((m.node.get(tg.parent) || {}).doc || {}).id : tg.parent;
+    const fields = { parentId: pid, parentName: raw(tg.parent), objectiveId: toPillar ? id : obj, pillarName: pil.name || '', level: m.depth.get(tg.parent) + 1, crumbs: chain.map(raw) };
+    const dirt = ['parent'];
+    // an objective's name starts with "OBJ:"; it comes off when it becomes a task and goes on when a task becomes an objective
+    const nm = String(t.name || ''), isObj = /^\s*OBJ\s*[:\-]/i.test(nm);
+    if (toPillar && !isObj) { fields.name = 'OBJ: ' + nm; dirt.push('name'); }
+    else if (!toPillar && isObj && Number(t.level) === 1) { fields.name = nm.replace(/^\s*OBJ\s*[:\-]\s*/i, ''); dirt.push('name'); }
+    write(id, fields, dirt);
     Object.assign(t, fields);   // shows right away; the saved copy follows a moment later
     st.treeOpen.add(tg.parent); LS.set('obx_tree_open', [...st.treeOpen]);
   }
