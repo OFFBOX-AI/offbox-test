@@ -280,7 +280,10 @@ function joinPresence() {
       const cur = byEmail[c.email] || { email: c.email, name: c.name, photo: c.photo, focus: '', state: '', act: '', since: 0, idle: 0, ping: 0 };
       if (c.focus) cur.focus = c.focus;
       const stt = PRES_OLD[c.state] || c.state || 'active';
-      if (!cur.state || (PRES_RANK[stt] || 0) > (PRES_RANK[cur.state] || 0)) { cur.state = stt; cur.act = c.act || ''; cur.since = c.at || 0; cur.idle = c.idle || 0; }
+      // one person, several tabs or devices: the liveliest one wins, and their last input is the latest from any of them
+      const r1 = PRES_RANK[stt] || 0, r0 = PRES_RANK[cur.state] || 0;
+      if (!cur.state || r1 > r0 || (r1 === r0 && (Number(c.idle) || 0) > (cur.idleOf || 0))) { cur.state = stt; cur.act = c.act || ''; cur.since = c.at || 0; cur.idleOf = Number(c.idle) || 0; }
+      cur.idle = Math.max(cur.idle || 0, Number(c.idle) || 0);
       cur.ping = (cur.ping || 0) + (Number(c.ping) || 0);
       if (c.ev && c.ev.id && (!cur.ev || (Number(c.ev.at) || 0) > (Number(cur.ev.at) || 0))) cur.ev = c.ev;
       if (c.voice && c.voice.m && (!cur.voice || (Number(c.voice.u) || 0) > (Number(cur.voice.u) || 0))) cur.voice = c.voice;
@@ -1614,9 +1617,10 @@ function renderViewers() {
 }
 function presOf(email) { const k = Object.keys(st.presence || {}).find(x => canonical(x) === canonical(email)); return k ? st.presence[k] : null; }
 function presInfo(email) {
-  const p = presOf(email), now = Date.now();
+  let p = presOf(email); const now = Date.now();
   if (!p) { const ls = (st.lastSeen || {})[canonical(email)]; return { state: 'off', line: ls ? 'Last here ' + presAgo(ls) : 'Not here today', act: '' }; }
   let stt = p.state || 'active';
+  if (isMeEmail(email)) { stt = PRES.state || presState(); p = Object.assign({}, p, { idle: Math.max(Number(p.idle) || 0, PRES.lastInput || 0), act: PRES.sentAct || p.act }); }
   // Ageing happens on our side too, so a frozen page still drifts to idle / away / AFK.
   const idle = p.idle ? now - p.idle : 0;
   if (['active', 'watch'].includes(stt) && idle >= 5 * 60e3) stt = idle >= 4 * 3600e3 ? 'afk' : idle >= 30 * 60e3 ? 'away' : 'idle';
