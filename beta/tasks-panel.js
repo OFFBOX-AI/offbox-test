@@ -367,13 +367,55 @@ const find = id => st.open.get(id) || st.closedToday.get(id);
 let _raf = 0;
 function scheduleRender() { if (_raf) return; _raf = requestAnimationFrame(() => { _raf = 0; render(); }); }
 
+// ---- parents follow their subtasks --------------------------------------------------------------------
+// A parent's status is never set by hand: one subtask blocked = blocked; else one active = active; else one to do
+// = to do; all in backlog = backlog; all done = done. Only the last tasks in a branch (leaves) are worked on.
+let _kidsAt = 0, _kids = new Map();
+function kidsMap() {
+  if (Date.now() - _kidsAt < 300) return _kids;
+  const byNid = new Map(), all = [...st.open.values(), ...st.closedToday.values()];
+  all.forEach(t => { if (t.notionId && t.notionId !== t.id) byNid.set(t.notionId, t.id); });
+  const m = new Map();
+  all.forEach(t => {
+    if (!t.parentId || t.archived || bucket(t.status) === 'hidden' || Number(t.level) < 1) return;
+    const pid = byNid.get(t.parentId) || t.parentId; if (pid === t.id) return;
+    if (!m.has(pid)) m.set(pid, []); m.get(pid).push(t);
+  });
+  _kids = m; _kidsAt = Date.now(); return m;
+}
+const kidsOf = id => kidsMap().get(id) || [];
+const isParent = t => !!t && Number(t.level) >= 1 && kidsOf(t.id).some(k => bucket(k.status) !== 'done' || st.closedToday.has(k.id));
+function rolledStatus(t) {
+  const ks = kidsOf(t.id); if (!ks.length) return null;
+  const open = ks.filter(k => st.open.has(k.id) && bucket(k.status) !== 'done'), b = open.map(k => bucket(k.status));
+  if (!open.length) return ks.some(k => st.closedToday.has(k.id)) ? 'DONE' : null;
+  if (b.includes('blocked')) return 'BLOCKED';
+  if (b.includes('active')) return 'ACTIVE';
+  if (b.every(x => x === 'backlog')) return 'Backlog';
+  return 'TODO';
+}
+const _roll = new Map();
+function rollupParents() {
+  if (!st.ready) return;
+  _kidsAt = 0; const m = kidsMap();
+  m.forEach((ks, pid) => {
+    const p = find(pid); if (!p || p.archived || Number(p.level) < 1 || !canEdit(p)) return;
+    const want = rolledStatus(p); if (!want || bucket(want) === bucket(p.status)) return;
+    if (Date.now() - (_roll.get(pid) || 0) < 15000) return; _roll.set(pid, Date.now());
+    const closed = want === 'DONE', f = { status: want, open: !closed, closedDay: closed ? todayStr() : '' };
+    if (want === 'BLOCKED') { const bk = ks.find(k => bucket(k.status) === 'blocked'); f.block = bk && bk.block ? Object.assign({}, bk.block, { from: 'subtask', why: (bk.block.why || '') ? bk.block.why : 'A subtask is blocked: ' + bk.name }) : { by: '', why: 'A subtask is blocked: ' + (bk ? bk.name : ''), owner: '', from: 'subtask', day: todayStr(), added: false }; }
+    else if (p.block) f.block = null;
+    write(pid, f, ['status']);
+  });
+}
+const PARENT_MSG = 'This one has subtasks: its status follows them. Pick the subtask you\'re working on.';
 // The live layer is the truth: a task you put in today's goals stays Active. If anything else (a late copy
 // coming back from Notion) puts it back to To do, it is set Active again, unless To do was your own choice.
 const _heal = new Map();
 function healGoals() {
   const mine = LS.get('obx_mystat', {});
   planTasks().forEach(t => {
-    if (!['backlog', 'todo'].includes(bucket(t.status)) || !canEdit(t) || (st.plan.blk || {})[t.id]) return;
+    if (!['backlog', 'todo'].includes(bucket(t.status)) || !canEdit(t) || (st.plan.blk || {})[t.id] || isParent(t)) return;
     const my = mine[t.id]; if (my && ['backlog', 'todo'].includes(bucket(my.s))) return;
     if (Date.now() - (_heal.get(t.id) || 0) < 20000) return; _heal.set(t.id, Date.now());
     setStatus(t, 'ACTIVE');
@@ -382,7 +424,7 @@ function healGoals() {
 function render() {
   paintFoot();
   if (!st.user) return;
-  setTimeout(healGoals, 0);
+  setTimeout(healGoals, 0); setTimeout(rollupParents, 0);
   purgeBacklogFromToday();
   const all = allTasks();
   if (st.sel === undefined) st.sel = LS.get('obx_sel', '');
@@ -680,7 +722,9 @@ function initTree() {
         setTimeout(() => treeRename(body.querySelector(`.obx-tn[data-node="${CSS.escape(nid)}"]`)), 0); }
     const id = r.dataset.node, isTask = r.classList.contains('task');
     if (e.target.closest('.obx-tn-add')) { st.treeAdd = id; _treeSig = ''; renderTree(); if (typeof haptic === 'function') haptic(8); return; }
-    if (isTask && !e.target.closest('.obx-tn-tog, .obx-tn-b.tg')) {   // a task: show its details and jump to it in the list
+    const onSq = !!e.target.closest('.obx-tn-tog, .obx-tn-b.tg');
+    if (!onSq && !r.classList.contains('pil')) {   // the name: show its details (objectives too); only the square opens and closes
+      if (!isTask) { if (r.dataset.id && find(r.dataset.id)) selectTask(r.dataset.id); return; }
       selectTask(r.dataset.id);
       const row = st.rows.get(r.dataset.id);
       if (row && row.isConnected) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('obx-flash'); void row.offsetWidth; row.classList.add('obx-flash'); }
@@ -905,6 +949,7 @@ function ddUpdate(d) {
   if (tgt && tgt.kind === 'today') { const t = find(d.id); if (!t || (!st.plan.ids.includes(d.id) && !['todo', 'active', 'blocked', 'backlog'].includes(bucket(t.status)))) tgt = { kind: 'no', el: tgt.el, why: 'Done tasks can\'t go into today.' }; }
   if (tgt && tgt.kind === 'give') { const t = find(d.id); if (!t || ['done', 'hidden'].includes(bucket(t.status))) tgt = { kind: 'no', el: tgt.el, why: 'Done tasks can\'t go into a day.' }; }
   if (/^p:/.test(d.id) && tgt) tgt = { kind: 'no', el: tgt.el, why: 'Pillars only move up or down between pillars.' };
+  else if (tgt && !['trash', 'doc', 'no', 'remove'].includes(tgt.kind) && !/^p:/.test(d.id) && isParent(find(d.id))) tgt = { kind: 'no', el: tgt.el, why: PARENT_MSG };
   if (!tgt || tgt.kind !== 'doc') document.querySelectorAll('.obx-tldrop').forEach(x => x.remove());
   ddTip(d, tgt);
   // Highlight the target.
@@ -1960,6 +2005,7 @@ async function write(id, fields, dirtyFields, quiet) {
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
 function hasBlock(t) { return !!(t && t.block && t.block.by && String(t.block.why || '').trim()); }
 function setStatus(t, status, el, force) {
+  if (!force && isParent(t)) { toast(PARENT_MSG); scheduleRender(); return; }
   if (!force && bucket(status) === 'blocked' && canEdit(t) && !hasBlock(t)) { openBlockForm(t, status, el); return; }
   if (status === 'DONE' && canEdit(t) && st.plan && !st.plan.ids.includes(t.id)) { if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {} }; st.plan.ids.push(t.id); setTimeout(savePlan, 0); }
   if (!canEdit(t)) { toast('View only: you can only change tasks that are yours alone.'); scheduleRender(); return; }
