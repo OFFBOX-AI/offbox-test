@@ -4074,7 +4074,7 @@ function gridScroll(sc, box) {
     e.preventDefault();
     // one wheel notch = one grid line; a trackpad moves a line per 24px of swipe
     const dy = e.deltaY * unit; let n;
-    if (Math.abs(dy) >= 40) { n = Math.sign(dy); acc = 0; } else { acc += dy; n = Math.trunc(acc / GRID); if (!n) return; acc -= n * GRID; }
+    if (Math.abs(dy) >= 40) { n = Math.sign(dy) * Math.max(1, Math.round(Math.abs(dy) / 100)); acc = 0; }   // each notch is one line, even when the browser bundles several notches into one event else { acc += dy; n = Math.trunc(acc / GRID); if (!n) return; acc -= n * GRID; }
     const base = tgt != null && Date.now() - ttl < 400 ? tgt : snapY(sc.scrollTop);
     tgt = snapY(base + n * GRID); ttl = Date.now();
     sc.scrollTo({ top: tgt, behavior: 'smooth' });
