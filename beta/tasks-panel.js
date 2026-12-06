@@ -4050,7 +4050,14 @@ var _decorRaf = 0;
 // anything whose height isn't set by text (tables with wrapped cells or a scrollbar, code, callouts, pictures)
 // gets padded to a whole number of grid lines, so every line after it stays on the dots
 // scrolling moves the page a whole grid line at a time (wheel, trackpad, scrollbar, keys); tables scroll a column at a time
+function stickFrame(sc) {
+  const f = sc && sc.querySelector('#obx-decor .frame'); if (!f) return;
+  const t0 = +f.dataset.top || 0, h0 = +f.dataset.h || 0, t = Math.max(t0, Math.min(sc.scrollTop, t0 + h0 - GRID));
+  const top = t + 'px', h = (h0 - (t - t0)) + 'px'; if (f.style.top !== top) { f.style.top = top; f.style.height = h; }
+  f.classList.toggle('stuck', t > t0);
+}
 function gridScroll(sc, box) {
+  sc.addEventListener('scroll', () => requestAnimationFrame(() => stickFrame(sc)), { passive: true });
   const offY = () => { const b = docBox(); if (!b) return 0; const v = (b.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop) % GRID; return (v + GRID) % GRID; };
   const snapY = v => { const o = offY(), max = sc.scrollHeight - sc.clientHeight; return Math.max(0, Math.min(max, Math.round((v - o) / GRID) * GRID + o)); };
   let acc = 0, tgt = null, ttl = 0, hacc = 0;
@@ -4086,10 +4093,13 @@ function snapGrid(box) {
   if (sc) { const cs = getComputedStyle(sc), avail = sc.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2, w = Math.max(GRID * 8, Math.floor(avail / GRID) * GRID); if (box.style.width !== w + 'px') box.style.width = w + 'px'; }
   layoutGaps(box);
   // the page's bottom room is sized so even the furthest scroll lands on a grid line
+  // there is always room to scroll on past the last line (about half a screen of empty grid to write in)
   if (sc) {
+    const room = Math.max(GRID * 4, Math.ceil(sc.clientHeight * 0.55 / GRID) * GRID);
+    if (box.dataset.room !== String(room)) { box.dataset.room = room; box.style.setProperty('min-height', `calc(100% + ${room}px)`, 'important'); box.style.setProperty('padding-bottom', `${room + (parseFloat(box.dataset.padx || '0'))}px`, 'important'); }
     const e0 = parseFloat(box.dataset.padx || '0'), max = sc.scrollHeight - sc.clientHeight;
     if (max > 0) { const off = (((box.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop) % GRID) + GRID) % GRID, m = (((max - off) % GRID) + GRID) % GRID;
-      const e1 = m ? (e0 + GRID - m) % GRID : e0; if (Math.abs(e1 - e0) > 0.4) { box.dataset.padx = e1; box.style.setProperty('padding-bottom', `calc(var(--g) * 4 + ${e1.toFixed(2)}px)`, 'important'); } }
+      const e1 = m ? (e0 + GRID - m) % GRID : e0; if (Math.abs(e1 - e0) > 0.4) { box.dataset.padx = e1; box.style.setProperty('padding-bottom', `${room + e1}px`, 'important'); } }
   }
   box.querySelectorAll(':scope > .obx-pb.k-table').forEach(el => {
     const t = el.querySelector('table'), wr = el.querySelector('.tblw'); if (!t || !wr) return;
@@ -4121,7 +4131,7 @@ function drawDecor() {
   // the dotted grid lives here (under the toggle boxes); a tabbed line clears the dots under its indent
   // the page's outline sits on the outer grid lines; the dots fill the inside
   const fl = X(br.left) - GRID, fw = Math.round(br.width) + GRID * 2;
-  let html = `<div class="dots" style="left:${fl + 2}px;top:${Y(br.top) + 2}px;width:${fw - 4}px;height:${Math.round(br.height) - 4}px"></div><div class="frame" style="left:${fl}px;top:${Y(br.top)}px;width:${fw + 1}px;height:${Math.round(br.height) + 1}px"></div>`;
+  let html = `<div class="dots" style="left:${fl + 2}px;top:${Y(br.top) + 2}px;width:${fw - 4}px;height:${Math.round(br.height) - 4}px"></div><div class="frame" data-top="${Y(br.top)}" data-h="${Math.round(br.height) + 1}" style="left:${fl}px;top:${Y(br.top)}px;width:${fw + 1}px;height:${Math.round(br.height) + 1}px"></div>`;
   list.forEach(x => {
     const d = x.b.d || 0; if (!d || x.el.classList.contains('tg-hidden') || x.b.k === 'table' || x.b.k === 'raw') return;
     const r = x.el.getBoundingClientRect();
@@ -4147,6 +4157,7 @@ function drawDecor() {
   const last = els[els.length - 1];
   if (last) { const lr = last.getBoundingClientRect(); html += `<div class="docend" style="left:${X(br.left)}px;width:${Math.round(br.width)}px;top:${Y(lr.bottom)}px;height:${Math.max(0, Math.round(br.bottom - lr.bottom))}px"></div>`; }
   if (layer.innerHTML !== html) layer.innerHTML = html;
+  stickFrame(sc);
 }
 function renderBlockAt(id) {
   const box = byId('obx-doc'), b = DOC.data && DOC.data.b[id]; if (!box || !b) return;

@@ -2493,3 +2493,4 @@ body.obx-touch .obx-pb .tlgo, body.obx-touch .obx-pb .tlt { width: 32px; }
 .obx-pres.s-timeoff .obx-pres-tm { display: block; position: absolute; left: 50%; top: -9px; transform: translateX(-50%); padding: 0 4px; height: 12px; line-height: 12px; border-radius: 6px; background: #A78BFA; color: #0F0F0F; font: 700 8.5px/12px 'IBM Plex Mono', monospace; letter-spacing: 0.2px; white-space: nowrap; text-transform: none; box-shadow: 0 0 0 2px #141414; z-index: 2; pointer-events: none; }
 .obx-pres.s-timeoff .obx-pres-tm { top: auto; bottom: -6px; }
 .obx-pres.s-timeoff .obx-pres-b { top: -5px; bottom: auto; }
+#obx-decor .frame.stuck { border-top-color: rgba(230,230,230,0.22); box-shadow: 0 1px 0 rgba(0,0,0,0.35); }
