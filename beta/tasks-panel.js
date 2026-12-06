@@ -497,7 +497,7 @@ function treeData() {
 }
 function renderTree(live) {   // live: during a drag (a parent opened under the pointer): update rows in place
   const body = byId('obx-tree-body'); if (!body || (st.treeDrag && !live)) return;
-  const ae = document.activeElement; if (ae && ae.classList && ae.classList.contains('obx-tn-input')) return;   // don't wipe what you're typing
+  const ae = document.activeElement; if (ae && ae.classList && (ae.classList.contains('obx-tn-input') || ae.classList.contains('obx-tn-ren'))) return;   // don't wipe what you're typing
   if (getComputedStyle(byId('obx-tree')).display === 'none' || !st.treeShow) return;
   const { out, count } = treeData();
   const rows = []; st.treeIndex = new Map();
@@ -649,8 +649,35 @@ function initTree() {
   byId('obx-tree-rail').onclick = () => setTreeOpen(true);
   byId('obx-tree-min').onclick = () => setTreeOpen(false);
   const body = byId('obx-tree-body'); if (!body) return;
+  // double click a task or objective name: rename it right there (pillars keep their names)
+  // (a click opens or closes a row and redraws it, so a double click is spotted by hand: two clicks on the same row)
+  const treeRename = row => {
+    if (!row || row.querySelector('.obx-tn-ren')) return;
+    const id = row.dataset.id || row.dataset.node, t = find(id), nameEl = row.querySelector('.obx-tn-name'); if (!t || !nameEl) return;
+    if (!canEdit(t)) { toast('View only: you can only rename tasks that are yours.'); return; }
+    try { window.getSelection().removeAllRanges(); } catch (x) {}
+    const isObj = /^\s*OBJ\s*[:\-]/i.test(t.name || ''), shown = isObj ? t.name.replace(/^\s*OBJ\s*[:\-]\s*/i, '') : (t.name || '');
+    nameEl.innerHTML = `<input type="text" class="obx-tn-ren" maxlength="200" value="${esc(shown)}">`;
+    const inp = nameEl.querySelector('input'); inp.focus(); inp.select();
+    markAction('Renaming ' + t.name);
+    let done = false;
+    const fin = save => {
+      if (done) return; done = true;
+      let v = inp.value.trim();
+      if (save && v && v !== shown) { if (isObj) v = 'OBJ: ' + v; write(id, { name: v }, ['name']); }
+      _treeSig = ''; renderTree();
+    };
+    inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); fin(true); } else if (ev.key === 'Escape') { ev.preventDefault(); fin(false); } });
+    inp.addEventListener('blur', () => fin(true));
+    ['pointerdown', 'mousedown', 'click', 'dblclick'].forEach(k => inp.addEventListener(k, ev => ev.stopPropagation()));
+  };
   body.addEventListener('click', e => {
+    if (e.target.closest('.obx-tn-ren')) return;
     const r = e.target.closest('.obx-tn'); if (!r || r.classList.contains('adding')) return;
+    { const nid = r.dataset.node, now = Date.now(), last = body._lastClick;
+      body._lastClick = { id: nid, at: now };
+      if (last && last.id === nid && now - last.at < 400 && !r.classList.contains('pil') && !e.target.closest('.obx-tn-add, .obx-tn-tog'))
+        setTimeout(() => treeRename(body.querySelector(`.obx-tn[data-node="${CSS.escape(nid)}"]`)), 0); }
     const id = r.dataset.node, isTask = r.classList.contains('task');
     if (e.target.closest('.obx-tn-add')) { st.treeAdd = id; _treeSig = ''; renderTree(); if (typeof haptic === 'function') haptic(8); return; }
     if (isTask && !e.target.closest('.obx-tn-tog, .obx-tn-b.tg')) {   // a task: show its details and jump to it in the list
@@ -672,7 +699,7 @@ function initTree() {
   });
   body.addEventListener('focusout', e => { if (e.target.classList && e.target.classList.contains('obx-tn-input') && !e.target.value.trim()) setTimeout(() => { if (st.treeAdd && !(document.activeElement && document.activeElement.classList.contains('obx-tn-input'))) closeTreeAdd(); }, 150); });
   if (typeof Sortable === 'undefined') return;
-  ddSortable(body, 'tree', { draggable: '.obx-tn.task, .obx-tn.obj.mv, .obx-tn.pil.mv', filter: '.obx-tn-add, input' });
+  ddSortable(body, 'tree', { draggable: '.obx-tn.task, .obx-tn.obj.mv, .obx-tn.pil.mv', filter: '.obx-tn-add, input', preventOnFilter: false });
 }
 
 // ---- Drag and drop: one controller for every list ----------------------------------------------------
