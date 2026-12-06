@@ -2494,3 +2494,21 @@ body.obx-touch .obx-pb .tlgo, body.obx-touch .obx-pb .tlt { width: 32px; }
 .obx-pres.s-timeoff .obx-pres-tm { top: auto; bottom: -6px; }
 .obx-pres.s-timeoff .obx-pres-b { top: -5px; bottom: auto; }
 #obx-decor .frame.stuck { border-top-color: rgba(230,230,230,0.22); box-shadow: 0 1px 0 rgba(0,0,0,0.35); }
+
+/* v131: resize handles. A slim dotted pill sits in the middle of every resize line; hover lights it and the line up */
+.obx-col-grip, .obx-row-grip, .obx-tree-grip { overflow: visible; }
+.obx-gh { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; box-sizing: border-box; pointer-events: auto;
+  border: 1px solid rgba(230,230,230,0.16); border-radius: 6px; background-color: #1B1B1B;
+  background-image: radial-gradient(circle, rgba(230,230,230,0.55) 0.9px, transparent 1.3px); background-size: 4px 4px; background-position: center;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease; }
+.obx-col-grip .obx-gh, .obx-tree-grip .obx-gh { width: 10px; height: 44px; }
+.obx-row-grip .obx-gh { width: 44px; height: 10px; }
+.obx-col-grip:hover .obx-gh, .obx-row-grip:hover .obx-gh, .obx-tree-grip:hover .obx-gh, body.obx-resizing .obx-gh {
+  border-color: #43D9FF; background-color: rgba(67,217,255,0.16); background-image: radial-gradient(circle, #6FE3FF 0.9px, transparent 1.3px); box-shadow: 0 0 10px rgba(67,217,255,0.35); }
+.obx-col-grip:hover .obx-gh, .obx-tree-grip:hover .obx-gh { transform: translate(-50%, -50%) scaleY(1.12); }
+.obx-row-grip:hover .obx-gh { transform: translate(-50%, -50%) scaleX(1.12); }
+.obx-row-grip::after { top: 3px; left: 0; right: 0; height: 2px; }
+.obx-row-grip:hover::after, body.obx-rs-y .obx-row-grip::after { background: #43D9FF; }
+.obx-c-team { position: relative; z-index: 3; }
+.obx-col-grip .obx-gh { left: 4px; transform: translate(0, -50%); }
+.obx-col-grip:hover .obx-gh { transform: translate(0, -50%) scaleY(1.12); }

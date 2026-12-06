@@ -5064,6 +5064,8 @@ function initSplitters() {
   const team = document.querySelector('.obx-c-team'), today = byId('obx-today'), info = byId('obx-info'); if (!team || !today || !info) return;
   if (!byId('obx-col-grip')) { const g = document.createElement('div'); g.id = 'obx-col-grip'; g.className = 'obx-col-grip'; g.title = 'Drag to resize. Double-click to reset.'; team.prepend(g); }
   if (!byId('obx-row-grip')) { const g = document.createElement('div'); g.id = 'obx-row-grip'; g.className = 'obx-row-grip'; g.title = 'Drag to resize. Double-click to reset.'; today.after(g); }
+  // every resize line gets a small dotted handle in its middle: easy to find, easy to grab
+  ['obx-col-grip', 'obx-row-grip', 'obx-tree-grip'].forEach(id => { const g = byId(id); if (g && !g.querySelector('.obx-gh')) { const h = document.createElement('i'); h.className = 'obx-gh'; g.appendChild(h); } });
   const cg = byId('obx-col-grip'), rg = byId('obx-row-grip');
   const setW = w => { if (!w) { team.style.flex = ''; return 0; } const cols = team.parentNode.getBoundingClientRect().width; w = Math.max(280, Math.min(cols - 300, Math.round(w))); team.style.flex = `0 0 ${w}px`; return w; };
   const setH = h => { if (!h) { today.style.flex = ''; today.style.maxHeight = ''; return 0; } const tot = team.getBoundingClientRect().height; h = Math.max(70, Math.min(tot - 90, Math.round(h))); today.style.flex = `0 0 ${h}px`; today.style.maxHeight = 'none'; return h; };
