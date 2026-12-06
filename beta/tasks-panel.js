@@ -127,8 +127,7 @@ function mount() {
       <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion" aria-label="Open in Notion"><img src="notion-logo.png" alt="" width="18" height="18"></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
         </div>
       </div>
-      <div class="obx-trash" id="obx-trash" title="Trash: drop a task here to archive it. Click to see and restore."><span class="obx-trash-ic"><i class="ti ti-archive"></i></span><span class="obx-trash-tx"><b>Drop to archive</b><small>It leaves your lists. You can restore it.</small></span><span class="obx-trash-n" id="obx-trash-n"></span></div>
-      <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><span class="obx-ver" id="obx-ver"></span><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
+      <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><span class="obx-ver" id="obx-ver"></span><div class="obx-trash" id="obx-trash" title="Trash: drop a task here to throw it away. Click to see and restore."><span class="obx-trash-ic"><i class="ti ti-trash"></i></span><span class="obx-trash-lb">Trash</span><span class="obx-trash-tx"><b>Drop in the trash</b><small>It leaves your lists. You can restore it.</small></span><span class="obx-trash-n" id="obx-trash-n"></span></div><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
     </div>
   </div>`;
   const container = document.querySelector('.container') || document.body;
@@ -1108,7 +1107,7 @@ function ddEnd(evt) {
     return;
   }
   if (tg && tg.kind === 'trash') {
-    st._ddEndAt = Date.now(); fin('archived', '', 'ti-archive', '#E6E6E6');
+    st._ddEndAt = Date.now(); fin('trashed', '', 'ti-trash', '#E6E6E6');
     finish(); archiveTask(id);
     ddFly(d, tg.el.querySelector('.obx-trash-ic') || tg.el, 'person', () => trashBounce());
     if (typeof haptic === 'function') haptic(18);
@@ -1472,7 +1471,7 @@ function ddTip(d, tgt) {
   else if (tgt.kind === 'give') txt = daysWith(d.id).length === 1 && canonical(daysWith(d.id)[0]) === canonical(tgt.email) ? `Reorder ${nameOf(canonical(tgt.email))}'s day` : `Move to ${nameOf(canonical(tgt.email))}'s day`;
   else if (tgt.kind === 'remove') { txt = 'Take out of today'; cls = 'rm'; }
   else if (tgt.kind === 'blk') { txt = st.plan.blk && st.plan.blk[d.id] ? 'Reorder' : 'It\'s blocked'; cls = 'rm'; }
-  else if (tgt.kind === 'trash') { txt = 'Archive it'; cls = 'arch'; }
+  else if (tgt.kind === 'trash') { txt = 'Move to trash'; cls = 'arch'; }
   else if (tgt.kind === 'meetlink') txt = 'Put on the agenda';
   else if (tgt.kind === 'roomadd') txt = 'Add to this meeting\'s agenda';
   else if (tgt.kind === 'tree') txt = tgt.into ? 'Put inside ' + tgt.pname : (tgt.same ? 'Move to place ' : 'Move into ' + tgt.pname + ', place ') + (tgt.index + 1);
@@ -3009,7 +3008,7 @@ function archiveTask(id) {
   daysWith(id).forEach(em => { if (!isMeEmail(em)) writeDay(em, dayIdsOf(em).filter(x => x !== id)); });
   write(id, { status: 'Archived', open: false, closedDay: '' }, ['status']);
   paintTrash();
-  toast(`Archived "${(t.name || '').slice(0, 40)}". Ctrl+Z, or open the trash to restore it.`);
+  toast(`Moved "${(t.name || '').slice(0, 40)}" to the trash. Ctrl+Z, or open the trash to restore it.`);
 }
 function restoreTask(id) {
   const list = LS.get(TRASH_KEY, []), e = list.find(x => x.id === id); if (!e) return;
@@ -3025,9 +3024,9 @@ function trashBounce() { const t = byId('obx-trash'); if (!t) return; t.classLis
 function paintTrashList() {
   const m = byId('obx-trash-pop'); if (!m || !m.classList.contains('on')) return;
   const list = LS.get(TRASH_KEY, []);
-  m.innerHTML = `<div class="h"><i class="ti ti-archive"></i>Archive<span>${list.length ? 'archived from this browser' : ''}</span></div>` + (list.length
+  m.innerHTML = `<div class="h"><i class="ti ti-trash"></i>Trash<span>${list.length ? 'trashed from this browser' : ''}</span></div>` + (list.length
     ? list.map(e => `<div class="r"><i class="ti ti-file-text"></i><span title="${esc(e.name)}">${esc(e.name)}</span><small>${esc(presAgo(e.at))}</small><button type="button" data-id="${esc(e.id)}">Restore</button></div>`).join('')
-    : '<div class="none">Empty. Drag a task here to archive it.</div>');
+    : '<div class="none">Empty. Drag a task here to throw it away.</div>');
 }
 function initTrash() {
   const t = byId('obx-trash'); if (!t) return;
@@ -3037,7 +3036,7 @@ function initTrash() {
     let m = byId('obx-trash-pop');
     if (!m) { m = document.createElement('div'); m.id = 'obx-trash-pop'; document.body.appendChild(m); m.addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) restoreTask(b.dataset.id); }); }
     if (m.classList.contains('on')) { m.classList.remove('on'); return; }
-    const r = t.getBoundingClientRect(); m.style.left = Math.max(8, r.left) + 'px'; m.style.bottom = (window.innerHeight - r.top + 8) + 'px';
+    const r = t.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(window.innerWidth - 338, r.left + r.width / 2 - 165)) + 'px'; m.style.bottom = (window.innerHeight - r.top + 8) + 'px';
     m.classList.add('on'); paintTrashList();
     setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!ev.target.closest('#obx-trash-pop, #obx-trash')) { m.classList.remove('on'); document.removeEventListener('pointerdown', off, true); } }, true), 0);
   });
