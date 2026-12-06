@@ -2524,7 +2524,7 @@ body.obx-touch .obx-pb .tlgo, body.obx-touch .obx-pb .tlt { width: 32px; }
   left: 50% !important; right: auto !important; top: 50% !important; transform: translate(-50%, -50%) !important; transition: background-color 0.15s ease, box-shadow 0.15s ease, width 0.15s ease, height 0.15s ease !important; }
 .obx-col-grip .obx-gh, .obx-tree-grip .obx-gh { width: 4px !important; height: 40px !important; }
 .obx-row-grip .obx-gh { width: 40px !important; height: 4px !important; }
-.obx-col-grip:hover .obx-gh, .obx-tree-grip:hover .obx-gh, body.obx-rs-x .obx-gh { background-color: #43D9FF !important; box-shadow: 0 0 10px rgba(67,217,255,0.6) !important; height: 56px !important; }
+.obx-col-grip:hover .obx-gh, .obx-tree-grip:hover .obx-gh { background-color: #43D9FF !important; box-shadow: 0 0 10px rgba(67,217,255,0.6) !important; height: 56px !important; }
 .obx-row-grip:hover .obx-gh, body.obx-rs-y .obx-row-grip .obx-gh { background-color: #43D9FF !important; box-shadow: 0 0 10px rgba(67,217,255,0.6) !important; width: 56px !important; }
 /* the This week | Today's goals line sits fully inside its column, so the line and its handle are never cut in half */
 .obx-col-grip { left: 0 !important; }
@@ -2534,3 +2534,6 @@ body.obx-resizing .obx-tree-grip::after, body.obx-rs-x .obx-col-grip::after, bod
 .obx-col-grip.on .obx-gh, .obx-tree-grip.on .obx-gh { background-color: #43D9FF !important; box-shadow: 0 0 10px rgba(67,217,255,0.6) !important; height: 56px !important; }
 .obx-row-grip.on .obx-gh { background-color: #43D9FF !important; box-shadow: 0 0 10px rgba(67,217,255,0.6) !important; width: 56px !important; }
 .obx-col-grip.on::after, .obx-tree-grip.on::after, .obx-row-grip.on::after { background: #43D9FF !important; }
+.obx-cols { position: relative; }
+.obx-cols > .obx-col-grip, .obx-cols > .obx-tree-grip { position: absolute; width: 9px; z-index: 6; }
+.obx-cols > .obx-tree-grip::after, .obx-cols > .obx-col-grip::after { left: 4px !important; width: 1px !important; }

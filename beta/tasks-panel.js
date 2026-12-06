@@ -5065,6 +5065,19 @@ function initSplitters() {
   if (!byId('obx-col-grip')) { const g = document.createElement('div'); g.id = 'obx-col-grip'; g.className = 'obx-col-grip'; g.title = 'Drag to resize. Double-click to reset.'; team.prepend(g); }
   if (!byId('obx-row-grip')) { const g = document.createElement('div'); g.id = 'obx-row-grip'; g.className = 'obx-row-grip'; g.title = 'Drag to resize. Double-click to reset.'; today.after(g); }
   // every resize line gets a small dotted handle in its middle: easy to find, easy to grab
+  // the two up-and-down lines sit exactly on the border between columns: they live in the column row and follow it
+  const cols = team.parentNode, tasks = team.previousElementSibling, tgrip = byId('obx-tree-grip'), tree = byId('obx-tree');
+  const place = () => {
+    const cr = cols.getBoundingClientRect(), cg0 = byId('obx-col-grip');
+    if (cg0 && tasks) { if (cg0.parentNode !== cols) cols.appendChild(cg0); const tr = tasks.getBoundingClientRect(); cg0.style.setProperty('left', (tr.right - cr.left - 5).toFixed(1) + 'px', 'important'); cg0.style.top = (tr.top - cr.top) + 'px'; cg0.style.height = tr.height + 'px'; cg0.style.bottom = 'auto'; }
+    if (tgrip && tree) {
+      const inCols = tree.parentNode === cols && !tree.classList.contains('min') && !tree.classList.contains('obx-drawer');
+      if (inCols) { if (tgrip.parentNode !== cols) cols.appendChild(tgrip); const r = tree.getBoundingClientRect(); tgrip.style.display = ''; tgrip.style.setProperty('left', (r.right - cr.left - 5).toFixed(1) + 'px', 'important'); tgrip.style.right = 'auto'; tgrip.style.top = (r.top - cr.top + 46) + 'px'; tgrip.style.height = Math.max(0, r.height - 46) + 'px'; tgrip.style.bottom = 'auto'; }
+      else { if (tgrip.parentNode !== tree) tree.appendChild(tgrip); tgrip.style.cssText = ''; }
+    }
+  };
+  if (!cols._gro) { cols._gro = new ResizeObserver(() => requestAnimationFrame(place)); [cols, tasks, tree].filter(Boolean).forEach(x => cols._gro.observe(x)); new MutationObserver(() => requestAnimationFrame(place)).observe(tree, { attributes: true, attributeFilter: ['class'] }); }
+  requestAnimationFrame(place);
   ['obx-col-grip', 'obx-row-grip', 'obx-tree-grip'].forEach(id => { const g = byId(id); if (g && !g.querySelector('.obx-gh')) { const h = document.createElement('i'); h.className = 'obx-gh'; g.appendChild(h); } });
   const cg = byId('obx-col-grip'), rg = byId('obx-row-grip');
   const setW = w => { if (!w) { team.style.flex = ''; return 0; } const cols = team.parentNode.getBoundingClientRect().width; w = Math.max(280, Math.min(cols - 300, Math.round(w))); team.style.flex = `0 0 ${w}px`; return w; };
