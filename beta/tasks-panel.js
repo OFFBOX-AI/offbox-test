@@ -485,6 +485,7 @@ function treeData() {
     n.kids.sort((a, b) => { if (ix) { const ia = ix.has(a.id) ? ix.get(a.id) : 1e6, ib = ix.has(b.id) ? ix.get(b.id) : 1e6; if (ia !== ib) return ia - ib; } const x = sortK(a), y = sortK(b); return x[0] - y[0] || x[1] - y[1] || String(x[2]).localeCompare(String(y[2])); });
     n.kids.forEach(sortAll);
   };
+  { const ord = (st.treeOrder || {}).__root; if (ord && ord.length) { const ix = new Map(ord.map((x, i) => [x, i])); pillars.sort((a, b) => (ix.has(a.id) ? ix.get(a.id) : 1e6) - (ix.has(b.id) ? ix.get(b.id) : 1e6)); } }
   const out = pillars.concat(other.kids.length ? [other] : []);
   out.forEach(sortAll);
   return { out, count };
@@ -520,7 +521,7 @@ function renderTree(live) {   // live: during a drag (a parent opened under the 
     const tog = has ? `<i class="ti ti-chevron-right obx-tn-tog${open ? ' open' : ''}"></i>` : '<i class="obx-tn-tog sp"></i>';
     if (n.lvl === 0) {
       const objN = n.kids.filter(k => k.lvl === 1).length;
-      rows.push(`<div class="obx-tn pil${open ? ' open' : ''}" data-node="${esc(n.id)}" style="--pc:${n.color}">${n.key ? `<img class="obx-tn-logo" src="pillars/${n.key}.png" alt="">` : '<i class="ti ti-folder obx-tn-logo"></i>'}<span class="obx-tn-name">${esc(n.name)}</span><span class="obx-tn-n" title="${count(n)} open tasks">${objN} OBJ</span>${add(n)}${tog}</div>`);
+      rows.push(`<div class="obx-tn pil${open ? ' open' : ''}${n.id !== 'p:other' ? ' mv' : ''}" data-node="${esc(n.id)}"${n.id !== 'p:other' ? ` data-id="${esc(n.id)}"` : ''} style="--pc:${n.color}">${n.key ? `<img class="obx-tn-logo" src="pillars/${n.key}.png" alt="">` : '<i class="ti ti-folder obx-tn-logo"></i>'}<span class="obx-tn-name">${esc(n.name)}</span><span class="obx-tn-n" title="${count(n)} open tasks">${objN} OBJ</span>${add(n)}${tog}</div>`);
     } else if (n.lvl === 1) {
       const mvo = n.doc && find(n.id);
       rows.push(`<div class="obx-tn obj v2${mvo ? ' mv' : ''}" data-node="${esc(n.id)}"${mvo ? ` data-id="${esc(n.id)}"` : ''} style="--d:${depth};--pc:${color}">${g}${tgB('sq')}<span class="obx-tn-name" title="${esc(n.name)}">${esc(n.name)}</span><span class="obx-tn-n">${count(n) || ''}</span>${add(n)}${togR}</div>`);
@@ -666,7 +667,7 @@ function initTree() {
   });
   body.addEventListener('focusout', e => { if (e.target.classList && e.target.classList.contains('obx-tn-input') && !e.target.value.trim()) setTimeout(() => { if (st.treeAdd && !(document.activeElement && document.activeElement.classList.contains('obx-tn-input'))) closeTreeAdd(); }, 150); });
   if (typeof Sortable === 'undefined') return;
-  ddSortable(body, 'tree', { draggable: '.obx-tn.task, .obx-tn.obj.mv', filter: '.obx-tn-add, input' });
+  ddSortable(body, 'tree', { draggable: '.obx-tn.task, .obx-tn.obj.mv, .obx-tn.pil.mv', filter: '.obx-tn-add, input' });
 }
 
 // ---- Drag and drop: one controller for every list ----------------------------------------------------
@@ -871,6 +872,7 @@ function ddUpdate(d) {
   // Only today's tasks (To do / Active / Blocked / Backlog-by-owner) can go into today.
   if (tgt && tgt.kind === 'today') { const t = find(d.id); if (!t || (!st.plan.ids.includes(d.id) && !['todo', 'active', 'blocked', 'backlog'].includes(bucket(t.status)))) tgt = { kind: 'no', el: tgt.el, why: 'Done tasks can\'t go into today.' }; }
   if (tgt && tgt.kind === 'give') { const t = find(d.id); if (!t || ['done', 'hidden'].includes(bucket(t.status))) tgt = { kind: 'no', el: tgt.el, why: 'Done tasks can\'t go into a day.' }; }
+  if (/^p:/.test(d.id) && tgt) tgt = { kind: 'no', el: tgt.el, why: 'Pillars only move up or down between pillars.' };
   if (!tgt || tgt.kind !== 'doc') document.querySelectorAll('.obx-tldrop').forEach(x => x.remove());
   ddTip(d, tgt);
   // Highlight the target.
@@ -938,6 +940,7 @@ function ddEnd(evt) {
     .sort((a, b) => (tg && tg.list && b.parentNode === tg.list ? 1 : 0) - (tg && tg.list && a.parentNode === tg.list ? 1 : 0))[0];
   const nm = t ? t.name : 'a task', fin = (v, to, i, c, te) => { st._ddEndAt = Date.now(); emit({ tk: 1, live: 'dd:' + id, fin: 1, v, o: nm, to: to || '', te: te || '', i: i || 'ti-check', c: c || '#43D9FF' }); };
   const back = () => { fin('put back', '', 'ti-arrow-back-up', '#8a8f98'); finish(); ddFly(d, item.offsetParent ? item : null, 'back'); };
+  if (!t && /^p:/.test(id) && tg && tg.kind === 'tree') { st._ddEndAt = Date.now(); treeApply(d, tg); fin('reordered', 'pillar to place ' + (tg.index + 1), 'ti-arrows-sort', '#43D9FF'); finish(); return; }
   if (!t) { finish(); ddFly(d, null, 'vanish'); return; }
   if (tg && tg.kind === 'sec') {
     const from = bucket(t.status), row = st.rows.get(id);
@@ -2755,6 +2758,13 @@ function treeTarget(d) {
   const body = byId('obx-tree-body'), m = d.tm;
   const vis = x => x && x.dataset && x.dataset.node && !x.classList.contains('obx-dd-hide') && x.offsetParent;
   const rows = [...body.querySelectorAll(':scope > .obx-tn[data-node]')].filter(vis);
+  if (/^p:/.test(d.id)) {
+    const pills = rows.filter(x => m.depth.get(x.dataset.node) === 0 && x.dataset.node !== 'p:other'), order = pills.map(x => x.dataset.node).filter(x => x !== d.id);
+    let index = order.length, before = null;
+    for (const x of pills) { if (x.dataset.node === d.id) continue; const b = x.getBoundingClientRect(); if (d.y < b.top + b.height / 2) { index = order.indexOf(x.dataset.node); before = x; break; } }
+    if (!before) { const oth = rows.find(x => x.dataset.node === 'p:other'); if (oth) before = oth; }
+    return { kind: 'tree', parent: '__root', index, before, into: null, el: null, depth: 0, color: '#43D9FF', pname: 'pillars', same: true };
+  }
   let r = null;
   for (const x of rows) { const b = x.getBoundingClientRect(); if (d.y >= b.top && d.y < b.bottom) { r = x; break; } }
   if (!r) { const last = rows[rows.length - 1]; if (last && d.y >= last.getBoundingClientRect().bottom) r = last; else return d.tgt; }   // over the slot: keep it
@@ -2774,7 +2784,7 @@ function treeTarget(d) {
   else { parent = m.parent.get(id); index = kidsOf(parent).indexOf(id) + 1; before = afterTree(r); }
   if (!parent) return no('Drop it inside a pillar, an objective or a task.');
   const pn = m.node.get(parent);
-  if (m.depth.get(parent) === 0 && !(pn && pn.doc && pn.doc.id)) return no('This pillar isn\'t linked to Notion yet.');
+  if (m.depth.get(parent) === 0 && m.parent.get(d.id) !== parent && !(pn && pn.doc && pn.doc.id)) return no('This pillar isn\'t linked to Notion yet.');
   return { kind: 'tree', parent, index: Math.max(0, index), before, into, el: into, depth: m.depth.get(parent) + 1, color: (m.pillar.get(parent) || {}).color || '#43D9FF', pname: treeNm(pn), same: m.parent.get(d.id) === parent };
 }
 function treeSlot(d, tg) {   // a thin line at the exact spot and depth; rows never move
@@ -2795,7 +2805,9 @@ function treeSlot(d, tg) {   // a thin line at the exact spot and depth; rows ne
 }
 // Save the drop: the new order of that parent's children (shared with the team) and, if it changed, the parent itself (goes to Notion).
 function treeApply(d, tg) {
-  const m = d.tm, id = d.id, t = find(id); if (!t) return false;
+  const m = d.tm, id = d.id;
+  if (/^p:/.test(id)) { const ord = treeData().out.map(p => p.id).filter(x => x !== id && x !== 'p:other'); ord.splice(Math.min(tg.index, ord.length), 0, id); setTreeOrder('__root', ord); return false; }
+  const t = find(id); if (!t) return false;
   const pn = m.node.get(tg.parent), ks = (pn.kids || []).map(k => k.id).filter(x => x !== id);
   ks.splice(Math.min(tg.index, ks.length), 0, id);
   const moved = m.parent.get(id) !== tg.parent;
