@@ -2467,3 +2467,29 @@ body.obx-touch .obx-pb .tlgo, body.obx-touch .obx-pb .tlt { width: 32px; }
   animation: obxShine 4.2s ease-in-out infinite; }
 .obx-dlist li.k-done .bar, .obx-tn.task[style*="--sc:#39D98A"] .obx-tn-b { animation: obxShineDot 4.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .obx-chip, .obx-chip-s, .obx-ix-pill, .obx-pb .tls, .obx-tn-b, .obx-tn-dot, .obx-dlist li .bar, .obx-dlist li .kl, .obx-chk .dn, .obx-tick, #obx-sec-active .obx-sec-h::before, #obx-sec-blocked .obx-sec-h { animation: none !important; } }
+
+/* v127 --------------------------------------------------------------------------------------------------
+   Active: slower and softer, so it reads as alive without pulling the eye */
+@keyframes obxBreathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(67,217,255,0); filter: brightness(1); } 50% { box-shadow: 0 0 8px 1px rgba(67,217,255,0.45); filter: brightness(1.12); } }
+@keyframes obxBreatheDot { 0%, 100% { box-shadow: 0 0 0 0 rgba(67,217,255,0); transform: scale(1); } 50% { box-shadow: 0 0 6px 2px rgba(67,217,255,0.55); transform: scale(1.2); } }
+@keyframes obxBreatheBar { 0%, 100% { opacity: 0.7; box-shadow: 0 0 0 0 rgba(67,217,255,0); } 50% { opacity: 1; box-shadow: 0 0 6px 1px rgba(67,217,255,0.5); } }
+@keyframes obxBreatheText { 0%, 100% { opacity: 0.75; text-shadow: none; } 50% { opacity: 1; text-shadow: 0 0 6px rgba(67,217,255,0.6); } }
+.obx-row[style*="43D9FF"] .obx-chip, .obx-chip[style*="43D9FF"], .obx-chip-s[style*="43D9FF"], .obx-ix-pill[style*="43D9FF"], .obx-pb .tls.s-active, .obx-zchip[style*="43D9FF"] .obx-chip { animation-duration: 4s !important; }
+.obx-dlist li.k-active .bar, .obx-dlist li.k-active .kl, .obx-tn.task[style*="--sc:#43D9FF"] .obx-tn-b, .obx-tn.task[style*="--sc:#43D9FF"] .obx-tn-dot, #obx-sec-active:has(.obx-sec-rows > .obx-row) .obx-sec-h::before { animation-duration: 4s !important; }
+/* Blocked: flickers only where it asks someone to act. In This week, only for the person who can unblock it;
+   in Today's goals, for everyone except the person who is blocked. Everywhere else it stays still. */
+.obx-row[style*="FFB800"] .obx-chip, .obx-chip[style*="FFB800"], .obx-chip-s[style*="FFB800"], .obx-pb .tls.s-blocked, .obx-tn.task[style*="--sc:#FFB800"] .obx-tn-b, .obx-tn.task[style*="--sc:#FFB800"] .obx-tn-dot { animation: none !important; }
+.obx-row.flk .obx-chip { animation: obxFlicker 3.4s linear infinite !important; }
+.obx-dlist li.k-blocked.flk .bar, .obx-dlist li.k-blocked.flk .kl, .obx-dlist li.k-unblock .bar, .obx-dlist li.k-unblock .kl { animation: obxFlicker 3.4s linear infinite; }
+/* the Blocked section title: the whole bar glows (not a box around the word), and only when you can unblock something in it */
+#obx-sec-blocked .obx-sec-h, #obx-sec-blocked:has(.obx-sec-rows > .obx-row) .obx-sec-h { animation: none !important; }
+@keyframes obxFlickerBar { 0%, 84%, 100% { box-shadow: inset 0 0 0 0 rgba(255,184,0,0); } 86% { box-shadow: inset 0 0 0 1px rgba(255,184,0,0.25); } 88% { box-shadow: inset 0 0 18px 0 rgba(255,184,0,0.35), inset 0 0 0 1px rgba(255,184,0,0.7); } 90% { box-shadow: inset 0 0 0 1px rgba(255,184,0,0.2); } 92% { box-shadow: inset 0 0 22px 0 rgba(255,184,0,0.4), inset 0 0 0 1px rgba(255,184,0,0.8); } 95% { box-shadow: inset 0 0 0 0 rgba(255,184,0,0); } }
+#obx-sec-blocked:has(.obx-row.flk) > .obx-sec-btn { animation: obxFlickerBar 3.4s linear infinite; }
+/* time off on the live bar: a beach badge and how long until they're back */
+.obx-pres.s-timeoff { --ring: #A78BFA; }
+.obx-pres.s-timeoff .obx-pres-av { filter: saturate(0.35) brightness(0.8); }
+.obx-pres.s-timeoff .obx-pres-b { background: #A78BFA; color: #0F0F0F; }
+.obx-pres-tm { display: none; }
+.obx-pres.s-timeoff .obx-pres-tm { display: block; position: absolute; left: 50%; top: -9px; transform: translateX(-50%); padding: 0 4px; height: 12px; line-height: 12px; border-radius: 6px; background: #A78BFA; color: #0F0F0F; font: 700 8.5px/12px 'IBM Plex Mono', monospace; letter-spacing: 0.2px; white-space: nowrap; text-transform: none; box-shadow: 0 0 0 2px #141414; z-index: 2; pointer-events: none; }
+.obx-pres.s-timeoff .obx-pres-tm { top: auto; bottom: -6px; }
+.obx-pres.s-timeoff .obx-pres-b { top: -5px; bottom: auto; }

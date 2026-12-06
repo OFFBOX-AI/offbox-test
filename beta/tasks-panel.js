@@ -1671,6 +1671,8 @@ function crumbHTML(t) {
   return `<span class="obx-crumb" title="${esc([pillar, ...list].filter(Boolean).join(' > '))}">${img ? `<img src="pillars/${img}.png" alt="${esc(pillar)}" data-node="p:${img}" title="${esc(pillar)}">` : ''}${obj ? `<span data-node="${esc(objId)}" title="${esc(obj)}">${esc(obj)}</span>` : ''}${depth ? `<b class="lv">${boxes}</b>` : ''}</span>`;
 }
 function paintRow(el, t) {
+  // a blocked task flickers in This week only for the one who can unblock it
+  { const f = BLOCK_TYPES[t.status] && t.block && t.block.by && isMeEmail(canonical(t.block.by)); if (el.classList.contains('flk') !== !!f) el.classList.toggle('flk', !!f); }
   const b = bucket(t.status), today = todayStr();
   el.classList.toggle('closed', b === 'done');
   el.classList.toggle('ro', !canEdit(t));
@@ -1738,6 +1740,7 @@ function presInfo(email) {
 }
 // "Moving TP1", "Set active: CRM", "Renaming Batch 3": a few words, never a sentence.
 function shortAct(a) { a = String(a || '').replace(/^Set (\w+): /, '→ $1 · ').replace(/^Planning today: /, 'Planning · ').replace(/^Writing the description of /, 'Writing · ').replace(/"/g, ''); return a.length > 22 ? a.slice(0, 21) + '…' : a; }
+function offDur(mins) { const m = Math.max(1, Math.round(mins || 0)); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : ''); }
 function presDur(ms) { const m = Math.round(ms / 60e3); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60 ? (m % 60) + 'm' : ''); }
 const _pings = {};
 function renderOnline(tick) {
@@ -1753,14 +1756,19 @@ function renderOnline(tick) {
     const key = canonical(p.email); seen.add(key);
     let el = [...box.children].find(c => c.dataset.key === key);
     if (!el) { el = document.createElement('span'); el.dataset.key = key; el.dataset.email = p.email; el.innerHTML = '<span class="obx-pres-av"></span><i class="obx-pres-b ti"></i><span class="obx-pres-act"></span>'; box.appendChild(el); }
-    const cls = `obx-pres s-${p.state}${p.doing ? ' doing' : ''}${el.classList.contains('ping') ? ' ping' : ''}`;
+    // time off: a calm badge on the photo and how long until they're back (45m, 1h 20m, or "day")
+    const off = offState(p.email), isOff = !!(off && off.kind === 'off');
+    const cls = `obx-pres s-${isOff ? 'timeoff' : p.state}${p.doing && !isOff ? ' doing' : ''}${el.classList.contains('ping') ? ' ping' : ''}`;
+    { let tm = el.querySelector('.obx-pres-tm'); if (!tm) { tm = document.createElement('span'); tm.className = 'obx-pres-tm'; el.appendChild(tm); }
+      const t = isOff ? (off.full ? 'day' : offDur(off.mins)) : ''; if (tm.textContent !== t) tm.textContent = t;
+      el.title = isOff ? `${nameOf(p.email)} is on time off${off.reason ? ' (' + off.reason + ')' : ''}${off.full ? ' all day' : ', back in ' + offDur(off.mins)}` : ''; }
     if (el.className !== cls) el.className = cls;
     const pr = st.profiles[key] || {}, phSig = (pr.custom || pr.photo || '').slice(-32) + '|' + nameOf(p.email);
     if (el.dataset.ph !== phSig) { el.dataset.ph = phSig; el.querySelector('.obx-pres-av').innerHTML = avatarHTML(p.email); }
-    const bi = el.querySelector('.obx-pres-b'), bc = 'obx-pres-b ti ' + (PRES_ICON[p.state] || '');
+    const bi = el.querySelector('.obx-pres-b'), bc = 'obx-pres-b ti ' + (isOff ? 'ti-beach' : (PRES_ICON[p.state] || ''));
     if (bi.className !== bc) bi.className = bc;
-    bi.style.display = PRES_ICON[p.state] ? '' : 'none';
-    const txt = p.doing ? shortAct(p.act) : '';
+    bi.style.display = isOff || PRES_ICON[p.state] ? '' : 'none';
+    const txt = p.doing && !isOff ? shortAct(p.act) : '';
     if ((bi.dataset.act || '') !== txt) bi.dataset.act = txt;
     { const mr = p.doing && txt ? Math.max(0, bi.offsetWidth - 12) + 'px' : '0px'; if (el.style.marginRight !== mr) el.style.marginRight = mr; }   // room for the tag, only while it shows
     if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
@@ -1937,7 +1945,7 @@ function renderToday() {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
       const showAll = st.expanded.has(p.email), cut = showAll ? items.length : 5;
-      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? esc(blockLabel(t)) : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
+      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}${k === 'blocked' && !isMeEmail(p.email) ? ' flk' : ''}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? esc(blockLabel(t)) : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
@@ -4715,7 +4723,7 @@ function paintMbar() {
 function textBeforeCaret() { const s = window.getSelection(); if (!s.rangeCount) return ''; const n = s.focusNode; return n && n.nodeType === 3 ? n.data.slice(0, s.focusOffset) : ''; }
 // Every live status moves in step: all the Active glows breathe together, all Blocked flicker together, all Done
 // shine together. New elements are lined up with the page clock as they appear.
-const SYNC_ANIMS = new Set(['obxBreathe', 'obxBreatheDot', 'obxBreatheBar', 'obxBreatheText', 'obxFlicker', 'obxShine', 'obxShineDot']);
+const SYNC_ANIMS = new Set(['obxFlickerBar', 'obxBreathe', 'obxBreatheDot', 'obxBreatheBar', 'obxBreatheText', 'obxFlicker', 'obxShine', 'obxShineDot']);
 let _syncT = 0;
 function syncAnims() {
   _syncT = 0;
