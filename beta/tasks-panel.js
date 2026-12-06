@@ -4701,6 +4701,15 @@ function paintMbar() {
   if (on && window.visualViewport) { const vv = window.visualViewport; m.style.bottom = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px'; }
 }
 function textBeforeCaret() { const s = window.getSelection(); if (!s.rangeCount) return ''; const n = s.focusNode; return n && n.nodeType === 3 ? n.data.slice(0, s.focusOffset) : ''; }
+// Every live status moves in step: all the Active glows breathe together, all Blocked flicker together, all Done
+// shine together. New elements are lined up with the page clock as they appear.
+const SYNC_ANIMS = new Set(['obxBreathe', 'obxBreatheDot', 'obxBreatheBar', 'obxBreatheText', 'obxFlicker', 'obxShine', 'obxShineDot']);
+let _syncT = 0;
+function syncAnims() {
+  _syncT = 0;
+  try { document.getAnimations().forEach(a => { if (a.animationName && SYNC_ANIMS.has(a.animationName) && a.startTime !== 0) a.startTime = 0; }); } catch (e) {}
+}
+new MutationObserver(() => { if (!_syncT) _syncT = setTimeout(() => requestAnimationFrame(syncAnims), 60); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
 // Everyone runs the same version: when a newer one is published, a tab in the background reloads itself,
 // and a tab you're using shows a small "Update" button.
 const MY_V = (() => { try { const s = [...document.scripts].find(x => /tasks-panel\.js\?v=\d+/.test(x.src)); return s ? +s.src.match(/v=(\d+)/)[1] : 0; } catch (e) { return 0; } })();
