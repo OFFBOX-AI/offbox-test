@@ -2442,3 +2442,28 @@ body.obx-touch .obx-pb .tlgo, body.obx-touch .obx-pb .tlt { width: 32px; }
 #obx-sec-active .obx-sec-h::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: #43D9FF; vertical-align: middle; animation: obxBreatheDot 2.6s ease-in-out infinite; }
 #obx-sec-blocked .obx-sec-h { animation: obxFlicker 3.4s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .obx-row .obx-chip, .obx-chip, .obx-chip-s, .obx-pb .tls, .obx-tn-b, .obx-tn-dot, #obx-sec-active .obx-sec-h::before, #obx-sec-blocked .obx-sec-h { animation: none !important; } }
+
+/* v124: stronger breathing for Active, everywhere; blocked flickers only when something is blocked; Done shines */
+@keyframes obxBreathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(67,217,255,0); filter: brightness(1); } 50% { box-shadow: 0 0 14px 3px rgba(67,217,255,0.75), 0 0 0 1px rgba(67,217,255,0.9); filter: brightness(1.3) saturate(1.15); } }
+@keyframes obxBreatheDot { 0%, 100% { box-shadow: 0 0 0 0 rgba(67,217,255,0); transform: scale(1); } 50% { box-shadow: 0 0 9px 3px rgba(67,217,255,0.9); transform: scale(1.45); } }
+@keyframes obxBreatheBar { 0%, 100% { opacity: 0.55; box-shadow: 0 0 0 0 rgba(67,217,255,0); } 50% { opacity: 1; box-shadow: 0 0 10px 2px rgba(67,217,255,0.85); } }
+@keyframes obxBreatheText { 0%, 100% { opacity: 0.6; text-shadow: none; } 50% { opacity: 1; text-shadow: 0 0 8px rgba(67,217,255,0.9); } }
+@keyframes obxShine { 0%, 62% { background-position: 160% 0; } 100% { background-position: -60% 0; } }
+@keyframes obxShineDot { 0%, 70%, 100% { box-shadow: 0 0 0 0 rgba(57,217,138,0); filter: brightness(1); } 82% { box-shadow: 0 0 7px 2px rgba(57,217,138,0.7); filter: brightness(1.5); } }
+/* Active, everywhere: week lists, today's goals (people and the goal check), task page header, pages, All tasks */
+.obx-row[style*="43D9FF"] .obx-chip, .obx-chip[style*="43D9FF"], .obx-chip-s[style*="43D9FF"], .obx-ix-pill[style*="43D9FF"], .obx-pb .tls.s-active,
+.obx-zchip[style*="43D9FF"] .obx-chip { animation: obxBreathe 2.2s ease-in-out infinite !important; }
+.obx-dlist li.k-active .bar { animation: obxBreatheBar 2.2s ease-in-out infinite; }
+.obx-dlist li.k-active .kl { animation: obxBreatheText 2.2s ease-in-out infinite; }
+.obx-tn.task[style*="--sc:#43D9FF"] .obx-tn-b, .obx-tn.task[style*="--sc:#43D9FF"] .obx-tn-dot { animation: obxBreatheDot 2.2s ease-in-out infinite; }
+/* section titles only move when the section has something in it */
+#obx-sec-active .obx-sec-h::before { animation: none; opacity: 0.35; }
+#obx-sec-active:has(.obx-sec-rows > .obx-row) .obx-sec-h::before { animation: obxBreatheDot 2.2s ease-in-out infinite; opacity: 1; }
+#obx-sec-blocked .obx-sec-h { animation: none; }
+#obx-sec-blocked:has(.obx-sec-rows > .obx-row) .obx-sec-h { animation: obxFlicker 3.4s linear infinite; }
+/* Done: a soft light sweeps across now and then */
+.obx-row[style*="39D98A"] .obx-chip, .obx-chip[style*="39D98A"], .obx-chip-s[style*="39D98A"], .obx-ix-pill[style*="39D98A"], .obx-pb .tls.s-done, .obx-chk.done-row .dn, .obx-tick.on {
+  background-image: linear-gradient(105deg, transparent 38%, rgba(255,255,255,0.55) 50%, transparent 62%) !important; background-size: 250% 100% !important; background-repeat: no-repeat !important;
+  animation: obxShine 4.2s ease-in-out infinite; }
+.obx-dlist li.k-done .bar, .obx-tn.task[style*="--sc:#39D98A"] .obx-tn-b { animation: obxShineDot 4.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .obx-chip, .obx-chip-s, .obx-ix-pill, .obx-pb .tls, .obx-tn-b, .obx-tn-dot, .obx-dlist li .bar, .obx-dlist li .kl, .obx-chk .dn, .obx-tick, #obx-sec-active .obx-sec-h::before, #obx-sec-blocked .obx-sec-h { animation: none !important; } }
