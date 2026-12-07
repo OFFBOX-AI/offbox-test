@@ -2644,3 +2644,27 @@ body.obx-dock-bottom .obx-c-tree { margin-bottom: calc(var(--obx-bh, 300px) + 8p
 /* v147: the small strip stays under All tasks and This week; Today's goals keeps the full height */
 body.obx-dock-bottom .obx-c-team { margin-bottom: 0 !important; }
 body.obx-dock-bottom .obx-cols > .obx-info, body.obx-dock-bottom .obx-cols > .obx-row-grip { right: var(--obx-br, 0px); }
+/* v148: C1 / C2 / C3 pick how wide the small task details is; the square button makes it big */
+.obx-lay { gap: 6px; padding: 0; border: none; background: none; height: 24px; }
+.obx-lay .obx-lay-pill { display: none; }
+.obx-span { display: inline-flex; height: 22px; border: 1px solid rgba(230,230,230,0.14); border-radius: 5px; overflow: hidden; }
+.obx-span[hidden] { display: none; }
+.obx-span button { width: 30px; height: 100%; border: none; border-radius: 0; background: transparent; color: rgba(230,230,230,0.4); font: 700 9.5px 'IBM Plex Mono', monospace; letter-spacing: 0.5px; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.obx-span button + button { box-shadow: inset 1px 0 0 rgba(230,230,230,0.1); }
+.obx-span button:hover { color: #E6E6E6; background: rgba(255,255,255,0.04); }
+.obx-span button.on { color: #43D9FF; background: rgba(67,217,255,0.14); }
+.obx-lay .obx-big { width: 30px; height: 22px; border: 1px solid rgba(230,230,230,0.14); border-radius: 5px; color: rgba(230,230,230,0.45); }
+.obx-lay .obx-big.on { color: #43D9FF; background: rgba(67,217,255,0.14); border-color: rgba(67,217,255,0.45); }
+.obx-lay .obx-big svg .f { opacity: 0.4; } .obx-lay .obx-big.on svg .f { opacity: 1; }
+/* only the columns under the strip get shorter */
+body.obx-dock-bottom .obx-c-tree, body.obx-dock-bottom .obx-c-tasks, body.obx-dock-bottom .obx-c-team { margin-bottom: 0 !important; }
+body.obx-dock-bottom .obx-cols > .obx-under { margin-bottom: calc(var(--obx-bh, 300px) + 8px) !important; }
+/* v148: drop button, and the header never spills when task details is narrow */
+.obx-lay .obx-drop { width: 30px; height: 22px; border: 1px solid rgba(230,230,230,0.14); border-radius: 5px; background: transparent; color: rgba(230,230,230,0.5); font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease; }
+.obx-lay .obx-drop:hover, .obx-lay .obx-big:hover { color: #E6E6E6; background: rgba(255,255,255,0.04); }
+.obx-lay .obx-drop.on { color: #43D9FF; border-color: rgba(67,217,255,0.45); background: rgba(67,217,255,0.10); }
+.obx-lay { flex-shrink: 0; }
+.obx-info-h > .obx-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { display: none; }
+.obx-info { container-type: inline-size; }
+@container (max-width: 260px) { .obx-info-h > .obx-label { display: none; } .obx-info-h .obx-info-open { display: none; } }

@@ -5152,12 +5152,32 @@ function setDock(k) {
   placeInfo(); glideInfo(from, info);
 }
 // across the bottom: the two columns stop short, task details fills the strip under both
+function spanCols() {
+  return [['c1', '#obx-tree'], ['c2', '.obx-c-tasks'], ['c3', '.obx-c-team']].map(([k, q]) => { const el = document.querySelector(q); return el && el.parentNode === document.querySelector('.obx-cols') && getComputedStyle(el).display !== 'none' ? { k, el, r: el.getBoundingClientRect() } : null; }).filter(Boolean);
+}
+function spanOf() { const v = LS.get('obx_info_span', ['c1', 'c2']), o = ['c1', 'c2', 'c3']; return Array.isArray(v) && v.length ? o.filter(x => v.includes(x)) : ['c1', 'c2']; }
+function toggleSpan(k) {
+  const order = ['c1', 'c2', 'c3']; let sp = spanOf().slice();
+  if (sp.includes(k)) {
+    if (sp.length === 1) return;   // at least one column stays
+    const i = order.indexOf(k), lo = order.indexOf(sp[0]), hi = order.indexOf(sp[sp.length - 1]);
+    sp = i === lo ? order.slice(lo + 1, hi + 1) : i === hi ? order.slice(lo, hi) : order.slice(lo, i);   // a middle one cuts the stretch there
+  } else { sp.push(k); const idx = sp.map(x => order.indexOf(x)); sp = order.slice(Math.min(...idx), Math.max(...idx) + 1); }   // always one unbroken stretch
+  LS.set('obx_info_span', sp);
+  const info = byId('obx-info'), from = info && info.getBoundingClientRect(); fitDock(); paintSpan(); glideInfo(from, info);
+}
+function paintSpan() { const xb = byId('obx-info-wide'); if (!xb) return; const dr = xb.querySelector('[data-drop]'), mn = byId('obx-info') && byId('obx-info').classList.contains('min'); if (dr) { dr.classList.toggle('on', !!mn); dr.title = mn ? 'Bring it back up' : 'Drop it to the bottom'; dr.innerHTML = mn ? '<i class="ti ti-arrow-bar-to-up"></i>' : '<i class="ti ti-arrow-bar-to-down"></i>'; } const sp = spanOf(), wide = document.body.classList.contains('obx-side-on'); xb.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', !wide && sp.includes(b.dataset.c))); const w = xb.querySelector('[data-lay="wide"]'); if (w) w.classList.toggle('on', wide); }
 function fitDock() {
   const cols = document.querySelector('.obx-cols'), info = byId('obx-info'), tasks = document.querySelector('.obx-c-tasks'); if (!cols || !info || !tasks) return;
-  if (!document.body.classList.contains('obx-dock-bottom')) { cols.style.removeProperty('--obx-bh'); return; }
+  if (!document.body.classList.contains('obx-dock-bottom')) { cols.style.removeProperty('--obx-bh'); cols.querySelectorAll(':scope > .obx-under').forEach(c => c.classList.remove('obx-under')); return; }
   const tot = cols.getBoundingClientRect().height, hh = (info.querySelector('.obx-info-h') || info).offsetHeight || 36;
   const h = info.classList.contains('min') ? hh : Math.max(140, Math.min(tot - 160, LS.get('obx_info_hb', 0) || Math.round(tot * 0.4)));
-  cols.style.setProperty('--obx-bh', h + 'px'); cols.style.setProperty('--obx-bl', '0px'); const team = document.querySelector('.obx-c-team'); cols.style.setProperty('--obx-br', (team && getComputedStyle(team).display !== 'none' ? Math.round(cols.getBoundingClientRect().right - team.getBoundingClientRect().left) : 0) + 'px');   // Today's goals keeps its full height
+  cols.style.setProperty('--obx-bh', h + 'px');
+  // width: the columns you picked with C1 / C2 / C3 (always one unbroken stretch)
+  const cr = cols.getBoundingClientRect(), cs = spanCols(), sp = spanOf();
+  const on = cs.filter(c => sp.includes(c.k)), l = on.length ? Math.min(...on.map(c => c.r.left)) : cr.left, r = on.length ? Math.max(...on.map(c => c.r.right)) : cr.right;
+  cols.style.setProperty('--obx-bl', Math.round(l - cr.left) + 'px'); cols.style.setProperty('--obx-br', Math.round(cr.right - r) + 'px');
+  ['c1', 'c2', 'c3'].forEach(k => { const c = cs.find(c => c.k === k); if (c) c.el.classList.toggle('obx-under', !!on.find(o => o.k === k) || (c.r.left >= l - 1 && c.r.right <= r + 1)); });
 }
 // drag the header: drop tiles appear over each spot, with a preview of where it lands
 function dockDrag(h) {
@@ -5217,11 +5237,11 @@ function placeInfo() {
   let xb = byId('obx-info-wide');
   if (h && !xb) {
     xb = document.createElement('div'); xb.id = 'obx-info-wide'; xb.className = 'obx-lay';
-    xb.innerHTML = '<i class="obx-lay-pill"></i>' + DOCKS.map(d => `<button type="button" data-lay="${d.k}" title="${d.t}">${layIcon(d.k)}</button>`).join('');
-    xb.addEventListener('click', e => { const b = e.target.closest('[data-lay]'); if (b) setDock(b.dataset.lay); });
+    xb.innerHTML = '<button type="button" class="obx-drop" data-drop="1" title="Drop it to the bottom"><i class="ti ti-arrow-bar-to-down"></i></button><span class="obx-span">' + ['c1', 'c2', 'c3'].map(c => `<button type="button" data-c="${c}" title="Stretch task details under ${c.toUpperCase()}">${c.toUpperCase()}</button>`).join('') + '</span><button type="button" data-lay="wide" class="obx-big" title="Big: full page on the right">' + layIcon('wide') + '</button>';
+    xb.addEventListener('click', e => { if (e.target.closest('[data-drop]')) { if (document.body.classList.contains('obx-side-on')) closeSide(); const i = byId('obx-info'); setInfoFold(!(i && i.classList.contains('min'))); paintSpan(); return; } const c = e.target.closest('[data-c]'); if (c) { if (document.body.classList.contains('obx-side-on')) { closeSide(); return; } toggleSpan(c.dataset.c); return; } const b = e.target.closest('[data-lay]'); if (b) document.body.classList.contains('obx-side-on') ? closeSide() : openSide(); });
     const op = byId('obx-info-open'); op ? op.before(xb) : h.appendChild(xb);
   }
-  if (xb) { xb.hidden = !under; const k = wide ? 'wide' : place, ds = docksNow(); xb.dataset.on = k; xb.querySelectorAll('[data-lay]').forEach(b => { b.hidden = !ds.some(d => d.k === b.dataset.lay); }); xb.style.setProperty('--i', Math.max(0, ds.findIndex(d => d.k === k))); }
+  if (xb) { xb.hidden = !under; const sp = xb.querySelector('.obx-span'); if (sp) sp.hidden = narrowCols(); paintSpan(); }
   if (info._where !== info.parentNode) { info._where = info.parentNode; const bx = typeof docBox === 'function' && docBox(); if (bx) bx.style.width = ''; if (typeof DOC !== 'undefined') DOC.dsig = ''; }   // moved: measure the page width again
   paintDecor();
 }
@@ -5261,7 +5281,7 @@ function initSide() {
     closeSide();
   }, true);
 }
-function setInfoFold(min) { const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'); if (!info) return; info.classList.toggle('min', !!min); const lst = document.body.classList.contains('obx-infounder') || document.body.classList.contains('obx-dock-bottom'); if (rg) rg.hidden = !!min && !lst; if (today) today.classList.toggle('grow', !!min || lst); LS.set('obx_info_min', !!min); fitDock(); const b = byId('obx-info-fold'); if (b) b.title = min ? 'Open the task page' : 'Fold the task page'; }
+function setInfoFold(min) { const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'); if (!info) return; info.classList.toggle('min', !!min); const lst = document.body.classList.contains('obx-infounder') || document.body.classList.contains('obx-dock-bottom'); if (rg) rg.hidden = !!min && !lst; if (today) today.classList.toggle('grow', !!min || lst); LS.set('obx_info_min', !!min); fitDock(); if (typeof paintSpan === 'function') paintSpan(); const b = byId('obx-info-fold'); if (b) b.title = min ? 'Open the task page' : 'Fold the task page'; }
 
 
 // ---- Blocked always says who unblocks it and what will. Asked wherever a task is set to Blocked. --------
