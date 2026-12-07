@@ -502,6 +502,11 @@ function render() {
     el.classList.add('obx-leaving');
     setTimeout(() => el.remove(), 280);
   });
+  // Blocked sits on top while something is blocked; with nothing blocked it steps down under Done today
+  { const S = st.sections, bl = S.blocked && S.blocked.sec, ac = S.active && S.active.sec, dn = S.done && S.done.sec;
+    if (bl && ac && dn) { const has = !bl.classList.contains('empty');
+      if (has && bl.nextElementSibling !== ac) ac.before(bl);
+      else if (!has && dn.nextElementSibling !== bl) dn.after(bl); } }
   flipPlay(first);
   paintTab(all.filter(t => isMine(t) && ['todo', 'active', 'blocked'].includes(bucket(t.status))).length);
   showEmpty(shown ? '' : (st.fromCache && !all.length ? 'LOADING' : 'ALL CLEAR'));
