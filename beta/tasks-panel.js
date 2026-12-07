@@ -5152,6 +5152,11 @@ function setDock(k) {
   placeInfo(); glideInfo(from, info);
 }
 // across the bottom: the two columns stop short, task details fills the strip under both
+// three columns drawn small, with the one this button stands for filled at the bottom
+function colIcon(i) {
+  const xs = [1.5, 6.75, 12];
+  return `<svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true">${xs.map((x, j) => `<rect x="${x}" y="1.5" width="4.5" height="11" rx=".8" class="o${j === i ? ' me' : ''}"/>`).join('')}<rect x="${xs[i] + 0.9}" y="8" width="2.7" height="3.6" rx=".4" class="f"/></svg>`;
+}
 function spanCols() {
   return [['c1', '#obx-tree'], ['c2', '.obx-c-tasks'], ['c3', '.obx-c-team']].map(([k, q]) => { const el = document.querySelector(q); return el && el.parentNode === document.querySelector('.obx-cols') && getComputedStyle(el).display !== 'none' ? { k, el, r: el.getBoundingClientRect() } : null; }).filter(Boolean);
 }
@@ -5166,7 +5171,7 @@ function toggleSpan(k) {
   LS.set('obx_info_span', sp);
   const info = byId('obx-info'), from = info && info.getBoundingClientRect(); fitDock(); paintSpan(); glideInfo(from, info);
 }
-function paintSpan() { const xb = byId('obx-info-wide'); if (!xb) return; const dr = xb.querySelector('[data-drop]'), mn = byId('obx-info') && byId('obx-info').classList.contains('min'); if (dr) { dr.classList.toggle('on', !!mn); dr.title = mn ? 'Bring it back up' : 'Drop it to the bottom'; dr.innerHTML = mn ? '<i class="ti ti-arrow-bar-to-up"></i>' : '<i class="ti ti-arrow-bar-to-down"></i>'; } const sp = spanOf(), wide = document.body.classList.contains('obx-side-on'); xb.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', !wide && sp.includes(b.dataset.c))); const w = xb.querySelector('[data-lay="wide"]'); if (w) w.classList.toggle('on', wide); }
+function paintSpan() { const xb = byId('obx-info-wide'); if (!xb) return; const dr = xb.querySelector('[data-drop]'), mn = byId('obx-info') && byId('obx-info').classList.contains('min'); if (dr) { dr.classList.toggle('on', !!mn); dr.title = mn ? 'Bring it back up' : 'Drop it to the bottom'; dr.innerHTML = mn ? '<i class="ti ti-chevrons-up"></i>' : '<i class="ti ti-chevrons-down"></i>'; } const sp = spanOf(), wide = document.body.classList.contains('obx-side-on'); xb.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', !wide && sp.includes(b.dataset.c))); const w = xb.querySelector('[data-lay="wide"]'); if (w) w.classList.toggle('on', wide); }
 function fitDock() {
   const cols = document.querySelector('.obx-cols'), info = byId('obx-info'), tasks = document.querySelector('.obx-c-tasks'); if (!cols || !info || !tasks) return;
   if (!document.body.classList.contains('obx-dock-bottom')) { cols.style.removeProperty('--obx-bh'); cols.querySelectorAll(':scope > .obx-under').forEach(c => c.classList.remove('obx-under')); return; }
@@ -5237,7 +5242,7 @@ function placeInfo() {
   let xb = byId('obx-info-wide');
   if (h && !xb) {
     xb = document.createElement('div'); xb.id = 'obx-info-wide'; xb.className = 'obx-lay';
-    xb.innerHTML = '<button type="button" class="obx-drop" data-drop="1" title="Drop it to the bottom"><i class="ti ti-arrow-bar-to-down"></i></button><span class="obx-span">' + ['c1', 'c2', 'c3'].map(c => `<button type="button" data-c="${c}" title="Stretch task details under ${c.toUpperCase()}">${c.toUpperCase()}</button>`).join('') + '</span><button type="button" data-lay="wide" class="obx-big" title="Big: full page on the right">' + layIcon('wide') + '</button>';
+    xb.innerHTML = '<button type="button" class="obx-drop" data-drop="1" title="Drop it to the bottom"><i class="ti ti-chevrons-down"></i></button><span class="obx-span">' + ['c1', 'c2', 'c3'].map((c, i) => `<button type="button" data-c="${c}" title="Under ${['All tasks', 'This week', "Today's goals"][i]}">${colIcon(i)}</button>`).join('') + '</span><button type="button" data-lay="wide" class="obx-big" title="Big: full page on the right">' + layIcon('wide') + '</button>';
     xb.addEventListener('click', e => { if (e.target.closest('[data-drop]')) { if (document.body.classList.contains('obx-side-on')) closeSide(); const i = byId('obx-info'); setInfoFold(!(i && i.classList.contains('min'))); paintSpan(); return; } const c = e.target.closest('[data-c]'); if (c) { if (document.body.classList.contains('obx-side-on')) { closeSide(); return; } toggleSpan(c.dataset.c); return; } const b = e.target.closest('[data-lay]'); if (b) document.body.classList.contains('obx-side-on') ? closeSide() : openSide(); });
     const op = byId('obx-info-open'); op ? op.before(xb) : h.appendChild(xb);
   }

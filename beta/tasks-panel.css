@@ -2668,3 +2668,10 @@ body.obx-dock-bottom .obx-cols > .obx-under { margin-bottom: calc(var(--obx-bh, 
 body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { display: none; }
 .obx-info { container-type: inline-size; }
 @container (max-width: 260px) { .obx-info-h > .obx-label { display: none; } .obx-info-h .obx-info-open { display: none; } }
+/* v149: icons, not labels */
+.obx-span button { display: inline-flex; align-items: center; justify-content: center; }
+.obx-span button svg .o { fill: none; stroke: currentColor; stroke-width: 1; opacity: 0.35; }
+.obx-span button svg .o.me { opacity: 0.9; }
+.obx-span button svg .f { fill: currentColor; opacity: 0.45; }
+.obx-span button.on svg .f { opacity: 1; }
+.obx-lay .obx-drop { font-size: 15px; }
