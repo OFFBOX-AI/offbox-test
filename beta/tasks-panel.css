@@ -2806,3 +2806,6 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
 /* v165: the same 6px gap between the rail and the tasks as between the bar and the first task */
 #obx-list .obx-sec-rows { padding-left: 21px; }
 #obx-list .obx-sec-rows > .obx-row::before { left: -21px; }
+/* v166: quieter order numbers */
+#obx-list .obx-sec-rows > .obx-row::before { opacity: 0.45; }
+#obx-list .obx-sec-rows > .obx-row:hover::before { opacity: 0.8; }
