@@ -1505,6 +1505,23 @@ function openAssign(t0, anchor) {
 }
 // Today: a thin line ties each waiting task to the matching UNBLOCK under the person it waits on.
 // It runs down the right edge, one lane per pair, with a dot at the unblocker's end. Hover either end to light the pair.
+// Order Today so people tied by blockers sit side by side: start with you, then keep picking whoever shares the most
+// blocker links with the person just placed (ties keep the usual order).
+function blockOrder(list) {
+  if (list.length < 3) return list;
+  const key = e => canonical(e), w = new Map(), add = (a, b) => { if (!a || !b || a === b) return; const k = [a, b].sort().join('|'); w.set(k, (w.get(k) || 0) + 1); };
+  allTasks().forEach(t => { if (!t.archived && bucket(t.status) === 'blocked' && hasBlock(t)) add(key(ownerOf(t)), key(t.block.by)); });
+  if (!w.size) return list;
+  const link = (a, b) => w.get([key(a), key(b)].sort().join('|')) || 0;
+  const out = [list[0]], rest = list.slice(1);
+  while (rest.length) {
+    const last = out[out.length - 1];
+    let bi = 0, bs = -1;
+    rest.forEach((p, i) => { const sc = link(last.email, p.email) * 10 + out.reduce((n, q) => n + link(q.email, p.email), 0); if (sc > bs) { bs = sc; bi = i; } });
+    out.push(rest.splice(bi, 1)[0]);
+  }
+  return out;
+}
 function drawBlockLinks() {
   const box = byId('obx-people'); if (!box) return;
   if (!box._blRO) { box._blRO = new ResizeObserver(() => requestAnimationFrame(drawBlockLinks)); box._blRO.observe(box);
@@ -2024,7 +2041,7 @@ function renderToday() {
   const box = byId('obx-people'); if (!box || !st.user || st.dd) return;
   const now = riyadhNow(), workday = WORK.days.includes(now.day);
   const data = (st.today && st.today.day === todayStr() && st.today.people) || {};
-  const founders = (st.people.length ? st.people : Object.keys(data).map(e => ({ email: e, name: data[e].name }))).slice().sort((a, b) => (isMeEmail(b.email) ? 1 : 0) - (isMeEmail(a.email) ? 1 : 0));   // you are always first in your own list
+  const founders = blockOrder((st.people.length ? st.people : Object.keys(data).map(e => ({ email: e, name: data[e].name }))).slice().sort((a, b) => (isMeEmail(b.email) ? 1 : 0) - (isMeEmail(a.email) ? 1 : 0)));   // you first, then whoever is tied to the last person by a blocker
   // "Working on" = a task the founder set to Active themselves, today, after logging in today. Never inferred from Notion.
   const dayOf = dayOfTs; const _unused = ts => { try { const d = ts && (ts.toDate ? ts.toDate() : ts.seconds ? new Date(ts.seconds * 1000) : typeof ts === 'string' ? new Date(ts) : null); return d ? FMT_DAY.format(d) : ''; } catch (e) { return ''; } };
   const tday = todayStr(), active = {}, activeAt = {};
@@ -2037,7 +2054,7 @@ function renderToday() {
   });
   let missing = 0, withGoal = 0;
   const html = founders.map(p => {
-    const d = data[p.email] || {}, ub = unblockFor(p.email);
+    const d = data[p.email] || {}, ub = unblockFor(p.email).filter(t => !(canonical(ownerOf(t)) === canonical(p.email) && !founders.some(q => canonical(q.email) !== canonical(p.email) && dayIdsOf(q.email, tday).includes(t.id))));   // blocked by yourself with nobody else on it: it shows as your waiting task instead
     const off = workday ? offState(p.email) : null;
     let goal;
     // Time off shows once, in the status pill at the top right; their tasks for the day stay where they are.
@@ -2046,7 +2063,7 @@ function renderToday() {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
       const showAll = st.expanded.has(p.email), cut = showAll ? items.length : 5;
-      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}${k === 'blocked' && !isMeEmail(p.email) ? ' flk' : ''}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? esc(blockLabel(t)) : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
+      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}${k === 'blocked' && !isMeEmail(p.email) ? ' flk' : ''}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
