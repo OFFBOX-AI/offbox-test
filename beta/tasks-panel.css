@@ -2744,3 +2744,18 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
   html.obx-fixedpage .container > .header-row::before { background: rgb(17,25,21); -webkit-backdrop-filter: none; backdrop-filter: none;
     -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent); mask-image: linear-gradient(to bottom, #000 82%, transparent); }
 }
+/* v156: change who's on a task from its photos in This week */
+#obx-ppick.obx-assign { width: 240px; padding: 4px; }
+.obx-as-h { padding: 6px 8px 4px; font: 700 9px 'IBM Plex Mono', monospace; letter-spacing: 1.2px; text-transform: uppercase; color: rgba(230,230,230,0.45); }
+.obx-as-r { display: flex; align-items: center; }
+.obx-as-r .obx-as-p { flex: 1; min-width: 0; }
+.obx-as-r .obx-as-p span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obx-as-r em { font: 700 8.5px 'IBM Plex Mono', monospace; font-style: normal; letter-spacing: 1px; color: rgba(230,230,230,0.5); }
+.obx-as-r.owner em { color: #43D9FF; } .obx-as-r.blocker em { color: #FFB800; } .obx-as-r.helper em { color: rgba(230,230,230,0.7); }
+.obx-as-r:not(.owner):not(.helper):not(.blocker) .obx-as-p span { color: rgba(230,230,230,0.55); }
+.obx-as-r:not(.owner):not(.helper):not(.blocker) .obx-avatar { opacity: 0.55; filter: saturate(0.4); }
+#obx-ppick .obx-as-mk { width: 30px !important; height: 34px; justify-content: center; padding: 0 !important; color: rgba(230,230,230,0.3); font-size: 14px; }
+#obx-ppick .obx-as-mk:hover { color: #43D9FF; }
+.obx-as-own { width: 30px; text-align: center; color: #43D9FF; font-size: 14px; }
+.obx-row .obx-who { cursor: pointer; border-radius: 12px; transition: box-shadow 0.15s ease; }
+.obx-row .obx-who:hover { box-shadow: 0 0 0 2px rgba(67,217,255,0.45); }

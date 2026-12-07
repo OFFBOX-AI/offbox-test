@@ -140,6 +140,14 @@ function mount() {
   { const tag = byId('name-saved-tag'), me = document.createElement('div'); me.id = 'obx-me'; me.className = 'obx-me-pfp'; me.innerHTML = '<i class="ti ti-user"></i>';
     if (tag && tag.parentNode) tag.parentNode.insertBefore(me, tag); else { const ns = byId('name-strip'); if (ns) ns.appendChild(me); } }
   initDrag(); initTree(); initUndo(); initInfo(); initPresence(); initAvatarEdit(); initSelfUpdate(); initIsland(); initTrash(); initMeetings();
+  // click the photos on a This week card: change who owns it and who helps
+  byId('obx-list').addEventListener('click', e => {
+    const w = e.target.closest('.obx-who'); if (!w) return;
+    const row = w.closest('.obx-row'), t = row && find(row.dataset.id); if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!canEdit(t)) { toast('View only: you can only change people on tasks that are yours.'); return; }
+    openAssign(t, w);
+  }, true);
   byId('obx-list').addEventListener('click', e => {
     const ad = e.target.closest('.obx-sec-add'); if (ad) { e.stopPropagation(); openSecAdd(ad.dataset.add); return; }
     const cr = e.target.closest('.obx-crumb');
@@ -1453,6 +1461,34 @@ function openPeoplePick(anchor, exclude, onPick) {
 }
 function _ppOutside(e) { if (!e.target.closest('#obx-ppick')) closePeoplePick(); }
 function closePeoplePick() { const m = byId('obx-ppick'); if (m) m.remove(); document.removeEventListener('pointerdown', _ppOutside, true); }
+// Who's on it: the first person owns it, the rest help. Whoever unblocks it joins while it's blocked.
+function openAssign(t0, anchor) {
+  closePeoplePick();
+  const m = document.createElement('div'); m.id = 'obx-ppick'; m.className = 'obx-assign';
+  const paint = () => {
+    const t = find(t0.id) || t0, em = (t.assigneeEmails || []).map(canonical), own = em[0], blk = hasBlock(t) ? canonical(t.block.by) : '';
+    m.innerHTML = '<div class="obx-as-h">Who\'s on it</div>' + st.people.map(p => {
+      const e = canonical(p.email), i = em.indexOf(e), role = i === 0 ? 'owner' : i > 0 ? (e === blk && t.block.added ? 'blocker' : 'helper') : '';
+      return `<div class="obx-as-r${role ? ' ' + role : ''}" data-email="${esc(p.email)}"><button type="button" class="obx-as-p" data-a="toggle" title="${role === 'owner' ? 'Owner' : role ? 'Click to take them off' : 'Click to add as a helper'}">${avatarHTML(p.email, 'sm')}<span>${esc(p.name)}</span><em>${role === 'owner' ? 'OWNER' : role === 'blocker' ? 'UNBLOCKS IT' : role === 'helper' ? 'HELPER' : ''}</em></button>${role === 'owner' ? '<i class="ti ti-crown obx-as-own"></i>' : `<button type="button" class="obx-as-mk" data-a="owner" title="Make ${esc(p.name)} the owner"><i class="ti ti-crown"></i></button>`}</div>`;
+    }).join('');
+  };
+  paint(); document.body.appendChild(m);
+  const r = anchor.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(r.right - 240, window.innerWidth - 250)) + 'px';
+  m.style.top = (r.bottom + 6 + m.offsetHeight > window.innerHeight ? Math.max(8, r.top - 6 - m.offsetHeight) : r.bottom + 6) + 'px';
+  m.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'), row = e.target.closest('.obx-as-r'); if (!b || !row) return;
+    const t = find(t0.id); if (!t) return;
+    const e1 = canonical(row.dataset.email); let em = (t.assigneeEmails || []).map(canonical);
+    if (b.dataset.a === 'owner') em = [e1, ...em.filter(x => x !== e1)];
+    else if (em[0] === e1) { toast('Pick someone else as owner first (the crown).'); return; }
+    else em = em.includes(e1) ? em.filter(x => x !== e1) : [...em, e1];
+    if (em.length > 6) { toast('Up to 6 people on one task.'); return; }
+    setPeople(t, em); if (typeof haptic === 'function') haptic(8);
+    setTimeout(paint, 0); scheduleRender();
+  });
+  setTimeout(() => document.addEventListener('pointerdown', _ppOutside, true), 0);
+}
 function setPeople(t, emails) {
   emails = [...new Set(emails.map(canonical))].filter(Boolean).slice(0, 6);
   if (!emails.length) { toast('A task needs an owner.'); return; }
