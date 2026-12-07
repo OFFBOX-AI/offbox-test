@@ -1526,7 +1526,7 @@ function blockOrder(list) {
 function drawBlockLinks() {
   const box = byId('obx-people'); if (!box) return;
   if (!box._blRO) { box._blRO = new ResizeObserver(() => requestAnimationFrame(drawBlockLinks)); box._blRO.observe(box);
-    box.addEventListener('pointerover', e => { const li = e.target.closest && e.target.closest('li[data-ub], li.k-blocked[data-id]'); const id = li ? (li.dataset.ub || li.dataset.id) : ''; if (box._blHot !== id) { box._blHot = id; box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot')); if (id) box.querySelectorAll(`[data-bl="${CSS.escape(id)}"], li[data-ub="${CSS.escape(id)}"], li.k-blocked[data-id="${CSS.escape(id)}"]`).forEach(x => x.classList.add('obx-bl-hot')); box.classList.toggle('obx-bl-focus', !!id); } });
+    box.addEventListener('pointerover', e => { const li = e.target.closest && e.target.closest('li[data-ub], li.k-blocked[data-id], li.k-unblock[data-id]'); const id = li ? (li.dataset.ub || li.dataset.id) : ''; if (box._blHot !== id) { box._blHot = id; paintBlHot(box); } });
     box.addEventListener('pointerleave', () => { box._blHot = ''; box.classList.remove('obx-bl-focus'); box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot')); }); }
   let svg = box.querySelector(':scope > svg.obx-bl'); 
   const br = box.getBoundingClientRect(), pairs = [];
@@ -1552,7 +1552,14 @@ function drawBlockLinks() {
     return `<path data-bl="${esc(p.id)}" d="${path}"/><path class="flow" pathLength="100" data-bl="${esc(p.id)}" d="${path}"/><circle data-bl="${esc(p.id)}" cx="${p.x2 + 2}" cy="${p.y2}" r="2"/><circle data-bl="${esc(p.id)}" class="o" cx="${p.x1}" cy="${p.y1}" r="1.6"/>`;
   }).join('');
   if (svg._d !== d) { svg._d = d; svg.innerHTML = d; }
-  if (box._blHot) svg.querySelectorAll(`[data-bl="${CSS.escape(box._blHot)}"]`).forEach(x => x.classList.add('obx-bl-hot'));
+  paintBlHot(box);
+}
+// light the hovered pair; called again after every redraw so a live update never drops the highlight under your mouse
+function paintBlHot(box) {
+  const id = box._blHot || '';
+  box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot'));
+  if (id) { const E = CSS.escape(id); box.querySelectorAll(`[data-bl="${E}"], li[data-ub="${E}"], li.k-blocked[data-id="${E}"], li.k-unblock[data-id="${E}"]`).forEach(x => x.classList.add('obx-bl-hot')); }
+  box.classList.toggle('obx-bl-focus', !!id && !!box.querySelector('li.obx-bl-hot'));
 }
 // the fold-all buttons point up while anything is open (fold it all), down when everything is folded (open it all)
 function paintFoldAll() {
