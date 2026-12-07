@@ -2841,3 +2841,11 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
 #obx-list .obx-sec.empty:not(.collapsed) .obx-sec-rows::before { line-height: 32px; border: 1px dashed color-mix(in srgb, var(--sec) 45%, transparent); color: color-mix(in srgb, var(--sec) 60%, rgba(230,230,230,0.3)); }
 #obx-list .obx-sec.empty:not(.collapsed) .obx-sec-rows::after { content: '1'; position: absolute; left: 0; top: 0; width: 15px; height: 34px; padding-left: 3px; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
   font: 600 8.5px 'IBM Plex Mono', monospace; color: var(--sec); opacity: 0.45; pointer-events: none; }
+/* v172: an empty section's bar goes quiet: faded colour, hollow edge, dim count, so it reads as "nothing in here" */
+#obx-list .obx-sec.empty .obx-sec-btn { background: color-mix(in srgb, var(--sec) 3%, #141414) !important; color: color-mix(in srgb, var(--sec) 40%, #6b6b6b) !important;
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--sec) 35%, transparent), inset 0 0 0 1px rgba(230,230,230,0.05) !important; }
+#obx-list .obx-sec.empty .obx-sec-btn .obx-sec-n { background: transparent !important; color: rgba(230,230,230,0.28) !important; }
+#obx-list .obx-sec.empty .obx-sec-btn .obx-sec-add { opacity: 0.5; }
+#obx-list .obx-sec.empty .obx-sec-btn:hover { background: color-mix(in srgb, var(--sec) 7%, #161616) !important; color: var(--sec) !important; }
+#obx-list .obx-sec.empty:not(.collapsed) .obx-sec-wrap::before { background: color-mix(in srgb, var(--sec) 3%, #141414); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--sec) 35%, transparent); }
+body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !important; box-shadow: inset 3px 0 0 var(--sec) !important; }
