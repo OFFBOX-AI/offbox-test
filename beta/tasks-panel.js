@@ -2113,7 +2113,7 @@ function renderToday() {
       : d.loginAt ? `<span class="obx-st in">IN ${esc(t12(d.loginAt))}</span>`
       : workday && now.min >= WORK.start ? '<span class="obx-st none">NOT IN</span>' : '';
     const tags = [d.blocker ? `<span class="obx-tag blk" title="${esc(d.blocker)}">BLOCKED</span>` : '',
-      off && off.kind === 'back' ? `<span class="obx-tag backw">BACK <span class="obx-ago" data-at="${esc(off.to)}">${esc(agoText(off.to))}</span></span>` : off && off.kind === 'later' ? `<span class="obx-tag offg" title="${esc(off.reason || '')}">OFF ${esc(t12(off.from))}–${esc(t12(off.to))}</span>` : ''].join('');
+      off && off.kind === 'back' ? `<span class="obx-tag backw">BACK <span class="obx-ago" data-at="${esc(off.to)}">${esc(agoText(off.to))}</span></span>` : off && off.kind === 'later' ? `<span class="obx-tag offg" title="${esc('Off ' + t12(off.from) + ' to ' + t12(off.to) + (off.reason ? ' · ' + off.reason : ''))}"><b>OFF</b> ${esc(t12(off.from))}</span>` : ''].join('');
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = '';
     if (ub.length) {
