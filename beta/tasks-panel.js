@@ -1410,7 +1410,7 @@ async function paintInfo(fresh) {
   const body = byId('obx-info-body'), open = byId('obx-info-open'); if (!body) return;
   const ae = document.activeElement; if (ae && body.contains(ae) && ae.id !== 'obx-doc' && (ae.isContentEditable || ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;   // don't repaint under your cursor (the page itself is never repainted from here)
   const t = st.sel && find(st.sel);
-  if (!t) { if (typeof DOC !== 'undefined' && DOC.id) docClose(); if (body.dataset.sig !== 'none') { body.dataset.sig = 'none'; body.innerHTML = '<div class="obx-info-empty"><i class="ti ti-hand-click"></i><b>No task selected</b><span>Click any task to see and edit it here.</span></div>'; } open.hidden = true; return; }
+  if (!t) { watchComments(null); if (typeof DOC !== 'undefined' && DOC.id) docClose(); if (body.dataset.sig !== 'none') { body.dataset.sig = 'none'; body.innerHTML = '<div class="obx-info-empty"><i class="ti ti-hand-click"></i><b>No task selected</b><span>Click any task to see and edit it here.</span></div>'; } open.hidden = true; return; }
   if (t.notionUrl) { open.href = t.notionUrl; open.hidden = false; } else open.hidden = true;
   const b = bucket(t.status), today = todayStr();
   const owner = ownerOf(t), helpers = (t.assigneeEmails || []).slice(1);
@@ -1438,13 +1438,14 @@ async function paintInfo(fresh) {
       <div class="obx-ix-foot" id="obx-ix-foot"></div></div>`;
     if (sameTask) {   // same task: refresh the header only, the page and your place in it stay put
       const tmp = document.createElement('div'); tmp.innerHTML = html; const sc = body.querySelector('#obx-docscroll');
-      [...body.children].forEach(c => { if (c !== sc) c.remove(); });
+      [...body.children].forEach(c => { if (c !== sc && c.id !== 'obx-cmts') c.remove(); });
       [...tmp.children].forEach(c => { if (c.id !== 'obx-docscroll') body.insertBefore(c, sc); });
     } else body.innerHTML = html;
     if (!keepHTML && !sameTask) { body.classList.remove('in'); void body.offsetWidth; body.classList.add('in'); const sc = byId('obx-docscroll'); if (sc) sc.scrollTop = 0; }
   }
   initDocEditor();
   if (!byId('obx-doc').children.length || DOC.id !== t.id) docOpen(t);
+  watchComments(t); paintComments();
 }
 // Where the task lives, drawn exactly like the All tasks sidebar (same rows, colours and indents).
 function pathHTML(t) {
@@ -1985,7 +1986,8 @@ function dayItems(p, tday) {
   const order = { blocked: 0, active: 1, plan: 2, tomorrow: 3, done: 4 };
   const pl = planOf(p, tday), has = new Set(pl.map(t => t.id)), who = [p.email, ...(p.alt || [])].map(canonical);
   // a task you own that is blocked always shows under your name, so its blocker has something to point at
-  allTasks().forEach(t => { if (!has.has(t.id) && !t.archived && !isParent(t) && bucket(t.status) === 'blocked' && hasBlock(t) && who.includes(canonical(ownerOf(t)))) { pl.push(t); has.add(t.id); } });
+  const gone = isMeEmail(p.email) ? new Set((st.plan && st.plan.removed) || []) : new Set();
+  allTasks().forEach(t => { if (!has.has(t.id) && !t.archived && !isParent(t) && !gone.has(t.id) && who.includes(canonical(ownerOf(t))) && (bucket(t.status) === 'active' || (bucket(t.status) === 'blocked' && hasBlock(t)))) { pl.push(t); has.add(t.id); } });   // Active is today for everyone, even before they open the page
   return pl.map(t => {
     const b = bucket(t.status), c = chk[t.id];
     const k = b === 'done' ? 'done' : b === 'blocked' ? 'blocked' : b === 'active' ? 'active' : (c && c.level && c.level !== 'fully' ? 'tomorrow' : 'plan');
@@ -2180,6 +2182,7 @@ async function write(id, fields, dirtyFields, quiet) {
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
 function hasBlock(t) { return !!(t && t.block && t.block.by && String(t.block.why || '').trim()); }
 function setStatus(t, status, el, force) {
+  if (!force && t && t.block && t.block.by && bucket(t.status) === 'blocked' && bucket(status) !== 'blocked' && canEdit(t)) { openSolveForm(t, status, el); return; }   // solving a blocker: say how, it's logged as a comment
   if (!force && isParent(t)) { toast(PARENT_MSG); scheduleRender(); return; }
   if (!force && bucket(status) === 'blocked' && canEdit(t) && !hasBlock(t)) { openBlockForm(t, status, el); return; }
   if (status === 'DONE' && canEdit(t) && st.plan && !st.plan.ids.includes(t.id)) { if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {} }; st.plan.ids.push(t.id); setTimeout(savePlan, 0); }
@@ -2487,7 +2490,9 @@ function autoPlan() {
   allTasks().forEach(t => {
     if (!isOwner(t) || st.plan.ids.includes(t.id) || removed.has(t.id)) return;
     const b = bucket(t.status), byMe = me.has(String(t.updatedBy || '').toLowerCase());
-    if ((b === 'done' && t.closedDay === tday) || ((b === 'active' || b === 'blocked') && byMe && dayOfTs(t.updatedAt) === tday)) { st.plan.ids.push(t.id); changed = true; }
+    // Active means today: anything of yours still Active (or blocked) carries into today, even if it was set yesterday
+    if (isParent(t)) return;
+    if ((b === 'done' && t.closedDay === tday) || b === 'active' || (b === 'blocked' && byMe && dayOfTs(t.updatedAt) === tday)) { st.plan.ids.push(t.id); changed = true; }
   });
   if (changed) { UNDO.quiet++; try { savePlan(); } finally { UNDO.quiet--; } }
 }
@@ -5517,10 +5522,80 @@ function openBlockForm(t, status, anchor, kindKey) {
     closeBlockForm();
     if (typeof haptic === 'function') haptic(12);
     write(id, f, dirty);
+    addComment(id, f.block.why, 'block', { blocker: kd.k === 'waiting' ? 'WAITING' : 'NEEDS ' + kd.label.toUpperCase(), on: nameOf(who) });
     if (st.plan && st.plan.blk && st.plan.blk[id]) { st.plan.blk[id] = { who: canonical(who), why: f.block.why }; savePlan(); }
     scheduleRender(); renderToday();
   };
   ok(); setTimeout(() => { (who ? inp : m.querySelector('[data-who]') || inp).focus(); document.addEventListener('pointerdown', _bfOutside, true); }, 0);
 }
 function _bfOutside(e) { if (!e.target.closest('#obx-bform')) { closeBlockForm(); scheduleRender(); } }
+// Solving a blocker: a short note on what fixed it. It goes into the task's comments (and on to Notion), then the task moves on.
+function openSolveForm(t, status, anchor) {
+  closeBlockForm();
+  const id = t.id, kindL = blockLabel(t), byN = nameOf(t.block.by);
+  const m = document.createElement('div'); m.id = 'obx-bform'; m.className = 'solve';
+  m.innerHTML = `<div class="h"><i class="ti ti-circle-check"></i><span>Solve: ${esc(t.name)}</span></div>
+    <div class="was"><b>${esc(kindL)}</b> · ${esc(byN)}${t.block.why ? ' · ' + esc(t.block.why) : ''}</div>
+    <div class="l">How was it solved?</div><textarea class="why" rows="3" maxlength="1500" placeholder="e.g. Rakan sent the Q1 numbers, all checked"></textarea>
+    <div class="f"><button type="button" class="x" data-a="cancel">Cancel</button><button type="button" class="go" data-a="save" disabled><i class="ti ti-check"></i>Solved</button></div>`;
+  document.body.appendChild(m);
+  const a = (anchor && anchor.isConnected ? anchor : st.rows.get(id)) || null, r = a ? a.getBoundingClientRect() : { left: innerWidth / 2 - 150, bottom: innerHeight / 3, top: innerHeight / 3 };
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
+  m.style.top = (r.bottom + 6 + m.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - 6 - m.offsetHeight) : r.bottom + 6) + 'px';
+  const inp = m.querySelector('.why'), go = m.querySelector('.go');
+  inp.addEventListener('input', () => { go.disabled = !inp.value.trim(); });
+  const save = () => {
+    const tt = find(id); if (!tt || !inp.value.trim()) return;
+    addComment(id, inp.value.trim(), 'unblock', { blocker: kindL, on: byN });
+    closeBlockForm(); setStatus(tt, status, el0(), true); renderToday();
+  };
+  const el0 = () => (anchor && anchor.isConnected ? anchor : null);
+  m.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'cancel') { closeBlockForm(); scheduleRender(); } else if (!go.disabled) save(); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !go.disabled) { e.preventDefault(); save(); } if (e.key === 'Escape') { closeBlockForm(); scheduleRender(); } });
+  setTimeout(() => { inp.focus(); document.addEventListener('pointerdown', _bfOutside, true); }, 0);
+}
+// ---------- Comments (live layer first, then Notion) ----------
+const CM = { id: '', unsub: null, list: [], pulled: new Map() };
+async function addComment(taskId, text, kind, extra) {
+  text = String(text || '').trim(); if (!text) return;
+  const d = { taskId, text: text.slice(0, 4000), kind: kind || 'comment', by: canonical(st.me), byName: nameOf(st.me) || '', at: serverTimestamp(), dirty: true, source: 'panel', ...(extra || {}) };
+  CM.list.push({ id: 'tmp' + Date.now(), ...d, at: { seconds: Date.now() / 1000 }, _pending: true }); if (CM.id === taskId) paintComments();
+  try { await addDoc(collection(db, 'comments'), d); } catch (e) { toast('Comment not saved: ' + (e.code === 'permission-denied' ? 'not allowed' : (e.code || e.message)) + '. Try again.'); CM.list = CM.list.filter(x => !x._pending); paintComments(); }
+}
+function watchComments(t) {
+  if (!t) { if (CM.unsub) CM.unsub(); CM.unsub = null; CM.id = ''; CM.list = []; return; }
+  if (CM.id !== t.id) {
+    if (CM.unsub) CM.unsub(); CM.id = t.id; CM.list = [];
+    try { CM.unsub = onSnapshot(query(collection(db, 'comments'), where('taskId', '==', t.id)), snap => { if (CM.id !== t.id) return; CM.list = snap.docs.map(d => ({ id: d.id, ...d.data() })); paintComments(); }, e => console.warn('comments', e)); } catch (e) { console.warn(e); }
+  }
+  // comments written in Notion come in when the task is opened (at most once a minute)
+  const nid = t.notionId || (/^local_/.test(t.id) ? '' : t.id), last = CM.pulled.get(t.id) || 0;
+  if (nid && Date.now() - last > 60000) { CM.pulled.set(t.id, Date.now()); (async () => { try { const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : ''; await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'comments', id: nid, taskId: t.id, idToken }) }); } catch (e) {} })(); }
+}
+const agoShort = s => { if (!s) return 'now'; const d = Math.max(0, Date.now() / 1000 - s); return d < 60 ? 'now' : d < 3600 ? Math.floor(d / 60) + 'm' : d < 86400 ? Math.floor(d / 3600) + 'h' : Math.floor(d / 86400) + 'd'; };
+function paintComments() {
+  const body = byId('obx-info-body'); if (!body || !CM.id) return;
+  let box = byId('obx-cmts');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'obx-cmts'; box.className = 'obx-cmts' + (LS.get('obx_cmts_min', false) ? ' min' : '');
+    box.innerHTML = `<div class="obx-cmts-h"><i class="ti ti-message-circle"></i><span class="obx-ix-lbl">Comments</span><b class="n"></b><i class="ti ti-chevron-down tog"></i></div><div class="obx-cmts-l"></div>
+      <div class="obx-cmts-in">${avatarHTML(st.me, 'sm')}<textarea rows="1" maxlength="4000" placeholder="Write a comment… (Enter to send)"></textarea><button type="button" class="send" title="Send"><i class="ti ti-send-2"></i></button></div>`;
+    body.appendChild(box);
+    const ta = box.querySelector('textarea'), send = () => { const v = ta.value.trim(); if (!v) return; ta.value = ''; ta.style.height = ''; addComment(CM.id, v, 'comment'); };
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+    ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(110, ta.scrollHeight) + 'px'; });
+    box.querySelector('.send').onclick = send;
+    box.querySelector('.obx-cmts-h').onclick = () => { box.classList.toggle('min'); LS.set('obx_cmts_min', box.classList.contains('min')); };
+  } else if (box.parentNode !== body || box.nextElementSibling) body.appendChild(box);
+  const list = CM.list.slice().sort((a, b) => ((a.at && a.at.seconds) || 0) - ((b.at && b.at.seconds) || 0));
+  const real = list.filter(x => !x._pending); const seen = new Set(real.map(x => x.text + '|' + x.by)); const shown = list.filter(x => !x._pending || !seen.has(x.text + '|' + x.by));
+  box.querySelector('.n').textContent = shown.length || '';
+  const html = shown.length ? shown.map(c => {
+    const k = c.kind === 'unblock' ? `<span class="tag ok"><i class="ti ti-circle-check"></i>Blocker solved${c.blocker ? ' · ' + esc(c.blocker) : ''}</span>` : c.kind === 'block' ? `<span class="tag bl"><i class="ti ti-hand-stop"></i>Blocked${c.blocker ? ' · ' + esc(c.blocker) : ''}${c.on ? ' · on ' + esc(String(c.on).split(/\s+/)[0]) : ''}</span>` : '';
+    const sync = c._pending || c.dirty ? `<i class="sy" title="${c.syncError ? esc(c.syncError) : 'Saved here, going to Notion'}">${c.syncError ? '!' : ''}</i>` : '';
+    return `<div class="obx-cm k-${esc(c.kind || 'comment')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b"><div class="t"><b>${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</b><span>${agoShort(c.at && c.at.seconds)}</span>${sync}</div>${k}<div class="x">${esc(c.text)}</div></div></div>`;
+  }).join('') : '<div class="obx-cmts-e">No comments yet.</div>';
+  const l = box.querySelector('.obx-cmts-l');
+  if (l.dataset.h !== html) { const atEnd = l.scrollHeight - l.scrollTop - l.clientHeight < 30; l.dataset.h = html; l.innerHTML = html; if (atEnd || !l.dataset.once) { l.scrollTop = l.scrollHeight; l.dataset.once = 1; } }
+}
 function closeBlockForm() { const m = byId('obx-bform'); if (m) m.remove(); document.removeEventListener('pointerdown', _bfOutside, true); }

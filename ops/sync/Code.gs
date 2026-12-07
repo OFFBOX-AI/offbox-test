@@ -215,6 +215,7 @@ function syncTick() {
   if (!lock.tryLock(5000)) return;
   try {
     var pushed = pushDirty();
+    try { pushComments(); } catch (eC) { console.error('pushComments', eC); }
     var pulled = pullChanged();
     try { pushToday(); } catch (eT) { console.error('pushToday', eT); }
     setMeta({ lastTick: new Date().toISOString(), lastPushed: pushed, lastPulled: pulled, lastError: '' });
@@ -243,17 +244,19 @@ function fullReconcile() {
     tasks.forEach(function (t) { applyHierarchy(t, byId); });
 
     var localMap = getLocalMap();
-    var existing = {};
-    fsQuery(null).forEach(function (d) { existing[d._id] = d; });
+    var existing = {}, byNotion = {};
+    fsQuery(null).forEach(function (d) { existing[d._id] = d; if (d.notionId && d._id !== d.notionId) byNotion[d.notionId] = d._id; });
 
     var ops = [];
     tasks.forEach(function (t) {
-      var docId = localMap[t.notionId] || t.notionId;
+      var docId = localMap[t.notionId] || byNotion[t.notionId] || t.notionId;   // a task made in the panel keeps its own id: never a second copy
       var cur = existing[docId];
       if (cur && cur.dirty) return;                       // a panel edit is waiting to go to Notion: it wins
       var data = taskDoc(t, cur);
-      data.parentId = docIdOf(data.parentId, localMap); data.objectiveId = docIdOf(data.objectiveId, localMap);
-      var op = { path: 'tasks/' + docId, data: data }; if (cur && cur._updateTime) op.precondition = cur._updateTime;
+      data.parentId = docIdOf(data.parentId, localMap); data.parentId = byNotion[data.parentId] || data.parentId;
+      data.objectiveId = docIdOf(data.objectiveId, localMap); data.objectiveId = byNotion[data.objectiveId] || data.objectiveId;
+      // only Notion's own fields are written: everything the live layer keeps for itself (blockers, who made it, comments...) stays
+      var op = { path: 'tasks/' + docId, data: data, mask: Object.keys(data) }; if (cur && cur._updateTime) op.precondition = cur._updateTime;
       ops.push(op);
     });
     fsCommitSafe(ops);
@@ -317,20 +320,22 @@ function pullChanged() {
   pages.forEach(function (p) {
     var t = pageToTask(p);
     var docId = localMap[t.notionId] || t.notionId;
+    if (docId === t.notionId) { var twin = fsQuery(eq('notionId', t.notionId)).filter(function (d) { return d._id !== t.notionId; })[0]; if (twin) docId = twin._id; }   // made in the panel: same task, its own id
     var cur = fsGet('tasks/' + docId);
     if (cur && cur.dirty) return;                          // panel wins until it is pushed
     if (t.archived) { if (cur) ops.push({ path: 'tasks/' + docId, data: { open: false, status: 'Archived', archived: true }, mask: ['open', 'status', 'archived'], precondition: cur._updateTime }); return; }
     if (cur && cur.notionEditedAt === t.notionEditedAt) return;  // nothing new
     // hierarchy from the parent doc (cheap) instead of a full walk
     var parent = t.parentId ? fsGet('tasks/' + (localMap[t.parentId] || t.parentId)) : null;
+    if (!parent && t.parentId) parent = fsQuery(eq('notionId', t.parentId))[0] || null;   // parent made in the panel: find it by its Notion id
     t.level = parent ? (Number(parent.level) || 0) + 1 : 0;
     t.parentName = parent ? parent.name : '';
     t.pillarName = parent ? (parent.level === 0 ? parent.name : (parent.pillarName || '')) : '';
     t.crumbs = parent ? (parent.crumbs || []).concat([parent.name]) : [];
     t.objectiveId = t.level === 1 ? t.notionId : (parent ? (parent.level === 1 ? parent._id : (parent.objectiveId || '')) : '');
     var data = taskDoc(t, cur);
-    data.parentId = docIdOf(data.parentId, localMap); data.objectiveId = docIdOf(data.objectiveId, localMap);
-    var op = { path: 'tasks/' + docId, data: data }; if (cur && cur._updateTime) op.precondition = cur._updateTime;   // a panel edit in between wins
+    data.parentId = parent ? parent._id : docIdOf(data.parentId, localMap); data.objectiveId = docIdOf(data.objectiveId, localMap);
+    var op = { path: 'tasks/' + docId, data: data, mask: Object.keys(data) }; if (cur && cur._updateTime) op.precondition = cur._updateTime;   // a panel edit in between wins; live-only fields are kept
     ops.push(op);
     count++;
   });
@@ -481,6 +486,7 @@ function api(e, method) {
   if (action === 'help') return json({ ok: true, help: HELP });
   if (action === 'setContent') { try { return json(setPageContent(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
   if (action === 'content') { try { return json(pageContent(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
+  if (action === 'comments') { try { return json(pullComments(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
   if (action === 'setDoc') { try { return json(setPageDoc(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
   var who = agentFor(args.key);
   if (!who) return json({ ok: false, error: 'Invalid or missing key' });
@@ -878,4 +884,61 @@ function setPageDoc(args) {
     CacheService.getScriptCache().remove('pc3_' + id);
     return { ok: true, savedBy: email, at: new Date().toISOString() };
   } finally { lock.releaseLock(); }
+}
+
+
+// =====================================================================================
+// COMMENTS: the live layer is the truth. Comments are written to Firestore (comments/*) by the panel
+// and pushed to the task's Notion page as Notion comments; comments written in Notion are pulled in
+// when someone opens that task.
+// =====================================================================================
+function fsQueryC(coll, where) {
+  var q = { structuredQuery: { from: [{ collectionId: coll }], limit: 500 } };
+  if (where) q.structuredQuery.where = where;
+  var res = fsFetch('post', FS_BASE + ':runQuery', q) || [];
+  return res.filter(function (r) { return r.document; }).map(function (r) { return docToObj(r.document); });
+}
+function commentLabel(c) {
+  var head = c.kind === 'unblock' ? '✅ Blocker solved' + (c.blocker ? ' (' + c.blocker + ')' : '') + ' · ' : '';
+  return head + (c.byName || c.by || 'Someone') + ': ' + String(c.text || '');
+}
+function pushComments() {
+  var list = fsQueryC('comments', eq('dirty', true)), n = 0;
+  list.forEach(function (c) {
+    try {
+      var pid = notionIdOf(c.taskId); if (!pid) throw new Error('Waiting for the task to reach Notion');
+      var res = notion('post', 'comments', { parent: { page_id: pid }, rich_text: [{ type: 'text', text: { content: commentLabel(c).slice(0, 1990) } }] });
+      fsCommit([{ path: 'comments/' + c._id, data: { dirty: false, notionCommentId: res.id, notionPageId: pid, syncedAt: new Date(), syncError: '' },
+                  mask: ['dirty', 'notionCommentId', 'notionPageId', 'syncedAt', 'syncError'], precondition: c._updateTime }]);
+      n++;
+    } catch (e) {
+      var m = String(e.message || e); if (m.indexOf('FAILED_PRECONDITION') >= 0) return;
+      try { fsCommit([{ path: 'comments/' + c._id, data: { syncError: m.slice(0, 200) }, mask: ['syncError'] }]); } catch (e2) {}
+    }
+  });
+  return n;
+}
+function pullComments(args) {
+  var email = teamEmailFromToken(args.idToken);
+  if (!email) return { ok: false, error: 'Not signed in' };
+  var taskId = String(args.taskId || '').replace(/[^a-zA-Z0-9_-]/g, ''), pid = String(args.id || '').replace(/[^a-zA-Z0-9-]/g, '');
+  if (!taskId || !pid) return { ok: false, error: 'Missing id' };
+  var c = CacheService.getScriptCache(), ck = 'cm_' + pid; if (!args.fresh && c.get(ck)) return { ok: true, cached: true };
+  var mine = {}; fsQueryC('comments', eq('taskId', taskId)).forEach(function (d) { if (d.notionCommentId) mine[nid(d.notionCommentId)] = 1; });
+  var out = [], cursor = null, guard = 0;
+  do {
+    var r = notion('get', 'comments?block_id=' + pid + '&page_size=100' + (cursor ? '&start_cursor=' + cursor : ''));
+    (r.results || []).forEach(function (x) { out.push(x); });
+    cursor = r.has_more ? r.next_cursor : null;
+  } while (cursor && ++guard < 5);
+  var ops = [];
+  out.forEach(function (x) {
+    if (mine[nid(x.id)]) return;                                   // one we sent from the live layer
+    var p = x.created_by && personById(x.created_by.id);
+    ops.push({ path: 'comments/n_' + nid(x.id), data: { taskId: taskId, by: p ? p.email : 'notion', byName: p ? p.name : 'Notion', text: plain(x.rich_text).slice(0, 4000),
+      kind: 'comment', at: new Date(x.created_time), source: 'notion', dirty: false, notionCommentId: x.id, notionPageId: pid } });
+  });
+  if (ops.length) fsCommit(ops);
+  c.put(ck, '1', 45);
+  return { ok: true, pulled: ops.length };
 }

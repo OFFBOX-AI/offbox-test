@@ -2960,3 +2960,38 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
   73%, 100% { stroke-dashoffset: -100; opacity: 0; }
 }
 #obx-people > svg.obx-bl path.flow, #obx-people > svg.obx-bl path.flow.obx-bl-hot { animation: obxBlFlow5 1.7s linear infinite; }
+/* v197: comments at the bottom of Task details (live first, then Notion) */
+.obx-cmts { flex: none; display: flex; flex-direction: column; max-height: 46%; margin: 0 -14px; border-top: 1px solid rgba(230,230,230,0.08); background: rgba(0,0,0,0.12); }
+.obx-cmts-h { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; cursor: pointer; flex: none; color: rgba(230,230,230,0.55); }
+.obx-cmts-h > .ti:first-child { font-size: 14px; }
+.obx-cmts-h .n { font: 700 9.5px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.45); }
+.obx-cmts-h .tog { margin-left: auto; transition: transform 0.2s ease; }
+.obx-cmts.min .obx-cmts-h .tog { transform: rotate(-90deg); }
+.obx-cmts.min .obx-cmts-l, .obx-cmts.min .obx-cmts-in { display: none; }
+.obx-cmts-l { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 14px 6px; scrollbar-width: thin; }
+.obx-cmts-e { padding: 6px 0 10px; font-size: 12px; color: rgba(230,230,230,0.35); }
+.obx-cm { display: flex; gap: 9px; padding: 7px 0; }
+.obx-cm + .obx-cm { border-top: 1px solid rgba(230,230,230,0.05); }
+.obx-cm .obx-avatar, .obx-cm .nav { flex: none; width: 22px; height: 22px; margin-top: 1px; }
+.obx-cm .nav { display: inline-flex; align-items: center; justify-content: center; background: #E6E6E6; border-radius: 4px; } .obx-cm .nav img { width: 14px; height: 14px; }
+.obx-cm .b { min-width: 0; flex: 1; }
+.obx-cm .t { display: flex; align-items: baseline; gap: 7px; font-size: 12px; }
+.obx-cm .t b { color: #E6E6E6; font-weight: 600; } .obx-cm .t span { color: rgba(230,230,230,0.38); font: 600 9.5px 'IBM Plex Mono', monospace; }
+.obx-cm .t .sy { width: 6px; height: 6px; border-radius: 50%; background: #43D9FF; opacity: 0.7; font-style: normal; font-size: 8px; color: #0F0F0F; line-height: 6px; text-align: center; animation: obxBreatheDot 1.6s ease-in-out infinite; }
+.obx-cm .x { margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: rgba(230,230,230,0.86); white-space: pre-wrap; word-break: break-word; }
+.obx-cm .tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; padding: 1px 6px; font: 700 9px 'IBM Plex Mono', monospace; letter-spacing: 0.8px; text-transform: uppercase; }
+.obx-cm .tag.ok { color: #39D98A; background: rgba(57,217,138,0.10); } .obx-cm .tag.bl { color: #FFB800; background: rgba(255,184,0,0.10); }
+.obx-cmts-in { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 8px 14px 10px; border-top: 1px solid rgba(230,230,230,0.06); }
+.obx-cmts-in .obx-avatar { flex: none; width: 22px; height: 22px; margin-bottom: 4px; }
+.obx-cmts-in textarea { flex: 1; min-width: 0; resize: none; min-height: 30px; max-height: 110px; padding: 6px 9px; background: rgba(255,255,255,0.04); border: 1px solid rgba(230,230,230,0.10); color: #E6E6E6; font: 13px/1.4 inherit; font-family: inherit; outline: none; border-radius: 4px; }
+.obx-cmts-in textarea:focus { border-color: rgba(67,217,255,0.5); }
+.obx-cmts-in .send { flex: none; width: 30px; height: 30px; border: none; border-radius: 4px; background: rgba(67,217,255,0.14); color: #43D9FF; cursor: pointer; font-size: 15px; }
+.obx-cmts-in .send:hover { background: rgba(67,217,255,0.24); }
+#obx-wide-in .obx-cmts { background: rgba(0,0,0,0.18); }
+/* solving a blocker */
+#obx-bform.solve { border-color: rgba(57,217,138,0.5); }
+#obx-bform.solve .h i { color: #39D98A; }
+#obx-bform.solve .was { font-size: 11.5px; color: rgba(230,230,230,0.6); margin-bottom: 2px; } #obx-bform.solve .was b { color: #FFB800; font: 700 9.5px 'IBM Plex Mono', monospace; letter-spacing: 0.8px; }
+#obx-bform.solve textarea { width: 100%; box-sizing: border-box; resize: none; padding: 7px 9px; background: #141414; border: 1px solid rgba(230,230,230,0.14); color: #E6E6E6; font: 13px/1.4 inherit; font-family: inherit; outline: none; }
+#obx-bform.solve textarea:focus { border-color: rgba(57,217,138,0.6); }
+#obx-bform.solve .go { background: #39D98A; color: #0F0F0F; }
