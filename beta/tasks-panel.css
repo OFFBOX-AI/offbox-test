@@ -2948,3 +2948,6 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
   72% { stroke-dashoffset: -100; opacity: 0.4; }
   74%, 100% { stroke-dashoffset: -100; opacity: 0; }
 }
+/* v192: in Today the blocker flickers on every pulse (1.7s beat), each flicker exactly as the pulse lands */
+@keyframes obxFlicker2 { 0%, 67%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(255,184,0,0); } 69% { opacity: 0.35; } 71% { opacity: 1; box-shadow: 0 0 10px 1px rgba(255,184,0,0.6); } 73% { opacity: 0.5; } 76% { opacity: 1; box-shadow: 0 0 12px 2px rgba(255,184,0,0.7); } 80% { opacity: 0.85; } }
+#obx-people .obx-dlist li.k-unblock .bar, #obx-people .obx-dlist li.k-unblock .kl { animation: obxFlicker2 1.7s linear infinite !important; }

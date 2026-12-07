@@ -4907,7 +4907,7 @@ function paintMbar() {
 function textBeforeCaret() { const s = window.getSelection(); if (!s.rangeCount) return ''; const n = s.focusNode; return n && n.nodeType === 3 ? n.data.slice(0, s.focusOffset) : ''; }
 // Every live status moves in step: all the Active glows breathe together, all Blocked flicker together, all Done
 // shine together. New elements are lined up with the page clock as they appear.
-const SYNC_ANIMS = new Set(['obxBlFlow4', 'obxBlFlow3', 'obxFlickerBar', 'obxBreathe', 'obxBreatheDot', 'obxBreatheBar', 'obxBreatheText', 'obxFlicker', 'obxShine', 'obxShineDot']);
+const SYNC_ANIMS = new Set(['obxFlicker2', 'obxBlFlow4', 'obxBlFlow3', 'obxFlickerBar', 'obxBreathe', 'obxBreatheDot', 'obxBreatheBar', 'obxBreatheText', 'obxFlicker', 'obxShine', 'obxShineDot']);
 let _syncT = 0;
 function syncAnims() {
   _syncT = 0;
