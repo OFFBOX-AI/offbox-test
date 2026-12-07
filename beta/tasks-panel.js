@@ -1549,7 +1549,7 @@ function drawBlockLinks() {
   const d = pairs.map((p, i) => {
     const lx = edge + 5 + i * 4, r = Math.min(4, Math.abs(p.y2 - p.y1) / 2), dir = p.y2 > p.y1 ? 1 : -1;
     const path = `M${p.x1} ${p.y1} H${lx - r} Q${lx} ${p.y1} ${lx} ${p.y1 + dir * r} V${p.y2 - dir * r} Q${lx} ${p.y2} ${lx - r} ${p.y2} H${p.x2 + 3}`;
-    return `<path data-bl="${esc(p.id)}" d="${path}"/><path class="flow" data-bl="${esc(p.id)}" d="${path}"/><circle data-bl="${esc(p.id)}" cx="${p.x2 + 2}" cy="${p.y2}" r="2"/><circle data-bl="${esc(p.id)}" class="o" cx="${p.x1}" cy="${p.y1}" r="1.6"/>`;
+    return `<path data-bl="${esc(p.id)}" d="${path}"/><path class="flow" pathLength="100" data-bl="${esc(p.id)}" d="${path}" style="animation-delay:-${(i * 0.37).toFixed(2)}s"/><circle data-bl="${esc(p.id)}" cx="${p.x2 + 2}" cy="${p.y2}" r="2"/><circle data-bl="${esc(p.id)}" class="o" cx="${p.x1}" cy="${p.y1}" r="1.6"/>`;
   }).join('');
   if (svg._d !== d) { svg._d = d; svg.innerHTML = d; }
   if (box._blHot) svg.querySelectorAll(`[data-bl="${CSS.escape(box._blHot)}"]`).forEach(x => x.classList.add('obx-bl-hot'));

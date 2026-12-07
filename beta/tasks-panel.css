@@ -2891,3 +2891,8 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 @keyframes obxBlFlow { from { stroke-dashoffset: 167; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { #obx-people > svg.obx-bl path.flow { animation: none; opacity: 0; } }
 .obx-fold1 li.k-unblock .kl { color: #0F0F0F; background: #FFB800; padding: 1px 5px; }
+/* v181: the glow is one short pulse that slides in at the blocked end and fully out at the blocker, so it never jumps */
+#obx-people > svg.obx-bl path.flow { stroke: #FFE7A3; stroke-width: 1.4; opacity: 0.7; stroke-dasharray: 10 200; stroke-dashoffset: 10; filter: drop-shadow(0 0 2px rgba(255,184,0,0.7));
+  animation: obxBlFlow2 1.15s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+#obx-people > svg.obx-bl path.flow.obx-bl-hot { animation-duration: 0.85s; opacity: 0.95; }
+@keyframes obxBlFlow2 { from { stroke-dashoffset: 10; } to { stroke-dashoffset: -100; } }
