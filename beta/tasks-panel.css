@@ -2795,3 +2795,5 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
   html.obx-fixedpage #obx-logscroll::-webkit-scrollbar { display: none; }
 }
 .obx-tag.backw .obx-ago { font-weight: 600; text-transform: none; letter-spacing: 0.3px; opacity: 0.8; margin-left: 3px; }
+#obx-ppick.obx-assign .obx-as-p em { margin-left: auto; font: 700 8.5px 'IBM Plex Mono', monospace; font-style: normal; letter-spacing: 1px; color: rgba(230,230,230,0.55); }
+#obx-ppick.obx-assign .obx-as-p.own em { color: #43D9FF; }

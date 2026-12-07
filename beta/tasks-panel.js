@@ -1467,7 +1467,7 @@ function openAssign(t0, anchor) {
   const m = document.createElement('div'); m.id = 'obx-ppick'; m.className = 'obx-assign';
   const paint = () => {
     const t = find(t0.id) || t0, em = (t.assigneeEmails || []).map(canonical);
-    m.innerHTML = st.people.map(p => { const i = em.indexOf(canonical(p.email)); return `<button type="button" class="obx-as-p${i === 0 ? ' own' : i > 0 ? ' on' : ''}" data-email="${esc(p.email)}">${avatarHTML(p.email, 'sm')}<span>${esc(p.name)}</span></button>`; }).join('');
+    m.innerHTML = st.people.map(p => { const i = em.indexOf(canonical(p.email)); return `<button type="button" class="obx-as-p${i === 0 ? ' own' : i > 0 ? ' on' : ''}" data-email="${esc(p.email)}">${avatarHTML(p.email, 'sm')}<span>${esc(p.name)}</span>${i === 0 ? '<em>OWNER</em>' : i > 0 ? '<em>HELPER</em>' : ''}</button>`; }).join('');
   };
   paint(); document.body.appendChild(m);
   const r = anchor.getBoundingClientRect();
