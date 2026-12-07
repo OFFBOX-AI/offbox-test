@@ -1852,7 +1852,7 @@ function offState(email) {
   let back = null, later = null;
   for (const w of wins) {
     const f = toMin(w.from) ?? 0, t = toMin(w.to) ?? 1440;
-    if (now >= t && now - t <= 30 && (!back || t > toMin(back.to))) back = w;
+    if (now >= t && now - t < 5 && (!back || t > toMin(back.to))) back = w;   // "back" shows for 5 minutes only
     if (now < f && (!later || f < toMin(later.from))) later = w;
   }
   if (back) return { kind: 'back', to: back.to };
@@ -1861,11 +1861,15 @@ function offState(email) {
   return null;
 }
 // seconds left until a Riyadh clock time like '17:20', and the live countdown text: 44m 12s, 1h 05m 12s, 12s
+// how long ago a Riyadh clock time was: just now, 1m ago, 4m ago
+function agoText(hhmm) { const t = toMin(hhmm); if (t == null) return ''; const n = new Date(), now = ((n.getUTCHours() + 3) % 24) * 3600 + n.getUTCMinutes() * 60 + n.getUTCSeconds(), m = Math.floor(Math.max(0, now - t * 60) / 60); return m < 1 ? 'just now' : `${m}m ago`; }
 function offPct(from, to) { const f = toMin(from), t = toMin(to); if (f == null || t == null || t <= f) return '100%'; const left = secsUntil(to), tot = (t - f) * 60; return Math.min(100, Math.max(0, (left / tot) * 100)).toFixed(2) + '%'; }   // how much time off is left: full when it starts, drains to empty as they come back
 function secsUntil(hhmm) { const t = toMin(hhmm); if (t == null) return 0; const n = new Date(), now = ((n.getUTCHours() + 3) % 24) * 3600 + n.getUTCMinutes() * 60 + n.getUTCSeconds(); return Math.max(0, t * 60 - now); }
 function cdText(hhmm) { const s = secsUntil(hhmm), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}h ${m}m ${x}s` : m ? `${m}m ${x}s` : `${x}s`; }   // no leading zeros, lower case
 setInterval(() => {
   document.querySelectorAll('.obx-cd[data-to]').forEach(e => { const v = cdText(e.dataset.to); if (e.textContent !== v) e.textContent = v; const bar = e.closest('.obx-offbar'); if (bar) bar.style.setProperty('--p', offPct(bar.dataset.from, e.dataset.to)); });
+  document.querySelectorAll('.obx-ago[data-at]').forEach(e => { const v = agoText(e.dataset.at); if (e.textContent !== v) e.textContent = v; });
+  if (document.querySelector('.obx-ago[data-at]') && [...document.querySelectorAll('.obx-ago[data-at]')].some(e => { const t = toMin(e.dataset.at), n = new Date(); return t != null && (((n.getUTCHours() + 3) % 24) * 60 + n.getUTCMinutes()) - t >= 5; })) { const pb = byId('obx-people'); if (pb) pb.dataset.html = ''; renderToday(); }   // after 5 minutes the label goes away
   if (_presHover) paintPresCard();
 }, 1000);
 const dur = m => m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m} min`;
@@ -2000,7 +2004,7 @@ function renderToday() {
       : d.loginAt ? `<span class="obx-st in">IN ${esc(t12(d.loginAt))}</span>`
       : workday && now.min >= WORK.start ? '<span class="obx-st none">NOT IN</span>' : '';
     const tags = [d.blocker ? `<span class="obx-tag blk" title="${esc(d.blocker)}">BLOCKED</span>` : '',
-      off && off.kind === 'back' ? '<span class="obx-tag backw">BACK</span>' : off && off.kind === 'later' ? `<span class="obx-tag offg" title="${esc(off.reason || '')}">OFF ${esc(t12(off.from))}–${esc(t12(off.to))}</span>` : ''].join('');
+      off && off.kind === 'back' ? `<span class="obx-tag backw">BACK <span class="obx-ago" data-at="${esc(off.to)}">${esc(agoText(off.to))}</span></span>` : off && off.kind === 'later' ? `<span class="obx-tag offg" title="${esc(off.reason || '')}">OFF ${esc(t12(off.from))}–${esc(t12(off.to))}</span>` : ''].join('');
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = '';
     if (ub.length) {
