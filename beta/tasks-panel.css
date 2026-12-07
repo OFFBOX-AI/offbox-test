@@ -2911,3 +2911,10 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 .obx-offtx { width: 100%; box-sizing: border-box; justify-content: space-between; }
 .obx-person.isoff .obx-dlist li, .obx-person.isoff .obx-flines { opacity: 0.42; filter: saturate(0.35); transition: opacity 0.3s ease, filter 0.3s ease; }
 .obx-person.isoff .obx-dlist li:hover { opacity: 0.75; filter: none; }
+/* v184: the countdown sits on its own small dark chip so it reads cleanly over the stripes; numbers bold, units small */
+.obx-offtx { padding: 0 2px 0 8px; }
+.obx-offbar .obx-cdh { display: inline-flex; align-items: baseline; gap: 0; height: 14px; padding: 0 5px; border-radius: 2px; background: rgba(12,12,12,0.82); color: #F2F2F2;
+  -webkit-text-fill-color: #F2F2F2; font-family: 'IBM Plex Mono', monospace; letter-spacing: 0; line-height: 14px; }
+.obx-offbar .obx-cdh b { font-size: 10.5px; font-weight: 700; }
+.obx-offbar .obx-cdh i { font-style: normal; font-size: 8.5px; font-weight: 600; opacity: 0.6; margin: 0 3px 0 1px; }
+.obx-offbar .obx-cdh i:last-child { margin-right: 0; }
