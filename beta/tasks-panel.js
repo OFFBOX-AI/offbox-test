@@ -617,7 +617,7 @@ function renderTree(live) {   // live: during a drag (a parent opened under the 
     const tog = has ? `<i class="ti ti-chevron-right obx-tn-tog${open ? ' open' : ''}"></i>` : '<i class="obx-tn-tog sp"></i>';
     if (n.lvl === 0) {
       const objN = n.kids.filter(k => k.lvl === 1).length;
-      rows.push(`<div class="obx-tn pil${open ? ' open' : ''}${n.id !== 'p:other' ? ' mv' : ''}" data-node="${esc(n.id)}"${n.id !== 'p:other' ? ` data-id="${esc(n.id)}"` : ''} style="--pc:${n.color}">${n.key ? `<img class="obx-tn-logo" src="pillars/${n.key}.png" alt="">` : '<i class="ti ti-folder obx-tn-logo"></i>'}<span class="obx-tn-name">${esc(n.name)}</span><span class="obx-tn-n" title="${count(n)} open tasks">${objN} OBJ</span>${add(n)}${tog}</div>`);
+      rows.push(`<div class="obx-tn pil${open ? ' open' : ''}${n.id !== 'p:other' ? ' mv' : ''}" data-node="${esc(n.id)}"${n.id !== 'p:other' ? ` data-id="${esc(n.id)}"` : ''}${n.doc && n.doc.id ? ` data-doc="${esc(n.doc.id)}"` : ''} style="--pc:${n.color}">${n.key ? `<img class="obx-tn-logo" src="pillars/${n.key}.png" alt="">` : '<i class="ti ti-folder obx-tn-logo"></i>'}<span class="obx-tn-name">${esc(n.name)}</span><span class="obx-tn-n" title="${count(n)} open tasks">${objN} OBJ</span>${add(n)}${tog}</div>`);
     } else if (n.lvl === 1) {
       const mvo = n.doc && find(n.id);
       rows.push(`<div class="obx-tn obj v2${mvo ? ' mv' : ''}" data-node="${esc(n.id)}"${mvo ? ` data-id="${esc(n.id)}"` : ''} style="--d:${depth};--pc:${color}">${g}${tgB('sq')}<span class="obx-tn-name" title="${esc(n.name)}">${esc(n.name)}</span><span class="obx-tn-n">${count(n) || ''}</span>${add(n)}${togR}</div>`);
@@ -772,6 +772,7 @@ function initTree() {
     const id = r.dataset.node, isTask = r.classList.contains('task');
     if (e.target.closest('.obx-tn-add')) { st.treeAdd = id; _treeSig = ''; renderTree(); if (typeof haptic === 'function') haptic(8); return; }
     const onSq = !!e.target.closest('.obx-tn-tog, .obx-tn-b.tg');
+    if (!onSq && r.classList.contains('pil') && r.dataset.doc && find(r.dataset.doc)) { selectTask(r.dataset.doc); return; }   // a pillar's name: its page, like objectives
     if (!onSq && !r.classList.contains('pil')) {   // the name: show its details (objectives too); only the square opens and closes
       if (!isTask) { if (r.dataset.id && find(r.dataset.id)) selectTask(r.dataset.id); return; }
       selectTask(r.dataset.id);
@@ -1326,7 +1327,7 @@ function selectTask(id) {
   st.sel = id; LS.set('obx_sel', id);
   { const t0 = find(id); if (t0) emitOnce('sel:' + id, 8000, { tk: 1, i: 'ti-file-text', c: '#43D9FF', v: 'opened', o: t0.name }); }
   st.rows.forEach((el, rid) => el.classList.toggle('sel', rid === id));
-  document.querySelectorAll('#obx-tree-body .obx-tn.task').forEach(x => x.classList.toggle('sel', x.dataset.id === id));
+  document.querySelectorAll('#obx-tree-body .obx-tn.task').forEach(x => x.classList.toggle('sel', x.dataset.id === id)); document.querySelectorAll('#obx-tree-body .obx-tn.pil').forEach(x => x.classList.toggle('sel', x.dataset.doc === id));
   paintInfo(true);
   if (sheetMode()) openSheet();
 }
