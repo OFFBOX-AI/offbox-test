@@ -2951,3 +2951,12 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 /* v192: in Today the blocker flickers on every pulse (1.7s beat), each flicker exactly as the pulse lands */
 @keyframes obxFlicker2 { 0%, 67%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(255,184,0,0); } 69% { opacity: 0.35; } 71% { opacity: 1; box-shadow: 0 0 10px 1px rgba(255,184,0,0.6); } 73% { opacity: 0.5; } 76% { opacity: 1; box-shadow: 0 0 12px 2px rgba(255,184,0,0.7); } 80% { opacity: 0.85; } }
 #obx-people .obx-dlist li.k-unblock .bar, #obx-people .obx-dlist li.k-unblock .kl { animation: obxFlicker2 1.7s linear infinite !important; }
+/* v193: gentler ease-out for the pulse: quicker at the start, slower at the end, without the rush or the crawl */
+@keyframes obxBlFlow5 {
+  0%, 18% { stroke-dashoffset: 10; opacity: 0; }
+  19% { stroke-dashoffset: 10; opacity: 0.8; animation-timing-function: cubic-bezier(0.3, 0.5, 0.5, 1); }
+  68% { stroke-dashoffset: -94; opacity: 0.8; animation-timing-function: linear; }
+  71% { stroke-dashoffset: -100; opacity: 0.4; }
+  73%, 100% { stroke-dashoffset: -100; opacity: 0; }
+}
+#obx-people > svg.obx-bl path.flow, #obx-people > svg.obx-bl path.flow.obx-bl-hot { animation: obxBlFlow5 1.7s linear infinite; }
