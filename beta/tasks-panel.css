@@ -2675,3 +2675,12 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
 .obx-span button svg .f { fill: currentColor; opacity: 0.45; }
 .obx-span button.on svg .f { opacity: 1; }
 .obx-lay .obx-drop { font-size: 15px; }
+/* v150: the page never scrolls on a computer; the log card scrolls inside, the tasks card stays fixed */
+@media (min-width: 1220px) {
+  html.obx-fixedpage, html.obx-fixedpage body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  html.obx-fixedpage .container { height: 100vh; box-sizing: border-box; overflow-y: auto; overflow-x: visible; overscroll-behavior: contain; padding-bottom: 24px; scrollbar-width: none; }
+  html.obx-fixedpage .container::-webkit-scrollbar { display: none; }
+  html.obx-fixedpage #obx-col { position: fixed; top: 20px; bottom: auto; height: calc(100vh - 40px); }
+  html.obx-fixedpage #obx-card { position: relative; top: 0; height: 100%; max-height: none; }
+}
+#obx-wide-in .obx-info-h { position: relative !important; top: auto !important; }

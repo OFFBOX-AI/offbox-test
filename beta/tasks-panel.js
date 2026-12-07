@@ -5260,6 +5260,7 @@ function glideInfo(from, el) {
 function openSide() {
   if (!infoHome() || document.body.classList.contains('obx-side-on')) return;
   const info = byId('obx-info'), from = info && info.getBoundingClientRect();
+  const c = document.querySelector('.container'); if (c && c.scrollTop) c.scrollTop = 0;   // big page sits under the clock, so bring the clock back into view
   document.body.classList.add('obx-side-on'); placeInfo(); glideInfo(from, byId('obx-wide-in'));
 }
 function closeSide() {
@@ -5274,11 +5275,31 @@ function fitSide() {
   const hr = c.querySelector('.header-row'), top = hr ? hr.offsetTop + hr.offsetHeight + 24 : 20; sd.style.top = top + 'px';
   const top0 = sd.getBoundingClientRect().top, bottom = Math.min(innerHeight - 20, card.getBoundingClientRect().bottom); inn.style.height = Math.max(240, Math.round(bottom - Math.max(20, top0))) + 'px';   // measured from the untransformed holder, so a running glide can't skew it
 }
+// The page itself never scrolls (on a computer): the log card scrolls on its own and the tasks card stays put,
+// so dragging near the bottom can't drag the whole page down. To undo: LS obx_fixed_page = false.
+function initFixedPage() {
+  const c = document.querySelector('.container'), col = byId('obx-col'); if (!c || !col) return;
+  const mq = window.matchMedia('(min-width: 1220px)');
+  const on = () => mq.matches && LS.get('obx_fixed_page', true) !== false;
+  const pin = () => {
+    document.documentElement.classList.toggle('obx-fixedpage', on());
+    if (!on() || !document.body.classList.contains('obx-open')) { col.style.left = col.style.right = ''; return; }
+    const r = c.getBoundingClientRect();
+    if (document.body.classList.contains('obx-right')) { col.style.right = 'auto'; col.style.left = Math.round(r.right + 24) + 'px'; }
+    else { col.style.left = 'auto'; col.style.right = Math.round(innerWidth - r.left + 24) + 'px'; }
+  };
+  let t = 0; const follow = () => { const end = performance.now() + 600; cancelAnimationFrame(t); const step = () => { pin(); if (performance.now() < end) t = requestAnimationFrame(step); }; step(); };   // rides along while the log card slides over
+  pin(); if (document.documentElement.classList.contains('obx-fixedpage')) { const y = window.scrollY; if (y) { window.scrollTo(0, 0); c.scrollTop = y; } }
+  window.addEventListener('resize', pin); mq.addEventListener && mq.addEventListener('change', follow);
+  new MutationObserver(follow).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  c.addEventListener('transitionend', pin);
+}
 function initSide() {
   placeInfo();
   if (initSide._on) return; initSide._on = 1;
   window.addEventListener('resize', () => { if (!infoHome()) document.body.classList.remove('obx-side-on'); placeInfo(); });
-  window.addEventListener('scroll', () => { if (document.body.classList.contains('obx-side-on')) requestAnimationFrame(fitSide); }, { passive: true });
+  document.addEventListener('scroll', () => { if (document.body.classList.contains('obx-side-on')) requestAnimationFrame(fitSide); }, { passive: true, capture: true });
+  initFixedPage();
   document.addEventListener('pointerdown', e => {
     if (!document.body.classList.contains('obx-side-on') || e.button !== 0) return;
     const t = e.target; if (!(t instanceof Element)) return;
