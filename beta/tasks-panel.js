@@ -1691,7 +1691,15 @@ function initPresence() {
     ob.addEventListener('mouseleave', () => { _presHover = ''; paintPresCard(); });
   }
 }
-function presAgo(at) { const s = Math.max(0, Math.round((Date.now() - (Number(at) || Date.now())) / 1000)); return s < 10 ? 'now' : s < 60 ? s + 's ago' : Math.round(s / 60) + 'm ago'; }
+function presAgo(at) {   // under an hour: 12m ago; today: at 9:14 AM; yesterday 9:14 PM; older: Mon 9:14 PM
+  const t = Number(at) || Date.now(), s = Math.max(0, Math.round((Date.now() - t) / 1000));
+  if (s < 10) return 'now'; if (s < 60) return s + 's ago'; if (s < 3600) return Math.round(s / 60) + 'm ago';
+  const z = { timeZone: 'Asia/Riyadh' }, day = d => new Date(d).toLocaleDateString('en-CA', z);
+  const tm = new Date(t).toLocaleTimeString('en-US', { ...z, hour: 'numeric', minute: '2-digit' });
+  if (day(t) === day(Date.now())) return 'at ' + tm;
+  if (day(t) === day(Date.now() - 86400000)) return 'yesterday ' + tm;
+  return new Date(t).toLocaleDateString('en-US', { ...z, weekday: 'short' }) + ' ' + tm;
+}
 
 // ---- Description editor: write here, it saves to the Notion page by itself -----------------------------
 const SIMPLE_K = new Set(['paragraph', 'heading_1', 'heading_2', 'heading_3', 'bulleted_list_item', 'numbered_list_item', 'to_do', 'quote', 'divider']);
