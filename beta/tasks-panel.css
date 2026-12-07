@@ -2865,3 +2865,8 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 #obx-people > svg.obx-bl .obx-bl-hot { opacity: 1; }
 #obx-people > svg.obx-bl path.obx-bl-hot { stroke-width: 1.6; }
 #obx-people li.obx-bl-hot { box-shadow: inset 0 0 0 1px rgba(255,184,0,0.55); }
+/* v175: hovering a blocked task or its blocker dims everything else */
+#obx-people.obx-bl-focus li:not(.obx-bl-hot), #obx-people.obx-bl-focus .obx-flines { opacity: 0.22; transition: opacity 0.18s ease; }
+#obx-people.obx-bl-focus .obx-person .who, #obx-people.obx-bl-focus .obx-person > .obx-avatar, #obx-people.obx-bl-focus .obx-person > img, #obx-people.obx-bl-focus .obx-offwhy { opacity: 0.45; transition: opacity 0.18s ease; }
+#obx-people.obx-bl-focus > svg.obx-bl path:not(.obx-bl-hot), #obx-people.obx-bl-focus > svg.obx-bl circle:not(.obx-bl-hot) { opacity: 0.08; }
+#obx-people li { transition: opacity 0.18s ease, box-shadow 0.18s ease; }

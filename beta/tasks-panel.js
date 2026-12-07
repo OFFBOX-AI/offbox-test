@@ -1508,8 +1508,8 @@ function openAssign(t0, anchor) {
 function drawBlockLinks() {
   const box = byId('obx-people'); if (!box) return;
   if (!box._blRO) { box._blRO = new ResizeObserver(() => requestAnimationFrame(drawBlockLinks)); box._blRO.observe(box);
-    box.addEventListener('pointerover', e => { const li = e.target.closest && e.target.closest('li[data-ub], li.k-blocked[data-id]'); const id = li ? (li.dataset.ub || li.dataset.id) : ''; if (box._blHot !== id) { box._blHot = id; box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot')); if (id) box.querySelectorAll(`[data-bl="${CSS.escape(id)}"], li[data-ub="${CSS.escape(id)}"], li.k-blocked[data-id="${CSS.escape(id)}"]`).forEach(x => x.classList.add('obx-bl-hot')); } });
-    box.addEventListener('pointerleave', () => { box._blHot = ''; box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot')); }); }
+    box.addEventListener('pointerover', e => { const li = e.target.closest && e.target.closest('li[data-ub], li.k-blocked[data-id]'); const id = li ? (li.dataset.ub || li.dataset.id) : ''; if (box._blHot !== id) { box._blHot = id; box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot')); if (id) box.querySelectorAll(`[data-bl="${CSS.escape(id)}"], li[data-ub="${CSS.escape(id)}"], li.k-blocked[data-id="${CSS.escape(id)}"]`).forEach(x => x.classList.add('obx-bl-hot')); box.classList.toggle('obx-bl-focus', !!id); } });
+    box.addEventListener('pointerleave', () => { box._blHot = ''; box.classList.remove('obx-bl-focus'); box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot')); }); }
   let svg = box.querySelector(':scope > svg.obx-bl'); 
   const br = box.getBoundingClientRect(), pairs = [];
   box.querySelectorAll('li[data-ub]').forEach(u => {
@@ -1943,7 +1943,10 @@ function dayItems(p, tday) {
   const act = activityOf(p), mine = [p.email, ...(p.alt || [])].some(e => isMeEmail(e));
   const chk = mine ? (st.plan.check || {}) : ((act && act.day === tday && act.check) || {});
   const order = { blocked: 0, active: 1, plan: 2, tomorrow: 3, done: 4 };
-  return planOf(p, tday).map(t => {
+  const pl = planOf(p, tday), has = new Set(pl.map(t => t.id)), who = [p.email, ...(p.alt || [])].map(canonical);
+  // a task you own that is blocked always shows under your name, so its blocker has something to point at
+  allTasks().forEach(t => { if (!has.has(t.id) && !t.archived && !isParent(t) && bucket(t.status) === 'blocked' && hasBlock(t) && who.includes(canonical(ownerOf(t)))) { pl.push(t); has.add(t.id); } });
+  return pl.map(t => {
     const b = bucket(t.status), c = chk[t.id];
     const k = b === 'done' ? 'done' : b === 'blocked' ? 'blocked' : b === 'active' ? 'active' : (c && c.level && c.level !== 'fully' ? 'tomorrow' : 'plan');
     return { t, k };
@@ -2059,7 +2062,7 @@ function renderToday() {
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = '';
     if (ub.length) {
-      const rows = ub.map(t => `<li class="k-unblock" data-ub="${esc(t.id)}" title="${esc(t.block.why || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}<em> · ${esc(String(nameOf(t.block.from || t.block.owner)).split(/\s+/)[0])} is waiting</em></span><span class="kl">UNBLOCK</span></li>`).join('');
+      const rows = ub.map(t => `<li class="k-unblock" data-ub="${esc(t.id)}" title="${esc(t.block.why || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}<em> · blocking ${esc(String(nameOf(ownerOf(t) || t.block.owner)).split(/\s+/)[0])}</em></span><span class="kl">BLOCKER</span></li>`).join('');
       goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
     }
     const folded = new Set(LS.get('obx_pfold', [])).has(p.email);
@@ -2733,6 +2736,7 @@ window.OBXTasks = { onCredential: signInWithToken, signOut: () => fbSignOut(auth
   me: () => st.me || '',
   people: () => (st.people || []).map(p => ({ email: canonical(p.email), name: nameOf(p.email) })),
   avatar: email => avatarHTML(email),
+  blocks: () => allTasks().filter(t => bucket(t.status) === 'blocked' && !t.archived).map(t => ({ id: t.id, name: t.name, status: t.status, owner: ownerOf(t), by: t.block && t.block.by, why: t.block && t.block.why, from: t.block && t.block.from })),   // read-only, for checking blockers
   tasks: () => [...st.open.values()].filter(t => !t.archived && Number(t.level || 2) >= 2 && !['hidden', 'done'].includes(bucket(t.status))).map(t => ({ id: t.id, name: t.name || '', where: (crumbsOf(t).list || []).slice(-1)[0] || t.pillarName || '', status: LABEL[bucket(t.status)] || '', bucket: bucket(t.status), deadline: t.deadline || '', owner: canonical(ownerOf(t) || ''), level: t.level, pillarName: t.pillarName || '', objectiveId: t.objectiveId || '' })),
   pickObjective: (anchor, cb) => openPicker(null, anchor, o => cb({ id: o.id, name: o.name, level: 1, pillarName: o.pillar || '' })),
   // After a meeting: decisions and action items. Each action item becomes a task in Notion (via the sync), owned by the person named.
