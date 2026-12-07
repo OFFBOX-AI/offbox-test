@@ -116,7 +116,7 @@ function mount() {
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
         <button type="button" class="obx-pick-btn" id="obx-parent"><span class="lbl ph">Goes under...</span><small></small><i class="ti ti-chevron-down"></i></button>
       </form>
-      <div class="obx-list" id="obx-list"><div class="obx-group-h">THIS WEEK</div>${SECTIONS.map(s => `${s.key === 'backlog' ? '<div class="obx-group-h back">BACKLOG <small>drag a task up to plan it for this week</small></div>' : ''}<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span><span class="obx-sec-add" data-add="${s.key}" title="Add a task here"><i class="ti ti-plus"></i></span><span class="obx-sec-n" id="obx-sec-n-${s.key}"></span></button><div class="obx-secadd-slot" id="obx-secadd-${s.key}"></div><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
+      <div class="obx-list" id="obx-list"><div class="obx-group-h obx-week-h"><span class="obx-label">This week</span><span class="obx-count-pill" id="obx-week-count" title="Done this week / all tasks this week">-</span></div>${SECTIONS.map(s => `${s.key === 'backlog' ? '<div class="obx-group-h back">BACKLOG <small>drag a task up to plan it for this week</small></div>' : ''}<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span><span class="obx-sec-add" data-add="${s.key}" title="Add a task here"><i class="ti ti-plus"></i></span><span class="obx-sec-n" id="obx-sec-n-${s.key}"></span></button><div class="obx-secadd-slot" id="obx-secadd-${s.key}"></div><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
         </div>
         <div class="obx-c-team">
       <div class="obx-today ${st.todayCollapsed ? 'collapsed' : ''}" id="obx-today">
@@ -460,6 +460,8 @@ function render() {
   const key = t => [idx.has(t.id) ? String(idx.get(t.id)).padStart(6, '0') : '999999', t.deadline || '9999', t.name || ''].join('|');
   const first = flipFirst();
   let shown = 0;
+  { const wk = tasks.filter(t => !isParent(t) && ['todo', 'active', 'blocked', 'done'].includes(bucket(t.status))), dn = wk.filter(t => bucket(t.status) === 'done').length, pill = byId('obx-week-count');
+    if (pill) { const v = `${dn}/${wk.length}`; if (pill.textContent !== v) pill.textContent = v; } }   // like Today's goals: a small done / total pill
   SECTIONS.forEach(s => {
     // Backlog is a pool: highest priority first, then the closest deadline.
     const pr = t => { const m = String(t.priority || '').match(/P(\d)/); return m ? Number(m[1]) : /milestone/i.test(t.priority || '') ? -1 : 9; };

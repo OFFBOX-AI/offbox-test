@@ -2809,3 +2809,12 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
 /* v166: quieter order numbers */
 #obx-list .obx-sec-rows > .obx-row::before { opacity: 0.45; }
 #obx-list .obx-sec-rows > .obx-row:hover::before { opacity: 0.8; }
+/* v167: This week's header is built exactly like Today's goals: same bar, label, height and pill, and it stays put while the list scrolls */
+#obx-list > .obx-week-h { position: sticky; top: -4px; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; height: 35px;
+  margin: -4px -12px 6px; padding: 10px 14px 6px; background: rgb(23,23,23); border-bottom: none; color: rgba(230,230,230,0.45); font-size: 16px; letter-spacing: normal; }
+#obx-list > .obx-week-h .obx-label { font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: 2px; text-transform: uppercase; color: rgba(230,230,230,0.45); }
+#obx-list > .obx-week-h .obx-count-pill { font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700; padding: 2px 6px; background: #39D98A; color: #0F0F0F; }
+/* C1's header lines up with C2 and C3: same height and label line */
+.obx-tree-h { box-sizing: border-box; height: 35px !important; min-height: 35px; padding: 10px 14px 6px 8px !important; align-items: center; background: rgb(23,23,23); border-bottom: none !important; }
+.obx-tree-h .obx-tree-min { width: 20px !important; height: 20px !important; }
+#obx-list > .obx-week-h { z-index: 30; }
