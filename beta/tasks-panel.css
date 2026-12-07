@@ -2920,3 +2920,8 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 .obx-offbar .obx-cdh i:last-child { margin-right: 0; }
 /* v185: in Today only the blocker flickers; the waiting task stays still */
 .obx-dlist li.k-blocked .bar, .obx-dlist li.k-blocked .kl { animation: none !important; }
+/* v186: no chip behind the countdown; it rides the bar like the label (dark on the white fill, light past it), numbers bold, units small */
+.obx-offbar .obx-cdh { background: none !important; padding: 0 !important; border-radius: 0; -webkit-text-fill-color: transparent; color: transparent; height: auto; }
+.obx-offbar .obx-cdh b { font-size: 11px; font-weight: 800; }
+.obx-offbar .obx-cdh i { opacity: 1; font-weight: 700; }
+.obx-offtx { padding: 0 7px 0 8px; }
