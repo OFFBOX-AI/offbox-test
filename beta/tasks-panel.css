@@ -2856,3 +2856,12 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 #obx-list .obx-sec.empty .obx-sec-btn .obx-sec-add { color: color-mix(in srgb, var(--sec) 30%, #555) !important; opacity: 1; }
 #obx-list .obx-sec.empty .obx-sec-btn > .ti { color: color-mix(in srgb, var(--sec) 35%, #5f5f5f) !important; }
 #obx-list .obx-sec.empty .obx-sec-btn .obx-sec-add, #obx-list .obx-sec.empty .obx-sec-btn .obx-sec-add i, #obx-list .obx-sec.empty .obx-sec-btn > i { color: color-mix(in srgb, var(--sec) 30%, #555) !important; }
+/* v174: waiting ↔ unblock links in Today */
+#obx-people { position: relative; }
+#obx-people > svg.obx-bl { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
+#obx-people > svg.obx-bl path { fill: none; stroke: #FFB800; stroke-width: 1.2; opacity: 0.38; stroke-linecap: round; stroke-linejoin: round; transition: opacity 0.18s ease, stroke-width 0.18s ease; }
+#obx-people > svg.obx-bl circle { fill: #FFB800; opacity: 0.6; transition: opacity 0.18s ease; }
+#obx-people > svg.obx-bl circle.o { fill: #141414; stroke: #FFB800; stroke-width: 1; opacity: 0.55; }
+#obx-people > svg.obx-bl .obx-bl-hot { opacity: 1; }
+#obx-people > svg.obx-bl path.obx-bl-hot { stroke-width: 1.6; }
+#obx-people li.obx-bl-hot { box-shadow: inset 0 0 0 1px rgba(255,184,0,0.55); }

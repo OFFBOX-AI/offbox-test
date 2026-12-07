@@ -1503,6 +1503,33 @@ function openAssign(t0, anchor) {
   });
   setTimeout(() => document.addEventListener('pointerdown', _ppOutside, true), 0);
 }
+// Today: a thin line ties each waiting task to the matching UNBLOCK under the person it waits on.
+// It runs down the right edge, one lane per pair, with a dot at the unblocker's end. Hover either end to light the pair.
+function drawBlockLinks() {
+  const box = byId('obx-people'); if (!box) return;
+  if (!box._blRO) { box._blRO = new ResizeObserver(() => requestAnimationFrame(drawBlockLinks)); box._blRO.observe(box);
+    box.addEventListener('pointerover', e => { const li = e.target.closest && e.target.closest('li[data-ub], li.k-blocked[data-id]'); const id = li ? (li.dataset.ub || li.dataset.id) : ''; if (box._blHot !== id) { box._blHot = id; box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot')); if (id) box.querySelectorAll(`[data-bl="${CSS.escape(id)}"], li[data-ub="${CSS.escape(id)}"], li.k-blocked[data-id="${CSS.escape(id)}"]`).forEach(x => x.classList.add('obx-bl-hot')); } });
+    box.addEventListener('pointerleave', () => { box._blHot = ''; box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot')); }); }
+  let svg = box.querySelector(':scope > svg.obx-bl'); 
+  const br = box.getBoundingClientRect(), pairs = [];
+  box.querySelectorAll('li[data-ub]').forEach(u => {
+    const id = u.dataset.ub, w = [...box.querySelectorAll(`li.k-blocked[data-id="${CSS.escape(id)}"]`)].find(x => x.offsetParent);
+    if (!w || !u.offsetParent) return;
+    const a = w.getBoundingClientRect(), b = u.getBoundingClientRect(); if (!a.height || !b.height) return;
+    pairs.push({ id, y1: a.top + a.height / 2 - br.top, y2: b.top + b.height / 2 - br.top, x1: a.right - br.left, x2: b.right - br.left });
+  });
+  if (!pairs.length) { if (svg) svg.remove(); return; }
+  if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'obx-bl'); box.appendChild(svg); }
+  pairs.sort((p, q) => Math.abs(p.y2 - p.y1) - Math.abs(q.y2 - q.y1));   // short links on the inside lane, long ones outside
+  const edge = Math.max(...pairs.map(p => Math.max(p.x1, p.x2)));
+  const d = pairs.map((p, i) => {
+    const lx = edge + 5 + i * 4, r = Math.min(4, Math.abs(p.y2 - p.y1) / 2), dir = p.y2 > p.y1 ? 1 : -1;
+    const path = `M${p.x1} ${p.y1} H${lx - r} Q${lx} ${p.y1} ${lx} ${p.y1 + dir * r} V${p.y2 - dir * r} Q${lx} ${p.y2} ${lx - r} ${p.y2} H${p.x2 + 3}`;
+    return `<path data-bl="${esc(p.id)}" d="${path}"/><circle data-bl="${esc(p.id)}" cx="${p.x2 + 2}" cy="${p.y2}" r="2"/><circle data-bl="${esc(p.id)}" class="o" cx="${p.x1}" cy="${p.y1}" r="1.6"/>`;
+  }).join('');
+  if (svg._d !== d) { svg._d = d; svg.innerHTML = d; }
+  if (box._blHot) svg.querySelectorAll(`[data-bl="${CSS.escape(box._blHot)}"]`).forEach(x => x.classList.add('obx-bl-hot'));
+}
 // the fold-all buttons point up while anything is open (fold it all), down when everything is folded (open it all)
 function paintFoldAll() {
   const w = byId('obx-week-fold'), g = byId('obx-goals-fold');
@@ -2060,6 +2087,7 @@ function renderToday() {
     box.querySelectorAll('.obx-dlist:not(.obx-ublist):not(.obx-fold1)').forEach(peopleListSortable);
     [...box.children].forEach(c => { if (prev[c.dataset.email] !== undefined && prev[c.dataset.email] !== c.dataset.sig) c.classList.add('changed'); });
   }
+  drawBlockLinks(); setTimeout(drawBlockLinks, 300);
   const pill = byId('obx-goal-count');
   pill.textContent = workday ? `${withGoal}/${founders.length}` : 'OFF';
   pill.classList.toggle('warn', missing > 0);
