@@ -2896,3 +2896,13 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
   animation: obxBlFlow2 1.15s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 #obx-people > svg.obx-bl path.flow.obx-bl-hot { animation-duration: 0.85s; opacity: 0.95; }
 @keyframes obxBlFlow2 { from { stroke-dashoffset: 10; } to { stroke-dashoffset: -100; } }
+/* v182: the pulse shares the blocker flicker's 3.4s beat: it leaves the blocked task fast, slows as it nears the blocker,
+   and lands right as the BLOCKER label flickers. All on one clock (synced with the flicker). */
+#obx-people > svg.obx-bl path.flow, #obx-people > svg.obx-bl path.flow.obx-bl-hot { animation: obxBlFlow3 3.4s linear infinite; }
+@keyframes obxBlFlow3 {
+  0%, 52% { stroke-dashoffset: 10; opacity: 0; }
+  53% { stroke-dashoffset: 10; opacity: 0.8; animation-timing-function: cubic-bezier(0.12, 0.75, 0.3, 1); }
+  85% { stroke-dashoffset: -88; opacity: 0.8; animation-timing-function: ease-in; }
+  89% { stroke-dashoffset: -100; opacity: 0.4; }
+  90%, 100% { stroke-dashoffset: -100; opacity: 0; }
+}
