@@ -2925,3 +2925,9 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 .obx-offbar .obx-cdh b { font-size: 11px; font-weight: 800; }
 .obx-offbar .obx-cdh i { opacity: 1; font-weight: 700; }
 .obx-offtx { padding: 0 7px 0 8px; }
+/* v187: someone who is off gets a faint striped veil over their space (same stripes as the OFF bar); their name and OFF pill stay on top */
+#obx-people .obx-person.isoff { position: relative; }
+#obx-people .obx-person.isoff::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: repeating-linear-gradient(-45deg, rgba(230,230,230,0.035) 0 6px, transparent 6px 12px); background-size: 34px 100%; animation: obxOffStripe 2.4s linear infinite; }
+#obx-people .obx-person.isoff .who { position: relative; z-index: 2; }
+@media (prefers-reduced-motion: reduce) { #obx-people .obx-person.isoff::after { animation: none; } }
