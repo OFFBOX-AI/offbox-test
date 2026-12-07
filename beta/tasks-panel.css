@@ -2890,3 +2890,4 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 #obx-people.obx-bl-focus > svg.obx-bl path.flow:not(.obx-bl-hot) { opacity: 0; }
 @keyframes obxBlFlow { from { stroke-dashoffset: 167; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { #obx-people > svg.obx-bl path.flow { animation: none; opacity: 0; } }
+.obx-fold1 li.k-unblock .kl { color: #0F0F0F; background: #FFB800; padding: 1px 5px; }
