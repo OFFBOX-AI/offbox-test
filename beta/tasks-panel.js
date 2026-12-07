@@ -2121,7 +2121,7 @@ function renderToday() {
       const g = c.querySelector('.obx-dlist, .obx-flines'); if (g) g.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'ease-out' });
     }); paintFilter(); applyPresRings();
     box.querySelectorAll('.obx-dlist:not(.obx-ublist):not(.obx-fold1)').forEach(peopleListSortable);
-    [...box.children].forEach(c => { if (prev[c.dataset.email] !== undefined && prev[c.dataset.email] !== c.dataset.sig) c.classList.add('changed'); });
+    [...box.children].forEach(c => { if (prev[c.dataset.email] !== undefined && prev[c.dataset.email] !== c.dataset.sig && fs[c.dataset.email] === !!c.querySelector('.obx-pfold.on')) c.classList.add('changed'); });   // folding or opening someone is not news: no flash
   }
   drawBlockLinks(); setTimeout(drawBlockLinks, 300);
   const pill = byId('obx-goal-count');
