@@ -2828,3 +2828,9 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
 /* a folded person sits tight: the task lines hug the first task */
 .obx-flines { margin-top: 3px !important; }
 .obx-fold1 { margin-bottom: 0 !important; }
+/* v169: no counts in the headers; ALL TASKS is a toggle in This week, shaped like the other header buttons */
+#obx-week-count, #obx-goal-count { display: none !important; }
+.obx-allbtn.obx-hbtn { height: 22px; padding: 0 9px; border-radius: 5px; border: 1px solid rgba(230,230,230,0.14); background: transparent; color: rgba(230,230,230,0.55); font: 700 9px 'IBM Plex Mono', monospace; letter-spacing: 1.2px; display: inline-flex; align-items: center; flex: none; transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease; }
+.obx-allbtn.obx-hbtn:hover { color: #E6E6E6; background: rgba(255,255,255,0.04); border-color: rgba(230,230,230,0.25); }
+.obx-allbtn.obx-hbtn.on { color: #43D9FF; border-color: rgba(67,217,255,0.45); background: rgba(67,217,255,0.10); }
+.obx-pfold { transition: transform 0.26s cubic-bezier(0.22, 0.8, 0.25, 1), color 0.15s ease; }

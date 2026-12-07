@@ -116,11 +116,11 @@ function mount() {
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
         <button type="button" class="obx-pick-btn" id="obx-parent"><span class="lbl ph">Goes under...</span><small></small><i class="ti ti-chevron-down"></i></button>
       </form>
-      <div class="obx-list" id="obx-list"><div class="obx-group-h obx-week-h"><span class="obx-label">This week</span><span class="obx-hgap"></span><button type="button" class="obx-foldall" id="obx-week-fold" title="Fold every section"><i class="ti ti-chevrons-up"></i></button><span class="obx-count-pill" id="obx-week-count" title="Done this week / all tasks this week">-</span></div>${SECTIONS.map(s => `${s.key === 'backlog' ? '<div class="obx-group-h back">BACKLOG <small>drag a task up to plan it for this week</small></div>' : ''}<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span><span class="obx-sec-add" data-add="${s.key}" title="Add a task here"><i class="ti ti-plus"></i></span><span class="obx-sec-n" id="obx-sec-n-${s.key}"></span></button><div class="obx-secadd-slot" id="obx-secadd-${s.key}"></div><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
+      <div class="obx-list" id="obx-list"><div class="obx-group-h obx-week-h"><span class="obx-label">This week</span><span class="obx-hgap"></span><button type="button" class="obx-allbtn obx-hbtn" id="obx-allbtn" title="Show everyone's tasks">ALL TASKS</button><button type="button" class="obx-foldall" id="obx-week-fold" title="Fold every section"><i class="ti ti-chevrons-up"></i></button><span class="obx-count-pill" id="obx-week-count" title="Done this week / all tasks this week">-</span></div>${SECTIONS.map(s => `${s.key === 'backlog' ? '<div class="obx-group-h back">BACKLOG <small>drag a task up to plan it for this week</small></div>' : ''}<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span><span class="obx-sec-add" data-add="${s.key}" title="Add a task here"><i class="ti ti-plus"></i></span><span class="obx-sec-n" id="obx-sec-n-${s.key}"></span></button><div class="obx-secadd-slot" id="obx-secadd-${s.key}"></div><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
         </div>
         <div class="obx-c-team">
       <div class="obx-today ${st.todayCollapsed ? 'collapsed' : ''}" id="obx-today">
-        <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today's goals</span><span class="obx-hgap"></span><button type="button" class="obx-foldall" id="obx-goals-fold" title="Fold everyone"><i class="ti ti-chevrons-up"></i></button><button type="button" class="obx-allbtn" id="obx-allbtn" title="Show everyone's tasks">ALL TASKS</button><span class="obx-count-pill" id="obx-goal-count">-</span></div>
+        <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today</span><span class="obx-hgap"></span><button type="button" class="obx-foldall" id="obx-goals-fold" title="Fold everyone"><i class="ti ti-chevrons-up"></i></button><span class="obx-count-pill" id="obx-goal-count">-</span></div>
         <div class="obx-people-wrap"><div id="obx-people"></div></div>
       </div>
       <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion" aria-label="Open in Notion"><img src="notion-logo.png" alt="" width="18" height="18"></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
@@ -181,7 +181,7 @@ function mount() {
   };
   byId('obx-team').onclick = () => { st.filter = st.filter === 'all' ? canonical(st.me) : 'all'; render(); };
 
-  byId('obx-allbtn').onclick = e => { e.stopPropagation(); st.filter = 'all'; if (typeof haptic === 'function') haptic(6); render(); };
+  byId('obx-allbtn').onclick = e => { e.stopPropagation(); if (st.filter === 'all') st.filter = st._preAll || canonical(st.me); else { st._preAll = st.filter; st.filter = 'all'; } if (typeof haptic === 'function') haptic(6); render(); };   // a toggle: everyone's tasks, or back to whose you were looking at
   byId('obx-today-h').onclick = () => { st.todayCollapsed = !st.todayCollapsed; LS.set('obx_today_collapsed', st.todayCollapsed); byId('obx-today').classList.toggle('collapsed', st.todayCollapsed); };
   byId('obx-add').onsubmit = e => { e.preventDefault(); addTask(); };
   byId('obx-parent').onclick = openPicker;
@@ -2043,7 +2043,15 @@ function renderToday() {
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
   if (box.dataset.html !== html) {
-    box.innerHTML = html; box.dataset.html = html; paintFilter(); applyPresRings();
+    const hs = {}, fs = {}; [...box.children].forEach(c => { hs[c.dataset.email] = c.getBoundingClientRect().height; fs[c.dataset.email] = !!c.querySelector('.obx-pfold.on'); });
+    box.innerHTML = html; box.dataset.html = html;
+    // folding or opening a person glides their card to its new height instead of snapping
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) [...box.children].forEach(c => {
+      const e = c.dataset.email, h0 = hs[e]; if (h0 == null || fs[e] === !!c.querySelector('.obx-pfold.on')) return;
+      const h1 = c.getBoundingClientRect().height; if (Math.abs(h1 - h0) < 2) return;
+      c.animate([{ height: h0 + 'px', overflow: 'hidden' }, { height: h1 + 'px', overflow: 'hidden' }], { duration: 260, easing: 'cubic-bezier(0.22, 0.8, 0.25, 1)' });
+      const g = c.querySelector('.obx-dlist, .obx-flines'); if (g) g.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'ease-out' });
+    }); paintFilter(); applyPresRings();
     box.querySelectorAll('.obx-dlist:not(.obx-ublist):not(.obx-fold1)').forEach(peopleListSortable);
     [...box.children].forEach(c => { if (prev[c.dataset.email] !== undefined && prev[c.dataset.email] !== c.dataset.sig) c.classList.add('changed'); });
   }
