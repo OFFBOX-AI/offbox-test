@@ -2931,3 +2931,9 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
   background: repeating-linear-gradient(-45deg, rgba(230,230,230,0.035) 0 6px, transparent 6px 12px); background-size: 34px 100%; animation: obxOffStripe 2.4s linear infinite; }
 #obx-people .obx-person.isoff .who { position: relative; z-index: 2; }
 @media (prefers-reduced-motion: reduce) { #obx-people .obx-person.isoff::after { animation: none; } }
+/* v190: the line itself drifts gently from the blocked task toward its blocker all the time (fine marching dashes),
+   with the brighter pulse still landing on each flicker */
+#obx-people > svg.obx-bl path:not(.flow) { stroke-dasharray: 3 3; animation: obxBlMarch 0.9s linear infinite; opacity: 0.5; }
+#obx-people > svg.obx-bl path.obx-bl-hot:not(.flow) { opacity: 1; animation-duration: 0.6s; }
+@keyframes obxBlMarch { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -6; } }
+@media (prefers-reduced-motion: reduce) { #obx-people > svg.obx-bl path:not(.flow) { animation: none; } }
