@@ -1510,7 +1510,8 @@ function openAssign(t0, anchor) {
 function blockOrder(list) {
   if (list.length < 3) return list;
   const key = e => canonical(e), w = new Map(), add = (a, b) => { if (!a || !b || a === b) return; const k = [a, b].sort().join('|'); w.set(k, (w.get(k) || 0) + 1); };
-  allTasks().forEach(t => { if (!t.archived && bucket(t.status) === 'blocked' && hasBlock(t)) add(key(ownerOf(t)), key(t.block.by)); });
+  const td = todayStr();
+  allTasks().forEach(t => { if (!t.archived && bucket(t.status) === 'blocked' && hasBlock(t)) { add(key(ownerOf(t)), key(t.block.by)); list.forEach(p => { if (dayIdsOf(p.email, td).includes(t.id)) add(key(p.email), key(t.block.by)); }); } });   // the owner, and whoever has it in their day
   if (!w.size) return list;
   const link = (a, b) => w.get([key(a), key(b)].sort().join('|')) || 0;
   const out = [list[0]], rest = list.slice(1);
