@@ -5305,7 +5305,7 @@ function initSplitters() {
   rg.addEventListener('dblclick', () => { if (document.body.classList.contains('obx-dock-bottom')) { LS.set('obx_info_hb', 0); fitDock(); } else if (under()) { setIH(0); LS.set('obx_info_h', 0); } else { setH(0); LS.set('obx_today_h', 0); } });
   // the task page can be folded away (open by default)
   const h = info.querySelector('.obx-info-h');
-  if (h && !byId('obx-info-fold')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'obx-info-fold'; b.className = 'obx-info-fold'; b.title = 'Fold the task page'; b.innerHTML = '<i class="ti ti-chevron-down"></i>'; h.prepend(b); b.addEventListener('click', () => setInfoFold(!info.classList.contains('min'))); h.addEventListener('dblclick', e => { if (!e.target.closest('a,button')) setInfoFold(!info.classList.contains('min')); }); }
+  if (h && !byId('obx-info-fold')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'obx-info-fold'; b.className = 'obx-info-fold'; b.title = 'Fold the task page'; b.innerHTML = '<i class="ti ti-chevron-down"></i>'; h.prepend(b); b.addEventListener('click', () => setInfoFold(!info.classList.contains('min'), true)); h.addEventListener('dblclick', e => { if (!e.target.closest('a,button')) setInfoFold(!info.classList.contains('min')); }); }
   setInfoFold(LS.get('obx_info_min', false));
 }
 // Task details lives under the Backlog in the This week column (drag the line above it to size it).
@@ -5428,7 +5428,7 @@ function placeInfo() {
   if (h && !xb) {
     xb = document.createElement('div'); xb.id = 'obx-info-wide'; xb.className = 'obx-lay';
     xb.innerHTML = '<button type="button" class="obx-drop" data-drop="1" title="Drop it to the bottom"><i class="ti ti-chevrons-down"></i></button><span class="obx-span">' + ['c1', 'c2', 'c3'].map((c, i) => `<button type="button" data-c="${c}" title="Under ${['All tasks', 'This week', "Today's goals"][i]}">${colIcon(i)}</button>`).join('') + '</span><button type="button" data-lay="wide" class="obx-big" title="Big: full page on the right">' + layIcon('wide') + '</button>';
-    xb.addEventListener('click', e => { if (e.target.closest('[data-drop]')) { if (document.body.classList.contains('obx-side-on')) closeSide(); const i = byId('obx-info'); setInfoFold(!(i && i.classList.contains('min'))); paintSpan(); return; } const c = e.target.closest('[data-c]'); if (c) { if (document.body.classList.contains('obx-side-on')) { closeSide(); return; } toggleSpan(c.dataset.c); return; } const b = e.target.closest('[data-lay]'); if (b) document.body.classList.contains('obx-side-on') ? closeSide() : openSide(); });
+    xb.addEventListener('click', e => { if (e.target.closest('[data-drop]')) { if (document.body.classList.contains('obx-side-on')) closeSide(); const i = byId('obx-info'); setInfoFold(!(i && i.classList.contains('min')), true); paintSpan(); const ic = xb.querySelector('[data-drop] i'); if (ic) ic.animate([{ transform: 'translateY(' + (i && i.classList.contains('min') ? '-4px' : '4px') + ')', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); return; } const c = e.target.closest('[data-c]'); if (c) { if (document.body.classList.contains('obx-side-on')) { closeSide(); return; } toggleSpan(c.dataset.c); return; } const b = e.target.closest('[data-lay]'); if (b) document.body.classList.contains('obx-side-on') ? closeSide() : openSide(); });
     const op = byId('obx-info-open'); op ? op.before(xb) : h.appendChild(xb);
   }
   if (xb) { xb.hidden = !under; const sp = xb.querySelector('.obx-span'); if (sp) sp.hidden = narrowCols(); paintSpan(); }
@@ -5498,7 +5498,14 @@ function initSide() {
     closeSide();
   }, true);
 }
-function setInfoFold(min) { const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'); if (!info) return; info.classList.toggle('min', !!min); const lst = document.body.classList.contains('obx-infounder') || document.body.classList.contains('obx-dock-bottom'); if (rg) rg.hidden = !!min && !lst; if (today) today.classList.toggle('grow', !!min || lst); LS.set('obx_info_min', !!min); fitDock(); if (typeof paintSpan === 'function') paintSpan(); const b = byId('obx-info-fold'); if (b) b.title = min ? 'Open the task page' : 'Fold the task page'; }
+function setInfoFold(min, anim) { const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'); if (!info) return; const h0 = anim ? info.getBoundingClientRect().height : 0; info.classList.toggle('min', !!min); const lst = document.body.classList.contains('obx-infounder') || document.body.classList.contains('obx-dock-bottom'); if (rg) rg.hidden = !!min && !lst; if (today) today.classList.toggle('grow', !!min || lst); LS.set('obx_info_min', !!min); fitDock(); if (typeof paintSpan === 'function') paintSpan(); const b = byId('obx-info-fold'); if (b) b.title = min ? 'Open the task page' : 'Fold the task page';
+  if (anim && h0) { const h1 = info.getBoundingClientRect().height; if (Math.abs(h1 - h0) > 4) {   // drop / bring up: slide the height, the body fades
+    const body = byId('obx-info-body'), ease = 'cubic-bezier(.2,.8,.2,1)', ms = 320;
+    if (info._foldA) info._foldA.cancel(); info.style.overflow = 'hidden';
+    info._foldA = info.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: ms, easing: ease });
+    info._foldA.onfinish = info._foldA.oncancel = () => { info.style.overflow = ''; info._foldA = null; fitDock(); };
+    if (body && !min) body.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: ms, easing: ease });
+  } } }
 
 
 // ---- Blocked always says who unblocks it and what will. Asked wherever a task is set to Blocked. --------
