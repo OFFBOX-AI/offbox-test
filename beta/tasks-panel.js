@@ -2117,14 +2117,14 @@ function renderToday() {
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = '';
     if (ub.length) {
-      const rows = ub.map(t => `<li class="k-unblock" data-ub="${esc(t.id)}" title="${esc(t.block.why || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}<em> · blocking ${esc(String(nameOf(blockedWho(t))).split(/\s+/)[0])}</em>${blkNote(t, 'unblock')}</span><span class="kl">BLOCKER</span></li>`).join('');
+      const rows = ub.map(t => `<li class="k-unblock" data-ub="${esc(t.id)}" title="${esc(t.name)}"><i class="bar"></i><span class="tx">${esc(t.block.why || t.name)}<em> · blocking ${esc(String(nameOf(blockedWho(t))).split(/\s+/)[0])}</em></span><span class="kl">BLOCKER</span></li>`).join('');
       goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
     }
     const folded = new Set(LS.get('obx_pfold', [])).has(p.email);
     if (folded && workday) {   // folded: their first task, plus one coloured line per task so you see how many and where they stand
       const all = [...ub.map(t => ({ t, k: 'unblock' })), ...dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id))];
       const first = all[0];
-      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.t.name)}${blkNote(first.t, first.k)}</span><span class="kl">${first.k === 'unblock' ? 'BLOCKER' : first.k === 'blocked' ? (hasBlock(first.t) ? esc(blockLabel(first.t)) : '<span class="nob">NO BLOCKER</span>') : (HEAD_LBL[first.k] || '')}</span></li></ul><div class="obx-flines" data-ub="${esc(all.filter(i => i.k === 'unblock').map(i => i.t.id).join(' '))}" data-w="${esc(all.filter(i => i.k === 'blocked').map(i => i.t.id).join(' '))}" title="${all.length} task${all.length === 1 ? '' : 's'} today">${all.map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}<b>${all.length}</b></div>` : goal;
+      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.k === 'unblock' ? (first.t.block.why || first.t.name) : first.t.name)}${first.k === 'unblock' ? '' : blkNote(first.t, first.k)}</span><span class="kl">${first.k === 'unblock' ? 'BLOCKER' : first.k === 'blocked' ? (hasBlock(first.t) ? esc(blockLabel(first.t)) : '<span class="nob">NO BLOCKER</span>') : (HEAD_LBL[first.k] || '')}</span></li></ul><div class="obx-flines" data-ub="${esc(all.filter(i => i.k === 'unblock').map(i => i.t.id).join(' '))}" data-w="${esc(all.filter(i => i.k === 'blocked').map(i => i.t.id).join(' '))}" title="${all.length} task${all.length === 1 ? '' : 's'} today">${all.map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}<b>${all.length}</b></div>` : goal;
     }
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
@@ -5548,7 +5548,7 @@ function _bfOutside(e) { if (!e.target.closest('#obx-bform')) { closeBlockForm()
 // Solving a blocker: a short note on what fixed it. It goes into the task's comments (and on to Notion), then the task moves on.
 // Today: the note under a blocker (how to unblock it) and under a task solved today (how it was solved)
 function blkNote(t, k) {
-  if ((k === 'unblock' || k === 'blocked') && t.block) return t.block.why ? `<span class="obx-how"><b>HOW TO UNBLOCK</b>${esc(t.block.why)}</span>` : (k === 'blocked' ? '<span class="obx-how none"><b>HOW TO UNBLOCK</b>not written</span>' : '');
+  if (k === 'unblock' || k === 'blocked') return '';
   if (t.solved && t.solved.text && t.solved.day === todayStr() && bucket(t.status) !== 'blocked') return `<span class="obx-solved"><b>SOLVED</b>${esc(t.solved.text)}<em> · ${esc(String(nameOf(t.solved.by)).split(/\s+/)[0])}</em></span>`;
   return '';
 }
