@@ -2834,3 +2834,10 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
 .obx-allbtn.obx-hbtn:hover { color: #E6E6E6; background: rgba(255,255,255,0.04); border-color: rgba(230,230,230,0.25); }
 .obx-allbtn.obx-hbtn.on { color: #43D9FF; border-color: rgba(67,217,255,0.45); background: rgba(67,217,255,0.10); }
 .obx-pfold { transition: transform 0.26s cubic-bezier(0.22, 0.8, 0.25, 1), color 0.15s ease; }
+/* v171: an open, empty section still shows its rail, with the drop spot sitting where task 1 would go */
+#obx-list .obx-sec.empty:not(.collapsed) .obx-sec-wrap::before { content: ''; position: absolute; left: 0; top: -6px; bottom: var(--obx-rail-b, 4px); width: 15px;
+  background: color-mix(in srgb, var(--sec) 7%, #161616); box-shadow: inset 3px 0 0 var(--sec); pointer-events: none; }
+#obx-list .obx-sec.empty:not(.collapsed) .obx-sec-rows { position: relative; min-height: 34px; margin-bottom: 4px; }
+#obx-list .obx-sec.empty:not(.collapsed) .obx-sec-rows::before { line-height: 32px; border: 1px dashed color-mix(in srgb, var(--sec) 45%, transparent); color: color-mix(in srgb, var(--sec) 60%, rgba(230,230,230,0.3)); }
+#obx-list .obx-sec.empty:not(.collapsed) .obx-sec-rows::after { content: '1'; position: absolute; left: 0; top: 0; width: 15px; height: 34px; padding-left: 3px; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  font: 600 8.5px 'IBM Plex Mono', monospace; color: var(--sec); opacity: 0.45; pointer-events: none; }
