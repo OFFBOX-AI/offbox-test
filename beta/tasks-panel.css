@@ -2582,3 +2582,11 @@ body.obx-infounder .obx-c-tasks > .obx-row-grip { position: relative; z-index: 3
 .obx-flines i.k-active { animation: obxBreatheBar 2.2s ease-in-out infinite; }
 .obx-flines b { margin-left: 4px; font: 600 9.5px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.45); letter-spacing: 0.5px; }
 .obx-fold1 li.k-unblock { --k: #FFB800; }
+/* v142: a real button for the full page, same family as ALL TASKS */
+.obx-wbtn { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; background: transparent; border: 1px solid rgba(230,230,230,0.15); color: rgba(230,230,230,0.65);
+  font: 700 9px 'IBM Plex Mono', monospace; letter-spacing: 1.2px; text-transform: uppercase; cursor: pointer; transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease; }
+.obx-wbtn i { font-size: 13px; }
+.obx-wbtn:hover { border-color: #43D9FF; color: #E6E6E6; background: rgba(67,217,255,0.06); }
+.obx-wbtn[hidden] { display: none; }
+body.obx-side-on .obx-wbtn { border-color: rgba(67,217,255,0.45); color: #43D9FF; }
+#obx-wide-in { top: 20px; }

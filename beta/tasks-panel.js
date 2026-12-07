@@ -5139,17 +5139,23 @@ function placeInfo() {
   else if (info._home.parentNode && info.parentNode !== info._home.parentNode) { info._home.parentNode.insertBefore(info, info._home); if (rg && today) today.after(rg); }
   if (today) today.classList.toggle('grow', under || info.classList.contains('min'));
   const h = info.querySelector('.obx-info-h');
-  let xb = byId('obx-info-wide'); if (h && !xb) { xb = document.createElement('button'); xb.type = 'button'; xb.id = 'obx-info-wide'; xb.className = 'obx-info-fold'; xb.addEventListener('click', () => document.body.classList.contains('obx-side-on') ? closeSide() : openSide()); const op = byId('obx-info-open'); op ? op.before(xb) : h.appendChild(xb); }
-  if (xb) { xb.hidden = !under; xb.innerHTML = wide ? '<i class="ti ti-arrows-minimize"></i>' : '<i class="ti ti-arrows-maximize"></i>'; xb.title = wide ? 'Put it back under the Backlog' : 'Open as a full page on the right'; }
+  let xb = byId('obx-info-wide'); if (h && !xb) { xb = document.createElement('button'); xb.type = 'button'; xb.id = 'obx-info-wide'; xb.className = 'obx-wbtn'; xb.addEventListener('click', () => document.body.classList.contains('obx-side-on') ? closeSide() : openSide()); const op = byId('obx-info-open'); op ? op.before(xb) : h.appendChild(xb); }
+  if (xb) { xb.hidden = !under; xb.innerHTML = wide ? '<i class="ti ti-layout-bottombar"></i><span>Dock</span>' : '<i class="ti ti-layout-sidebar-right"></i><span>Full page</span>'; xb.title = wide ? 'Put it back under the Backlog' : 'Open as a full page on the right, under the clock'; }
   paintDecor();
 }
 function openSide() { if (!infoHome()) return; document.body.classList.add('obx-side-on'); placeInfo(); }
 function closeSide() { if (!document.body.classList.contains('obx-side-on')) return; try { const a = document.activeElement; if (a && byId('obx-wide') && byId('obx-wide').contains(a) && a.blur) a.blur(); } catch (e) {} document.body.classList.remove('obx-side-on'); placeInfo(); }
-function fitSide() { const card = byId('obx-card'), inn = byId('obx-wide-in'); if (card && inn) inn.style.height = Math.round(card.getBoundingClientRect().height) + 'px'; }
+// the full page starts under the clock row and ends level with the tasks card
+function fitSide() {
+  const card = byId('obx-card'), sd = byId('obx-wide'), inn = byId('obx-wide-in'), c = document.querySelector('.container'); if (!card || !sd || !inn || !c) return;
+  const hr = c.querySelector('.header-row'), top = hr ? hr.offsetTop + hr.offsetHeight + 24 : 20; sd.style.top = top + 'px';
+  const r = inn.getBoundingClientRect(), bottom = card.getBoundingClientRect().bottom; inn.style.height = Math.max(240, Math.round(bottom - Math.max(20, r.top))) + 'px';
+}
 function initSide() {
   placeInfo();
   if (initSide._on) return; initSide._on = 1;
   window.addEventListener('resize', () => { if (!infoHome()) document.body.classList.remove('obx-side-on'); placeInfo(); });
+  window.addEventListener('scroll', () => { if (document.body.classList.contains('obx-side-on')) requestAnimationFrame(fitSide); }, { passive: true });
   document.addEventListener('pointerdown', e => {
     if (!document.body.classList.contains('obx-side-on') || e.button !== 0) return;
     const t = e.target; if (!(t instanceof Element)) return;
