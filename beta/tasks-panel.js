@@ -5293,8 +5293,9 @@ function initFixedPage() {
   const on = () => mq.matches && LS.get('obx_fixed_page', true) !== false;
   const pin = () => {
     document.documentElement.classList.toggle('obx-fixedpage', on());
-    if (!on() || !document.body.classList.contains('obx-open')) { col.style.left = col.style.right = ''; return; }
-    const r = c.getBoundingClientRect();
+    if (!on() || !document.body.classList.contains('obx-open')) { col.style.left = col.style.right = col.style.top = col.style.height = ''; return; }
+    const r = c.getBoundingClientRect(), hr = c.querySelector('.header-row'), top = Math.round(r.top + (hr ? hr.offsetTop : 20));   // top edge level with the clock
+    col.style.top = top + 'px'; col.style.height = Math.max(300, innerHeight - top - 20) + 'px';
     if (document.body.classList.contains('obx-right')) { col.style.right = 'auto'; col.style.left = Math.round(r.right + 24) + 'px'; }
     else { col.style.left = 'auto'; col.style.right = Math.round(innerWidth - r.left + 24) + 'px'; }
   };
