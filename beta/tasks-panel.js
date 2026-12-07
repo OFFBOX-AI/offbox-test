@@ -1530,11 +1530,17 @@ function drawBlockLinks() {
     box.addEventListener('pointerleave', () => { box._blHot = ''; box.classList.remove('obx-bl-focus'); box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot')); }); }
   let svg = box.querySelector(':scope > svg.obx-bl'); 
   const br = box.getBoundingClientRect(), pairs = [];
-  box.querySelectorAll('li[data-ub]').forEach(u => {
-    const id = u.dataset.ub, w = [...box.querySelectorAll(`li.k-blocked[data-id="${CSS.escape(id)}"]`)].find(x => x.offsetParent);
-    if (!w || !u.offsetParent) return;
+  // each end is the task's row, or, when that person is folded, their folded card (the coloured lines under the first task)
+  const vis = x => x && x.offsetParent, q = sel => [...box.querySelectorAll(sel)].find(vis);
+  const ends = new Set(); box.querySelectorAll('li[data-ub], li.k-unblock[data-id]').forEach(u => ends.add(u.dataset.ub || u.dataset.id)); box.querySelectorAll('.obx-flines[data-ub]').forEach(f => f.dataset.ub.split(' ').filter(Boolean).forEach(i => ends.add(i)));
+  ends.forEach(id => {
+    const E = CSS.escape(id);
+    const u = q(`li[data-ub="${E}"], li.k-unblock[data-id="${E}"]`) || q(`.obx-flines[data-ub~="${E}"]`);
+    const w = q(`li.k-blocked[data-id="${E}"]`) || q(`.obx-flines[data-w~="${E}"]`);
+    if (!u || !w || u === w) return;
     const a = w.getBoundingClientRect(), b = u.getBoundingClientRect(); if (!a.height || !b.height) return;
-    pairs.push({ id, y1: a.top + a.height / 2 - br.top, y2: b.top + b.height / 2 - br.top, x1: a.right - br.left, x2: b.right - br.left });
+    const rx = el => (el.classList.contains('obx-flines') ? el.parentElement.getBoundingClientRect().right : el.getBoundingClientRect().right) - br.left;
+    pairs.push({ id, y1: a.top + a.height / 2 - br.top, y2: b.top + b.height / 2 - br.top, x1: rx(w), x2: rx(u) });
   });
   if (!pairs.length) { if (svg) svg.remove(); return; }
   if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'obx-bl'); box.appendChild(svg); }
@@ -1543,7 +1549,7 @@ function drawBlockLinks() {
   const d = pairs.map((p, i) => {
     const lx = edge + 5 + i * 4, r = Math.min(4, Math.abs(p.y2 - p.y1) / 2), dir = p.y2 > p.y1 ? 1 : -1;
     const path = `M${p.x1} ${p.y1} H${lx - r} Q${lx} ${p.y1} ${lx} ${p.y1 + dir * r} V${p.y2 - dir * r} Q${lx} ${p.y2} ${lx - r} ${p.y2} H${p.x2 + 3}`;
-    return `<path data-bl="${esc(p.id)}" d="${path}"/><circle data-bl="${esc(p.id)}" cx="${p.x2 + 2}" cy="${p.y2}" r="2"/><circle data-bl="${esc(p.id)}" class="o" cx="${p.x1}" cy="${p.y1}" r="1.6"/>`;
+    return `<path data-bl="${esc(p.id)}" d="${path}"/><path class="flow" data-bl="${esc(p.id)}" d="${path}"/><circle data-bl="${esc(p.id)}" cx="${p.x2 + 2}" cy="${p.y2}" r="2"/><circle data-bl="${esc(p.id)}" class="o" cx="${p.x1}" cy="${p.y1}" r="1.6"/>`;
   }).join('');
   if (svg._d !== d) { svg._d = d; svg.innerHTML = d; }
   if (box._blHot) svg.querySelectorAll(`[data-bl="${CSS.escape(box._blHot)}"]`).forEach(x => x.classList.add('obx-bl-hot'));
@@ -2087,7 +2093,7 @@ function renderToday() {
     if (folded && workday) {   // folded: their first task, plus one coloured line per task so you see how many and where they stand
       const all = [...ub.map(t => ({ t, k: 'unblock' })), ...dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id))];
       const first = all[0];
-      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.t.name)}</span></li></ul><div class="obx-flines" title="${all.length} task${all.length === 1 ? '' : 's'} today">${all.map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}<b>${all.length}</b></div>` : goal;
+      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.t.name)}</span></li></ul><div class="obx-flines" data-ub="${esc(all.filter(i => i.k === 'unblock').map(i => i.t.id).join(' '))}" data-w="${esc(all.filter(i => i.k === 'blocked').map(i => i.t.id).join(' '))}" title="${all.length} task${all.length === 1 ? '' : 's'} today">${all.map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}<b>${all.length}</b></div>` : goal;
     }
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;

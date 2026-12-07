@@ -2880,3 +2880,13 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 #obx-people .obx-dlist li.k-unblock { --k: #FFB800; }
 #obx-people .obx-dlist li .tx { color: #ECECEC; }
 #obx-people .obx-person.open, #obx-people .obx-person[data-pres] { background-clip: padding-box; }
+/* v179: no blue frame on the person you're viewing (the photo ring still marks them); no outline on Today's task cards */
+#obx-people .obx-person.sel { background: transparent !important; box-shadow: none !important; }
+#obx-people .obx-dlist li { box-shadow: none !important; }
+#obx-people .obx-dlist li.obx-bl-hot { box-shadow: none !important; background: color-mix(in srgb, #FFB800 16%, #262626) !important; }
+/* v179: a small glow runs along each line from the blocked task to its blocker */
+#obx-people > svg.obx-bl path.flow { stroke: #FFE7A3; stroke-width: 1.8; opacity: 0.9; stroke-dasharray: 7 160; stroke-dashoffset: 167; filter: drop-shadow(0 0 3px rgba(255,184,0,0.9)); animation: obxBlFlow 2.2s linear infinite; }
+#obx-people > svg.obx-bl path.flow.obx-bl-hot { animation-duration: 1.3s; }
+#obx-people.obx-bl-focus > svg.obx-bl path.flow:not(.obx-bl-hot) { opacity: 0; }
+@keyframes obxBlFlow { from { stroke-dashoffset: 167; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { #obx-people > svg.obx-bl path.flow { animation: none; opacity: 0; } }
