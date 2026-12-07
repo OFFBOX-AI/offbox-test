@@ -2906,3 +2906,8 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
   89% { stroke-dashoffset: -100; opacity: 0.4; }
   90%, 100% { stroke-dashoffset: -100; opacity: 0; }
 }
+/* v183: OFF pill has a fixed width (the bar drains, the box never resizes); someone off has all their tasks gently faded */
+.obx-offbar { width: 118px; justify-content: flex-start; }
+.obx-offtx { width: 100%; box-sizing: border-box; justify-content: space-between; }
+.obx-person.isoff .obx-dlist li, .obx-person.isoff .obx-flines { opacity: 0.42; filter: saturate(0.35); transition: opacity 0.3s ease, filter 0.3s ease; }
+.obx-person.isoff .obx-dlist li:hover { opacity: 0.75; filter: none; }
