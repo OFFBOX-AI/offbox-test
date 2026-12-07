@@ -1814,7 +1814,7 @@ function offState(email) {
   for (const w of wins) {
     if (w.full) return { kind: 'off', full: true, reason: w.reason };
     const f = toMin(w.from) ?? 0, t = toMin(w.to) ?? 1440;
-    if (now >= f && now < t) return { kind: 'off', mins: t - now, to: w.to, reason: w.reason };
+    if (now >= f && now < t) return { kind: 'off', mins: t - now, from: w.from, to: w.to, reason: w.reason };
   }
   let back = null, later = null;
   for (const w of wins) {
@@ -1828,10 +1828,11 @@ function offState(email) {
   return null;
 }
 // seconds left until a Riyadh clock time like '17:20', and the live countdown text: 44m 12s, 1h 05m 12s, 12s
+function offPct(from, to) { const f = toMin(from), t = toMin(to); if (f == null || t == null || t <= f) return '0%'; const left = secsUntil(to), tot = (t - f) * 60; return Math.min(100, Math.max(0, (1 - left / tot) * 100)).toFixed(2) + '%'; }   // how far through the time off they are
 function secsUntil(hhmm) { const t = toMin(hhmm); if (t == null) return 0; const n = new Date(), now = ((n.getUTCHours() + 3) % 24) * 3600 + n.getUTCMinutes() * 60 + n.getUTCSeconds(); return Math.max(0, t * 60 - now); }
-function cdText(hhmm) { const s = secsUntil(hhmm), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p2 = v => String(v).padStart(2, '0'); return h ? `${h}h ${p2(m)}m ${p2(x)}s` : m ? `${m}m ${p2(x)}s` : `${x}s`; }
+function cdText(hhmm) { const s = secsUntil(hhmm), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}h ${m}m ${x}s` : m ? `${m}m ${x}s` : `${x}s`; }   // no leading zeros, lower case
 setInterval(() => {
-  document.querySelectorAll('.obx-cd[data-to]').forEach(e => { const t = cdText(e.dataset.to), v = e.dataset.up ? t.toUpperCase() : t; if (e.textContent !== v) e.textContent = v; });
+  document.querySelectorAll('.obx-cd[data-to]').forEach(e => { const v = cdText(e.dataset.to); if (e.textContent !== v) e.textContent = v; const bar = e.closest('.obx-offbar'); if (bar) bar.style.setProperty('--p', offPct(bar.dataset.from, e.dataset.to)); });
   if (_presHover) paintPresCard();
 }, 1000);
 const dur = m => m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m} min`;
@@ -1961,7 +1962,7 @@ function renderToday() {
     else if (off && off.kind === 'off') goal = '';
     else { goal = '<div class="goal missing">No tasks planned</div>'; missing++; }
     // One clear status pill: time off, logged out, logged in, or not in yet.
-    const pillS = off && off.kind === 'off' ? `<span class="obx-st off" title="${esc((off.reason || 'Time off') + (off.full ? '' : ', back at ' + t12(off.to)))}">${off.full ? 'OFF TODAY' : `TIME OFF · <span class="obx-cd" data-to="${esc(off.to)}" data-up="1">${esc(cdText(off.to).toUpperCase())}</span>`}</span>`
+    const pillS = off && off.kind === 'off' ? `<span class="obx-st off" title="${esc((off.reason || 'Time off') + (off.full ? '' : ', back at ' + t12(off.to)))}">${off.full ? 'OFF TODAY' : `<span class="obx-offbar" data-from="${esc(off.from || '')}" style="--p:${offPct(off.from, off.to)}"><b>TIME OFF</b> <span class="obx-cd" data-to="${esc(off.to)}">${esc(cdText(off.to))}</span></span>`}</span>`
       : d.loggedOut ? `<span class="obx-st out">OUT ${esc(t12(d.logoutAt))}</span>`
       : d.loginAt ? `<span class="obx-st in">IN ${esc(t12(d.loginAt))}</span>`
       : workday && now.min >= WORK.start ? '<span class="obx-st none">NOT IN</span>' : '';

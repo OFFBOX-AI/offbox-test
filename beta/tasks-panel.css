@@ -2693,3 +2693,19 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
 #obx-pres-card .st.s-timeoff { color: #E6E6E6; }
 #obx-pres-card .why { display: block; color: #E6E6E6; font-size: 12px; line-height: 1.35; max-width: 240px; white-space: normal; }
 #obx-pres-card em { font-variant-numeric: tabular-nums; }
+/* v153: time off is purple everywhere (matches the top bar), and the pill fills up as they near their return */
+.obx-st.off:has(.obx-offbar) { padding: 0; background: none; }
+.obx-offbar { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 18px; padding: 0 8px; overflow: hidden; isolation: isolate;
+  background: rgba(167,139,250,0.16); box-shadow: inset 0 0 0 1px rgba(167,139,250,0.55); color: #EDE7FF; }
+.obx-offbar::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); z-index: -1; transition: width 1s linear;
+  background: linear-gradient(90deg, #6E4FD8, #A78BFA); }
+.obx-offbar::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); z-index: -1; pointer-events: none; transition: width 1s linear;
+  background: repeating-linear-gradient(-45deg, rgba(255,255,255,0.16) 0 6px, transparent 6px 12px); background-size: 34px 100%; animation: obxOffStripe 1.2s linear infinite; }
+@keyframes obxOffStripe { to { background-position: 34px 0; } }
+.obx-offbar b { font-weight: 700; letter-spacing: 1px; }
+.obx-offbar .obx-cd { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; font-weight: 600; letter-spacing: 0.3px; text-transform: none; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0,0,0,0.45); }
+.obx-st.off:not(:has(.obx-offbar)) { background: #A78BFA; color: #0F0F0F; }
+.obx-offwhy i { color: #A78BFA; }
+#obx-pres-card .st.s-timeoff, #obx-pres-card .st.s-timeoff i { color: #A78BFA; }
+#obx-pres-card .st.s-timeoff ~ em { color: #C9B8FF; }
+@media (prefers-reduced-motion: reduce) { .obx-offbar::after { animation: none; } }
