@@ -207,10 +207,21 @@ function mount() {
     const em = row.dataset.email; if (typeof haptic === 'function') haptic(6);
     if (e.target.closest('.obx-pfold') || (e.target.closest('.who') && !e.target.closest('a, button, .obx-tag, .obx-st, .obx-av'))) { const f = new Set(LS.get('obx_pfold', [])); f.has(em) ? f.delete(em) : f.add(em); LS.set('obx_pfold', [...f]); byId('obx-people').dataset.html = ''; renderToday(); paintFoldAll(); return; }
     if (e.target.closest('[data-more]')) { st.expanded.has(em) ? st.expanded.delete(em) : st.expanded.add(em); LS.set('obx_expanded', [...st.expanded]); byId('obx-people').dataset.html = ''; renderToday(); return; }
+    { const kl = e.target.closest('li.k-unblock .kl, li.k-blocked .kl'), li0 = kl && kl.closest('li'), tk = li0 && find(li0.dataset.ub || li0.dataset.id);
+      if (tk && hasBlock(tk) && bucket(tk.status) === 'blocked') { e.stopPropagation(); openSolveForm(tk, tk.block.prev && bucket(tk.block.prev) !== 'blocked' ? tk.block.prev : 'ACTIVE', kl); return; } }   // press the label to solve it: it goes back to how it was
     const li = e.target.closest('li[data-id]'); if (li) { selectTask(li.dataset.id); return; }
     const ubl = e.target.closest('li[data-ub]'); if (ubl) { selectTask(ubl.dataset.ub); return; }   // a task in someone's day: show its details
-    st.filter = em; render();
+    // pick people: tap to add or remove (several at once); tapping empty space goes back to just you
+    const cur = st.filter === 'all' ? [] : String(st.filter).split(',').filter(Boolean), me = canonical(st.me), e1 = canonical(em);
+    let next = cur.includes(e1) ? cur.filter(x => x !== e1) : [...cur, e1];
+    if (cur.length === 1 && cur[0] === me && e1 !== me) next = [e1];   // first pick replaces the default "just me"
+    st.filter = next.length ? next.join(',') : me; render();
   });
+  // a tap on empty space in Today or This week goes back to your own tasks
+  ['.obx-c-team', '.obx-c-tasks'].forEach(q => { const box = document.querySelector(q); if (box) box.addEventListener('click', e => {
+    if (e.target.closest('.obx-person, .obx-row, button, a, input, textarea, [contenteditable], .obx-sec-btn, .obx-week-h, .obx-today-h, .obx-sec-rows, li')) return;
+    const me = canonical(st.me); if (st.filter !== me) { st.filter = me; render(); }
+  }); });
 ;
   applySide(); paintSound();
   setOpen(LS.get('obx_open', true), true);
@@ -466,7 +477,9 @@ function render() {
   if (!st.lastParent && st.objectives.length) paintParents();
   renderTree();
   if (st.editing || st.dragging) return;
-  const tasks = st.filter === 'all' ? all : all.filter(t => canonical(ownerOf(t)) === st.filter);
+  const fset = new Set(String(st.filter).split(',').filter(Boolean));
+  // the people picked (one or several); plus anything they are the blocker for, so "I'm blocking someone" shows at the top
+  const tasks = st.filter === 'all' ? all : all.filter(t => fset.has(canonical(ownerOf(t))) || (bucket(t.status) === 'blocked' && hasBlock(t) && fset.has(canonical(t.block.by))));
   const idx = new Map(st.order.map((id, i) => [id, i]));
   const key = t => [idx.has(t.id) ? String(idx.get(t.id)).padStart(6, '0') : '999999', t.deadline || '9999', t.name || ''].join('|');
   const first = flipFirst();
@@ -2088,7 +2101,7 @@ function renderToday() {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
       const showAll = st.expanded.has(p.email), cut = showAll ? items.length : 5;
-      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
+      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}${blkNote(t, k)}</span><span class="kl">${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
@@ -2104,18 +2117,18 @@ function renderToday() {
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = '';
     if (ub.length) {
-      const rows = ub.map(t => `<li class="k-unblock" data-ub="${esc(t.id)}" title="${esc(t.block.why || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}<em> · blocking ${esc(String(nameOf(blockedWho(t))).split(/\s+/)[0])}</em></span><span class="kl">BLOCKER</span></li>`).join('');
+      const rows = ub.map(t => `<li class="k-unblock" data-ub="${esc(t.id)}" title="${esc(t.block.why || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}<em> · blocking ${esc(String(nameOf(blockedWho(t))).split(/\s+/)[0])}</em>${blkNote(t, 'unblock')}</span><span class="kl">BLOCKER</span></li>`).join('');
       goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
     }
     const folded = new Set(LS.get('obx_pfold', [])).has(p.email);
     if (folded && workday) {   // folded: their first task, plus one coloured line per task so you see how many and where they stand
       const all = [...ub.map(t => ({ t, k: 'unblock' })), ...dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id))];
       const first = all[0];
-      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.t.name)}</span><span class="kl">${first.k === 'unblock' ? 'BLOCKER' : first.k === 'blocked' ? (hasBlock(first.t) ? esc(blockLabel(first.t)) : '<span class="nob">NO BLOCKER</span>') : (HEAD_LBL[first.k] || '')}</span></li></ul><div class="obx-flines" data-ub="${esc(all.filter(i => i.k === 'unblock').map(i => i.t.id).join(' '))}" data-w="${esc(all.filter(i => i.k === 'blocked').map(i => i.t.id).join(' '))}" title="${all.length} task${all.length === 1 ? '' : 's'} today">${all.map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}<b>${all.length}</b></div>` : goal;
+      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.t.name)}${blkNote(first.t, first.k)}</span><span class="kl">${first.k === 'unblock' ? 'BLOCKER' : first.k === 'blocked' ? (hasBlock(first.t) ? esc(blockLabel(first.t)) : '<span class="nob">NO BLOCKER</span>') : (HEAD_LBL[first.k] || '')}</span></li></ul><div class="obx-flines" data-ub="${esc(all.filter(i => i.k === 'unblock').map(i => i.t.id).join(' '))}" data-w="${esc(all.filter(i => i.k === 'blocked').map(i => i.t.id).join(' '))}" title="${all.length} task${all.length === 1 ? '' : 's'} today">${all.map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}<b>${all.length}</b></div>` : goal;
     }
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
-    return `<div class="obx-person${open ? ' open' : ''}${off && off.kind === 'off' ? ' isoff' : ''}" data-email="${esc(p.email)}" data-sig="${esc([folded, st.expanded.has(p.email), d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id)), ub.map(t => t.id).join()].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
+    return `<div class="obx-person${open ? ' open' : ''}${off && off.kind === 'off' ? ' isoff' : ''}" data-email="${esc(p.email)}" data-sig="${esc([folded, st.expanded.has(p.email), d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id)), ub.map(t => t.id).join(), blkSig([...ub, ...dayItems(p, tday).map(i => i.t)])].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
       ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><button type="button" class="obx-pfold${folded ? ' on' : ''}" title="${folded ? 'Show all their tasks' : 'Fold'}"><i class="ti ti-chevron-down"></i></button><span class="nm">${esc(p.name)}</span>${tags}${pillS}</div>${off && off.kind === 'off' ? `<div class="obx-offwhy"><i class="ti ti-beach"></i><span title="${esc(off.reason || off.legacy || 'Time off')}">${esc(off.reason || off.legacy || 'Time off')}</span>${off.full ? '' : `<em>back ${esc(t12(off.to))}</em>`}</div>` : ''}${meetChipsHTML(p.email)}${goal}${doing}</div></div>`;
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
@@ -2196,6 +2209,7 @@ function setStatus(t, status, el, force) {
   }
   if (typeof haptic === 'function') haptic(closed ? 24 : 10);
   const f = { status, open: !closed, closedDay: closed ? todayStr() : '' }, dirty = ['status'];
+  if (st._solvedNote) f.solved = st._solvedNote;
   if (t.block && t.block.by && bucket(status) !== 'blocked') {   // unblocked: the person who was unblocking it steps off
     f.block = null;
     if (t.block.added) { const left = (t.assigneeEmails || []).filter(e => canonical(e) !== canonical(t.block.by)); if (left.length) { f.assigneeEmails = left; f.assigneeNames = left.map(nameOf); dirty.push('assignee'); } }
@@ -2598,9 +2612,10 @@ function toast(msg) { if (typeof showFormToast === 'function') showFormToast(msg
 // ---- name filter: opens on my own name every time; chips switch to any founder or All -------------
 function paintFilter() {
   const me = canonical(st.me);
-  document.querySelectorAll('#obx-people .obx-person').forEach(r => r.classList.toggle('sel', r.dataset.email === st.filter));
+  const fs = new Set(String(st.filter).split(','));
+  document.querySelectorAll('#obx-people .obx-person').forEach(r => r.classList.toggle('sel', st.filter !== 'all' && fs.has(canonical(r.dataset.email))));
   const ab = byId('obx-allbtn'); if (ab) ab.classList.toggle('on', st.filter === 'all');
-  const sc = byId('obx-scope'); if (sc) { const p = st.people.find(x => x.email === st.filter); sc.textContent = st.filter === 'all' ? 'ALL FOUNDERS' : st.filter === me ? 'MINE' : (p ? p.name : '').toUpperCase(); }
+  const sc = byId('obx-scope'); if (sc) { const p = st.people.find(x => x.email === st.filter) || (fs.size > 1 ? { name: fs.size + ' PEOPLE' } : null); sc.textContent = st.filter === 'all' ? 'ALL FOUNDERS' : st.filter === me ? 'MINE' : (p ? p.name : '').toUpperCase(); }
 }
 
 // ---- Today's plan: log-in goal = tasks dragged in; log-out goal check = one rating + reason per task ---
@@ -5496,14 +5511,14 @@ function openBlockForm(t, status, anchor, kindKey) {
   m.innerHTML = `<div class="h"><i class="ti ti-hand-stop"></i><span>Blocked: ${esc(t.name)}</span></div>
     <div class="l">What kind</div><div class="kinds">${BLOCK_KINDS.map(x => `<button type="button" data-k="${x.k}" title="${esc(x.hint)}"${x.k === kind ? ' class="on"' : ''}>${esc(x.label)}</button>`).join('')}</div>
     <div class="l">Who can unblock it</div><div class="ppl">${ppl.map(p => `<button type="button" data-who="${esc(p.email)}" title="${esc(nameOf(p.email))}"${canonical(who) === canonical(p.email) ? ' class="on"' : ''}>${avatarHTML(p.email, 'sm')}<span>${esc(String(nameOf(p.email)).split(/\s+/)[0])}</span></button>`).join('')}</div>
-    <div class="l">What will unblock it</div><input type="text" class="why" maxlength="300" placeholder="e.g. Rakan sends the Q1 numbers" value="${esc((t.block && t.block.why) || '')}">
+    <div class="l">How to unblock it <em class="req">required</em></div><input type="text" class="why" maxlength="300" placeholder="e.g. Rakan sends the Q1 numbers" value="${esc((t.block && t.block.why) || '')}">
     <div class="f"><button type="button" class="x" data-a="cancel">Cancel</button><button type="button" class="go" data-a="save" disabled><i class="ti ti-check"></i>Block it</button></div>`;
   document.body.appendChild(m);
   const a = (anchor && anchor.isConnected ? anchor : st.rows.get(id)) || null, r = a ? a.getBoundingClientRect() : { left: innerWidth / 2 - 150, bottom: innerHeight / 3, top: innerHeight / 3 };
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
   m.style.top = (r.bottom + 6 + m.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - 6 - m.offsetHeight) : r.bottom + 6) + 'px';
   const inp = m.querySelector('.why'), go = m.querySelector('.go');
-  const ok = () => { go.disabled = !(who && inp.value.trim()); };
+  const ok = () => { go.disabled = !(who && inp.value.trim().length >= 5); };
   m.addEventListener('click', e => {
     const k = e.target.closest('[data-k]'); if (k) { kind = k.dataset.k; m.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === k)); return; }
     const p = e.target.closest('[data-who]'); if (p) { who = p.dataset.who; m.querySelectorAll('[data-who]').forEach(x => x.classList.toggle('on', x === p)); ok(); if (!inp.value.trim()) inp.focus(); return; }
@@ -5517,7 +5532,8 @@ function openBlockForm(t, status, anchor, kindKey) {
     const tt = find(id); if (!tt) { closeBlockForm(); return; }
     const has = (tt.assigneeEmails || []).some(e => canonical(e) === canonical(who));
     const kd = BLOCK_KINDS.find(x => x.k === kind) || BLOCK_KINDS[4];
-    const f = { status: kd.status, open: true, closedDay: '', block: { by: canonical(who), why: inp.value.trim().slice(0, 300), owner, from: me, day: todayStr(), added: !has, kind: kd.k } }, dirty = ['status'];
+    const prev = bucket(tt.status) !== 'blocked' ? tt.status : ((tt.block && tt.block.prev) || 'ACTIVE');   // solving it later puts it back here
+    const f = { status: kd.status, open: true, closedDay: '', block: { by: canonical(who), why: inp.value.trim().slice(0, 300), owner, from: me, day: todayStr(), added: !has, kind: kd.k, prev }, solved: null }, dirty = ['status'];
     if (!has) { const em = [...(tt.assigneeEmails || []), canonical(who)].slice(0, 6); f.assigneeEmails = em; f.assigneeNames = em.map(nameOf); dirty.push('assignee'); }
     closeBlockForm();
     if (typeof haptic === 'function') haptic(12);
@@ -5530,24 +5546,34 @@ function openBlockForm(t, status, anchor, kindKey) {
 }
 function _bfOutside(e) { if (!e.target.closest('#obx-bform')) { closeBlockForm(); scheduleRender(); } }
 // Solving a blocker: a short note on what fixed it. It goes into the task's comments (and on to Notion), then the task moves on.
+// Today: the note under a blocker (how to unblock it) and under a task solved today (how it was solved)
+function blkNote(t, k) {
+  if ((k === 'unblock' || k === 'blocked') && t.block) return t.block.why ? `<span class="obx-how"><b>HOW TO UNBLOCK</b>${esc(t.block.why)}</span>` : (k === 'blocked' ? '<span class="obx-how none"><b>HOW TO UNBLOCK</b>not written</span>' : '');
+  if (t.solved && t.solved.text && t.solved.day === todayStr() && bucket(t.status) !== 'blocked') return `<span class="obx-solved"><b>SOLVED</b>${esc(t.solved.text)}<em> · ${esc(String(nameOf(t.solved.by)).split(/\s+/)[0])}</em></span>`;
+  return '';
+}
+const blkSig = ts => ts.map(t => (t.block ? t.block.why : '') + '/' + (t.solved ? t.solved.text + t.solved.day : '')).join('|');
 function openSolveForm(t, status, anchor) {
   closeBlockForm();
   const id = t.id, kindL = blockLabel(t), byN = nameOf(t.block.by);
   const m = document.createElement('div'); m.id = 'obx-bform'; m.className = 'solve';
   m.innerHTML = `<div class="h"><i class="ti ti-circle-check"></i><span>Solve: ${esc(t.name)}</span></div>
     <div class="was"><b>${esc(kindL)}</b> · ${esc(byN)}${t.block.why ? ' · ' + esc(t.block.why) : ''}</div>
-    <div class="l">How was it solved?</div><textarea class="why" rows="3" maxlength="1500" placeholder="e.g. Rakan sent the Q1 numbers, all checked"></textarea>
+    <div class="l">How was it solved? <em class="req">required</em> <em class="back">goes back to ${esc(LABEL[bucket(status)] || status)}</em></div><textarea class="why" rows="3" maxlength="1500" placeholder="e.g. Rakan sent the Q1 numbers, all checked"></textarea>
     <div class="f"><button type="button" class="x" data-a="cancel">Cancel</button><button type="button" class="go" data-a="save" disabled><i class="ti ti-check"></i>Solved</button></div>`;
   document.body.appendChild(m);
   const a = (anchor && anchor.isConnected ? anchor : st.rows.get(id)) || null, r = a ? a.getBoundingClientRect() : { left: innerWidth / 2 - 150, bottom: innerHeight / 3, top: innerHeight / 3 };
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
   m.style.top = (r.bottom + 6 + m.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - 6 - m.offsetHeight) : r.bottom + 6) + 'px';
   const inp = m.querySelector('.why'), go = m.querySelector('.go');
-  inp.addEventListener('input', () => { go.disabled = !inp.value.trim(); });
+  inp.addEventListener('input', () => { go.disabled = inp.value.trim().length < 5; });
   const save = () => {
-    const tt = find(id); if (!tt || !inp.value.trim()) return;
-    addComment(id, inp.value.trim(), 'unblock', { blocker: kindL, on: byN });
-    closeBlockForm(); setStatus(tt, status, el0(), true); renderToday();
+    const tt = find(id), note = inp.value.trim(); if (!tt || note.length < 5) return;
+    addComment(id, note, 'unblock', { blocker: kindL, on: byN });
+    const why = (tt.block && tt.block.why) || '';
+    st._solvedNote = { text: note.slice(0, 600), why, by: canonical(st.me), day: todayStr(), kind: kindL, on: byN };   // shown in Today for the rest of the day
+    closeBlockForm(); setStatus(tt, status, el0(), true); st._solvedNote = null;
+    renderToday();
   };
   const el0 = () => (anchor && anchor.isConnected ? anchor : null);
   m.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'cancel') { closeBlockForm(); scheduleRender(); } else if (!go.disabled) save(); });

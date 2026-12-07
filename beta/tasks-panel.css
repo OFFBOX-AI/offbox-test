@@ -2998,3 +2998,34 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 /* v198: Done stays still everywhere: no sweep, no glow */
 .obx-row[style*="39D98A"] .obx-chip, .obx-chip[style*="39D98A"], .obx-chip-s[style*="39D98A"], .obx-ix-pill[style*="39D98A"], .obx-pb .tls.s-done, .obx-chk.done-row .dn, .obx-tick.on { animation: none !important; background-image: none !important; }
 .obx-dlist li.k-done .bar, .obx-dlist li.k-done .kl, .obx-tn.task[style*="--sc:#39D98A"] .obx-tn-b, .obx-tn.task[style*="--sc:#39D98A"] .obx-tn-dot { animation: none !important; }
+/* v199: blocker language = yellow/black warning tape (like the OFF stripes), used the same way everywhere */
+@keyframes obxTape { to { background-position: 17px 0; } }
+#obx-people .obx-dlist li.k-unblock .kl, .obx-fold1 li.k-unblock .kl { cursor: pointer; color: #0F0F0F !important; font-weight: 800;
+  background: repeating-linear-gradient(-45deg, #FFB800 0 6px, #E0A000 6px 8.5px) !important; background-size: 17px 100% !important; animation: obxTape 1.2s linear infinite, obxFlicker2 1.7s linear infinite !important; }
+#obx-people .obx-dlist li.k-unblock { background: repeating-linear-gradient(-45deg, rgba(255,184,0,0.10) 0 7px, rgba(255,184,0,0.04) 7px 14px), #222 !important; }
+#obx-people .obx-dlist li.k-unblock .bar { background: repeating-linear-gradient(180deg, #FFB800 0 4px, #141414 4px 7px) !important; }
+#obx-people .obx-dlist li.k-blocked .kl { cursor: pointer; }
+#obx-people .obx-dlist li .kl:hover { filter: brightness(1.15); }
+/* in This week: a task you are the blocker for wears the tape too */
+.obx-row.flk { background: repeating-linear-gradient(-45deg, rgba(255,184,0,0.07) 0 8px, transparent 8px 16px) !important; }
+.obx-row.flk .obx-chip { background: repeating-linear-gradient(-45deg, #FFB800 0 6px, #E0A000 6px 8.5px) !important; background-size: 17px 100% !important; color: #0F0F0F !important; animation: obxTape 1.2s linear infinite, obxFlicker 3.4s linear infinite !important; }
+/* the people you picked in Today: a soft lift, no lines */
+#obx-people .obx-person.sel { background: rgba(255,255,255,0.045) !important; }
+#obx-people .obx-person.sel .nm { color: #FFFFFF; }
+#obx-bform.solve .l .back { font-style: normal; margin-left: 6px; color: #39D98A; letter-spacing: 0.8px; }
+@media (prefers-reduced-motion: reduce) { #obx-people .obx-dlist li.k-unblock .kl, .obx-row.flk .obx-chip { animation: none !important; } }
+/* v200: how to unblock / solved notes in Today */
+#obx-people .obx-dlist li .tx .obx-how, #obx-people .obx-dlist li .tx .obx-solved { display: block; margin-top: 4px; font-size: 11.5px; line-height: 1.35; white-space: normal; color: rgba(255,255,255,0.86); font-weight: 500; }
+.obx-how b, .obx-solved b { display: inline-block; margin-right: 6px; padding: 1px 5px; border-radius: 3px; font-size: 9px; letter-spacing: 0.06em; font-weight: 800; vertical-align: 1px; }
+.obx-how b { color: #111; background: repeating-linear-gradient(-45deg, #FFD43B 0 6px, #1a1a1a 6px 9px); text-shadow: 0 0 2px #FFD43B, 0 0 2px #FFD43B; }
+.obx-how { border-left: 2px solid #FFD43B; padding-left: 7px; }
+.obx-how.none { color: rgba(255,255,255,0.45); font-style: italic; }
+.obx-solved { border-left: 2px solid #39D98A; padding-left: 7px; }
+.obx-solved b { color: #0b2016; background: #39D98A; }
+.obx-solved em { color: rgba(255,255,255,0.45); font-style: normal; }
+#obx-bform .l em.req { font-style: normal; font-size: 9px; letter-spacing: 0.06em; color: #FFD43B; margin-left: 6px; text-transform: uppercase; }
+#obx-people .obx-dlist li:has(.obx-how), #obx-people .obx-dlist li:has(.obx-solved) { height: auto !important; min-height: 26px; align-items: flex-start; padding-top: 5px; padding-bottom: 6px; }
+#obx-people .obx-dlist li:has(.obx-how) .tx, #obx-people .obx-dlist li:has(.obx-solved) .tx { white-space: normal; }
+#obx-people .obx-dlist li:has(.obx-how) .bar, #obx-people .obx-dlist li:has(.obx-solved) .bar { align-self: stretch; height: auto; }
+.obx-how b { background: #FFD43B; color: #111; text-shadow: none; }
+.obx-how { border-left: 3px solid transparent; border-image: repeating-linear-gradient(-45deg, #FFD43B 0 4px, #1a1a1a 4px 7px) 3; }
