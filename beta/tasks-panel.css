@@ -2641,3 +2641,6 @@ body.obx-dock-bottom .obx-cols > .obx-row-grip { position: absolute; left: var(-
 /* v146: small = across the bottom under every column (All tasks too); big = full page */
 body.obx-dock-bottom .obx-c-tree { margin-bottom: calc(var(--obx-bh, 300px) + 8px); }
 .obx-info-h { cursor: default; }
+/* v147: the small strip stays under All tasks and This week; Today's goals keeps the full height */
+body.obx-dock-bottom .obx-c-team { margin-bottom: 0 !important; }
+body.obx-dock-bottom .obx-cols > .obx-info, body.obx-dock-bottom .obx-cols > .obx-row-grip { right: var(--obx-br, 0px); }

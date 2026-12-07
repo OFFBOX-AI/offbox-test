@@ -5083,7 +5083,7 @@ function initSplitters() {
       else { if (tgrip.parentNode !== tree) tree.appendChild(tgrip); tgrip.style.cssText = ''; }
     }
   };
-  if (!cols._gro) { cols._gro = new ResizeObserver(() => requestAnimationFrame(place)); [cols, tasks, tree].filter(Boolean).forEach(x => cols._gro.observe(x)); new MutationObserver(() => requestAnimationFrame(place)).observe(tree, { attributes: true, attributeFilter: ['class'] }); }
+  if (!cols._gro) { cols._gro = new ResizeObserver(() => requestAnimationFrame(() => { place(); fitDock(); })); [cols, tasks, tree].filter(Boolean).forEach(x => cols._gro.observe(x)); new MutationObserver(() => requestAnimationFrame(place)).observe(tree, { attributes: true, attributeFilter: ['class'] }); }
   requestAnimationFrame(place);
   ['obx-col-grip', 'obx-row-grip', 'obx-tree-grip'].forEach(id => { const g = byId(id); if (g && !g.querySelector('.obx-gh')) { const h = document.createElement('i'); h.className = 'obx-gh'; g.appendChild(h); } });
   const cg = byId('obx-col-grip'), rg = byId('obx-row-grip');
@@ -5138,8 +5138,8 @@ function narrowCols() { return typeof MQ_TREE !== 'undefined' && MQ_TREE.matches
 function docksNow() { return DOCKS.filter(d => d.k === (narrowCols() ? 'goals' : 'bottom') || d.k === 'wide'); }   // just two: small and big
 function infoPlace() { return narrowCols() ? 'goals' : 'bottom'; }   // small: across the bottom, under every column
 function layIcon(k) {
-  const f = { week: '<rect x="2" y="8" width="6.5" height="4" rx=".6"/>', goals: '<rect x="9.5" y="8" width="6.5" height="4" rx=".6"/>', bottom: '<rect x="1.5" y="8.5" width="15" height="4" rx=".6"/>', wide: '<rect x="12" y="2" width="4" height="10" rx=".6"/>' }[k];
-  const cols = k === 'bottom' ? '<rect x="1.5" y="1.5" width="4" height="6" rx=".7" class="o"/><rect x="6.5" y="1.5" width="4.5" height="6" rx=".7" class="o"/><rect x="12" y="1.5" width="4.5" height="6" rx=".7" class="o"/>' : k === 'wide' ? '<rect x="2.5" y="2.5" width="8" height="9" rx=".8" class="o"/>' : '<rect x="2.5" y="2.5" width="6" height="9" rx=".8" class="o"/><rect x="9.5" y="2.5" width="6" height="9" rx=".8" class="o"/>';
+  const f = { week: '<rect x="2" y="8" width="6.5" height="4" rx=".6"/>', goals: '<rect x="9.5" y="8" width="6.5" height="4" rx=".6"/>', bottom: '<rect x="1.5" y="8.5" width="9.5" height="4" rx=".6"/>', wide: '<rect x="12" y="2" width="4" height="10" rx=".6"/>' }[k];
+  const cols = k === 'bottom' ? '<rect x="1.5" y="1.5" width="4" height="6" rx=".7" class="o"/><rect x="6.5" y="1.5" width="4.5" height="6" rx=".7" class="o"/><rect x="12" y="1.5" width="4.5" height="11" rx=".7" class="o"/>' : k === 'wide' ? '<rect x="2.5" y="2.5" width="8" height="9" rx=".8" class="o"/>' : '<rect x="2.5" y="2.5" width="6" height="9" rx=".8" class="o"/><rect x="9.5" y="2.5" width="6" height="9" rx=".8" class="o"/>';
   return `<svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true">${cols}<g class="f">${f}</g></svg>`;
 }
 function setDock(k) {
@@ -5157,7 +5157,7 @@ function fitDock() {
   if (!document.body.classList.contains('obx-dock-bottom')) { cols.style.removeProperty('--obx-bh'); return; }
   const tot = cols.getBoundingClientRect().height, hh = (info.querySelector('.obx-info-h') || info).offsetHeight || 36;
   const h = info.classList.contains('min') ? hh : Math.max(140, Math.min(tot - 160, LS.get('obx_info_hb', 0) || Math.round(tot * 0.4)));
-  cols.style.setProperty('--obx-bh', h + 'px'); cols.style.setProperty('--obx-bl', '0px');
+  cols.style.setProperty('--obx-bh', h + 'px'); cols.style.setProperty('--obx-bl', '0px'); const team = document.querySelector('.obx-c-team'); cols.style.setProperty('--obx-br', (team && getComputedStyle(team).display !== 'none' ? Math.round(cols.getBoundingClientRect().right - team.getBoundingClientRect().left) : 0) + 'px');   // Today's goals keeps its full height
 }
 // drag the header: drop tiles appear over each spot, with a preview of where it lands
 function dockDrag(h) {
