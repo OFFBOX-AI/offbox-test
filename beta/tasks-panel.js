@@ -23,7 +23,7 @@ const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabMana
 const rtdb = getDatabase(app);
 
 // ---- the four states the founders see; the rest map onto them -----------------------------
-const BLOCK_TYPES = { 'Review': 'REVIEW', 'Testing': 'REVIEW', 'Changes': 'CHANGES', 'Changes Requested': 'CHANGES', 'Decision': 'DECISION', 'Decision Needed': 'DECISION', 'Dependency': 'DEPENDENCY', 'Waiting': 'WAITING', 'BLOCKED': 'WAITING' };
+const BLOCK_TYPES = { 'Review': 'NEEDS REVIEW', 'Testing': 'NEEDS REVIEW', 'Changes': 'NEEDS CHANGES', 'Changes Requested': 'NEEDS CHANGES', 'Decision': 'NEEDS DECISION', 'Decision Needed': 'NEEDS DECISION', 'Dependency': 'NEEDS DEPENDENCY', 'Waiting': 'WAITING', 'BLOCKED': 'WAITING' };
 // Five kinds of blocker cover everything; each is its own status in Notion. Older names (Testing, Changes Requested,
 // Decision Needed, BLOCKED) are still read and shown under the new five.
 const BLOCK_KINDS = [
@@ -34,7 +34,7 @@ const BLOCK_KINDS = [
   { k: 'waiting', label: 'Waiting', status: 'Waiting', hint: 'Someone outside the team, money, or a missing tool or file' }
 ];
 const blockKind = t => { if (!t) return 'waiting'; const s = t.status; if (s === 'Review' || s === 'Testing') return 'review'; if (s === 'Changes' || s === 'Changes Requested') return 'changes'; if (s === 'Decision' || s === 'Decision Needed') return 'decision'; if (s === 'Dependency') return 'dependency'; return t.block && t.block.kind === 'dependency' ? 'dependency' : 'waiting'; };
-const blockLabel = t => (BLOCK_KINDS.find(x => x.k === blockKind(t)) || {}).label.toUpperCase();
+const blockLabel = t => { const k = blockKind(t), l = (BLOCK_KINDS.find(x => x.k === k) || {}).label.toUpperCase(); return k === 'waiting' ? l : 'NEEDS ' + l; };   // NEEDS REVIEW, NEEDS DECISION... (WAITING stays as is)
 const bucket = s => {
   if (s === 'ACTIVE') return 'active';
   if (BLOCK_TYPES[s]) return 'blocked';
