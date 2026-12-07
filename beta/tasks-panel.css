@@ -2709,3 +2709,38 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
 #obx-pres-card .st.s-timeoff, #obx-pres-card .st.s-timeoff i { color: #A78BFA; }
 #obx-pres-card .st.s-timeoff ~ em { color: #C9B8FF; }
 @media (prefers-reduced-motion: reduce) { .obx-offbar::after { animation: none; } }
+/* v154: the clock and day stay pinned at the top right while the log scrolls under them */
+@media (min-width: 1220px) {
+  html.obx-fixedpage .container > .header-row { position: sticky; top: 0; z-index: 6; }
+  html.obx-fixedpage .container > .header-row::before { content: ''; position: absolute; z-index: -1; left: -12px; right: -12px; top: -44px; bottom: -22px; pointer-events: none;
+    background: linear-gradient(to bottom, rgba(13,17,16,0.96) 0%, rgba(13,17,16,0.9) 78%, rgba(13,17,16,0) 100%); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent 100%); mask-image: linear-gradient(to bottom, #000 80%, transparent 100%); }
+}
+/* v154: time off speaks white (nothing here, someone missing); stripes stay */
+.obx-offbar { padding: 0; background: rgba(230,230,230,0.07); box-shadow: inset 0 0 0 1px rgba(230,230,230,0.55); color: #EDEDED; }
+.obx-offbar::before { background: linear-gradient(90deg, #BDBDBD, #F2F2F2); }
+.obx-offbar::after { background-image: repeating-linear-gradient(-45deg, rgba(15,15,15,0.16) 0 6px, transparent 6px 12px); }
+.obx-offtx { display: inline-flex; align-items: center; gap: 6px; height: 100%; padding: 0 8px;
+  background: linear-gradient(90deg, #111 var(--p, 0%), #EDEDED var(--p, 0%)); -webkit-background-clip: text; background-clip: text; color: transparent; transition: background 1s linear; }
+.obx-offtx .obx-cd { text-shadow: none; }
+.obx-st.off:not(:has(.obx-offbar)) { background: #E6E6E6; color: #0F0F0F; }
+.obx-offwhy i { color: rgba(230,230,230,0.75); }
+#obx-pres-card .st.s-timeoff, #obx-pres-card .st.s-timeoff i { color: #E6E6E6; }
+#obx-pres-card .st.s-timeoff ~ em { color: rgba(230,230,230,0.6); }
+.obx-pres.s-timeoff { --ring: #E6E6E6; }
+.obx-pres.s-timeoff .obx-pres-b, .obx-pres.s-timeoff .obx-pres-tm { background: #E6E6E6 !important; color: #0F0F0F !important; }
+@media (min-width: 1220px) {
+  html.obx-fixedpage .container > .header-row::before { left: -40px; right: -40px; top: -44px; bottom: -28px;
+    background: rgba(14,18,16,0.88); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent), linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+    -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, #000 78%, transparent), linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-composite: intersect; }
+}
+@media (min-width: 1220px) {
+  html.obx-fixedpage .container > .header-row::before { left: 0; right: 0; background: rgba(16,22,19,0.9);
+    -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent), linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to bottom, #000 78%, transparent), linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+}
+@media (min-width: 1220px) {
+  html.obx-fixedpage .container > .header-row::before { background: rgb(17,25,21); -webkit-backdrop-filter: none; backdrop-filter: none;
+    -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent); mask-image: linear-gradient(to bottom, #000 82%, transparent); }
+}

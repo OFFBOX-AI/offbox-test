@@ -751,7 +751,8 @@ function initTree() {
     if (e.key === 'Enter') { e.preventDefault(); submitTreeAdd(e.target); }
     if (e.key === 'Escape') { e.target.blur(); closeTreeAdd(); }
   });
-  body.addEventListener('focusout', e => { if (e.target.classList && e.target.classList.contains('obx-tn-input') && !e.target.value.trim()) setTimeout(() => { if (st.treeAdd && !(document.activeElement && document.activeElement.classList.contains('obx-tn-input'))) closeTreeAdd(); }, 150); });
+  body.addEventListener('focusout', e => { if (e.target.classList && e.target.classList.contains('obx-tn-input') && e.target.value.trim()) { submitTreeAdd(e.target); return; }   // clicking away saves it, same as Enter
+    if (e.target.classList && e.target.classList.contains('obx-tn-input') && !e.target.value.trim()) setTimeout(() => { if (st.treeAdd && !(document.activeElement && document.activeElement.classList.contains('obx-tn-input'))) closeTreeAdd(); }, 150); });
   if (typeof Sortable === 'undefined') return;
   ddSortable(body, 'tree', { draggable: '.obx-tn.task, .obx-tn.obj.mv, .obx-tn.pil.mv', filter: '.obx-tn-add, input', preventOnFilter: false });
 }
@@ -1828,7 +1829,7 @@ function offState(email) {
   return null;
 }
 // seconds left until a Riyadh clock time like '17:20', and the live countdown text: 44m 12s, 1h 05m 12s, 12s
-function offPct(from, to) { const f = toMin(from), t = toMin(to); if (f == null || t == null || t <= f) return '0%'; const left = secsUntil(to), tot = (t - f) * 60; return Math.min(100, Math.max(0, (1 - left / tot) * 100)).toFixed(2) + '%'; }   // how far through the time off they are
+function offPct(from, to) { const f = toMin(from), t = toMin(to); if (f == null || t == null || t <= f) return '100%'; const left = secsUntil(to), tot = (t - f) * 60; return Math.min(100, Math.max(0, (left / tot) * 100)).toFixed(2) + '%'; }   // how much time off is left: full when it starts, drains to empty as they come back
 function secsUntil(hhmm) { const t = toMin(hhmm); if (t == null) return 0; const n = new Date(), now = ((n.getUTCHours() + 3) % 24) * 3600 + n.getUTCMinutes() * 60 + n.getUTCSeconds(); return Math.max(0, t * 60 - now); }
 function cdText(hhmm) { const s = secsUntil(hhmm), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}h ${m}m ${x}s` : m ? `${m}m ${x}s` : `${x}s`; }   // no leading zeros, lower case
 setInterval(() => {
@@ -1962,7 +1963,7 @@ function renderToday() {
     else if (off && off.kind === 'off') goal = '';
     else { goal = '<div class="goal missing">No tasks planned</div>'; missing++; }
     // One clear status pill: time off, logged out, logged in, or not in yet.
-    const pillS = off && off.kind === 'off' ? `<span class="obx-st off" title="${esc((off.reason || 'Time off') + (off.full ? '' : ', back at ' + t12(off.to)))}">${off.full ? 'OFF TODAY' : `<span class="obx-offbar" data-from="${esc(off.from || '')}" style="--p:${offPct(off.from, off.to)}"><b>TIME OFF</b> <span class="obx-cd" data-to="${esc(off.to)}">${esc(cdText(off.to))}</span></span>`}</span>`
+    const pillS = off && off.kind === 'off' ? `<span class="obx-st off" title="${esc((off.reason || 'Time off') + (off.full ? '' : ', back at ' + t12(off.to)))}">${off.full ? 'OFF TODAY' : `<span class="obx-offbar" data-from="${esc(off.from || '')}" style="--p:${offPct(off.from, off.to)}"><span class="obx-offtx"><b>TIME OFF</b> <span class="obx-cd" data-to="${esc(off.to)}">${esc(cdText(off.to))}</span></span></span>`}</span>`
       : d.loggedOut ? `<span class="obx-st out">OUT ${esc(t12(d.logoutAt))}</span>`
       : d.loginAt ? `<span class="obx-st in">IN ${esc(t12(d.loginAt))}</span>`
       : workday && now.min >= WORK.start ? '<span class="obx-st none">NOT IN</span>' : '';
@@ -2060,6 +2061,12 @@ function setStatus(t, status, el, force) {
   if (bucket(status) !== 'blocked' && st.plan && st.plan.blk && st.plan.blk[t.id]) { delete st.plan.blk[t.id]; setTimeout(savePlan, 0); }
   write(t.id, f, dirty);
 }
+// Clicking anywhere else always ends typing a name: some lists catch the press for dragging, which kept the box open.
+document.addEventListener('pointerdown', e => {
+  const a = document.activeElement; if (!a || !a.matches || !a.matches('input.obx-tn-ren, input.obx-name-input, input.obx-tn-input, .obx-secadd input')) return;
+  const t = e.target; if (t === a || (t.closest && (t.closest('#obx-pick') || (a.form && a.form.contains(t))))) return;
+  a.blur();
+}, true);
 function startRename(id, el) {
   { const t0 = find(id); if (t0) { markAction('Renaming ' + t0.name); emit({ tk: 1, i: 'ti-cursor-text', c: '#A78BFA', v: 'renaming', o: t0.name }); } }
   { const t = find(id); if (!t || !canEdit(t)) return; }
@@ -2259,7 +2266,11 @@ function openSecAdd(key) {
     if (!(await createTask({ name, parent: o, status }))) inp.value = name;
   };
   inp.onkeydown = ev => { if (ev.key === 'Escape') f.remove(); };
-  inp.onblur = () => setTimeout(() => { if (!inp.value.trim() && !byId('obx-pick') && document.activeElement !== inp) f.remove(); }, 200);
+  inp.onblur = () => setTimeout(() => {
+    if (byId('obx-pick') || document.activeElement === inp || f.contains(document.activeElement)) return;   // still choosing where it goes
+    if (!inp.value.trim()) { f.remove(); return; }
+    if (par()) { f.requestSubmit ? f.requestSubmit() : f.onsubmit(new Event('submit')); setTimeout(() => { if (!inp.value.trim()) f.remove(); }, 0); }   // clicking away saves it, same as Enter
+  }, 200);
   if (!par()) openPicker(null, f.querySelector('.obx-pick-anchor'), () => { paintPar(); inp.focus(); });
   else inp.focus();
 }
@@ -5284,7 +5295,8 @@ function closeSide() {
 function fitSide() {
   const card = byId('obx-card'), sd = byId('obx-wide'), inn = byId('obx-wide-in'), c = document.querySelector('.container'); if (!card || !sd || !inn || !c) return;
   const hr = c.querySelector('.header-row'), top = hr ? hr.offsetTop + hr.offsetHeight + 24 : 20; sd.style.top = top + 'px';
-  const top0 = sd.getBoundingClientRect().top, bottom = Math.min(innerHeight - 20, card.getBoundingClientRect().bottom); inn.style.height = Math.max(240, Math.round(bottom - Math.max(20, top0))) + 'px';   // measured from the untransformed holder, so a running glide can't skew it
+  if (hr && document.documentElement.classList.contains('obx-fixedpage')) inn.style.top = Math.round(hr.offsetTop + hr.offsetHeight + 24) + 'px';   // the clock stays pinned, so the big page stops under it
+  const top0 = sd.getBoundingClientRect().top, bottom = Math.min(innerHeight - 20, card.getBoundingClientRect().bottom); inn.style.height = Math.max(240, Math.round(bottom - Math.max(parseFloat(inn.style.top) || 20, top0))) + 'px';   // measured from the untransformed holder, so a running glide can't skew it
 }
 // The page itself never scrolls (on a computer): the log card scrolls on its own and the tasks card stays put,
 // so dragging near the bottom can't drag the whole page down. To undo: LS obx_fixed_page = false.
