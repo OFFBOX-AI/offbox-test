@@ -2072,7 +2072,7 @@ function renderToday() {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
       const showAll = st.expanded.has(p.email), cut = showAll ? items.length : 5;
-      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}${k === 'blocked' && !isMeEmail(p.email) ? ' flk' : ''}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
+      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="kl">${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';

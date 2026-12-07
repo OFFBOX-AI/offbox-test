@@ -2918,3 +2918,5 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 .obx-offbar .obx-cdh b { font-size: 10.5px; font-weight: 700; }
 .obx-offbar .obx-cdh i { font-style: normal; font-size: 8.5px; font-weight: 600; opacity: 0.6; margin: 0 3px 0 1px; }
 .obx-offbar .obx-cdh i:last-child { margin-right: 0; }
+/* v185: in Today only the blocker flickers; the waiting task stays still */
+.obx-dlist li.k-blocked .bar, .obx-dlist li.k-blocked .kl { animation: none !important; }
