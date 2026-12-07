@@ -2871,3 +2871,12 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 #obx-people.obx-bl-focus > svg.obx-bl path:not(.obx-bl-hot), #obx-people.obx-bl-focus > svg.obx-bl circle:not(.obx-bl-hot) { opacity: 0.08; }
 #obx-people li { transition: opacity 0.18s ease, box-shadow 0.18s ease; }
 .obx-dlist li .kl .nob { color: rgba(230,230,230,0.45); }
+/* v178: Today's task cards stand off the panel: a lifted card tone with a faint tint of their status, a soft top light, more air */
+#obx-people .obx-dlist { gap: 3px; }
+#obx-people .obx-dlist li { height: 26px; background: color-mix(in srgb, var(--k, #E6E6E6) 6%, #222) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.045); border-radius: 2px; }
+#obx-people .obx-dlist li:hover { background: color-mix(in srgb, var(--k, #E6E6E6) 10%, #282828) !important; }
+#obx-people .obx-dlist li.k-done { background: #1c1c1c !important; box-shadow: none; }
+#obx-people .obx-dlist li.k-blocked, #obx-people .obx-dlist li.k-unblock { background: color-mix(in srgb, #FFB800 9%, #222) !important; }
+#obx-people .obx-dlist li.k-unblock { --k: #FFB800; }
+#obx-people .obx-dlist li .tx { color: #ECECEC; }
+#obx-people .obx-person.open, #obx-people .obx-person[data-pres] { background-clip: padding-box; }
