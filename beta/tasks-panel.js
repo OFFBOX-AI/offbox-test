@@ -1760,7 +1760,7 @@ function renderOnline(tick) {
     const cls = `obx-pres s-${isOff ? 'timeoff' : p.state}${p.doing && !isOff ? ' doing' : ''}${el.classList.contains('ping') ? ' ping' : ''}`;
     { let tm = el.querySelector('.obx-pres-tm'); if (!tm) { tm = document.createElement('span'); tm.className = 'obx-pres-tm'; el.appendChild(tm); }
       const t = isOff ? (off.full ? 'day' : offDur(off.mins)) : ''; if (tm.textContent !== t) tm.textContent = t;
-      el.title = isOff ? `${nameOf(p.email)} is on time off${off.reason ? ' (' + off.reason + ')' : ''}${off.full ? ' all day' : ', back in ' + offDur(off.mins)}` : ''; }
+      el.title = ''; }
     if (el.className !== cls) el.className = cls;
     const pr = st.profiles[key] || {}, phSig = (pr.custom || pr.photo || '').slice(-32) + '|' + nameOf(p.email);
     if (el.dataset.ph !== phSig) { el.dataset.ph = phSig; el.querySelector('.obx-pres-av').innerHTML = avatarHTML(p.email); }
@@ -1788,7 +1788,10 @@ function paintPresCard() {
   const el = byId('obx-online') && byId('obx-online').querySelector(`.obx-pres[data-email="${CSS.escape(_presHover)}"]`); if (!el) return;
   if (!c) { c = document.createElement('div'); c.id = 'obx-pres-card'; document.body.appendChild(c); }
   const i = presInfo(_presHover);
-  const html = `<b>${esc(nameOf(_presHover))}</b><span class="st s-${i.state}"><i class="ti ${PRES_ICON[i.state] || 'ti-circle-off'}"></i>${esc(i.line)}</span>${i.act ? `<em>${esc(i.act)}</em>` : ''}`;
+  const off = offState(_presHover);
+  const html = off && off.kind === 'off'
+    ? `<b>${esc(nameOf(_presHover))}</b><span class="st s-timeoff"><i class="ti ti-beach"></i>Time off</span><span class="why">${esc(off.reason || off.legacy || 'No reason given')}</span>${off.full ? '<em>Off for the rest of today</em>' : `<em>Back at ${esc(t12(off.to))} · in ${esc(cdText(off.to))}</em>`}`
+    : `<b>${esc(nameOf(_presHover))}</b><span class="st s-${i.state}"><i class="ti ${PRES_ICON[i.state] || 'ti-circle-off'}"></i>${esc(i.line)}</span>${off && off.kind === 'later' ? `<em>Time off later: ${esc(t12(off.from))} to ${esc(t12(off.to))}${off.reason ? ' · ' + esc(off.reason) : ''}</em>` : ''}${i.act ? `<em>${esc(i.act)}</em>` : ''}`;
   if (c.innerHTML !== html) c.innerHTML = html;
   const r = el.getBoundingClientRect(); c.style.left = Math.min(r.left, window.innerWidth - 260) + 'px'; c.style.top = (r.bottom + 8) + 'px'; c.classList.add('on');
 }
@@ -1824,6 +1827,13 @@ function offState(email) {
   if (d.offNow) return { kind: 'off', full: /today/i.test(d.offNow), reason: '', legacy: d.offNow };
   return null;
 }
+// seconds left until a Riyadh clock time like '17:20', and the live countdown text: 44m 12s, 1h 05m 12s, 12s
+function secsUntil(hhmm) { const t = toMin(hhmm); if (t == null) return 0; const n = new Date(), now = ((n.getUTCHours() + 3) % 24) * 3600 + n.getUTCMinutes() * 60 + n.getUTCSeconds(); return Math.max(0, t * 60 - now); }
+function cdText(hhmm) { const s = secsUntil(hhmm), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p2 = v => String(v).padStart(2, '0'); return h ? `${h}h ${p2(m)}m ${p2(x)}s` : m ? `${m}m ${p2(x)}s` : `${x}s`; }
+setInterval(() => {
+  document.querySelectorAll('.obx-cd[data-to]').forEach(e => { const t = cdText(e.dataset.to), v = e.dataset.up ? t.toUpperCase() : t; if (e.textContent !== v) e.textContent = v; });
+  if (_presHover) paintPresCard();
+}, 1000);
 const dur = m => m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m} min`;
 // Times shown as 12-hour clock: '17:20' -> '5:20 PM'.
 function t12(x) { const m = String(x || '').match(/(\d{1,2}):(\d{2})/); if (!m) return String(x || ''); let h = Number(m[1]); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${h}:${m[2]} ${ap}`; }
@@ -1951,7 +1961,7 @@ function renderToday() {
     else if (off && off.kind === 'off') goal = '';
     else { goal = '<div class="goal missing">No tasks planned</div>'; missing++; }
     // One clear status pill: time off, logged out, logged in, or not in yet.
-    const pillS = off && off.kind === 'off' ? `<span class="obx-st off" title="${esc((off.reason || 'Time off') + (off.full ? '' : ', back at ' + t12(off.to)))}">${off.full ? 'OFF TODAY' : 'TIME OFF · ' + esc(dur(off.mins).toUpperCase())}</span>`
+    const pillS = off && off.kind === 'off' ? `<span class="obx-st off" title="${esc((off.reason || 'Time off') + (off.full ? '' : ', back at ' + t12(off.to)))}">${off.full ? 'OFF TODAY' : `TIME OFF · <span class="obx-cd" data-to="${esc(off.to)}" data-up="1">${esc(cdText(off.to).toUpperCase())}</span>`}</span>`
       : d.loggedOut ? `<span class="obx-st out">OUT ${esc(t12(d.logoutAt))}</span>`
       : d.loginAt ? `<span class="obx-st in">IN ${esc(t12(d.loginAt))}</span>`
       : workday && now.min >= WORK.start ? '<span class="obx-st none">NOT IN</span>' : '';
@@ -1972,7 +1982,7 @@ function renderToday() {
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
     return `<div class="obx-person${open ? ' open' : ''}" data-email="${esc(p.email)}" data-sig="${esc([folded, st.expanded.has(p.email), d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id)), ub.map(t => t.id).join()].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
-      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><button type="button" class="obx-pfold${folded ? ' on' : ''}" title="${folded ? 'Show all their tasks' : 'Fold'}"><i class="ti ti-chevron-down"></i></button><span class="nm">${esc(p.name)}</span>${tags}${pillS}</div>${meetChipsHTML(p.email)}${goal}${doing}</div></div>`;
+      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><button type="button" class="obx-pfold${folded ? ' on' : ''}" title="${folded ? 'Show all their tasks' : 'Fold'}"><i class="ti ti-chevron-down"></i></button><span class="nm">${esc(p.name)}</span>${tags}${pillS}</div>${off && off.kind === 'off' ? `<div class="obx-offwhy"><i class="ti ti-beach"></i><span title="${esc(off.reason || off.legacy || 'Time off')}">${esc(off.reason || off.legacy || 'Time off')}</span>${off.full ? '' : `<em>back ${esc(t12(off.to))}</em>`}</div>` : ''}${meetChipsHTML(p.email)}${goal}${doing}</div></div>`;
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
   if (box.dataset.html !== html) {

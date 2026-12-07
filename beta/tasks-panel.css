@@ -2684,3 +2684,12 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
   html.obx-fixedpage #obx-card { position: relative; top: 0; height: 100%; max-height: none; }
 }
 #obx-wide-in .obx-info-h { position: relative !important; top: auto !important; }
+/* v151: time off says why, and counts down to the second */
+.obx-st.off .obx-cd { font-variant-numeric: tabular-nums; }
+.obx-offwhy { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 11.5px; color: rgba(230,230,230,0.78); min-width: 0; }
+.obx-offwhy i { font-size: 13px; color: rgba(230,230,230,0.5); flex-shrink: 0; }
+.obx-offwhy span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obx-offwhy em { font-style: normal; flex-shrink: 0; color: rgba(230,230,230,0.42); font: 600 9.5px 'IBM Plex Mono', monospace; letter-spacing: 0.6px; text-transform: uppercase; }
+#obx-pres-card .st.s-timeoff { color: #E6E6E6; }
+#obx-pres-card .why { display: block; color: #E6E6E6; font-size: 12px; line-height: 1.35; max-width: 240px; white-space: normal; }
+#obx-pres-card em { font-variant-numeric: tabular-nums; }
