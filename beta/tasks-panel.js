@@ -116,11 +116,11 @@ function mount() {
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
         <button type="button" class="obx-pick-btn" id="obx-parent"><span class="lbl ph">Goes under...</span><small></small><i class="ti ti-chevron-down"></i></button>
       </form>
-      <div class="obx-list" id="obx-list"><div class="obx-group-h obx-week-h"><span class="obx-label">This week</span><span class="obx-count-pill" id="obx-week-count" title="Done this week / all tasks this week">-</span></div>${SECTIONS.map(s => `${s.key === 'backlog' ? '<div class="obx-group-h back">BACKLOG <small>drag a task up to plan it for this week</small></div>' : ''}<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span><span class="obx-sec-add" data-add="${s.key}" title="Add a task here"><i class="ti ti-plus"></i></span><span class="obx-sec-n" id="obx-sec-n-${s.key}"></span></button><div class="obx-secadd-slot" id="obx-secadd-${s.key}"></div><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
+      <div class="obx-list" id="obx-list"><div class="obx-group-h obx-week-h"><span class="obx-label">This week</span><span class="obx-hgap"></span><button type="button" class="obx-foldall" id="obx-week-fold" title="Fold every section"><i class="ti ti-chevrons-up"></i></button><span class="obx-count-pill" id="obx-week-count" title="Done this week / all tasks this week">-</span></div>${SECTIONS.map(s => `${s.key === 'backlog' ? '<div class="obx-group-h back">BACKLOG <small>drag a task up to plan it for this week</small></div>' : ''}<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span><span class="obx-sec-add" data-add="${s.key}" title="Add a task here"><i class="ti ti-plus"></i></span><span class="obx-sec-n" id="obx-sec-n-${s.key}"></span></button><div class="obx-secadd-slot" id="obx-secadd-${s.key}"></div><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
         </div>
         <div class="obx-c-team">
       <div class="obx-today ${st.todayCollapsed ? 'collapsed' : ''}" id="obx-today">
-        <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today's goals</span><button type="button" class="obx-allbtn" id="obx-allbtn" title="Show everyone's tasks">ALL TASKS</button><span class="obx-count-pill" id="obx-goal-count">-</span></div>
+        <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today's goals</span><span class="obx-hgap"></span><button type="button" class="obx-foldall" id="obx-goals-fold" title="Fold everyone"><i class="ti ti-chevrons-up"></i></button><button type="button" class="obx-allbtn" id="obx-allbtn" title="Show everyone's tasks">ALL TASKS</button><span class="obx-count-pill" id="obx-goal-count">-</span></div>
         <div class="obx-people-wrap"><div id="obx-people"></div></div>
       </div>
       <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion" aria-label="Open in Notion"><img src="notion-logo.png" alt="" width="18" height="18"></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
@@ -158,11 +158,22 @@ function mount() {
       if (nid) revealNode(nid, t);
       return;
     }
+    if (e.target.closest('#obx-week-fold')) {   // one button folds every section, or opens them all again
+      const keys = SECTIONS.map(x => x.key), wk = keys.filter(k => k !== 'backlog'), anyOpen = wk.some(k => !st.secClosed[k]);
+      (anyOpen ? keys : wk).forEach(k => { st.secClosed[k] = anyOpen; st.sections[k].sec.classList.toggle('collapsed', anyOpen); });   // opening all leaves the Backlog as it was
+      LS.set('obx_sec_closed', st.secClosed); paintFoldAll(); if (typeof haptic === 'function') haptic(8); return;
+    }
     const b = e.target.closest('.obx-sec-btn'); if (!b) return;
     const k = b.dataset.sec; st.secClosed[k] = !st.secClosed[k]; LS.set('obx_sec_closed', st.secClosed);
     st.sections[k].sec.classList.toggle('collapsed', st.secClosed[k]);
+    paintFoldAll();
     if (typeof haptic === 'function') haptic(6);
   });
+  byId('obx-goals-fold').onclick = e => { e.stopPropagation();
+    const ems = (st.people || []).map(p => p.email), f = new Set(LS.get('obx_pfold', [])), anyOpen = ems.some(e => !f.has(e));
+    LS.set('obx_pfold', anyOpen ? ems : []); byId('obx-people').dataset.html = ''; renderToday(); paintFoldAll(); if (typeof haptic === 'function') haptic(8);
+  };
+  setTimeout(paintFoldAll, 0);
 
   byId('obx-side').onclick = () => {
     const col = byId('obx-col'); col.classList.add('obx-swap');
@@ -194,7 +205,7 @@ function mount() {
   byId('obx-people').addEventListener('click', e => {
     const row = e.target.closest('.obx-person'); if (!row) return;
     const em = row.dataset.email; if (typeof haptic === 'function') haptic(6);
-    if (e.target.closest('.obx-pfold') || (e.target.closest('.who') && !e.target.closest('a, button, .obx-tag, .obx-st, .obx-av'))) { const f = new Set(LS.get('obx_pfold', [])); f.has(em) ? f.delete(em) : f.add(em); LS.set('obx_pfold', [...f]); byId('obx-people').dataset.html = ''; renderToday(); return; }
+    if (e.target.closest('.obx-pfold') || (e.target.closest('.who') && !e.target.closest('a, button, .obx-tag, .obx-st, .obx-av'))) { const f = new Set(LS.get('obx_pfold', [])); f.has(em) ? f.delete(em) : f.add(em); LS.set('obx_pfold', [...f]); byId('obx-people').dataset.html = ''; renderToday(); paintFoldAll(); return; }
     if (e.target.closest('[data-more]')) { st.expanded.has(em) ? st.expanded.delete(em) : st.expanded.add(em); LS.set('obx_expanded', [...st.expanded]); byId('obx-people').dataset.html = ''; renderToday(); return; }
     const li = e.target.closest('li[data-id]'); if (li) { selectTask(li.dataset.id); return; }
     const ubl = e.target.closest('li[data-ub]'); if (ubl) { selectTask(ubl.dataset.ub); return; }   // a task in someone's day: show its details
@@ -1487,6 +1498,12 @@ function openAssign(t0, anchor) {
   });
   setTimeout(() => document.addEventListener('pointerdown', _ppOutside, true), 0);
 }
+// the fold-all buttons point up while anything is open (fold it all), down when everything is folded (open it all)
+function paintFoldAll() {
+  const w = byId('obx-week-fold'), g = byId('obx-goals-fold');
+  if (w) { const open = SECTIONS.some(x => x.key !== 'backlog' && !st.secClosed[x.key]); w.innerHTML = `<i class="ti ti-chevrons-${open ? 'up' : 'down'}"></i>`; w.title = open ? 'Fold every section' : 'Open every section'; w.classList.toggle('on', !open); }
+  if (g) { const f = new Set(LS.get('obx_pfold', [])), open = (st.people || []).some(p => !f.has(p.email)); g.innerHTML = `<i class="ti ti-chevrons-${open ? 'up' : 'down'}"></i>`; g.title = open ? 'Fold everyone' : 'Open everyone'; g.classList.toggle('on', !open); }
+}
 function setPeople(t, emails) {
   emails = [...new Set(emails.map(canonical))].filter(Boolean).slice(0, 6);
   if (!emails.length) { toast('A task needs an owner.'); return; }
@@ -1972,7 +1989,7 @@ function renderToday() {
   const box = byId('obx-people'); if (!box || !st.user || st.dd) return;
   const now = riyadhNow(), workday = WORK.days.includes(now.day);
   const data = (st.today && st.today.day === todayStr() && st.today.people) || {};
-  const founders = st.people.length ? st.people : Object.keys(data).map(e => ({ email: e, name: data[e].name }));
+  const founders = (st.people.length ? st.people : Object.keys(data).map(e => ({ email: e, name: data[e].name }))).slice().sort((a, b) => (isMeEmail(b.email) ? 1 : 0) - (isMeEmail(a.email) ? 1 : 0));   // you are always first in your own list
   // "Working on" = a task the founder set to Active themselves, today, after logging in today. Never inferred from Notion.
   const dayOf = dayOfTs; const _unused = ts => { try { const d = ts && (ts.toDate ? ts.toDate() : ts.seconds ? new Date(ts.seconds * 1000) : typeof ts === 'string' ? new Date(ts) : null); return d ? FMT_DAY.format(d) : ''; } catch (e) { return ''; } };
   const tday = todayStr(), active = {}, activeAt = {};

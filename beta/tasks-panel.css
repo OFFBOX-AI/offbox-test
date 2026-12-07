@@ -2818,3 +2818,13 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
 .obx-tree-h { box-sizing: border-box; height: 35px !important; min-height: 35px; padding: 10px 14px 6px 8px !important; align-items: center; background: rgb(23,23,23); border-bottom: none !important; }
 .obx-tree-h .obx-tree-min { width: 20px !important; height: 20px !important; }
 #obx-list > .obx-week-h { z-index: 30; }
+/* v168: fold-all buttons in the C2 and C3 headers, same style as the task details buttons */
+.obx-hgap { flex: 1; }
+#obx-list > .obx-week-h, .obx-today-h { gap: 6px; }
+.obx-foldall { width: 30px; height: 22px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid rgba(230,230,230,0.14); border-radius: 5px; background: transparent; color: rgba(230,230,230,0.5); font-size: 14px; cursor: pointer; transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease; }
+.obx-foldall:hover { color: #E6E6E6; background: rgba(255,255,255,0.04); }
+.obx-foldall.on { color: #43D9FF; border-color: rgba(67,217,255,0.45); background: rgba(67,217,255,0.10); }
+.obx-today-h .obx-label { flex: none !important; }
+/* a folded person sits tight: the task lines hug the first task */
+.obx-flines { margin-top: 3px !important; }
+.obx-fold1 { margin-bottom: 0 !important; }
