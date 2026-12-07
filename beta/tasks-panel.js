@@ -5103,17 +5103,21 @@ function initSplitters() {
   const setIH = h => { if (!h) { info.style.flex = ''; return 0; } const tot = (info.parentNode || team).getBoundingClientRect().height; h = Math.max(120, Math.min(tot - 120, Math.round(h))); info.style.flex = `0 0 ${h}px`; return h; };
   const under = () => rg.parentNode === document.querySelector('.obx-c-tasks');
   setIH(LS.get('obx_info_h', 0));
+  const setBH = h => { const tot = document.querySelector('.obx-cols').getBoundingClientRect().height; h = Math.max(140, Math.min(tot - 160, Math.round(h))); LS.set('obx_info_hb', h); fitDock(); return h; };
   rg.addEventListener('pointerdown', e => {
     e.preventDefault(); rg.setPointerCapture(e.pointerId);
-    const u = under(), p0 = e.clientY, v0 = u ? info.getBoundingClientRect().height : today.getBoundingClientRect().height; let want = v0, raf = 0;
+    const bot = document.body.classList.contains('obx-dock-bottom'), u = under() || bot, p0 = e.clientY, wasMin = info.classList.contains('min');
+    const v0 = u ? (wasMin ? 0 : info.getBoundingClientRect().height) : today.getBoundingClientRect().height; let want = v0, raf = 0;
     document.body.classList.add('obx-resizing', 'obx-rs-y'); rg.classList.add('on');
-    const fn = u ? setIH : setH, key = u ? 'obx_info_h' : 'obx_today_h';
+    const fn0 = bot ? setBH : u ? setIH : setH, key = bot ? 'obx_info_hb' : u ? 'obx_info_h' : 'obx_today_h';
+    // under a list, dragging the line all the way down drops task details to the bottom (folded); dragging it up opens it again
+    const fn = v => { if (!u) return fn0(v); if (v < 70) { if (!info.classList.contains('min')) setInfoFold(true); return null; } if (info.classList.contains('min')) setInfoFold(false); return fn0(Math.max(140, v)); };
     const mv = ev => { want = u ? v0 - (ev.clientY - p0) : v0 + (ev.clientY - p0); if (!raf) raf = requestAnimationFrame(() => { raf = 0; fn(want); }); };
-    const up = () => { cancelAnimationFrame(raf); const v = fn(want); rg.removeEventListener('pointermove', mv); rg.removeEventListener('pointerup', up); rg.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing', 'obx-rs-y'); rg.classList.remove('on'); LS.set(key, v); };
+    const up = () => { cancelAnimationFrame(raf); const v = fn(want); rg.removeEventListener('pointermove', mv); rg.removeEventListener('pointerup', up); rg.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing', 'obx-rs-y'); rg.classList.remove('on'); if (v != null) LS.set(key, v); };
     rg.addEventListener('pointermove', mv); rg.addEventListener('pointerup', up); rg.addEventListener('pointercancel', up);
   });
   cg.addEventListener('dblclick', () => { setW(0); LS.set('obx_team_w', 0); });
-  rg.addEventListener('dblclick', () => { if (under()) { setIH(0); LS.set('obx_info_h', 0); } else { setH(0); LS.set('obx_today_h', 0); } });
+  rg.addEventListener('dblclick', () => { if (document.body.classList.contains('obx-dock-bottom')) { LS.set('obx_info_hb', 0); fitDock(); } else if (under()) { setIH(0); LS.set('obx_info_h', 0); } else { setH(0); LS.set('obx_today_h', 0); } });
   // the task page can be folded away (open by default)
   const h = info.querySelector('.obx-info-h');
   if (h && !byId('obx-info-fold')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'obx-info-fold'; b.className = 'obx-info-fold'; b.title = 'Fold the task page'; b.innerHTML = '<i class="ti ti-chevron-down"></i>'; h.prepend(b); b.addEventListener('click', () => setInfoFold(!info.classList.contains('min'))); h.addEventListener('dblclick', e => { if (!e.target.closest('a,button')) setInfoFold(!info.classList.contains('min')); }); }
@@ -5127,25 +5131,94 @@ function sideBox() {
   const c = document.querySelector('.container'); if (!c) return null;
   sd = document.createElement('div'); sd.id = 'obx-wide'; sd.innerHTML = '<div id="obx-wide-in"></div>'; c.appendChild(sd); return sd;
 }
+// Where task details sits, Unity style: under This week, under Today's goals, across the bottom of both, or as a full page.
+// Pick a spot from the small layout switch, or drag the Task details header and drop it on a spot.
+const DOCKS = [{ k: 'week', t: 'Under This week' }, { k: 'goals', t: "Under Today's goals" }, { k: 'bottom', t: 'Across the bottom of both columns' }, { k: 'wide', t: 'Full page on the right' }];
+function infoPlace() { const p = LS.get('obx_info_place', 'week'); return ['week', 'goals', 'bottom'].includes(p) ? p : 'week'; }
+function layIcon(k) {
+  const f = { week: '<rect x="2" y="8" width="6.5" height="4" rx=".6"/>', goals: '<rect x="9.5" y="8" width="6.5" height="4" rx=".6"/>', bottom: '<rect x="2" y="9" width="14" height="3" rx=".6"/>', wide: '<rect x="12" y="2" width="4" height="10" rx=".6"/>' }[k];
+  const cols = k === 'wide' ? '<rect x="2.5" y="2.5" width="8" height="9" rx=".8" class="o"/>' : '<rect x="2.5" y="2.5" width="6" height="9" rx=".8" class="o"/><rect x="9.5" y="2.5" width="6" height="9" rx=".8" class="o"/>';
+  return `<svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true">${cols}<g class="f">${f}</g></svg>`;
+}
+function setDock(k) {
+  const info = byId('obx-info'); if (!info || !infoHome()) return;
+  if (k === 'wide') { openSide(); return; }
+  const wasWide = document.body.classList.contains('obx-side-on'), src = wasWide ? byId('obx-wide-in') : info, from = src && src.getBoundingClientRect();
+  if (!wasWide && k === infoPlace()) return;
+  LS.set('obx_info_place', k);
+  if (wasWide) { try { const a = document.activeElement; if (a && byId('obx-wide').contains(a) && a.blur) a.blur(); } catch (e) {} document.body.classList.remove('obx-side-on'); }
+  placeInfo(); glideInfo(from, info);
+}
+// across the bottom: the two columns stop short, task details fills the strip under both
+function fitDock() {
+  const cols = document.querySelector('.obx-cols'), info = byId('obx-info'), tasks = document.querySelector('.obx-c-tasks'); if (!cols || !info || !tasks) return;
+  if (!document.body.classList.contains('obx-dock-bottom')) { cols.style.removeProperty('--obx-bh'); return; }
+  const tot = cols.getBoundingClientRect().height, hh = (info.querySelector('.obx-info-h') || info).offsetHeight || 36;
+  const h = info.classList.contains('min') ? hh : Math.max(140, Math.min(tot - 160, LS.get('obx_info_hb', 0) || Math.round(tot * 0.4)));
+  cols.style.setProperty('--obx-bh', h + 'px'); cols.style.setProperty('--obx-bl', tasks.offsetLeft + 'px');
+}
+// drag the header: drop tiles appear over each spot, with a preview of where it lands
+function dockDrag(h) {
+  h.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('a, button, input, .obx-lay') || !infoHome()) return;
+    const x0 = e.clientX, y0 = e.clientY; let on = false, hit = null, zones = [], ov = null;
+    const build = () => {
+      const cols = document.querySelector('.obx-cols'), tasks = document.querySelector('.obx-c-tasks'), team = document.querySelector('.obx-c-team'), c = document.querySelector('.container'), card = byId('obx-card');
+      if (!cols || !tasks || !team) return;
+      const tr = tasks.getBoundingClientRect(), mr = team.getBoundingClientRect(), cr = cols.getBoundingClientRect();
+      const R = (l, t, r, b) => ({ left: l, top: t, width: r - l, height: b - t });
+      zones = [{ k: 'week', p: R(tr.left, tr.top + tr.height * 0.58, tr.right, cr.bottom) }, { k: 'goals', p: R(mr.left, mr.top + mr.height * 0.58, mr.right, cr.bottom) }, { k: 'bottom', p: R(tr.left, cr.bottom - cr.height * 0.36, mr.right, cr.bottom) }];
+      if (c && card && getComputedStyle(c).display !== 'none') { const hr = c.querySelector('.header-row'), r = c.getBoundingClientRect(), top = hr ? hr.getBoundingClientRect().bottom + 24 : r.top; zones.push({ k: 'wide', p: R(r.left, Math.max(20, top), r.right, card.getBoundingClientRect().bottom) }); }
+      const tile = { week: [tr.left + tr.width / 2, tr.top + tr.height * 0.42], goals: [mr.left + mr.width / 2, mr.top + mr.height * 0.42], bottom: [(tr.left + mr.right) / 2, cr.bottom - 70] };
+      ov = document.createElement('div'); ov.id = 'obx-dockov';
+      ov.innerHTML = '<i class="pv"></i>' + zones.map(z => { const [cx, cy] = tile[z.k] || [z.p.left + z.p.width / 2, z.p.top + z.p.height / 2]; const d = DOCKS.find(d => d.k === z.k); return `<b class="tile" data-k="${z.k}" style="left:${Math.round(cx - 62)}px;top:${Math.round(cy - 30)}px">${layIcon(z.k)}<span>${d.t.replace('Across the bottom of both columns', 'Bottom, both columns')}</span></b>`; }).join('');
+      document.body.appendChild(ov);
+    };
+    const mv = ev => {
+      if (!on) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return; on = true; build(); document.body.classList.add('obx-docking'); }
+      if (!ov) return;
+      const t = document.elementFromPoint(ev.clientX, ev.clientY), tile = t && t.closest && t.closest('#obx-dockov .tile');
+      const k = tile ? tile.dataset.k : null; if (k === hit) return; hit = k;
+      ov.querySelectorAll('.tile').forEach(x => x.classList.toggle('on', x.dataset.k === k));
+      const pv = ov.querySelector('.pv'), z = zones.find(z => z.k === k);
+      if (z) { pv.style.cssText = `left:${z.p.left}px;top:${z.p.top}px;width:${z.p.width}px;height:${z.p.height}px`; pv.classList.add('on'); } else pv.classList.remove('on');
+    };
+    const up = () => {
+      document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', up, true);
+      if (ov) ov.remove(); document.body.classList.remove('obx-docking');
+      if (on && hit) { const cur = document.body.classList.contains('obx-side-on') ? 'wide' : infoPlace(); if (hit !== cur) setDock(hit); }
+      if (on) { h._noClick = Date.now(); }
+    };
+    document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
+  });
+}
 function placeInfo() {
   const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'), tasks = document.querySelector('.obx-c-tasks'), list = byId('obx-list'); if (!info) return;
   if (!info._home) { info._home = document.createComment('obx-info'); info.parentNode.insertBefore(info._home, info); }
   if (document.body.classList.contains('obx-sheet')) return;
-  const under = infoHome(), wide = under && document.body.classList.contains('obx-side-on');
-  document.body.classList.toggle('obx-infounder', under);
+  const under = infoHome(), wide = under && document.body.classList.contains('obx-side-on'), place = infoPlace(), cols = document.querySelector('.obx-cols');
+  document.body.classList.toggle('obx-infounder', under && place === 'week' && !wide);
+  document.body.classList.toggle('obx-dock-bottom', under && place === 'bottom' && !wide);
+  const keepMin = () => info.classList.toggle('min', !!LS.get('obx_info_min', false));
   if (wide) { sideBox(); const inn = byId('obx-wide-in'); if (inn && info.parentNode !== inn) { info.classList.remove('min'); inn.appendChild(info); } fitSide(); }
-  else if (under && tasks && list) { if (info.parentNode !== tasks) { tasks.appendChild(info); const m = !!LS.get('obx_info_min', false); info.classList.toggle('min', m); } if (rg && rg.parentNode !== tasks) list.after(rg); if (rg) rg.hidden = info.classList.contains('min'); }
-  else if (info._home.parentNode && info.parentNode !== info._home.parentNode) { info._home.parentNode.insertBefore(info, info._home); if (rg && today) today.after(rg); }
-  if (today) today.classList.toggle('grow', under || info.classList.contains('min'));
+  else if (under && place === 'week' && tasks && list) { if (info.parentNode !== tasks) { tasks.appendChild(info); keepMin(); } if (rg && rg.parentNode !== tasks) list.after(rg); }
+  else if (under && place === 'bottom' && cols) { if (info.parentNode !== cols) { cols.appendChild(info); keepMin(); } if (rg && rg.nextElementSibling !== info) info.before(rg); }
+  else if (info._home.parentNode && info.parentNode !== info._home.parentNode) { info._home.parentNode.insertBefore(info, info._home); keepMin(); if (rg && today) today.after(rg); }
+  if (!wide && under && place !== 'goals') info.style.flex = place === 'week' && LS.get('obx_info_h', 0) ? `0 0 ${LS.get('obx_info_h', 0)}px` : '';
+  if (!wide && place === 'goals') info.style.flex = '';
+  if (rg) rg.hidden = wide || (info.classList.contains('min') && !(under && place !== 'goals'));   // folded under a list, the line stays so you can drag it back up
+  if (today) today.classList.toggle('grow', (under && place !== 'goals') || info.classList.contains('min'));
+  fitDock();
   const h = info.querySelector('.obx-info-h');
   let xb = byId('obx-info-wide');
   if (h && !xb) {
     xb = document.createElement('div'); xb.id = 'obx-info-wide'; xb.className = 'obx-lay';
-    xb.innerHTML = '<i class="obx-lay-pill"></i><button type="button" data-lay="dock" title="Under the Backlog"><i class="ti ti-layout-bottombar"></i></button><button type="button" data-lay="wide" title="Full page on the right"><i class="ti ti-layout-sidebar-right"></i></button>';
-    xb.addEventListener('click', e => { const b = e.target.closest('[data-lay]'); if (!b) return; b.dataset.lay === 'wide' ? openSide() : closeSide(); });
+    xb.innerHTML = '<i class="obx-lay-pill"></i>' + DOCKS.map(d => `<button type="button" data-lay="${d.k}" title="${d.t}">${layIcon(d.k)}</button>`).join('');
+    xb.addEventListener('click', e => { const b = e.target.closest('[data-lay]'); if (b) setDock(b.dataset.lay); });
     const op = byId('obx-info-open'); op ? op.before(xb) : h.appendChild(xb);
   }
-  if (xb) { xb.hidden = !under; xb.classList.toggle('wide', wide); }
+  if (xb) { xb.hidden = !under; const k = wide ? 'wide' : place; xb.dataset.on = k; xb.style.setProperty('--i', Math.max(0, DOCKS.findIndex(d => d.k === k))); }
+  if (h && !h._dockDrag) { h._dockDrag = 1; dockDrag(h); }
   if (info._where !== info.parentNode) { info._where = info.parentNode; const bx = typeof docBox === 'function' && docBox(); if (bx) bx.style.width = ''; if (typeof DOC !== 'undefined') DOC.dsig = ''; }   // moved: measure the page width again
   paintDecor();
 }
@@ -5185,7 +5258,7 @@ function initSide() {
     closeSide();
   }, true);
 }
-function setInfoFold(min) { const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'); if (!info) return; info.classList.toggle('min', !!min); if (rg) rg.hidden = !!min; if (today) today.classList.toggle('grow', !!min || document.body.classList.contains('obx-infounder')); LS.set('obx_info_min', !!min); const b = byId('obx-info-fold'); if (b) b.title = min ? 'Open the task page' : 'Fold the task page'; }
+function setInfoFold(min) { const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'); if (!info) return; info.classList.toggle('min', !!min); const lst = document.body.classList.contains('obx-infounder') || document.body.classList.contains('obx-dock-bottom'); if (rg) rg.hidden = !!min && !lst; if (today) today.classList.toggle('grow', !!min || lst); LS.set('obx_info_min', !!min); fitDock(); const b = byId('obx-info-fold'); if (b) b.title = min ? 'Open the task page' : 'Fold the task page'; }
 
 
 // ---- Blocked always says who unblocks it and what will. Asked wherever a task is set to Blocked. --------
