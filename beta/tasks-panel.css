@@ -2635,3 +2635,9 @@ body.obx-dock-bottom .obx-cols > .obx-row-grip { position: absolute; left: var(-
 #obx-dockov .tile svg .f { fill: currentColor; }
 #obx-dockov .tile.on { color: #43D9FF; transform: scale(1.06); box-shadow: inset 0 0 0 1px rgba(67,217,255,0.7), 0 10px 30px rgba(0,0,0,0.5); }
 @keyframes obxTileIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
+.obx-dgrip { font-size: 13px; color: rgba(230,230,230,0.22); margin: 0 -2px 0 -4px; transition: color 0.15s ease; }
+.obx-info-h:hover .obx-dgrip { color: rgba(230,230,230,0.6); }
+.obx-lay button[hidden] { display: none; }
+/* v146: small = across the bottom under every column (All tasks too); big = full page */
+body.obx-dock-bottom .obx-c-tree { margin-bottom: calc(var(--obx-bh, 300px) + 8px); }
+.obx-info-h { cursor: default; }

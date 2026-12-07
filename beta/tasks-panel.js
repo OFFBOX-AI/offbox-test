@@ -5133,11 +5133,13 @@ function sideBox() {
 }
 // Where task details sits, Unity style: under This week, under Today's goals, across the bottom of both, or as a full page.
 // Pick a spot from the small layout switch, or drag the Task details header and drop it on a spot.
-const DOCKS = [{ k: 'week', t: 'Under This week' }, { k: 'goals', t: "Under Today's goals" }, { k: 'bottom', t: 'Across the bottom of both columns' }, { k: 'wide', t: 'Full page on the right' }];
-function infoPlace() { const p = LS.get('obx_info_place', 'week'); return ['week', 'goals', 'bottom'].includes(p) ? p : 'week'; }
+const DOCKS = [{ k: 'week', t: 'Under This week' }, { k: 'goals', t: 'Small' }, { k: 'bottom', t: 'Small: across the bottom' }, { k: 'wide', t: 'Big: full page on the right' }];
+function narrowCols() { return typeof MQ_TREE !== 'undefined' && MQ_TREE.matches; }   // stacked layout: task details stays in its own spot (or full page)
+function docksNow() { return DOCKS.filter(d => d.k === (narrowCols() ? 'goals' : 'bottom') || d.k === 'wide'); }   // just two: small and big
+function infoPlace() { return narrowCols() ? 'goals' : 'bottom'; }   // small: across the bottom, under every column
 function layIcon(k) {
-  const f = { week: '<rect x="2" y="8" width="6.5" height="4" rx=".6"/>', goals: '<rect x="9.5" y="8" width="6.5" height="4" rx=".6"/>', bottom: '<rect x="2" y="9" width="14" height="3" rx=".6"/>', wide: '<rect x="12" y="2" width="4" height="10" rx=".6"/>' }[k];
-  const cols = k === 'wide' ? '<rect x="2.5" y="2.5" width="8" height="9" rx=".8" class="o"/>' : '<rect x="2.5" y="2.5" width="6" height="9" rx=".8" class="o"/><rect x="9.5" y="2.5" width="6" height="9" rx=".8" class="o"/>';
+  const f = { week: '<rect x="2" y="8" width="6.5" height="4" rx=".6"/>', goals: '<rect x="9.5" y="8" width="6.5" height="4" rx=".6"/>', bottom: '<rect x="1.5" y="8.5" width="15" height="4" rx=".6"/>', wide: '<rect x="12" y="2" width="4" height="10" rx=".6"/>' }[k];
+  const cols = k === 'bottom' ? '<rect x="1.5" y="1.5" width="4" height="6" rx=".7" class="o"/><rect x="6.5" y="1.5" width="4.5" height="6" rx=".7" class="o"/><rect x="12" y="1.5" width="4.5" height="6" rx=".7" class="o"/>' : k === 'wide' ? '<rect x="2.5" y="2.5" width="8" height="9" rx=".8" class="o"/>' : '<rect x="2.5" y="2.5" width="6" height="9" rx=".8" class="o"/><rect x="9.5" y="2.5" width="6" height="9" rx=".8" class="o"/>';
   return `<svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true">${cols}<g class="f">${f}</g></svg>`;
 }
 function setDock(k) {
@@ -5155,7 +5157,7 @@ function fitDock() {
   if (!document.body.classList.contains('obx-dock-bottom')) { cols.style.removeProperty('--obx-bh'); return; }
   const tot = cols.getBoundingClientRect().height, hh = (info.querySelector('.obx-info-h') || info).offsetHeight || 36;
   const h = info.classList.contains('min') ? hh : Math.max(140, Math.min(tot - 160, LS.get('obx_info_hb', 0) || Math.round(tot * 0.4)));
-  cols.style.setProperty('--obx-bh', h + 'px'); cols.style.setProperty('--obx-bl', tasks.offsetLeft + 'px');
+  cols.style.setProperty('--obx-bh', h + 'px'); cols.style.setProperty('--obx-bl', '0px');
 }
 // drag the header: drop tiles appear over each spot, with a preview of where it lands
 function dockDrag(h) {
@@ -5167,8 +5169,10 @@ function dockDrag(h) {
       if (!cols || !tasks || !team) return;
       const tr = tasks.getBoundingClientRect(), mr = team.getBoundingClientRect(), cr = cols.getBoundingClientRect();
       const R = (l, t, r, b) => ({ left: l, top: t, width: r - l, height: b - t });
+      const allow = docksNow().map(d => d.k);
       zones = [{ k: 'week', p: R(tr.left, tr.top + tr.height * 0.58, tr.right, cr.bottom) }, { k: 'goals', p: R(mr.left, mr.top + mr.height * 0.58, mr.right, cr.bottom) }, { k: 'bottom', p: R(tr.left, cr.bottom - cr.height * 0.36, mr.right, cr.bottom) }];
       if (c && card && getComputedStyle(c).display !== 'none') { const hr = c.querySelector('.header-row'), r = c.getBoundingClientRect(), top = hr ? hr.getBoundingClientRect().bottom + 24 : r.top; zones.push({ k: 'wide', p: R(r.left, Math.max(20, top), r.right, card.getBoundingClientRect().bottom) }); }
+      zones = zones.filter(z => allow.includes(z.k));
       const tile = { week: [tr.left + tr.width / 2, tr.top + tr.height * 0.42], goals: [mr.left + mr.width / 2, mr.top + mr.height * 0.42], bottom: [(tr.left + mr.right) / 2, cr.bottom - 70] };
       ov = document.createElement('div'); ov.id = 'obx-dockov';
       ov.innerHTML = '<i class="pv"></i>' + zones.map(z => { const [cx, cy] = tile[z.k] || [z.p.left + z.p.width / 2, z.p.top + z.p.height / 2]; const d = DOCKS.find(d => d.k === z.k); return `<b class="tile" data-k="${z.k}" style="left:${Math.round(cx - 62)}px;top:${Math.round(cy - 30)}px">${layIcon(z.k)}<span>${d.t.replace('Across the bottom of both columns', 'Bottom, both columns')}</span></b>`; }).join('');
@@ -5217,8 +5221,7 @@ function placeInfo() {
     xb.addEventListener('click', e => { const b = e.target.closest('[data-lay]'); if (b) setDock(b.dataset.lay); });
     const op = byId('obx-info-open'); op ? op.before(xb) : h.appendChild(xb);
   }
-  if (xb) { xb.hidden = !under; const k = wide ? 'wide' : place; xb.dataset.on = k; xb.style.setProperty('--i', Math.max(0, DOCKS.findIndex(d => d.k === k))); }
-  if (h && !h._dockDrag) { h._dockDrag = 1; dockDrag(h); }
+  if (xb) { xb.hidden = !under; const k = wide ? 'wide' : place, ds = docksNow(); xb.dataset.on = k; xb.querySelectorAll('[data-lay]').forEach(b => { b.hidden = !ds.some(d => d.k === b.dataset.lay); }); xb.style.setProperty('--i', Math.max(0, ds.findIndex(d => d.k === k))); }
   if (info._where !== info.parentNode) { info._where = info.parentNode; const bx = typeof docBox === 'function' && docBox(); if (bx) bx.style.width = ''; if (typeof DOC !== 'undefined') DOC.dsig = ''; }   // moved: measure the page width again
   paintDecor();
 }
@@ -5244,7 +5247,7 @@ function closeSide() {
 function fitSide() {
   const card = byId('obx-card'), sd = byId('obx-wide'), inn = byId('obx-wide-in'), c = document.querySelector('.container'); if (!card || !sd || !inn || !c) return;
   const hr = c.querySelector('.header-row'), top = hr ? hr.offsetTop + hr.offsetHeight + 24 : 20; sd.style.top = top + 'px';
-  const r = inn.getBoundingClientRect(), bottom = card.getBoundingClientRect().bottom; inn.style.height = Math.max(240, Math.round(bottom - Math.max(20, r.top))) + 'px';
+  const top0 = sd.getBoundingClientRect().top, bottom = Math.min(innerHeight - 20, card.getBoundingClientRect().bottom); inn.style.height = Math.max(240, Math.round(bottom - Math.max(20, top0))) + 'px';   // measured from the untransformed holder, so a running glide can't skew it
 }
 function initSide() {
   placeInfo();
