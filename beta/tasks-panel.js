@@ -1507,11 +1507,18 @@ function openAssign(t0, anchor) {
 // It runs down the right edge, one lane per pair, with a dot at the unblocker's end. Hover either end to light the pair.
 // Order Today so people tied by blockers sit side by side: start with you, then keep picking whoever shares the most
 // blocker links with the person just placed (ties keep the usual order).
+// who is actually held up by a blocker: whoever raised it, else whoever has it in their day, else its owner (never the blocker)
+function blockedWho(t) {
+  const by = canonical((t.block && t.block.by) || ''), isF = e => e && (st.people || []).some(p => canonical(p.email) === canonical(e));
+  const from = t.block && t.block.from; if (isF(from) && canonical(from) !== by) return from;
+  const td = todayStr(), holder = (st.people || []).find(p => canonical(p.email) !== by && dayIdsOf(p.email, td).includes(t.id)); if (holder) return holder.email;
+  const own = ownerOf(t); return canonical(own) !== by ? own : (t.block && t.block.owner) || own;
+}
 function blockOrder(list) {
   if (list.length < 3) return list;
   const key = e => canonical(e), w = new Map(), add = (a, b) => { if (!a || !b || a === b) return; const k = [a, b].sort().join('|'); w.set(k, (w.get(k) || 0) + 1); };
   const td = todayStr();
-  allTasks().forEach(t => { if (!t.archived && bucket(t.status) === 'blocked' && hasBlock(t)) { add(key(ownerOf(t)), key(t.block.by)); list.forEach(p => { if (dayIdsOf(p.email, td).includes(t.id)) add(key(p.email), key(t.block.by)); }); } });   // the owner, and whoever has it in their day
+  allTasks().forEach(t => { if (!t.archived && bucket(t.status) === 'blocked' && hasBlock(t)) { add(key(blockedWho(t)), key(t.block.by)); list.forEach(p => { if (dayIdsOf(p.email, td).includes(t.id)) add(key(p.email), key(t.block.by)); }); } });   // the owner, and whoever has it in their day
   if (!w.size) return list;
   const link = (a, b) => w.get([key(a), key(b)].sort().join('|')) || 0;
   const out = [list[0]], rest = list.slice(1);
@@ -2095,7 +2102,7 @@ function renderToday() {
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = '';
     if (ub.length) {
-      const rows = ub.map(t => `<li class="k-unblock" data-ub="${esc(t.id)}" title="${esc(t.block.why || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}<em> · blocking ${esc(String(nameOf(ownerOf(t) || t.block.owner)).split(/\s+/)[0])}</em></span><span class="kl">BLOCKER</span></li>`).join('');
+      const rows = ub.map(t => `<li class="k-unblock" data-ub="${esc(t.id)}" title="${esc(t.block.why || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}<em> · blocking ${esc(String(nameOf(blockedWho(t))).split(/\s+/)[0])}</em></span><span class="kl">BLOCKER</span></li>`).join('');
       goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
     }
     const folded = new Set(LS.get('obx_pfold', [])).has(p.email);
