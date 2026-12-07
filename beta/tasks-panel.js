@@ -5326,8 +5326,10 @@ function closeSide() {
 // the full page starts under the clock row and ends level with the tasks card
 function fitSide() {
   const card = byId('obx-card'), sd = byId('obx-wide'), inn = byId('obx-wide-in'), c = document.querySelector('.container'); if (!card || !sd || !inn || !c) return;
-  const hr = c.querySelector('.header-row'), top = hr ? hr.offsetTop + hr.offsetHeight + 24 : 20; sd.style.top = top + 'px';
-  if (hr && document.documentElement.classList.contains('obx-fixedpage')) inn.style.top = Math.round(hr.offsetTop + hr.offsetHeight + 24) + 'px';   // the clock stays pinned, so the big page stops under it
+  // measured on screen: the clock is pinned, so its offsetTop drifts with scrolling and can't be trusted
+  const hr = c.querySelector('.header-row'), cr = c.getBoundingClientRect(), hb = hr ? hr.getBoundingClientRect().bottom - cr.top : 0;
+  if (!c.scrollTop || !sd.style.top) sd.style.top = (hr ? Math.round(hb + c.scrollTop + 24) : 20) + 'px';
+  if (hr && document.documentElement.classList.contains('obx-fixedpage')) inn.style.top = Math.round(hb + 24) + 'px';
   const top0 = sd.getBoundingClientRect().top, bottom = Math.min(innerHeight - 20, card.getBoundingClientRect().bottom); inn.style.height = Math.max(240, Math.round(bottom - Math.max(parseFloat(inn.style.top) || 20, top0))) + 'px';   // measured from the untransformed holder, so a running glide can't skew it
 }
 // The page itself never scrolls (on a computer): the log card scrolls on its own and the tasks card stays put,
@@ -5339,7 +5341,7 @@ function initFixedPage() {
   const pin = () => {
     document.documentElement.classList.toggle('obx-fixedpage', on());
     if (!on() || !document.body.classList.contains('obx-open')) { col.style.left = col.style.right = col.style.top = col.style.height = ''; return; }
-    const r = c.getBoundingClientRect(), hr = c.querySelector('.header-row'), top = Math.round(r.top + (hr ? hr.offsetTop : 20));   // top edge level with the clock
+    const r = c.getBoundingClientRect(), hr = c.querySelector('.header-row'), top = Math.round(hr ? hr.getBoundingClientRect().top : r.top + 20);   // where the clock sits on screen (it is pinned, so scrolling never moves this)   // top edge level with the clock
     col.style.top = top + 'px'; col.style.height = Math.max(300, innerHeight - top - 20) + 'px';
     if (document.body.classList.contains('obx-right')) { col.style.right = 'auto'; col.style.left = Math.round(r.right + 24) + 'px'; }
     else { col.style.left = 'auto'; col.style.right = Math.round(innerWidth - r.left + 24) + 'px'; }
@@ -5371,7 +5373,7 @@ function openBlockForm(t, status, anchor, kindKey) {
   closeBlockForm();
   const id = t.id, me = canonical(st.me), owner = canonical(ownerOf(t) || st.me);
   let who = (t.block && t.block.by) || '', kind = kindKey || (BLOCK_TYPES[status] ? blockKind(Object.assign({}, t, { status })) : 'waiting');
-  const ppl = (st.people || []).filter(p => canonical(p.email) !== owner);
+  const ppl = (st.people || []).filter(p => canonical(p.email) !== me);   // anyone but you can be the one it waits on, the task's owner included
   const m = document.createElement('div'); m.id = 'obx-bform';
   m.innerHTML = `<div class="h"><i class="ti ti-hand-stop"></i><span>Blocked: ${esc(t.name)}</span></div>
     <div class="l">What kind</div><div class="kinds">${BLOCK_KINDS.map(x => `<button type="button" data-k="${x.k}" title="${esc(x.hint)}"${x.k === kind ? ' class="on"' : ''}>${esc(x.label)}</button>`).join('')}</div>

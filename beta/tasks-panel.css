@@ -2777,3 +2777,8 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
 #obx-ppick.obx-assign .obx-as-p.on .obx-avatar, #obx-ppick.obx-assign .obx-as-p.own .obx-avatar { opacity: 1; filter: none; }
 #obx-ppick.obx-assign .obx-as-p.own { background: rgba(67,217,255,0.08); }
 #obx-ppick.obx-assign .obx-as-p.own span { font-weight: 600; }
+/* v159: the band behind the pinned clock is a soft dimming blur, never a coloured box */
+@media (min-width: 1220px) {
+  html.obx-fixedpage .container > .header-row::before { background: rgba(8,8,8,0.35) !important; -webkit-backdrop-filter: blur(18px) brightness(0.45) !important; backdrop-filter: blur(18px) brightness(0.45) !important;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 30px, #000 72%, transparent) !important; mask-image: linear-gradient(to bottom, transparent 0, #000 30px, #000 72%, transparent) !important; }
+}
