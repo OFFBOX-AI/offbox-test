@@ -2995,3 +2995,6 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 #obx-bform.solve textarea { width: 100%; box-sizing: border-box; resize: none; padding: 7px 9px; background: #141414; border: 1px solid rgba(230,230,230,0.14); color: #E6E6E6; font: 13px/1.4 inherit; font-family: inherit; outline: none; }
 #obx-bform.solve textarea:focus { border-color: rgba(57,217,138,0.6); }
 #obx-bform.solve .go { background: #39D98A; color: #0F0F0F; }
+/* v198: Done stays still everywhere: no sweep, no glow */
+.obx-row[style*="39D98A"] .obx-chip, .obx-chip[style*="39D98A"], .obx-chip-s[style*="39D98A"], .obx-ix-pill[style*="39D98A"], .obx-pb .tls.s-done, .obx-chk.done-row .dn, .obx-tick.on { animation: none !important; background-image: none !important; }
+.obx-dlist li.k-done .bar, .obx-dlist li.k-done .kl, .obx-tn.task[style*="--sc:#39D98A"] .obx-tn-b, .obx-tn.task[style*="--sc:#39D98A"] .obx-tn-dot { animation: none !important; }
