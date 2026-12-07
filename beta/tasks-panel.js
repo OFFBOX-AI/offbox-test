@@ -1461,28 +1461,24 @@ function openPeoplePick(anchor, exclude, onPick) {
 }
 function _ppOutside(e) { if (!e.target.closest('#obx-ppick')) closePeoplePick(); }
 function closePeoplePick() { const m = byId('obx-ppick'); if (m) m.remove(); document.removeEventListener('pointerdown', _ppOutside, true); }
-// Who's on it: the first person owns it, the rest help. Whoever unblocks it joins while it's blocked.
+// Who's on it: just photos and names. Tap people in order: the first one owns it, the rest help. Tap again to take them off.
 function openAssign(t0, anchor) {
   closePeoplePick();
   const m = document.createElement('div'); m.id = 'obx-ppick'; m.className = 'obx-assign';
   const paint = () => {
-    const t = find(t0.id) || t0, em = (t.assigneeEmails || []).map(canonical), own = em[0], blk = hasBlock(t) ? canonical(t.block.by) : '';
-    m.innerHTML = '<div class="obx-as-h">Who\'s on it</div>' + st.people.map(p => {
-      const e = canonical(p.email), i = em.indexOf(e), role = i === 0 ? 'owner' : i > 0 ? (e === blk && t.block.added ? 'blocker' : 'helper') : '';
-      return `<div class="obx-as-r${role ? ' ' + role : ''}" data-email="${esc(p.email)}"><button type="button" class="obx-as-p" data-a="toggle" title="${role === 'owner' ? 'Owner' : role ? 'Click to take them off' : 'Click to add as a helper'}">${avatarHTML(p.email, 'sm')}<span>${esc(p.name)}</span><em>${role === 'owner' ? 'OWNER' : role === 'blocker' ? 'UNBLOCKS IT' : role === 'helper' ? 'HELPER' : ''}</em></button>${role === 'owner' ? '<i class="ti ti-crown obx-as-own"></i>' : `<button type="button" class="obx-as-mk" data-a="owner" title="Make ${esc(p.name)} the owner"><i class="ti ti-crown"></i></button>`}</div>`;
-    }).join('');
+    const t = find(t0.id) || t0, em = (t.assigneeEmails || []).map(canonical);
+    m.innerHTML = st.people.map(p => { const i = em.indexOf(canonical(p.email)); return `<button type="button" class="obx-as-p${i === 0 ? ' own' : i > 0 ? ' on' : ''}" data-email="${esc(p.email)}">${avatarHTML(p.email, 'sm')}<span>${esc(p.name)}</span></button>`; }).join('');
   };
   paint(); document.body.appendChild(m);
   const r = anchor.getBoundingClientRect();
-  m.style.left = Math.max(8, Math.min(r.right - 240, window.innerWidth - 250)) + 'px';
+  m.style.left = Math.max(8, Math.min(r.right - 200, window.innerWidth - 210)) + 'px';
   m.style.top = (r.bottom + 6 + m.offsetHeight > window.innerHeight ? Math.max(8, r.top - 6 - m.offsetHeight) : r.bottom + 6) + 'px';
   m.addEventListener('click', e => {
-    const b = e.target.closest('[data-a]'), row = e.target.closest('.obx-as-r'); if (!b || !row) return;
+    const b = e.target.closest('[data-email]'); if (!b) return;
     const t = find(t0.id); if (!t) return;
-    const e1 = canonical(row.dataset.email); let em = (t.assigneeEmails || []).map(canonical);
-    if (b.dataset.a === 'owner') em = [e1, ...em.filter(x => x !== e1)];
-    else if (em[0] === e1) { toast('Pick someone else as owner first (the crown).'); return; }
-    else em = em.includes(e1) ? em.filter(x => x !== e1) : [...em, e1];
+    const e1 = canonical(b.dataset.email); let em = (t.assigneeEmails || []).map(canonical);
+    em = em.includes(e1) ? em.filter(x => x !== e1) : [...em, e1];
+    if (!em.length) { toast('A task needs at least one person.'); return; }
     if (em.length > 6) { toast('Up to 6 people on one task.'); return; }
     setPeople(t, em); if (typeof haptic === 'function') haptic(8);
     setTimeout(paint, 0); scheduleRender();

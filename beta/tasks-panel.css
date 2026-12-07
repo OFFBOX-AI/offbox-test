@@ -2769,3 +2769,11 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
 #obx-list .obx-sec-rows > .obx-row::after { content: ''; position: absolute; left: -19px; top: 50%; width: 0; height: 0; pointer-events: none; }
 #obx-list .obx-sec-rows > .obx-row:hover::before { opacity: 1; }
 #obx-list .obx-sec-rows > .obx-row.sortable-ghost::before, #obx-list .obx-sec-rows > .obx-row.obx-ghost::before { opacity: 0; }
+/* v158: the people list is only photos and names; who's on it is bright, the owner a touch brighter */
+#obx-ppick.obx-assign { width: 200px; }
+#obx-ppick.obx-assign .obx-as-p span { color: rgba(230,230,230,0.5); }
+#obx-ppick.obx-assign .obx-as-p .obx-avatar { opacity: 0.5; filter: saturate(0.3); transition: opacity 0.15s ease, filter 0.15s ease; }
+#obx-ppick.obx-assign .obx-as-p.on span, #obx-ppick.obx-assign .obx-as-p.own span { color: #E6E6E6; }
+#obx-ppick.obx-assign .obx-as-p.on .obx-avatar, #obx-ppick.obx-assign .obx-as-p.own .obx-avatar { opacity: 1; filter: none; }
+#obx-ppick.obx-assign .obx-as-p.own { background: rgba(67,217,255,0.08); }
+#obx-ppick.obx-assign .obx-as-p.own span { font-weight: 600; }
