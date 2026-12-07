@@ -5314,7 +5314,6 @@ function glideInfo(from, el) {
 function openSide() {
   if (!infoHome() || document.body.classList.contains('obx-side-on')) return;
   const info = byId('obx-info'), from = info && info.getBoundingClientRect();
-  const c = document.querySelector('.container'); if (c && c.scrollTop) c.scrollTop = 0;   // big page sits under the clock, so bring the clock back into view
   document.body.classList.add('obx-side-on'); placeInfo(); glideInfo(from, byId('obx-wide-in'));
 }
 function closeSide() {
@@ -5347,7 +5346,10 @@ function initFixedPage() {
     else { col.style.left = 'auto'; col.style.right = Math.round(innerWidth - r.left + 24) + 'px'; }
   };
   let t = 0; const follow = () => { const end = performance.now() + 600; cancelAnimationFrame(t); const step = () => { pin(); if (performance.now() < end) t = requestAnimationFrame(step); }; step(); };   // rides along while the log card slides over
-  pin(); if (document.documentElement.classList.contains('obx-fixedpage')) { const y = window.scrollY; if (y) { window.scrollTo(0, 0); c.scrollTop = y; } }
+  // everything under the clock scrolls in its own box; the clock row sits above it and never moves
+  let ls = byId('obx-logscroll'), hr = c.querySelector(':scope > .header-row');
+  if (!ls && hr) { ls = document.createElement('div'); ls.id = 'obx-logscroll'; hr.after(ls); [...c.children].forEach(k => { if (k !== hr && k !== ls && k.id !== 'obx-col' && k.id !== 'obx-wide' && k.tagName !== 'SCRIPT') ls.appendChild(k); }); }
+  pin(); if (document.documentElement.classList.contains('obx-fixedpage') && ls) { const y = window.scrollY; if (y) { window.scrollTo(0, 0); ls.scrollTop = y; } }
   window.addEventListener('resize', pin); mq.addEventListener && mq.addEventListener('change', follow);
   new MutationObserver(follow).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   c.addEventListener('transitionend', pin);

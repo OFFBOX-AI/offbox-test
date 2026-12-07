@@ -2786,3 +2786,11 @@ body:not(.obx-sheet) .obx-info-h:has(.obx-lay:not([hidden])) #obx-info-fold { di
   html.obx-fixedpage .container > .header-row::before { bottom: -18px !important; background: rgba(10,10,10,0.55) !important; -webkit-backdrop-filter: blur(22px) brightness(0.22) !important; backdrop-filter: blur(22px) brightness(0.22) !important;
     -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 86%, transparent) !important; mask-image: linear-gradient(to bottom, #000 0, #000 86%, transparent) !important; }
 }
+/* v161: no band, no shadow: the clock row sits above its own scrolling area, so nothing ever slides behind it */
+@media (min-width: 1220px) {
+  html.obx-fixedpage .container { display: flex; flex-direction: column; height: 100vh; overflow: visible !important; padding-bottom: 0; }
+  html.obx-fixedpage .container > .header-row { position: relative !important; top: auto !important; flex: none; }
+  html.obx-fixedpage .container > .header-row::before { content: none !important; display: none !important; }
+  html.obx-fixedpage #obx-logscroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding-bottom: 24px; scrollbar-width: none; margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
+  html.obx-fixedpage #obx-logscroll::-webkit-scrollbar { display: none; }
+}
