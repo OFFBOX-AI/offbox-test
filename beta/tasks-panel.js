@@ -106,7 +106,6 @@ function mount() {
       <div class="q-actions">
         <button type="button" class="q-act q-copy-btn" id="obx-team" title="Mine / all founders"><i class="ti ti-users"></i></button>
         <button type="button" class="q-act q-paste-btn" id="obx-side" title="Move to the other side"><i class="ti ti-arrows-left-right"></i></button>
-        <button type="button" class="q-act q-info-btn" data-tip="Plan: drag tasks from Backlog (bottom) up into This week. Log in: drag today's tasks into Today's Goal. Log out: rate each one with a reason. Tap a status label to change it; ⋯ for Notion or cancel. You can only change tasks that are yours alone." aria-label="How this works"><i class="ti ti-info-circle"></i></button>
       </div>
     </div>
     <div class="q-content active">
@@ -5139,12 +5138,35 @@ function placeInfo() {
   else if (info._home.parentNode && info.parentNode !== info._home.parentNode) { info._home.parentNode.insertBefore(info, info._home); if (rg && today) today.after(rg); }
   if (today) today.classList.toggle('grow', under || info.classList.contains('min'));
   const h = info.querySelector('.obx-info-h');
-  let xb = byId('obx-info-wide'); if (h && !xb) { xb = document.createElement('button'); xb.type = 'button'; xb.id = 'obx-info-wide'; xb.className = 'obx-wbtn'; xb.addEventListener('click', () => document.body.classList.contains('obx-side-on') ? closeSide() : openSide()); const op = byId('obx-info-open'); op ? op.before(xb) : h.appendChild(xb); }
-  if (xb) { xb.hidden = !under; xb.innerHTML = wide ? '<i class="ti ti-layout-bottombar"></i><span>Dock</span>' : '<i class="ti ti-layout-sidebar-right"></i><span>Full page</span>'; xb.title = wide ? 'Put it back under the Backlog' : 'Open as a full page on the right, under the clock'; }
+  let xb = byId('obx-info-wide');
+  if (h && !xb) {
+    xb = document.createElement('div'); xb.id = 'obx-info-wide'; xb.className = 'obx-lay';
+    xb.innerHTML = '<i class="obx-lay-pill"></i><button type="button" data-lay="dock" title="Under the Backlog"><i class="ti ti-layout-bottombar"></i></button><button type="button" data-lay="wide" title="Full page on the right"><i class="ti ti-layout-sidebar-right"></i></button>';
+    xb.addEventListener('click', e => { const b = e.target.closest('[data-lay]'); if (!b) return; b.dataset.lay === 'wide' ? openSide() : closeSide(); });
+    const op = byId('obx-info-open'); op ? op.before(xb) : h.appendChild(xb);
+  }
+  if (xb) { xb.hidden = !under; xb.classList.toggle('wide', wide); }
+  if (info._where !== info.parentNode) { info._where = info.parentNode; const bx = typeof docBox === 'function' && docBox(); if (bx) bx.style.width = ''; if (typeof DOC !== 'undefined') DOC.dsig = ''; }   // moved: measure the page width again
   paintDecor();
 }
-function openSide() { if (!infoHome()) return; document.body.classList.add('obx-side-on'); placeInfo(); }
-function closeSide() { if (!document.body.classList.contains('obx-side-on')) return; try { const a = document.activeElement; if (a && byId('obx-wide') && byId('obx-wide').contains(a) && a.blur) a.blur(); } catch (e) {} document.body.classList.remove('obx-side-on'); placeInfo(); }
+// the box glides from where it is to where it goes, so you can see it move
+function glideInfo(from, el) {
+  if (!from || !el || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const to = el.getBoundingClientRect(); if (!to.width || !to.height) return;
+  el.animate([{ transformOrigin: 'top left', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`, opacity: 0.6 },
+    { transformOrigin: 'top left', transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(0.22, 0.8, 0.25, 1)' }).onfinish = () => { if (typeof DOC !== 'undefined') DOC.dsig = ''; paintDecor(); };   // redraw the page outline at full size once the glide ends
+}
+function openSide() {
+  if (!infoHome() || document.body.classList.contains('obx-side-on')) return;
+  const info = byId('obx-info'), from = info && info.getBoundingClientRect();
+  document.body.classList.add('obx-side-on'); placeInfo(); glideInfo(from, byId('obx-wide-in'));
+}
+function closeSide() {
+  if (!document.body.classList.contains('obx-side-on')) return;
+  try { const a = document.activeElement; if (a && byId('obx-wide') && byId('obx-wide').contains(a) && a.blur) a.blur(); } catch (e) {}
+  const inn = byId('obx-wide-in'), from = inn && inn.getBoundingClientRect();
+  document.body.classList.remove('obx-side-on'); placeInfo(); glideInfo(from, byId('obx-info'));
+}
 // the full page starts under the clock row and ends level with the tasks card
 function fitSide() {
   const card = byId('obx-card'), sd = byId('obx-wide'), inn = byId('obx-wide-in'), c = document.querySelector('.container'); if (!card || !sd || !inn || !c) return;
