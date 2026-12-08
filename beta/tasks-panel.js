@@ -5783,6 +5783,12 @@ async function addMedia(files, afterId) {
       } catch (e) { console.warn('[OBX] image', e.code || e); toast('Could not save that image (' + (e.code || e.message || e) + ')'); if (DOC.id === pageId) { removeBlock(nb.id); renderDoc(); } }
     } else uploadFile(f, nb, pageId);
   }
+  // keep writing under what you added
+  if (DOC.id === pageId && DOC.data && after) {
+    const nx = DOC.data.b[DOC.data.order[idx(after) + 1]]; let tail = nx && nx.k === 'paragraph' && !plainOf(nx.t) ? nx : null;
+    if (!tail) { tail = newBlock('paragraph'); insertAfter(after, tail); renderDoc(); }
+    setTimeout(() => focusBlock(tail.id, 'start'), 0);
+  }
 }
 async function uploadFile(f, nb, pageId) {
   const paint = () => { const el = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(nb.id)}"] .filew`); if (el) el.outerHTML = fileHTML(nb); };
@@ -6323,6 +6329,12 @@ function paintCur() {
     const rg = sel.getRangeAt(0); const pbs = [...document.querySelectorAll('#obx-doc > .obx-pb')].filter(pb => rg.intersectsNode(pb));
     if (pbs.length > 1) pbs.forEach(pb => pb.classList.add('xsel'));
   }
+  if (DOC.mediaSel && inDoc) {   // a picture (or other block) is selected: the cursor frames it
+    const pb = document.querySelector(`#obx-doc > .obx-pb[data-b="${CSS.escape(DOC.mediaSel)}"]`), tgt = pb && (pb.querySelector('.imgw img, .filew .fl, .tl, .hr, .pgb, .raw') || pb);
+    if (tgt) { const r = tgt.getBoundingClientRect(); c.className = 'on media'; c.style.transitionDuration = '0ms'; c.style.transform = `translate(${Math.round(r.left - 3)}px, ${Math.round(r.top - 3)}px)`; c.style.height = Math.round(r.height + 6) + 'px'; c.style.width = Math.round(r.width + 6) + 'px';
+      if (CUR.pos) curTrail(CUR.pos, [Math.round(r.left), Math.round(r.top)], Math.min(40, Math.round(r.height)), 'mv', null); CUR.pos = [Math.round(r.left), Math.round(r.top)]; document.body.classList.add('obx-owncur'); return; }
+  }
+  c.style.width = '';
   const box = inDoc && sel && sel.isCollapsed ? caretBox() : null;
   document.body.classList.toggle('obx-owncur', !!box);
   if (!box) { c.classList.remove('on'); c.dataset.on = ''; if (CUR.tag) CUR.tag.className = ''; CUR.kind = ''; return; }
@@ -6444,3 +6456,53 @@ function paintRemoteCarets() {
   });
   RCAR.forEach((rc, k) => { if (!seen.has(k)) { rc.el.remove(); RCAR.delete(k); } });
 }
+
+
+// ---- arrows walk through pictures like through a letter ---------------------------------------------------
+// Reaching an image (or a file, divider, page break, task toggle) with the arrows selects it: the cursor becomes a
+// frame around it. The next arrow moves on. Backspace/Delete removes it, Enter adds a line under it, Esc steps out.
+const MEDIA_K = new Set(['image', 'file', 'divider', 'pagebreak', 'raw', 'task']);
+function visibleIds() { return docList().filter(b => { const el = document.querySelector(`#obx-doc > .obx-pb[data-b="${CSS.escape(b.id)}"]`); return el && el.offsetParent; }).map(b => b.id); }
+function selectMedia(id) {
+  DOC.mediaSel = id; const pb = document.querySelector(`#obx-doc > .obx-pb[data-b="${CSS.escape(id)}"]`);
+  document.querySelectorAll('#obx-doc .obx-pb.msel').forEach(x => x.classList.remove('msel'));
+  if (pb) { pb.classList.add('msel'); pb.scrollIntoView({ block: 'nearest' }); if (DOC.data.b[id] && DOC.data.b[id].k === 'image') selectImg(pb); }
+  curSoon();
+}
+function clearMedia() { if (!DOC.mediaSel) return; DOC.mediaSel = ''; document.querySelectorAll('#obx-doc .obx-pb.msel').forEach(x => x.classList.remove('msel')); selectImg(null); curSoon(); }
+function stepFrom(id, dir) {   // land on the next/previous block: text gets the caret, anything else gets selected
+  const ids = visibleIds(), i = ids.indexOf(id), nid = ids[i + dir]; if (!nid) return false;
+  const nb = DOC.data.b[nid]; if (!nb) return false;
+  if (MEDIA_K.has(nb.k)) { selectMedia(nid); return true; }
+  clearMedia(); focusBlock(nid, dir > 0 ? 'start' : 'end'); return true;
+}
+function caretAtEdge(ed, dir) {   // on the first/last line (up/down) of this block?
+  const sel = window.getSelection(); if (!sel.rangeCount) return false;
+  const r = sel.getRangeAt(0).cloneRange(); r.collapse(dir < 0);
+  const rc = [...r.getClientRects()].pop(), er = ed.getBoundingClientRect(), lh = parseFloat(getComputedStyle(ed).lineHeight) || 24;
+  if (!rc || !rc.height) return true;
+  return dir > 0 ? rc.bottom > er.bottom - lh * 0.75 : rc.top < er.top + lh * 0.75;
+}
+document.addEventListener('keydown', e => {
+  if (!(e.target.closest && e.target.closest('#obx-doc')) || e.target.closest('.tlbody') || !DOC.data || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (DOC.slash || byId('obx-tpick') || byId('obx-mention')) return;
+  const k = e.key;
+  if (DOC.mediaSel) {
+    const id = DOC.mediaSel; if (!DOC.data.b[id]) { clearMedia(); return; }
+    if (k === 'ArrowDown' || k === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); if (!stepFrom(id, 1)) { const nb = newBlock('paragraph'); insertAfter(id, nb); clearMedia(); renderDoc(); focusBlock(nb.id, 'start'); } return; }
+    if (k === 'ArrowUp' || k === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); stepFrom(id, -1); return; }
+    if (k === 'Backspace' || k === 'Delete') { e.preventDefault(); e.stopPropagation(); const ids = visibleIds(), i = ids.indexOf(id), back = ids[i - 1], fwd = ids[i + 1]; clearMedia(); removeBlock(id); renderDoc(); const to = k === 'Delete' ? (fwd || back) : (back || fwd); if (to && DOC.data.b[to]) { if (MEDIA_K.has(DOC.data.b[to].k)) selectMedia(to); else focusBlock(to, k === 'Delete' && to === fwd ? 'start' : 'end'); } return; }
+    if (k === 'Enter') { e.preventDefault(); e.stopPropagation(); const nb = newBlock('paragraph'); insertAfter(id, nb); clearMedia(); renderDoc(); focusBlock(nb.id, 'start'); return; }
+    if (k === 'Escape' || k === 'Tab') { e.preventDefault(); e.stopPropagation(); clearMedia(); stepFrom(id, 1) || stepFrom(id, -1); return; }
+    if (k.length === 1) { e.preventDefault(); e.stopPropagation(); const nb = newBlock('paragraph', esc(k)); insertAfter(id, nb); clearMedia(); renderDoc(); focusBlock(nb.id, 'end'); return; }   // typing starts a new line under it
+    return;
+  }
+  if (!/^Arrow(Up|Down|Left|Right)$/.test(k) || e.shiftKey) return;
+  const ed = curEd(), b = ed && blkOf(ed); if (!b) return;
+  const dir = k === 'ArrowDown' || k === 'ArrowRight' ? 1 : -1;
+  const ids = visibleIds(), nid = ids[ids.indexOf(b.id) + dir], nb = nid && DOC.data.b[nid]; if (!nb || !MEDIA_K.has(nb.k)) return;
+  const atEdge = (k === 'ArrowRight') ? caretOffset(ed) >= ed.textContent.length : (k === 'ArrowLeft') ? caretOffset(ed) <= 0 : caretAtEdge(ed, dir);
+  if (!atEdge) return;
+  e.preventDefault(); e.stopPropagation(); selectMedia(nid);
+}, true);
+document.addEventListener('pointerdown', e => { if (DOC.mediaSel && !(e.target.closest && e.target.closest('.obx-pb.msel'))) clearMedia(); }, true);
