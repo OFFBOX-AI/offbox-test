@@ -5020,7 +5020,11 @@ async function checkVersion() {
     const html = await fetch(location.pathname + '?vcheck=' + Date.now(), { cache: 'no-store' }).then(r => r.text());
     const m = html.match(/tasks-panel\.js\?v=(\d+)/); const v = m ? +m[1] : 0; if (v <= MY_V) return;
     if (document.hidden && Date.now() - (PRES.lastInput || 0) > 60000) { location.reload(); return; }
-    if (!byId('obx-newv')) { const b = document.createElement('button'); b.id = 'obx-newv'; b.type = 'button'; b.innerHTML = '<i class="ti ti-refresh"></i> Update'; b.title = 'A newer version is ready'; b.addEventListener('click', () => location.reload()); document.body.appendChild(b); }
+    // no button: reload by itself once you've stopped typing for a bit, everything is saved and nothing is open
+    const safe = () => Date.now() - (PRES.lastInput || 0) > 20000 && !(DOC.dirty && DOC.dirty.size) && !(DOC.del && DOC.del.size) && !DOC.orderDirty && !byId('obx-tpick') && !byId('obx-crop') && !byId('obx-export') && !DOC.hold && !(typeof UPL !== 'undefined' && UPL.size);
+    const go = () => { window.__obxUpdating = true; try { if (typeof window.saveDraft === 'function') window.saveDraft(); } catch (e) {} location.reload(); };
+    if (safe()) { go(); return; }
+    if (!checkVersion._w) checkVersion._w = setInterval(() => { if (safe()) go(); }, 5000);
   } catch (e) {}
 }
 setInterval(checkVersion, 3 * 60 * 1000); document.addEventListener('visibilitychange', () => { if (document.hidden) checkVersion(); });

@@ -3243,3 +3243,4 @@ body.obx-sheet #obx-heads .obx-head.me { display: none !important; }
 .obx-trail.typ.back { background: linear-gradient(90deg, rgba(67,217,255,0.45), rgba(67,217,255,0)); }
 .obx-trail.del { background: linear-gradient(90deg, rgba(255,81,143,0.55), rgba(255,81,143,0)); box-shadow: 0 0 10px rgba(255,81,143,0.3); }
 .obx-trail { animation-duration: .52s; }
+#obx-newv { display: none !important; }
