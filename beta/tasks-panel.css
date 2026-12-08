@@ -3125,3 +3125,50 @@ body.obx-sheet.obx-kb #obx-doc { padding-bottom: 120px !important; }
 #obx-doc .imgrs { right: 3px; bottom: 3px; z-index: 4; width: 12px; height: 12px; }
 body.obx-sheet.obx-writing.obx-tight #obx-info .obx-ix-bar, body.obx-sheet.obx-writing.obx-tight #obx-info .obx-ix-sec { display: none; }
 body.obx-sheet.obx-writing.obx-tight #obx-info .obx-ix-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* v216: task button inside text */
+#obx-doc .tlink, .obx-info .tlink { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px 0 6px; margin: 0 1px; vertical-align: 1px; line-height: 22px; border: 1px solid rgba(230,230,230,0.32); background: rgba(255,255,255,0.04); color: #E6E6E6; font-weight: 600; font-size: 0.92em; cursor: pointer; user-select: none; transition: background .12s, border-color .12s, transform .08s; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#obx-doc .tlink i { font-size: 13px; color: #43D9FF; }
+#obx-doc .tlink:hover { background: rgba(67,217,255,0.1); border-color: #43D9FF; }
+#obx-doc .tlink:active { transform: scale(.97); }
+/* v216: no outline by default; holding an image doesn't open the phone's menu; crop screen */
+#obx-doc .imgw img { outline: none !important; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#obx-doc .obx-pb.imgsel .imgw img { outline: 2px solid #43D9FF !important; outline-offset: -2px; }
+#obx-doc .imgw, #obx-doc .imgbox { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#obx-crop { position: fixed; inset: 0; z-index: 9500; display: flex; flex-direction: column; background: rgba(12,12,12,0); transition: background .2s; }
+#obx-crop.on { background: rgba(12,12,12,0.96); }
+#obx-crop .cr-stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; min-height: 0; }
+#obx-crop .cr-wrap { position: relative; max-width: 100%; max-height: 100%; line-height: 0; touch-action: none; }
+#obx-crop .cr-wrap img { display: block; max-width: min(92vw, 1100px); max-height: calc(100vh - 140px); transition: transform .2s; user-select: none; -webkit-user-drag: none; }
+#obx-crop .cr-box { position: absolute; box-shadow: 0 0 0 9999px rgba(12,12,12,0.6); outline: 1px solid #fff; cursor: move; touch-action: none; }
+#obx-crop .cr-box i { position: absolute; width: 22px; height: 22px; border: 3px solid #fff; } 
+#obx-crop .cr-box i[data-h="nw"] { left: -3px; top: -3px; border-right: 0; border-bottom: 0; cursor: nwse-resize; }
+#obx-crop .cr-box i[data-h="ne"] { right: -3px; top: -3px; border-left: 0; border-bottom: 0; cursor: nesw-resize; }
+#obx-crop .cr-box i[data-h="sw"] { left: -3px; bottom: -3px; border-right: 0; border-top: 0; cursor: nesw-resize; }
+#obx-crop .cr-box i[data-h="se"] { right: -3px; bottom: -3px; border-left: 0; border-top: 0; cursor: nwse-resize; }
+#obx-crop .cr-box i::after { content: ''; position: absolute; inset: -14px; }
+#obx-crop .cr-box b { position: absolute; border: 0 solid rgba(255,255,255,0.35); pointer-events: none; } #obx-crop .cr-box .g1 { left: 33.33%; right: 33.33%; top: 0; bottom: 0; border-left-width: 1px; border-right-width: 1px; } #obx-crop .cr-box .g2 { top: 33.33%; bottom: 33.33%; left: 0; right: 0; border-top-width: 1px; border-bottom-width: 1px; }
+#obx-crop .cr-bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(230,230,230,0.1); background: #191919; }
+#obx-crop .cr-bar button { height: 42px; min-width: 42px; padding: 0 14px; background: none; border: 1px solid rgba(230,230,230,0.16); color: #E6E6E6; font: 700 12px/1 inherit; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+#obx-crop .cr-bar button i { font-size: 18px; } #obx-crop .cr-bar .sp { flex: 1; } #obx-crop .cr-bar .go { background: #E6E6E6; color: #191919; border-color: #E6E6E6; }
+/* v216: task toggle, merged with the page: arrow in the margin, name and content on the first dotted column */
+.obx-pb .tl { position: relative; }
+.obx-pb .tlh { margin-left: calc(var(--g) * -1); gap: 0; border-radius: 0; }
+.obx-pb .tlh:hover { background: none; }
+.obx-pb .tlt { color: rgba(230,230,230,0.55); } .obx-pb .tlt:hover { color: #E6E6E6; }
+.obx-pb .tli { display: none; }
+.obx-pb .tln { font-weight: 650; text-decoration: none; color: #E6E6E6; cursor: pointer; }
+.obx-pb .tlh:hover .tln { text-decoration: underline; text-decoration-color: rgba(230,230,230,0.35); text-underline-offset: 3px; }
+.obx-pb .tls { margin-left: 10px; height: 16px; line-height: 14px; padding: 0 5px; border-radius: 0; background: none; border: 1px solid currentColor; font-size: 9px; letter-spacing: .08em; animation: none !important; box-shadow: none !important; text-shadow: none !important; opacity: .85; }
+.obx-pb .tlgo { opacity: 0; border-radius: 0; transition: opacity .12s; } .obx-pb .tlh:hover .tlgo, .obx-touch .obx-pb .tlgo { opacity: 1; }
+.obx-pb .tlbody { margin-left: 0; border-left: 0; position: relative; }
+.obx-pb .tlbody::before { content: ''; position: absolute; left: calc(var(--g) * -0.5); top: 3px; bottom: 3px; width: 1px; background: rgba(230,230,230,0.22); }
+.obx-pb .tlbody .tx[contenteditable="true"] { outline: none; cursor: text; }
+.obx-pb .tlbody .tx[contenteditable="true"]:empty::before { content: 'Write here'; color: rgba(230,230,230,0.25); }
+.obx-pb .tlnote { padding-left: 0; }
+/* v216: breadcrumbs write every parent's name; a parent becomes a small box only when there's no room */
+.obx-crumb .lv { gap: 4px; }
+.obx-crumb .lv i:not(.sq) { display: inline-block; width: auto; height: auto; padding: 0 3px; background: rgba(255,255,255,0.04); border: 1px solid rgba(230,230,230,0.08); color: rgba(230,230,230,0.42); line-height: 1.2; flex-shrink: 0; }
+.obx-crumb .lv i em { font-style: normal; }
+.obx-crumb .lv i.sq em { display: none; }
+.obx-crumb .lv i.sq { width: 6px; height: 6px; padding: 0; border: 1px solid rgba(230,230,230,0.35); background: transparent; align-self: center; }
+#obx-list .obx-crumb .lv i:not(.sq)[data-node]:hover { background: rgba(255,255,255,0.08); border-color: rgba(230,230,230,0.3); color: #fff; }

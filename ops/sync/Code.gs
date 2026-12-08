@@ -681,6 +681,7 @@ function richOut(rt) {
     if (r.href) o.h = r.href;
     if (a.color && a.color !== 'default') o.col = a.color;
     if (r.type === 'mention' && r.mention && r.mention.type === 'user' && r.mention.user && r.mention.user.name) o.t = '@' + r.mention.user.name;
+    if (r.type === 'mention' && r.mention && r.mention.type === 'page' && r.mention.page) o.pg = String(r.mention.page.id || '').replace(/-/g, '');
     return o;
   });
 }
@@ -804,6 +805,7 @@ function richRuns(runs) {
   var out = [];
   (runs || []).forEach(function (x) {
     var t = String(x.t || ''); if (!t) return;
+    if (x.pg) { out.push({ type: 'mention', mention: { type: 'page', page: { id: String(x.pg) } } }); return; }   // a task button in the panel = a page mention in Notion
     for (var i = 0; i < t.length; i += 1900) {
       var o = { type: 'text', text: { content: t.slice(i, i + 1900) } };
       if (x.h && /^https?:/.test(x.h)) o.text.link = { url: x.h };

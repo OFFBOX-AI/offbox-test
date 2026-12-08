@@ -1811,7 +1811,8 @@ function crumbsOf(t) {
   return { pillar, list: c };
 }
 function crumbHTML(t) {
-  // Pillar logo, then the objective (without its "OBJ:" prefix), then one small empty box per deeper parent.
+  // Pillar logo, the objective (without its "OBJ:" prefix), then every deeper parent by name. Only when there's no
+  // room does a parent shrink to a small box (fitCrumbs), starting with the one nearest the task.
   const { pillar, list } = crumbsOf(t), img = PILLAR_IMG(pillar);
   if (!img && !list.length) return '';
   const obj = list.length ? String(list[0]).replace(/^\s*OBJ\s*[:\-]\s*/i, '') : '';
@@ -1819,7 +1820,7 @@ function crumbHTML(t) {
   // Each piece points at its own place in the All tasks sidebar: pillar logo, objective, then each parent box.
   const ids = []; { let p = t.parentId, g = 0; while (p && p !== t.objectiveId && g++ < 8) { ids.unshift(p); const x = find(p); p = x && x.parentId; } }
   const objId = t.objectiveId || (ids.length ? '' : t.parentId || '');
-  const boxes = Array.from({ length: Math.min(depth, 6) }, (_, i) => { const nid = ids[i] || ''; const nm = nid && find(nid) ? find(nid).name : (list[i + 1] || ''); return `<i data-node="${esc(nid)}" title="${esc(nm)}"></i>`; }).join('');
+  const boxes = Array.from({ length: Math.min(depth, 6) }, (_, i) => { const nid = ids[ids.length - depth + i] || ids[i] || ''; const nm = list[i + 1] || (nid && find(nid) ? find(nid).name : ''); return `<i data-node="${esc(nid)}" title="${esc(nm)}"><em>${esc(nm)}</em></i>`; }).join('');
   return `<span class="obx-crumb" title="${esc([pillar, ...list].filter(Boolean).join(' > '))}">${img ? `<img src="pillars/${img}.png" alt="${esc(pillar)}" data-node="p:${img}" title="${esc(pillar)}">` : ''}${obj ? `<span data-node="${esc(objId)}" title="${esc(obj)}">${esc(obj)}</span>` : ''}${depth ? `<b class="lv">${boxes}</b>` : ''}</span>`;
 }
 function paintRow(el, t) {
@@ -3901,7 +3902,7 @@ var DOC = { topen: new Set(), id: '', unsub: null, data: null, blocks: [], dirty
 const DOC_TEXT = new Set(['paragraph', 'heading_1', 'heading_2', 'heading_3', 'bulleted_list_item', 'numbered_list_item', 'to_do', 'quote', 'callout', 'toggle']);
 const LISTY = new Set(['bulleted_list_item', 'numbered_list_item', 'to_do', 'toggle']);
 const SLASH = [
-  ['task', 'Task page', 'ti-file-text', 'Put a task (and its page) inside this page'],
+  ['task', 'Task toggle', 'ti-file-text', 'A task that opens inside this page, with its own page'],
   ['paragraph', 'Text', 'ti-letter-t', 'Just start writing'],
   ['heading_1', 'Heading 1', 'ti-h-1', 'Big section heading'],
   ['heading_2', 'Heading 2', 'ti-h-2', 'Medium section heading'],
@@ -3913,6 +3914,7 @@ const SLASH = [
   ['toggle_h1', 'Toggle heading 1', 'ti-h-1', 'A big heading that opens and closes'],
   ['toggle_h2', 'Toggle heading 2', 'ti-h-2', 'A medium heading that opens and closes'],
   ['toggle_h3', 'Toggle heading 3', 'ti-h-3', 'A small heading that opens and closes'],
+  ['tasklink', 'Task button', 'ti-square-arrow-right', 'A task name in a box, inside your text. Press it to open the task'],
   ['image', 'Image', 'ti-photo', 'Upload a picture or take a photo'],
   ['file', 'File', 'ti-paperclip', 'Attach any file (saved to Google Drive)'],
   ['table', 'Table', 'ti-table', 'Rows and columns'],
@@ -3966,6 +3968,9 @@ function mdToHtml(md) {
   return h.replace(/\n/g, '<br>');
 }
 // a gap: click anywhere on the grid and the text starts on that dot. It is a stop at a grid column, like a tab.
+// a task button inside the text: a small box with the task's name; press it to open that task
+function taskChipHtml(id, name) { const t = find(id); return `<span class="tlink" data-tk="${esc(id)}" contenteditable="false"><i class="ti ti-file-text"></i>${esc(t ? t.name : name || 'Task')}</span>`; }
+function taskByNotion(nid) { const n = String(nid || '').replace(/-/g, ''); return n ? allTasks().find(t => String(t.notionId || '').replace(/-/g, '') === n) : null; }
 function mentionHtml(email, name) { return `<span class="mention" data-m="${esc(email)}" contenteditable="false">@${esc(name || nameOf(email))}</span>`; }
 function gapHtml(col) { return `<span class="gap" data-col="${Math.max(1, Math.min(60, col | 0))}" contenteditable="false"></span>`; }
 function layoutGaps(root) {
@@ -3982,6 +3987,8 @@ function richToHtml(r) {
   return (r || []).map(x => {
     if (x.g) return gapHtml(x.g);
     if (x.m) return mentionHtml(x.m, String(x.t || '').replace(/^@/, ''));
+    if (x.tk) return taskChipHtml(x.tk, x.t);
+    if (x.pg) { const tk = taskByNotion(x.pg); if (tk) return taskChipHtml(tk.id, x.t); }
     let t = esc(x.t || '').replace(/\n/g, '<br>'); if (!t) return '';
     if (x.c) t = `<code>${t}</code>`; if (x.b) t = `<b>${t}</b>`; if (x.i) t = `<i>${t}</i>`; if (x.u) t = `<u>${t}</u>`; if (x.s) t = `<s>${t}</s>`;
     if (x.bg) t = `<span data-c="${esc(x.bg)}">${t}</span>`;
@@ -3999,6 +4006,7 @@ function htmlToRich(html) {
     const tg = n.tagName, g = Object.assign({}, f), sty = n.style || {};
     if (tg === 'BR') { out.push(Object.assign({ t: '\n' }, f)); return; }
     if (n.classList && n.classList.contains('mention')) { out.push(Object.assign({ t: n.textContent || '@', m: n.dataset.m || '' }, f)); return; }
+    if (n.classList && n.classList.contains('tlink')) { out.push(Object.assign({ t: n.textContent || 'Task', tk: n.dataset.tk || '' }, f)); return; }
     if (n.classList && n.classList.contains('gap')) { out.push(Object.assign({ t: '  ', g: Math.max(1, Math.min(60, +n.dataset.col || 1)) }, f)); return; }
     if (n.getAttribute && n.getAttribute('contenteditable') === 'false') return;
     if (tg === 'B' || tg === 'STRONG' || Number(sty.fontWeight) >= 600 || sty.fontWeight === 'bold') g.b = 1;
@@ -4148,7 +4156,7 @@ async function pushNotion(id) {
   DOC.pushing = true;
   try {
     const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : '';
-    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(taskAsLine).map(b => ({ k: b.k === 'pagebreak' ? 'divider' : b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; delete o.m; return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '', img: b.img || undefined, url: b.k === 'file' ? b.url || '' : undefined, name: b.k === 'file' ? b.name || '' : undefined })), doc: id }) });
+    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(taskAsLine).map(b => ({ k: b.k === 'pagebreak' ? 'divider' : b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; delete o.m; if (o.tk) { const tk = find(o.tk); if (tk && tk.notionId) o.pg = String(tk.notionId).replace(/-/g, ''); delete o.tk; } return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '', img: b.img || undefined, url: b.k === 'file' ? b.url || '' : undefined, name: b.k === 'file' ? b.name || '' : undefined })), doc: id }) });
     const j = await r.json();
     if (j.ok) { await updateDoc(docRef(id), { notionSig: sig, notionAt: j.at || '', updatedAt: serverTimestamp(), updatedBy: st.me }).catch(() => {}); _content.delete(nid); pendingPush(id, false); if (DOC.id === id) docState('Synced to Notion', 'ok'); }
     else { pendingPush(id, true); console.warn('[OBX] notion push', j.error); }
@@ -4213,6 +4221,9 @@ async function fillTaskLinks(root) {
     if (!shown.length) { body.innerHTML = '<div class="tlnote">Nothing written on this page yet.</div>'; paintDecor(); return; }
     const nums = numbers(shown);
     body.innerHTML = shown.map(b => b.k === 'task' ? `<div class="obx-pb k-task" style="--d:${b.d || 0}">${taskLinkHTML(b.task, b.name, false)}</div>` : blockHTML(b, nums[b.id], false).replace(' cur"', '"')).join('');
+    // its text can be written right here: each line is its own little editor that saves to that task's page
+    body.dataset.doc = id;
+    body.querySelectorAll('.obx-pb[data-b] .tx').forEach(tx => { if (INNER_K.has((data.b[tx.closest('.obx-pb').dataset.b] || {}).k)) { tx.setAttribute('contenteditable', 'true'); tx.setAttribute('spellcheck', 'true'); } });
     paintDecor();
   });
 }
@@ -4489,7 +4500,8 @@ function splitAtCaret(ed) {
 }
 function blkOf(el) { const b = el && el.closest && el.closest('#obx-doc .obx-pb'); return b && DOC.data ? DOC.data.b[b.dataset.b] : null; }
 function idx(id) { return DOC.data.order.indexOf(id); }
-function insertAfter(id, nb) { const i = id ? idx(id) : DOC.data.order.length - 1; DOC.data.b[nb.id] = nb; DOC.data.order.splice(i + 1, 0, nb.id); touch(nb.id); touchOrder(); }
+function insertAfter(id, nb) { let i = id ? idx(id) : DOC.data.order.length - 1; if (i < 0) i = DOC.data.order.length - 1;   // an unknown spot means the end, never the top
+  DOC.data.b[nb.id] = nb; DOC.data.order.splice(i + 1, 0, nb.id); touch(nb.id); touchOrder(); }
 function removeBlock(id) { const i = idx(id); if (i < 0) return; DOC.data.order.splice(i, 1); delete DOC.data.b[id]; DOC.dirty.delete(id); DOC.del.add(id); touchOrder(); }
 function setKind(b, k) {
   b.k = k; if (k === 'to_do') b.x = !!b.x; else delete b.x;
@@ -4861,7 +4873,7 @@ function mentionPick(i) {
   touch(b.id); moveCaretSoon();
 }
 // pick a task to put inside the page (from / Task page): search by name
-function taskPicker(b) {
+function taskPicker(b, mode, range) {
   closeTaskPicker();
   const m = document.createElement('div'); m.id = 'obx-tpick';
   m.innerHTML = '<div class="tpq"><i class="ti ti-search"></i><input type="text" placeholder="Find a task" enterkeyhint="done"></div><div class="tpl"></div>';
@@ -4874,6 +4886,18 @@ function taskPicker(b) {
   };
   const pick = k => {
     const t = items[k]; closeTaskPicker(); if (!t || !DOC.data) return;
+    if (mode === 'link') {   // the button goes where you were typing, with a space after it
+      const ed = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"] .tx`); if (!ed) return;
+      let r = range && ed.contains(range.startContainer) ? range : null;
+      if (!r) { r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); }
+      const tmp = document.createElement('div'); tmp.innerHTML = taskChipHtml(t.id, t.name);
+      const chip = tmp.firstChild, sp = document.createTextNode('\u00a0');
+      r.deleteContents(); r.insertNode(sp); r.insertNode(chip);
+      const blk2 = DOC.data.b[b.id]; if (blk2) { blk2.t = cleanHtml(ed.innerHTML); touch(blk2.id); }
+      try { docBox().focus({ preventScroll: true }); } catch (x) {}
+      const sel = window.getSelection(), after = document.createRange(); after.setStartAfter(sp); after.collapse(true); sel.removeAllRanges(); sel.addRange(after);
+      return;
+    }
     let blk = DOC.data.b[b.id];
     if (blk && blk.k === 'paragraph' && !plainOf(blk.t)) { blk.k = 'task'; blk.task = t.id; blk.name = t.name; blk.t = ''; touch(blk.id); }
     else { blk = newBlock('task', '', { task: t.id, name: t.name }); insertAfter(b.id, blk); }
@@ -5018,6 +5042,7 @@ function slashPick() {
   const ed = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"] .tx`);
   if (ed) { const off = caretOffset(ed); deleteRange(ed, off - s.cut, off); b.t = cleanHtml(ed.innerHTML); }
   if (k === 'task') { touch(b.id); taskPicker(b); return; }
+  if (k === 'tasklink') { touch(b.id); const sel = window.getSelection(); taskPicker(b, 'link', sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null); return; }
   if (k === 'image' || k === 'file') { touch(b.id); pickMedia(k === 'image' ? 'image/*' : '', b.id); return; }
   if (k === 'divider' || k === 'table' || k === 'pagebreak') {
     const empty = !plainOf(b.t) && b.k === 'paragraph';
@@ -5874,6 +5899,7 @@ main hr { border: 0; border-top: 0.5pt solid #CCC; margin: 14px 0; }
 main table { border-collapse: collapse; margin: 0 0 10px; font-size: 8.8pt; } main th, main td { border: 0.5pt solid #D5D5D5; padding: 4px 7px; text-align: left; vertical-align: top; } main th { background: #F4F4F4; color: #191919; }
 main figure { margin: 4px 0 12px; } main figure img { max-width: 100%; max-height: 480px; display: block; border: 0.5pt solid #DDD; }
 main .raw img { max-width: 100%; } main .raw { margin: 0 0 9px; }
+main .tlink { display: inline-block; border: 0.75pt solid #191919; padding: 0 5px; font-weight: 700; color: #191919; font-size: .95em; } main .tlink i { display: none; }
 main .file { display: flex; align-items: center; gap: 9px; border: 0.5pt solid #CCC; padding: 7px 11px; margin: 0 0 9px; break-inside: avoid; } main .file .fi { font: 700 6.5pt "Courier New", monospace; letter-spacing: .1em; background: #191919; color: #fff; padding: 2px 5px; } main .file a { color: #191919; font-weight: 700; text-decoration: none; flex: 1; } main .file .fsz { font: 7.5pt "Courier New", monospace; color: #777; }
 main .sub { display: flex; gap: 10px; align-items: baseline; border-bottom: 0.5pt solid #EEE; padding: 4px 0; color: #191919; } main .sub .st { font: 700 6.5pt "Courier New", monospace; letter-spacing: .08em; color: #888; min-width: 60px; }
 section.log { margin-top: 28px; border-top: 0.75pt solid #191919; padding-top: 10px; } section.log h5 { font: 700 6.8pt "Courier New", monospace; letter-spacing: .12em; text-transform: uppercase; color: #999; margin: 0 0 8px; }
@@ -6010,7 +6036,7 @@ function togglePages() {
 
 // ---- photos and files from a phone, and image sizes --------------------------------------------------------
 function pickMedia(accept, afterId) {
-  const ed = curEd(), b0 = ed && blkOf(ed), after = afterId || (b0 ? b0.id : '');
+  const ed = curEd(), b0 = ed && blkOf(ed), after = afterId || (b0 ? b0.id : '') || (DOC.lastB && DOC.data && DOC.data.b[DOC.lastB] ? DOC.lastB : '');
   const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; if (accept) inp.accept = accept;
   inp.style.display = 'none'; document.body.appendChild(inp);
   inp.addEventListener('change', () => { const fl = [...(inp.files || [])]; inp.remove(); if (fl.length) addMedia(fl, after); });
@@ -6025,13 +6051,16 @@ function selectImg(pb) {
   pb.classList.add('imgsel');
   const bar = document.createElement('div'); bar.className = 'imgbar'; bar.setAttribute('contenteditable', 'false');
   const cur = b.sz || 1;
-  bar.innerHTML = IMG_SZ.map(([l, v]) => `<button type="button" data-sz="${v}" class="${Math.abs(cur - v) < 0.01 ? 'on' : ''}">${l}</button>`).join('') + '<i class="sep"></i><button type="button" data-del="1" title="Delete image"><i class="ti ti-trash"></i></button>';
+  bar.innerHTML = IMG_SZ.map(([l, v]) => `<button type="button" data-sz="${v}" class="${Math.abs(cur - v) < 0.01 ? 'on' : ''}">${l}</button>`).join('') + '<i class="sep"></i><button type="button" data-crop="1" title="Crop and flip"><i class="ti ti-crop"></i></button><button type="button" data-fh="1" title="Flip horizontal"><i class="ti ti-flip-vertical"></i></button><button type="button" data-fv="1" title="Flip vertical"><i class="ti ti-flip-horizontal"></i></button><i class="sep"></i><button type="button" data-del="1" title="Delete image"><i class="ti ti-trash"></i></button>';
   bar.addEventListener('pointerdown', e => e.preventDefault());
   bar.addEventListener('click', e => {
     e.stopPropagation();
     const z = e.target.closest('[data-sz]'), d = e.target.closest('[data-del]');
     if (z) { setImgSize(b, +z.dataset.sz); bar.querySelectorAll('[data-sz]').forEach(x => x.classList.toggle('on', x === z)); }
     if (d) { removeBlock(b.id); renderDoc(); }
+    if (e.target.closest('[data-crop]')) openCrop(b);
+    if (e.target.closest('[data-fh]')) editImage(b, { fh: true });
+    if (e.target.closest('[data-fv]')) editImage(b, { fv: true });
   });
   pb.querySelector('.imgw').appendChild(bar);
 }
@@ -6079,9 +6108,141 @@ document.addEventListener('focusout', e => { if (e.target.closest && e.target.cl
     else if (rc.top < top) sp.scrollTop -= top - rc.top;
   };
   const later = () => { if (!raf) raf = requestAnimationFrame(fit); };
-  vv.addEventListener('resize', () => { later(); setTimeout(later, 250); });
-  vv.addEventListener('scroll', later);
-  document.addEventListener('selectionchange', later);
-  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#obx-doc')) later(); });
+  let busy = 0; const hands = () => { busy = Date.now(); };
+  ['touchstart', 'touchmove', 'wheel', 'pointerdown'].forEach(ev => document.addEventListener(ev, hands, { passive: true, capture: true }));
+  const _later = later; const laterIdle = () => { if (Date.now() - busy > 900) _later(); };
+  vv.addEventListener('resize', () => { _later(); setTimeout(laterIdle, 250); });
+  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#obx-doc')) _later(); });
   document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('#obx-doc')) { setTimeout(later, 60); setTimeout(later, 350); setTimeout(later, 700); } });
 })();
+
+// press a task button: open that task
+document.addEventListener('click', e => {
+  const c = e.target.closest && e.target.closest('#obx-doc .tlink, .obx-info .tlink'); if (!c) return;
+  e.preventDefault(); e.stopPropagation();
+  const id = c.dataset.tk; if (id && find(id)) selectTask(id); else toast('That task is not in the list any more');
+}, true);
+
+// the line you were last on, kept even when a picker or the phone's file chooser takes the focus away
+document.addEventListener('selectionchange', () => { const ed = curEd(), b = ed && blkOf(ed); if (b) DOC.lastB = b.id; });
+
+// ---- crop and flip: a new picture is made from the current one, so Notion gets exactly what you see ------------
+// The very first picture is kept (b.orig) so Reset brings it back.
+function loadImg(src) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); }
+async function editImage(b, op) {
+  const d = await imgData(b.img); if (!d) return;
+  const im = await loadImg(d.src), W = im.naturalWidth, H = im.naturalHeight;
+  const cr = op.crop || { x: 0, y: 0, w: 1, h: 1 };
+  const sx = Math.round(cr.x * W), sy = Math.round(cr.y * H), sw = Math.max(8, Math.round(cr.w * W)), sh = Math.max(8, Math.round(cr.h * H));
+  const c = document.createElement('canvas'); c.width = sw; c.height = sh; const x = c.getContext('2d');
+  x.translate(op.fh ? sw : 0, op.fv ? sh : 0); x.scale(op.fh ? -1 : 1, op.fv ? -1 : 1);
+  x.drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh);
+  let data = c.toDataURL('image/webp', 0.86); if (!/^data:image\/webp/.test(data)) data = c.toDataURL('image/png');
+  if (data.length > 900000) data = c.toDataURL('image/webp', 0.7);
+  await saveImgVersion(b, data, sw, sh);
+}
+async function saveImgVersion(b, data, iw, ih) {
+  const pageId = DOC.id, id = 'i' + bid().slice(1);
+  IMGC.set(id, Promise.resolve({ src: data, iw, ih }));
+  if (!b.orig) b.orig = b.img;
+  b.img = id; touch(b.id); renderDoc();
+  const pb = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"]`); if (pb) { popMedia(b.id, true); selectImg(pb); }
+  try { await setDoc(doc(db, 'images', id), { data, iw, ih, page: pageId, name: 'edited', by: canonical(st.me), at: serverTimestamp() }); popMedia(b.id, false); docState('Image saved', 'ok'); }
+  catch (e) { toast('Could not save the edited image (' + (e.code || e.message) + ')'); }
+}
+function closeCrop() { const m = byId('obx-crop'); if (m) m.remove(); }
+async function openCrop(b) {
+  const d = await imgData(b.img); if (!d) return; closeCrop();
+  const m = document.createElement('div'); m.id = 'obx-crop';
+  m.innerHTML = `<div class="cr-stage"><div class="cr-wrap"><img alt=""><div class="cr-box"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><b class="g1"></b><b class="g2"></b></div></div></div>
+    <div class="cr-bar"><button type="button" data-a="fh" title="Flip horizontal"><i class="ti ti-flip-vertical"></i></button><button type="button" data-a="fv" title="Flip vertical"><i class="ti ti-flip-horizontal"></i></button>${b.orig ? '<button type="button" data-a="reset" title="Back to the original picture"><i class="ti ti-restore"></i></button>' : ''}<span class="sp"></span><button type="button" data-a="cancel">Cancel</button><button type="button" data-a="done" class="go">Done</button></div>`;
+  document.body.appendChild(m); requestAnimationFrame(() => m.classList.add('on'));
+  const img = m.querySelector('img'), wrap = m.querySelector('.cr-wrap'), box = m.querySelector('.cr-box');
+  let fh = false, fv = false, r = { x: 0.05, y: 0.05, w: 0.9, h: 0.9 };
+  img.src = d.src;
+  const paint = () => { box.style.left = r.x * 100 + '%'; box.style.top = r.y * 100 + '%'; box.style.width = r.w * 100 + '%'; box.style.height = r.h * 100 + '%'; img.style.transform = `scale(${fh ? -1 : 1},${fv ? -1 : 1})`; };
+  paint();
+  box.addEventListener('pointerdown', e => {
+    e.preventDefault(); const h = e.target.dataset && e.target.dataset.h, wr = wrap.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, r0 = Object.assign({}, r);
+    box.setPointerCapture(e.pointerId);
+    const mv = ev => {
+      const dx = (ev.clientX - x0) / wr.width, dy = (ev.clientY - y0) / wr.height, min = 0.06;
+      if (!h) { r.x = Math.min(1 - r0.w, Math.max(0, r0.x + dx)); r.y = Math.min(1 - r0.h, Math.max(0, r0.y + dy)); }
+      else {
+        if (h.includes('w')) { const nx = Math.min(r0.x + r0.w - min, Math.max(0, r0.x + dx)); r.w = r0.w + (r0.x - nx); r.x = nx; }
+        if (h.includes('e')) r.w = Math.min(1 - r0.x, Math.max(min, r0.w + dx));
+        if (h.includes('n')) { const ny = Math.min(r0.y + r0.h - min, Math.max(0, r0.y + dy)); r.h = r0.h + (r0.y - ny); r.y = ny; }
+        if (h.includes('s')) r.h = Math.min(1 - r0.y, Math.max(min, r0.h + dy));
+      }
+      paint();
+    };
+    const up = () => { box.removeEventListener('pointermove', mv); box.removeEventListener('pointerup', up); box.removeEventListener('pointercancel', up); };
+    box.addEventListener('pointermove', mv); box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+  });
+  m.addEventListener('click', async e => {
+    const a = e.target.closest('[data-a]') && e.target.closest('[data-a]').dataset.a; if (!a) return;
+    if (a === 'fh') { fh = !fh; paint(); } else if (a === 'fv') { fv = !fv; paint(); }
+    else if (a === 'cancel') closeCrop();
+    else if (a === 'reset') { closeCrop(); b.img = b.orig; delete b.orig; touch(b.id); renderDoc(); }
+    else if (a === 'done') {
+      closeCrop();
+      // the box is drawn over the flipped picture: map it back to the original before cutting
+      const cr = { x: fh ? 1 - r.x - r.w : r.x, y: fv ? 1 - r.y - r.h : r.y, w: r.w, h: r.h };
+      const full = cr.w > 0.995 && cr.h > 0.995;
+      if (full && !fh && !fv) return;
+      editImage(b, { crop: full ? null : cr, fh, fv });
+    }
+  });
+}
+
+
+// ---- writing inside a task toggle: edits go straight to that task's own page (and on to its Notion page) ----------
+const INNER_K = new Set(['paragraph', 'heading_1', 'heading_2', 'heading_3', 'bulleted_list_item', 'numbered_list_item', 'to_do', 'quote', 'toggle', 'callout']);
+const INNER = { t: new Map(), push: new Map() };
+function innerCtx(el) { const tx = el && el.closest && el.closest('.tlbody .tx[contenteditable="true"]'); if (!tx) return null; const body = tx.closest('.tlbody'), pb = tx.closest('.obx-pb'); return body && pb ? { tx, body, pb, doc: body.dataset.doc, bid: pb.dataset.b } : null; }
+function innerData(docId) { const c = TLCACHE.get(docId); return c && c.data; }
+function innerSave(docId, fields) {
+  const f = Object.assign({ updatedAt: serverTimestamp(), updatedBy: st.me }, fields);
+  updateDoc(docRef(docId), f).then(() => docState('Saved', 'ok')).catch(e => { console.warn('[OBX] inner save', e.code || e); docState('Not saved', 'err'); });
+  clearTimeout(INNER.push.get(docId)); INNER.push.set(docId, setTimeout(() => pushNotion(docId), 3500));
+}
+function innerText(c) {
+  const data = innerData(c.doc); const b = data && data.b[c.bid]; if (!b) return;
+  b.t = cleanHtml(c.tx.innerHTML); const c2 = TLCACHE.get(c.doc); if (c2) c2.at = Date.now();
+  clearTimeout(INNER.t.get(c.doc + c.bid)); INNER.t.set(c.doc + c.bid, setTimeout(() => innerSave(c.doc, { ['b.' + c.bid]: storeB(b) }), 500));
+}
+['input', 'beforeinput', 'paste', 'keyup'].forEach(ev => document.addEventListener(ev, e => { const c = innerCtx(e.target); if (!c) return; e.stopPropagation(); if (ev === 'input') innerText(c); }, true));
+document.addEventListener('keydown', e => {
+  const c = innerCtx(e.target); if (!c) return;
+  e.stopPropagation();   // the page around it must not treat these keys as its own
+  const data = innerData(c.doc); if (!data) return;
+  const i = data.order.indexOf(c.bid);
+  if (e.key === 'Enter' && !e.shiftKey) {   // a new line under this one, in that task's page
+    e.preventDefault(); const cur = data.b[c.bid];
+    const nb = { id: bid(), k: /list_item|to_do/.test(cur.k) ? cur.k : 'paragraph', t: '', d: cur.d || 0 }; if (nb.k === 'to_do') nb.x = false;
+    data.b[nb.id] = nb; data.order.splice(i + 1, 0, nb.id);
+    innerSave(c.doc, { order: data.order, ['b.' + nb.id]: storeB(nb) });
+    const el = document.createElement('div'); el.innerHTML = blockHTML(nb, 0, false).replace(' cur"', '"'); const pbn = el.firstElementChild; c.pb.after(pbn);
+    const tx = pbn.querySelector('.tx'); if (tx) { tx.setAttribute('contenteditable', 'true'); tx.focus(); }
+  } else if (e.key === 'Backspace' && !c.tx.textContent.length && data.order.length > 1) {   // an empty line goes away
+    e.preventDefault(); const prev = c.pb.previousElementSibling;
+    data.order.splice(i, 1); delete data.b[c.bid]; innerSave(c.doc, { order: data.order, ['b.' + c.bid]: deleteField() });
+    c.pb.remove(); const ptx = prev && prev.querySelector('.tx[contenteditable="true"]');
+    if (ptx) { ptx.focus(); const r = document.createRange(); r.selectNodeContents(ptx); r.collapse(false); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+  }
+}, true);
+
+// breadcrumbs: full names whenever they fit; parents shrink to boxes one by one only when the line is too short
+function fitCrumb(c) {
+  const ps = [...c.querySelectorAll('.lv i')]; if (!ps.length) return;
+  ps.forEach(i => i.classList.remove('sq'));
+  const obj = c.querySelector(':scope > span');
+  const tight = () => c.scrollWidth > c.clientWidth + 1 || (obj && obj.scrollWidth > obj.clientWidth + 1);
+  for (let k = ps.length - 1; k >= 0 && tight(); k--) ps[k].classList.add('sq');
+}
+let _crT = 0;
+function fitCrumbs() { _crT = 0; document.querySelectorAll('.obx-crumb').forEach(c => { if (c.offsetParent) fitCrumb(c); }); }
+const fitCrumbsSoon = () => { if (!_crT) _crT = setTimeout(() => requestAnimationFrame(fitCrumbs), 80); };
+new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.classList.contains('obx-crumb') || (n.querySelector && n.querySelector('.obx-crumb')))))) fitCrumbsSoon(); }).observe(document.documentElement, { childList: true, subtree: true });
+window.addEventListener('resize', fitCrumbsSoon);
+try { new ResizeObserver(fitCrumbsSoon).observe(document.body); } catch (e) {}
