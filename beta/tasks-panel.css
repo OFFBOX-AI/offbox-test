@@ -3244,3 +3244,20 @@ body.obx-sheet #obx-heads .obx-head.me { display: none !important; }
 .obx-trail.del { background: linear-gradient(90deg, rgba(255,81,143,0.55), rgba(255,81,143,0)); box-shadow: 0 0 10px rgba(255,81,143,0.3); }
 .obx-trail { animation-duration: .52s; }
 #obx-newv { display: none !important; }
+/* v224: trails on every move, and teammates' cursors */
+.obx-trail.mv.flat { background: linear-gradient(90deg, rgba(67,217,255,0), rgba(67,217,255,0.28)); }
+.obx-trail.mv.flat.back { background: linear-gradient(90deg, rgba(67,217,255,0.28), rgba(67,217,255,0)); }
+.obx-trail.line { border-radius: 2px; animation: obxTrailLine .5s cubic-bezier(.2,.8,.2,1) forwards; }
+.obx-trail.mv.line, .obx-trail.typ.line { background: linear-gradient(90deg, rgba(67,217,255,0), rgba(67,217,255,0.75)); box-shadow: 0 0 8px rgba(67,217,255,0.4); }
+.obx-trail.del.line { background: linear-gradient(90deg, rgba(255,81,143,0), rgba(255,81,143,0.8)); }
+.obx-trail.rm.flat { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--tc) 40%, transparent)); }
+.obx-trail.rm.flat.back { background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 40%, transparent), transparent); }
+.obx-trail.rm.line { background: linear-gradient(90deg, transparent, var(--tc)); box-shadow: 0 0 8px color-mix(in srgb, var(--tc) 50%, transparent); }
+@keyframes obxTrailLine { 0% { opacity: 1; clip-path: inset(0 0 0 0); } 100% { opacity: 0; clip-path: inset(0 0 0 100%); } }
+.obx-rcar { position: fixed; left: 0; top: 0; width: 2px; height: 20px; z-index: 8990; pointer-events: none; transition: transform .16s cubic-bezier(.22,.9,.25,1), height .12s, opacity .2s; }
+.obx-rcar i { position: absolute; inset: 0; background: var(--pc); box-shadow: 0 0 6px color-mix(in srgb, var(--pc) 55%, transparent); }
+.obx-rcar span { position: absolute; left: 0; bottom: 100%; margin-bottom: 1px; padding: 1px 5px; background: var(--pc); color: #191919; font: 800 9px/1.3 ui-monospace, "Courier New", monospace; letter-spacing: .06em; white-space: nowrap; transform-origin: 0 100%; transition: opacity .3s; }
+.obx-rcar.moved i { animation: obxRcar .5s ease-out; }
+@keyframes obxRcar { from { box-shadow: 0 0 14px 3px var(--pc); } to { box-shadow: 0 0 6px color-mix(in srgb, var(--pc) 55%, transparent); } }
+/* phones: no empty column between the frame and the handle step; dots start on the text column */
+body.obx-sheet #obx-docscroll { padding-left: 0 !important; }

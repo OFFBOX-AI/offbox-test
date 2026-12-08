@@ -4379,7 +4379,9 @@ function drawDecor() {
   // the dotted grid lives here (under the toggle boxes); a tabbed line clears the dots under its indent
   // the page's outline sits on the outer grid lines; the dots fill the inside
   const fl = X(br.left) - GRID, fw = Math.round(br.width) + GRID * 2;
-  let html = `<div class="dots" style="left:${fl + 2}px;top:${Y(br.top) + 2}px;width:${fw - 4}px;height:${Math.round(br.height) - 4}px"></div><div class="frame" data-top="${Y(br.top)}" data-h="${Math.round(br.height) + 1}" style="left:${fl}px;top:${Y(br.top)}px;width:${fw + 1}px;height:${Math.round(br.height) + 1}px"></div>`;
+  // dots start on the text column; the step to their left is the margin for the move handle (never written on)
+  const tl = X(br.left + (parseFloat(getComputedStyle(box).paddingLeft) || 0)), dl = Math.max(fl, tl);
+  let html = `<div class="dots" style="left:${fl + 2}px;top:${Y(br.top) + 2}px;width:${fw - 4}px;clip-path:inset(0 0 0 ${Math.max(0, dl - fl - 2 - 3)}px);height:${Math.round(br.height) - 4}px"></div><div class="frame" data-top="${Y(br.top)}" data-h="${Math.round(br.height) + 1}" style="left:${fl}px;top:${Y(br.top)}px;width:${fw + 1}px;height:${Math.round(br.height) + 1}px"></div>`;
   list.forEach(x => {
     const d = x.b.d || 0; if (!d || x.el.classList.contains('tg-hidden') || x.b.k === 'table' || x.b.k === 'raw') return;
     const r = x.el.getBoundingClientRect();
@@ -5239,11 +5241,12 @@ function closeBlockMenu() { const m = byId('obx-bmenu'); if (m) m.remove(); docu
 
 // ---- your cursor and your head glide between lines; others' heads show where they write ---------------------
 var EDIT_PUB = null, _editT = 0, _caretRaf = 0;
-function setEdit(task, block) {
-  const next = task && block ? { t: task, b: block, u: Date.now() } : null;
-  if (JSON.stringify(next && [next.t, next.b]) === JSON.stringify(EDIT_PUB && [EDIT_PUB.t, EDIT_PUB.b])) return;
-  EDIT_PUB = next; clearTimeout(_editT);
-  _editT = setTimeout(() => { if (st.myConn) update(st.myConn, { edit: EDIT_PUB }).catch(() => {}); }, 120);
+function setEdit(task, block, off) {
+  const next = task && block ? { t: task, b: block, o: off == null ? (EDIT_PUB && EDIT_PUB.b === block ? EDIT_PUB.o : null) : off, u: Date.now() } : null;
+  if (JSON.stringify(next && [next.t, next.b, next.o]) === JSON.stringify(EDIT_PUB && [EDIT_PUB.t, EDIT_PUB.b, EDIT_PUB.o])) return;
+  EDIT_PUB = next; if (next && next.o == null) delete next.o;
+  if (_editT) return;
+  _editT = setTimeout(() => { _editT = 0; if (st.myConn) update(st.myConn, { edit: EDIT_PUB }).catch(() => {}); }, 150);
 }
 const PCOL = ['#43D9FF', '#FFDD43', '#48FFA2', '#FF4483', '#A78BFA', '#FFB800'];
 function personColor(email) { let h = 0; String(email).split('').forEach(c => { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return PCOL[h % PCOL.length]; }
@@ -5275,6 +5278,7 @@ function paintCaret() {
 }
 // heads in the left margin: one per person, sliding to the line they're on
 function paintDocPeople() {
+  try { paintRemoteCarets(); } catch (e) {}
   const sc = byId('obx-docscroll'), box = docBox(); if (!sc || !box || !DOC.id) return;
   const pr = sc.getBoundingClientRect(), want = [];
   const lineTop = el => el.getBoundingClientRect().top - pr.top + sc.scrollTop;
@@ -6343,7 +6347,9 @@ function paintCur() {
     document.body.appendChild(tr); setTimeout(() => tr.remove(), 460);
   }
   c.style.transform = `translate(${nx}px, ${ny}px)`; c.style.height = Math.round(box.h) + 'px';
+  if (was && !(CUR.actAt && Date.now() - CUR.actAt < 160) && dist > 3) curTrail(was, [nx, ny], Math.round(box.h), 'mv', null);
   CUR.pos = [nx, ny]; CUR.h = Math.round(box.h); c.dataset.on = '1';
+  if (pb && pb.closest('#obx-doc') === byId('obx-doc') && DOC.id && b) { try { setEdit(DOC.id, b.id, caretOffset(box.ed)); } catch (e) {} }
   // a new kind of line: say which
   const label = inCode ? 'CODE' : inA ? 'LINK' : (CUR_KIND[kind] || '');
   if (label === 'TEXT') CUR.kind = 'TEXT';   // ordinary lines need no tag
@@ -6354,7 +6360,7 @@ function paintCur() {
   // moved: start breathing again from full
   c.classList.remove('idle'); void c.offsetWidth; clearTimeout(CUR.t); CUR.t = setTimeout(() => c.classList.add('idle'), 600);
 }
-const curSoon = () => { if (!CUR.raf) CUR.raf = requestAnimationFrame(paintCur); };
+const curSoon = () => { if (!CUR.raf) CUR.raf = requestAnimationFrame(() => { paintCur(); try { paintRemoteCarets(); } catch (e) {} }); };
 document.addEventListener('selectionchange', curSoon);
 document.addEventListener('scroll', curSoon, true);
 window.addEventListener('resize', curSoon);
@@ -6374,3 +6380,48 @@ function fitGrips() {
   box.style.setProperty('--obx-edge', edge + 'px');
 }
 window.addEventListener('resize', () => requestAnimationFrame(fitGrips));
+
+
+// ---- cursor trails, and everyone's cursors -------------------------------------------------------------------
+// A move leaves a fading streak from where the cursor was to where it went (blue; red while deleting).
+// Teammates in the same page see your cursor live in your colour with your name, trail included, and you see theirs.
+function curTrail(a, b, h, kind, color) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); if (len < 2) return;
+  const tr = document.createElement('div'); tr.className = 'obx-trail ' + (kind || 'mv') + (Math.abs(dy) < 4 ? ' flat' : ' line');
+  if (Math.abs(dy) < 4) {   // same line: a band as tall as the cursor
+    tr.style.transform = `translate(${Math.min(a[0], b[0])}px, ${b[1]}px)`; tr.style.width = Math.abs(dx) + 2 + 'px'; tr.style.height = h + 'px';
+    if (dx < 0) tr.classList.add('back');
+  } else {   // another line: a thin streak along the way it went
+    const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+    tr.style.width = len + 'px'; tr.style.height = '2px'; tr.style.transformOrigin = '0 50%';
+    tr.style.transform = `translate(${a[0]}px, ${a[1] + h / 2}px) rotate(${ang}deg)`;
+  }
+  if (color) tr.style.setProperty('--tc', color);
+  document.body.appendChild(tr); setTimeout(() => tr.remove(), 560);
+}
+function rangeAt(ed, off) {
+  let left = off, node = null, o = 0; const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const n = w.currentNode; if (left <= n.nodeValue.length) { node = n; o = left; break; } left -= n.nodeValue.length; }
+  const r = document.createRange(); if (node) { r.setStart(node, o); r.collapse(true); } else { r.selectNodeContents(ed); r.collapse(false); } return r;
+}
+const RCAR = new Map();   // email -> { el, pos }
+function paintRemoteCarets() {
+  const box = docBox(), seen = new Set();
+  if (box && DOC.id) Object.values(st.presence || {}).forEach(p => {
+    if (!p || isMeEmail(p.email) || !p.edit || p.edit.t !== DOC.id || p.edit.o == null) return;
+    if (Date.now() - (Number(p.edit.u) || 0) > 10 * 60 * 1000) return;
+    const pb = box.querySelector(`.obx-pb[data-b="${CSS.escape(p.edit.b)}"]`), ed = pb && pb.querySelector('.tx'); if (!ed) return;
+    const k = canonical(p.email); seen.add(k);
+    let r = [...rangeAt(ed, Math.max(0, +p.edit.o || 0)).getClientRects()].pop();
+    const cs = getComputedStyle(ed), lh = parseFloat(cs.lineHeight) || 24;
+    if (!r || (!r.height && !r.left)) { const er = ed.getBoundingClientRect(); r = { left: er.left, top: er.top, height: lh }; }
+    const col = personColor(k), x = Math.round(r.left), y = Math.round(r.top), h = Math.round(Math.min(lh, Math.max(16, r.height || lh)));
+    let rc = RCAR.get(k);
+    if (!rc) { const el = document.createElement('div'); el.className = 'obx-rcar'; el.innerHTML = `<i></i><span>${esc(String(nameOf(k)).split(/\s+/)[0])}</span>`; document.body.appendChild(el); rc = { el, pos: null }; RCAR.set(k, rc); }
+    rc.el.style.setProperty('--pc', col); rc.el.style.height = h + 'px';
+    if (rc.pos && (rc.pos[0] !== x || rc.pos[1] !== y)) { curTrail(rc.pos, [x, y], h, 'rm', col); rc.el.classList.remove('moved'); void rc.el.offsetWidth; rc.el.classList.add('moved'); }
+    rc.el.style.transform = `translate(${x}px, ${y}px)`; rc.pos = [x, y];
+    const vis = y > 0 && y < innerHeight; rc.el.style.opacity = vis ? '' : '0';
+  });
+  RCAR.forEach((rc, k) => { if (!seen.has(k)) { rc.el.remove(); RCAR.delete(k); } });
+}
