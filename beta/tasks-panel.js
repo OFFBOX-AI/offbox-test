@@ -5766,7 +5766,7 @@ function popMedia(id, start) {
 
 // ---- EXPORT: a branded OFF BOX document from the open task (PDF, Word, web page, Markdown) -----------------
 // White paper, B&W logo top left, the colour bars, near-black headings, Arial body (brand guidelines v1.0).
-const EXP = { fmt: 'pdf', cm: true, meta: true };
+const EXP = { fmt: 'pdf', cm: false, meta: true };
 const BAR5 = ['#FF518F', '#00FF9E', '#FFBF25', '#43D9FF', '#9B5DE5'];
 const BAR5D = ['#D63A72', '#13B877', '#D89A12', '#1FA7CC', '#7E45C4'];   // the brand accents, darkened for paper (brand guidelines 6.1)
 // Company identity for documents that leave the studio (source: Notion "OFF BOX - Full Info"). Public registration details only.
@@ -5821,25 +5821,25 @@ async function exportDocHTML(t, opt) {
   const ref = 'OBX-' + when.toISOString().slice(0, 10).replace(/-/g, '') + '-' + String(t.id || '').replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase();
   const dateTxt = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const m = expMeta(t), mv = k => (m.find(x => x[0] === k) || [])[1] || '—';
-  const strip = opt.meta ? `<div class="strip">${[['Status', mv('Status')], ['Owner', mv('Owner')], ['Due', mv('Due')], ['Pillar', mv('Pillar')]].map(([k, v]) => `<div><span>${k}</span><b>${expEsc(v)}</b></div>`).join('')}</div>` : '';
+  const strip = `<div class="strip">${[['Reference', ref], ['Date', dateTxt], ...(opt.meta ? [['Point of contact', mv('Owner')]] : []), ['Classification', 'Confidential']].map(([k, v]) => `<div><span>${k}</span><b>${expEsc(v)}</b></div>`).join('')}</div>`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${expEsc(title)} · OFF BOX Studios</title><style>
 @page { size: A4; margin: 16mm 18mm 18mm; @bottom-left { content: "${CO.legal} · CR ${CO.cr} · VAT ${CO.vat}"; font: 6.5pt Arial, sans-serif; color: #999; } @bottom-right { content: "${ref}   " counter(page) " / " counter(pages); font: 6.5pt "Courier New", monospace; color: #999; } }
 * { box-sizing: border-box; } html { background: #FCFCFC; }
 body { margin: 0 auto; max-width: 780px; padding: 36px 48px 56px; font: 10pt/1.6 Arial, Helvetica, sans-serif; color: #444; background: #FCFCFC; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 @media print { body { padding: 0; max-width: none; background: #fff; } html { background: #fff; } }
 /* letterhead: logo left, legal identity right, one hairline */
-.lh { display: grid; grid-template-columns: auto 1fr; align-items: end; gap: 24px; padding-bottom: 10px; border-bottom: 0.75pt solid #191919; position: relative; }
-.lh img { height: 34px; width: auto; display: block; }
-.lh .id { text-align: right; font: 6.8pt/1.55 Arial, sans-serif; color: #777; }
-.lh .id b { font-weight: 700; color: #191919; letter-spacing: .02em; } .lh .id .ar { font-family: Tahoma, Arial, sans-serif; direction: rtl; unicode-bidi: isolate; }
+.lh { display: grid; grid-template-columns: auto 1fr; align-items: stretch; gap: 32px; padding-bottom: 12px; border-bottom: 0.75pt solid #191919; position: relative; }
+.lh img { height: 58px; width: auto; display: block; }
+.lh .id { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; height: 58px; text-align: right; font: 6.6pt/1 Arial, sans-serif; color: #777; padding: 1px 0; }
+.lh .id b { font: 700 8.5pt/1 Arial, sans-serif; color: #191919; letter-spacing: .04em; } .lh .id .ar { font: 7pt/1 Tahoma, Arial, sans-serif; color: #555; direction: rtl; unicode-bidi: isolate; }
 .lh::after { content: ''; position: absolute; left: 0; bottom: -0.75pt; width: 60px; height: 2pt; background: linear-gradient(90deg, ${BAR5D.map((c, i) => `${c} ${i * 20}% ${(i + 1) * 20}%`).join(', ')}); }
 /* document line: type, reference, date, classification */
 .dl { display: flex; justify-content: space-between; font: 6.8pt/1 "Courier New", monospace; letter-spacing: .08em; text-transform: uppercase; color: #999; padding: 7px 0 0; }
 .dl b { color: #191919; font-weight: 700; }
-.kicker { font: 700 6.8pt "Courier New", monospace; letter-spacing: .12em; text-transform: uppercase; color: #999; margin: 26px 0 4px; }
+.kicker { font: 700 6.8pt "Courier New", monospace; letter-spacing: .12em; text-transform: uppercase; color: #999; margin: 30px 0 5px; }
 h1 { font: 700 19pt/1.2 Arial, sans-serif; letter-spacing: .01em; color: #191919; margin: 0 0 12px; }
-.strip { display: flex; border-top: 0.5pt solid #DDD; border-bottom: 0.5pt solid #DDD; margin: 0 0 22px; }
-.strip div { flex: 1; padding: 6px 10px 6px 0; } .strip div + div { padding-left: 10px; border-left: 0.5pt solid #EEE; }
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 0.5pt solid #DDD; border-bottom: 0.5pt solid #DDD; margin: 0 0 24px; }
+.strip div { padding: 7px 12px; border-left: 0.5pt solid #E6E6E6; } .strip div:first-child { padding-left: 0; border-left: 0; } .strip div:last-child { text-align: right; padding-right: 0; }
 .strip span { display: block; font: 6.5pt "Courier New", monospace; letter-spacing: .1em; text-transform: uppercase; color: #999; } .strip b { font-size: 8.8pt; color: #191919; font-weight: 600; }
 main h2 { font: 700 13.5pt/1.3 Arial; color: #191919; margin: 20px 0 6px; } main h3 { font: 700 11.5pt/1.35 Arial; color: #191919; margin: 16px 0 4px; } main h4 { font: 700 10pt/1.4 Arial; color: #191919; margin: 12px 0 3px; }
 main p { margin: 0 0 7px; } main p.sp { margin: 0; line-height: .7; } main ul, main ol { margin: 0 0 7px; padding-left: 20px; } main li { margin: 1px 0; }
@@ -5860,8 +5860,7 @@ section.log { margin-top: 28px; border-top: 0.75pt solid #191919; padding-top: 1
 .tag { font: 700 6.5pt "Courier New", monospace; letter-spacing: .08em; padding: 1px 4px; border: 0.75pt solid currentColor; } .tag.g { color: #0E7A4E; } .tag.y { color: #A2760A; }
 footer.end { margin-top: 36px; padding-top: 8px; border-top: 0.5pt solid #DDD; display: flex; justify-content: space-between; gap: 16px; font: 6.5pt/1.5 Arial, sans-serif; color: #999; } @media print { footer.end { display: none; } }
 </style></head><body>
-<header class="lh"><img src="${logo}" alt="OFF BOX Studios"><div class="id"><b>${CO.legal}</b><br><span class="ar">${CO.legalAr}</span><br>CR ${CO.cr} · VAT ${CO.vat}<br>${CO.address}<br>${CO.email}</div></header>
-<div class="dl"><span>${expEsc(opt.kind || 'Task brief')}</span><span>Ref <b>${ref}</b></span><span>${expEsc(dateTxt)}</span><span><b>Confidential</b></span></div>
+<header class="lh"><img src="${logo}" alt="OFF BOX Studios"><div class="id"><b>${CO.legal}</b><span class="ar">${CO.legalAr}</span><span>CR ${CO.cr}&nbsp;&nbsp;·&nbsp;&nbsp;VAT ${CO.vat}</span><span>${CO.address}</span><span>${CO.email}</span></div></header>
 <div class="kicker">${expEsc(crumbsOf(t).pillar || 'OFF BOX Studios')}</div>
 <h1>${expEsc(title)}</h1>
 ${strip}
@@ -5892,8 +5891,8 @@ async function openExport() {
       <div class="ex-l">Format</div>
       <div class="ex-fmts">${[['pdf', 'ti-file-type-pdf', 'PDF', 'Print-ready, A4'], ['doc', 'ti-file-type-doc', 'Word', 'Opens in Word or Google Docs'], ['html', 'ti-world-www', 'Web page', 'One file, opens anywhere'], ['md', 'ti-markdown', 'Markdown', 'Plain text, no styling']].map(([k, ic, n, d]) => `<button type="button" data-f="${k}" class="${EXP.fmt === k ? 'on' : ''}"><i class="ti ${ic}"></i><b>${n}</b><span>${d}</span></button>`).join('')}</div>
       <div class="ex-l">Include</div>
-      <label class="ex-sw"><input type="checkbox" data-o="meta" ${EXP.meta ? 'checked' : ''}><span></span>Task details (status, owner, due)</label>
-      <label class="ex-sw"><input type="checkbox" data-o="cm" ${EXP.cm ? 'checked' : ''}><span></span>Notes &amp; log (comments)</label>
+      <label class="ex-sw"><input type="checkbox" data-o="meta" ${EXP.meta ? 'checked' : ''}><span></span>Point of contact</label>
+      <label class="ex-sw"><input type="checkbox" data-o="cm" ${EXP.cm ? 'checked' : ''}><span></span>Notes &amp; log (internal comments)</label>
       <div class="ex-bars">${BAR5.map(c => `<i style="background:${c}"></i>`).join('')}</div>
       <button type="button" class="ex-go"><i class="ti ti-download"></i><span>Export</span></button>
     </div></div>`;
