@@ -3319,3 +3319,5 @@ body.obx-sheet.obx-owncur #obx-doc, body.obx-sheet.obx-owncur #obx-doc * { caret
 #obx-doc .imgrs.ir-c { width: 8px !important; height: 8px !important; right: -4px !important; bottom: -4px !important; background: rgba(255,255,255,0.9) !important; box-shadow: none !important; }
 body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-c { width: 12px !important; height: 12px !important; right: -6px !important; bottom: -6px !important; }
 body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-r::after { left: 13px; } body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-b::after { top: 13px; }
+.obx-trail.glyph.del { color: #FF518F !important; background: rgba(255,81,143,0.16) !important; animation: obxGlyphDel .44s ease-out forwards !important; }
+@keyframes obxGlyphDel { 0% { opacity: 1; } 100% { opacity: 0; } }

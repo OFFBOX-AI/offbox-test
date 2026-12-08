@@ -6532,18 +6532,40 @@ function txfTick() {
 }
 const txfSoon = () => { if (!TXF.raf) TXF.raf = requestAnimationFrame(txfTick); };
 // what counts as typed: the line really got longer (a phone keyboard re-sends its word when you delete: not typing)
-document.addEventListener('beforeinput', e => { const ed = curEd(); TXF.lenBefore = ed ? ed.textContent.length : -1; TXF.edBefore = ed; }, true);
+// each line's length is tracked; whatever input makes it longer is 'typed' (works with phone keyboards' word mode)
+const TXLEN = new WeakMap();
+document.addEventListener('selectionchange', () => { const ed = curEd(); if (ed && !TXLEN.has(ed)) TXLEN.set(ed, ed.textContent.length); });
+document.addEventListener('focusin', () => { const ed = curEd(); if (ed) TXLEN.set(ed, ed.textContent.length); });
 document.addEventListener('input', e => {
-  if (!TXF.on || !(e.target.closest && e.target.closest('#obx-doc')) || !/^insert(Text|CompositionText|ReplacementText)$/.test(e.inputType || '')) return;
-  const edNow = curEd(); if (!edNow || edNow !== TXF.edBefore || edNow.textContent.length <= TXF.lenBefore) return;
+  if (!TXF.on || !(e.target.closest && e.target.closest('#obx-doc'))) return;
+  const edNow = curEd(); if (!edNow) return;
+  const len = edNow.textContent.length, prev = TXLEN.has(edNow) ? TXLEN.get(edNow) : len; TXLEN.set(edNow, len);
+  const grew = len - prev; if (grew <= 0 || grew > 4 || /^delete/.test(e.inputType || '')) return;
   const sel = getSelection(), n = sel.focusNode, off = sel.focusOffset; if (!n || n.nodeType !== 3 || off < 1) return;
-  const k = e.inputType === 'insertCompositionText' ? 1 : Math.max(1, Math.min(String(e.data || ' ').length, off));
+  const k = Math.max(1, Math.min(grew, off));
   const r = document.createRange(); try { r.setStart(n, off - k); r.setEnd(n, off); } catch (x) { return; }
   if (!r.toString().trim()) return;
   TXF.typed.push({ r, t: Date.now() }); txfSoon();
 }, true);
+// a phone keyboard in word mode won't let the delete wait: copy the letter in red at its spot, then it fades there
+function redGhost(n, off, k) {
+  try {
+    const r = document.createRange(); r.setStart(n, off - k); r.setEnd(n, off); const ch = r.toString(), rc = r.getBoundingClientRect(); if (!ch.trim() || !rc.width) return;
+    const cs = getComputedStyle(n.parentElement), g = document.createElement('div'); g.className = 'obx-trail glyph del'; g.textContent = ch;
+    g.style.left = rc.left + 'px'; g.style.top = rc.top + 'px'; g.style.height = rc.height + 'px'; g.style.lineHeight = rc.height + 'px'; g.style.font = cs.font; g.style.letterSpacing = cs.letterSpacing;
+    document.body.appendChild(g); setTimeout(() => g.remove(), 460);
+  } catch (er) {}
+}
 document.addEventListener('beforeinput', e => {
-  if (!TXF.on || e.inputType !== 'deleteContentBackward' || !e.cancelable) return;
+  if (!TXF.on || e.inputType !== 'deleteContentBackward') return;
+  if (!e.cancelable || e.isComposing) {
+    const ed0 = e.target.closest && e.target.closest('#obx-doc'); const sel0 = getSelection();
+    if (ed0 && sel0.isCollapsed && sel0.focusNode && sel0.focusNode.nodeType === 3 && sel0.focusOffset > 0) {
+      TXF.typed = TXF.typed.filter(x => !(x.r.startContainer === sel0.focusNode && x.r.endOffset >= sel0.focusOffset));
+      redGhost(sel0.focusNode, sel0.focusOffset, 1);
+    }
+    return;
+  }
   const ed = e.target.closest && e.target.closest('#obx-doc'); if (!ed || (e.target.closest('.tlbody'))) return;
   const sel = getSelection(); if (!sel.isCollapsed) return;
   const n = sel.focusNode, off = sel.focusOffset; if (!n || n.nodeType !== 3 || off < 1) return;
