@@ -5441,8 +5441,8 @@ function placeInfo() {
   let xb = byId('obx-info-wide');
   if (h && !xb) {
     xb = document.createElement('div'); xb.id = 'obx-info-wide'; xb.className = 'obx-lay';
-    xb.innerHTML = '<button type="button" class="obx-drop" data-drop="1" title="Drop it to the bottom"><i class="ti ti-chevrons-down"></i></button><span class="obx-span">' + ['c1', 'c2', 'c3'].map((c, i) => `<button type="button" data-c="${c}" title="Under ${['All tasks', 'This week', "Today's goals"][i]}">${colIcon(i)}</button>`).join('') + '</span><button type="button" data-lay="wide" class="obx-big" title="Big: full page on the right">' + layIcon('wide') + '</button>';
-    xb.addEventListener('click', e => { if (e.target.closest('[data-drop]')) { if (document.body.classList.contains('obx-side-on')) closeSide(); const i = byId('obx-info'); setInfoFold(!(i && i.classList.contains('min')), true); paintSpan(); const ic = xb.querySelector('[data-drop] i'); if (ic) ic.animate([{ transform: 'translateY(' + (i && i.classList.contains('min') ? '-4px' : '4px') + ')', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); return; } const c = e.target.closest('[data-c]'); if (c) { if (document.body.classList.contains('obx-side-on')) { closeSide(); return; } toggleSpan(c.dataset.c); return; } const b = e.target.closest('[data-lay]'); if (b) document.body.classList.contains('obx-side-on') ? closeSide() : openSide(); });
+    xb.innerHTML = '<button type="button" class="obx-exp" data-exp="1" title="Export this page"><i class="ti ti-file-export"></i></button><button type="button" class="obx-drop" data-drop="1" title="Drop it to the bottom"><i class="ti ti-chevrons-down"></i></button><span class="obx-span">' + ['c1', 'c2', 'c3'].map((c, i) => `<button type="button" data-c="${c}" title="Under ${['All tasks', 'This week', "Today's goals"][i]}">${colIcon(i)}</button>`).join('') + '</span><button type="button" data-lay="wide" class="obx-big" title="Big: full page on the right">' + layIcon('wide') + '</button>';
+    xb.addEventListener('click', e => { if (e.target.closest('[data-exp]')) { openExport(); return; } if (e.target.closest('[data-drop]')) { if (document.body.classList.contains('obx-side-on')) closeSide(); const i = byId('obx-info'); setInfoFold(!(i && i.classList.contains('min')), true); paintSpan(); const ic = xb.querySelector('[data-drop] i'); if (ic) ic.animate([{ transform: 'translateY(' + (i && i.classList.contains('min') ? '-4px' : '4px') + ')', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); return; } const c = e.target.closest('[data-c]'); if (c) { if (document.body.classList.contains('obx-side-on')) { closeSide(); return; } toggleSpan(c.dataset.c); return; } const b = e.target.closest('[data-lay]'); if (b) document.body.classList.contains('obx-side-on') ? closeSide() : openSide(); });
     const op = byId('obx-info-open'); op ? op.before(xb) : h.appendChild(xb);
   }
   if (xb) { xb.hidden = !under; const sp = xb.querySelector('.obx-span'); if (sp) sp.hidden = narrowCols(); paintSpan(); }
@@ -5762,3 +5762,152 @@ function popMedia(id, start) {
     }
   });
 }
+
+
+// ---- EXPORT: a branded OFF BOX document from the open task (PDF, Word, web page, Markdown) -----------------
+// White paper, B&W logo top left, the colour bars, near-black headings, Arial body (brand guidelines v1.0).
+const EXP = { fmt: 'pdf', cm: true, meta: true };
+const BAR5 = ['#FF518F', '#00FF9E', '#FFBF25', '#43D9FF', '#9B5DE5'];
+function expEsc(s) { return esc(String(s == null ? '' : s)); }
+async function expBlocksHTML(list) {
+  const nums = numbers(list); let out = '', open = '';
+  const close = () => { if (open) { out += `</${open}>`; open = ''; } };
+  for (const b of list) {
+    const pad = b.d ? ` style="margin-left:${(b.d || 0) * 22}px"` : '';
+    const lk = b.k === 'bulleted_list_item' ? 'ul' : b.k === 'numbered_list_item' ? 'ol' : '';
+    if (lk !== open) { close(); if (lk) { out += lk === 'ol' ? `<ol start="${nums[b.id] || 1}">` : '<ul>'; open = lk; } }
+    const t = b.t || '';
+    switch (b.k) {
+      case 'heading_1': out += `<h2${pad}>${t}</h2>`; break;
+      case 'heading_2': out += `<h3${pad}>${t}</h3>`; break;
+      case 'heading_3': out += `<h4${pad}>${t}</h4>`; break;
+      case 'bulleted_list_item': case 'numbered_list_item': out += `<li${pad}>${t}</li>`; break;
+      case 'to_do': out += `<div class="todo${b.x ? ' done' : ''}"${pad}><span class="box">${b.x ? '✓' : ''}</span><span>${t}</span></div>`; break;
+      case 'quote': out += `<blockquote${pad}>${t}</blockquote>`; break;
+      case 'callout': out += `<div class="callout"${pad}><span class="em">${expEsc(b.em || '💡')}</span><div>${t}</div></div>`; break;
+      case 'toggle': out += `<div class="tgl lv${b.lv || 0}"${pad}>${t}</div>`; break;
+      case 'code': out += `<pre${pad}>${expEsc(b.t)}</pre>`; break;
+      case 'divider': out += '<hr>'; break;
+      case 'table': { const rows = b.rows || []; out += `<table${pad}>${rows.map((r, ri) => `<tr>${r.map(c => ri === 0 && b.hdr ? `<th>${c || ''}</th>` : `<td>${c || ''}</td>`).join('')}</tr>`).join('')}</table>`; break; }
+      case 'task': { const tk = find(b.task); out += `<div class="sub"${pad}><span class="st">${expEsc(tk ? bucket(tk.status).toUpperCase() : 'TASK')}</span>${expEsc(tk ? tk.name : b.name || 'Task')}</div>`; break; }
+      case 'image': { const d = b.img ? await imgData(b.img) : null; let src = d && d.src; if (src && src.startsWith('blob:')) src = await blobToData(src); if (src) out += `<figure${pad}><img src="${src}" alt=""></figure>`; break; }
+      case 'file': out += `<div class="file"${pad}><span class="fi">FILE</span><a href="${expEsc(b.url || '#')}">${expEsc(b.name || 'File')}</a><span class="fsz">${expEsc([fileSize(b.size), b.url ? 'Google Drive' : 'uploading'].filter(Boolean).join(' · '))}</span></div>`; break;
+      case 'raw': out += `<div class="raw"${pad}>${b.html || ''}</div>`; break;
+      default: out += plainOf(t) ? `<p${pad}>${t}</p>` : '<p class="sp">&nbsp;</p>';
+    }
+  }
+  close();
+  return out.replace(/<span class="gap"[^>]*><\/span>/g, ' ').replace(/ contenteditable="false"/g, '');
+}
+function blobToData(u) { return fetch(u).then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); })).catch(() => ''); }
+function expMeta(t) {
+  const { pillar, list } = crumbsOf(t), as = t.assigneeEmails || [];
+  const due = t.deadline || t.due || '';
+  const dueTxt = due ? new Date(String(due).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'No date';
+  return [['Status', bucket(t.status) === 'blocked' ? 'Blocked' : (t.status || '').replace(/^TODO$/, 'To do')], ['Owner', as[0] ? nameOf(as[0]) : 'Nobody yet'], ['Helpers', as.slice(1).map(nameOf).join(', ') || '—'], ['Due', dueTxt], ['Pillar', pillar || '—'], ['Under', list.map(x => String(x).replace(/^\s*OBJ\s*[:\-]\s*/i, '')).join(' › ') || '—']];
+}
+async function exportDocHTML(t, opt) {
+  const list = trimBlocks(DOC.id === t.id ? docList() : []);
+  const body = await expBlocksHTML(list);
+  const logo = await blobToData(new URL('brand/offbox-logo.png', import.meta.url).href);
+  const when = new Date(), whenTxt = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const cms = opt.cm && CM.id === t.id ? CM.list.filter(c => !c._pending).slice().sort((a, b) => ((a.at && a.at.seconds) || 0) - ((b.at && b.at.seconds) || 0)) : [];
+  const cmHTML = cms.length ? `<section class="log"><h5>Notes &amp; log</h5>${cms.map(c => `<div class="cm"><div class="cmh"><b>${expEsc(c.byName || nameOf(c.by))}</b>${c.kind === 'unblock' ? '<span class="tag g">SOLVED</span>' : c.kind === 'block' ? '<span class="tag y">BLOCKED</span>' : ''}<span class="cmt">${expEsc(c.at && c.at.seconds ? new Date(c.at.seconds * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) : '')}</span></div><div>${expEsc(c.text)}</div></div>`).join('')}</section>` : '';
+  const meta = opt.meta ? `<table class="meta">${expMeta(t).map(([k, v]) => `<tr><th>${k}</th><td>${expEsc(v)}</td></tr>`).join('')}</table>` : '';
+  const title = String(t.name || 'Untitled').replace(/^\s*OBJ\s*[:\-]\s*/i, '');
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${expEsc(title)} · OFF BOX Studios</title><style>
+@page { size: A4; margin: 18mm 18mm 20mm; @bottom-left { content: "OFF BOX Studios · Confidential"; font: 8pt Arial, sans-serif; color: #AAAAAA; } @bottom-right { content: counter(page) " / " counter(pages); font: 8pt "Courier New", monospace; color: #AAAAAA; } }
+* { box-sizing: border-box; } html { background: #FCFCFC; }
+body { margin: 0 auto; max-width: 780px; padding: 40px 48px 64px; font: 10.5pt/1.65 Arial, Helvetica, sans-serif; color: #444444; background: #FCFCFC; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media print { body { padding: 0; max-width: none; background: #fff; } html { background: #fff; } }
+header.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+header.top img { height: 46px; width: auto; display: block; }
+header.top .ref { text-align: right; font: 7.5pt/1.7 "Courier New", monospace; color: #777777; letter-spacing: .04em; text-transform: uppercase; }
+.bars { display: flex; height: 4px; margin: 16px 0 30px; } .bars i { flex: 1; } ${BAR5.map((c, i) => `.bars i:nth-child(${i + 1}) { background: ${c}; }`).join(' ')}
+.kicker { font: 700 7.5pt "Courier New", monospace; letter-spacing: .12em; text-transform: uppercase; color: #777777; margin-bottom: 6px; }
+h1 { font: 700 26pt/1.15 Arial, sans-serif; letter-spacing: .02em; color: #191919; margin: 0 0 18px; }
+table.meta { border-collapse: collapse; width: 100%; margin: 0 0 28px; font-size: 9pt; }
+table.meta th { text-align: left; width: 96px; font: 700 7.5pt "Courier New", monospace; letter-spacing: .08em; text-transform: uppercase; color: #777777; padding: 5px 0; vertical-align: top; }
+table.meta td { padding: 5px 0; color: #191919; border-bottom: 1px solid #EDEDED; }
+main h2 { font: 700 16pt/1.3 Arial; color: #191919; margin: 26px 0 8px; } main h3 { font: 700 13pt/1.35 Arial; color: #191919; margin: 20px 0 6px; } main h4 { font: 700 11pt/1.4 Arial; color: #191919; margin: 16px 0 4px; }
+main p { margin: 0 0 8px; } main p.sp { margin: 0; line-height: .8; } main ul, main ol { margin: 0 0 8px; padding-left: 22px; } main li { margin: 2px 0; }
+main a { color: #0E7FA0; } main code { font: 9pt "Courier New", monospace; background: #F1F1F1; padding: 1px 4px; border-radius: 3px; }
+main pre { font: 9pt/1.5 "Courier New", monospace; background: #F4F4F4; border-left: 3px solid #43D9FF; padding: 10px 12px; white-space: pre-wrap; margin: 0 0 10px; }
+main blockquote { margin: 0 0 10px; padding: 2px 0 2px 14px; border-left: 3px solid #191919; color: #333; }
+main .callout { display: flex; gap: 10px; background: #F6F6F6; border-left: 3px solid #FFBF25; padding: 10px 12px; margin: 0 0 10px; }
+main .todo { display: flex; gap: 8px; align-items: baseline; margin: 2px 0; } main .todo .box { width: 12px; height: 12px; border: 1.5px solid #191919; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; flex: none; transform: translateY(1px); } main .todo.done > span:last-child { color: #AAAAAA; text-decoration: line-through; }
+main .tgl { font-weight: 700; color: #191919; margin: 12px 0 4px; } main .tgl.lv1 { font-size: 16pt; } main .tgl.lv2 { font-size: 13pt; }
+main hr { border: 0; border-top: 1px solid #DDDDDD; margin: 18px 0; }
+main table { border-collapse: collapse; margin: 0 0 12px; font-size: 9.5pt; } main th, main td { border: 1px solid #DDDDDD; padding: 5px 8px; text-align: left; vertical-align: top; } main th { background: #F4F4F4; color: #191919; }
+main figure { margin: 6px 0 14px; } main figure img { max-width: 100%; max-height: 520px; display: block; border: 1px solid #E2E2E2; }
+main .raw img { max-width: 100%; } main .raw { margin: 0 0 10px; }
+main .file { display: flex; align-items: center; gap: 10px; border: 1px solid #DDDDDD; padding: 8px 12px; margin: 0 0 10px; break-inside: avoid; } main .file .fi { font: 700 7pt "Courier New", monospace; letter-spacing: .1em; background: #191919; color: #fff; padding: 2px 5px; } main .file a { color: #191919; font-weight: 700; text-decoration: none; flex: 1; } main .file .fsz { font: 8pt "Courier New", monospace; color: #777; }
+main .sub { display: flex; gap: 10px; align-items: baseline; border-bottom: 1px solid #EDEDED; padding: 5px 0; color: #191919; } main .sub .st { font: 700 7pt "Courier New", monospace; letter-spacing: .08em; color: #777; min-width: 64px; }
+section.log { margin-top: 34px; border-top: 2px solid #191919; padding-top: 12px; break-inside: auto; } section.log h5 { font: 700 7.5pt "Courier New", monospace; letter-spacing: .12em; text-transform: uppercase; color: #777; margin: 0 0 10px; }
+.cm { padding: 7px 0; border-bottom: 1px solid #EDEDED; font-size: 9.5pt; break-inside: avoid; } .cmh { display: flex; gap: 8px; align-items: baseline; margin-bottom: 2px; } .cmh b { color: #191919; } .cmt { margin-left: auto; font: 8pt "Courier New", monospace; color: #AAAAAA; }
+.tag { font: 700 7pt "Courier New", monospace; letter-spacing: .08em; padding: 1px 5px; } .tag.g { background: #00FF9E; color: #0b2016; } .tag.y { background: #FFBF25; color: #191919; }
+footer.end { margin-top: 40px; display: flex; justify-content: space-between; font: 7.5pt "Courier New", monospace; color: #AAAAAA; letter-spacing: .04em; } @media print { footer.end { display: none; } }
+</style></head><body>
+<header class="top"><img src="${logo}" alt="OFF BOX Studios"><div class="ref">Task document<br>${expEsc(whenTxt)}<br>Exported by ${expEsc(nameOf(st.me))}</div></header>
+<div class="bars">${BAR5.map(() => '<i></i>').join('')}</div>
+<div class="kicker">${expEsc(crumbsOf(t).pillar || 'OFF BOX Studios')}</div>
+<h1>${expEsc(title)}</h1>
+${meta}
+<main>${body || '<p style="color:#AAAAAA">Nothing written on this page yet.</p>'}</main>
+${cmHTML}
+<footer class="end"><span>OFF BOX Studios · Confidential</span><span>${expEsc(whenTxt)}</span></footer>
+</body></html>`;
+}
+function exportMd(t, opt) {
+  const list = trimBlocks(DOC.id === t.id ? docList() : []), lines = [`# ${String(t.name || '').replace(/^\s*OBJ\s*[:\-]\s*/i, '')}`, ''];
+  if (opt.meta) { expMeta(t).forEach(([k, v]) => lines.push(`- **${k}:** ${v}`)); lines.push(''); }
+  lines.push(blocksToMd(list.filter(b => b.k !== 'image' && b.k !== 'file').map(b => Object.assign({}, b, { r: b.k === 'code' ? [{ t: b.t }] : htmlToRich(b.t || '') }))));
+  list.filter(b => b.k === 'file' && b.url).forEach(b => lines.push(`- 📎 [${b.name}](${b.url})`));
+  if (opt.cm && CM.id === t.id && CM.list.length) { lines.push('', '## Notes & log', ''); CM.list.filter(c => !c._pending).forEach(c => lines.push(`- **${c.byName || nameOf(c.by)}**${c.kind === 'unblock' ? ' (solved)' : c.kind === 'block' ? ' (blocked)' : ''}: ${c.text}`)); }
+  return lines.join('\n') + '\n';
+}
+function expFileName(t, ext) { return ('OFFBOX - ' + String(t.name || 'Task').replace(/^\s*OBJ\s*[:\-]\s*/i, '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + '.' + ext; }
+function expDownload(name, data, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+async function openExport() {
+  const t = find(st.sel); if (!t) { toast('Open a task first'); return; }
+  closeExport();
+  const m = document.createElement('div'); m.id = 'obx-export';
+  m.innerHTML = `<div class="ex-card" role="dialog" aria-label="Export">
+    <div class="ex-prev"><div class="ex-paper"><iframe title="Preview"></iframe></div><div class="ex-load"><i></i><i></i><i></i></div></div>
+    <div class="ex-side">
+      <div class="ex-h"><span>EXPORT</span><button type="button" class="ex-x" title="Close"><i class="ti ti-x"></i></button></div>
+      <div class="ex-t">${esc(String(t.name || '').replace(/^\s*OBJ\s*[:\-]\s*/i, ''))}</div>
+      <div class="ex-l">Format</div>
+      <div class="ex-fmts">${[['pdf', 'ti-file-type-pdf', 'PDF', 'Print-ready, A4'], ['doc', 'ti-file-type-doc', 'Word', 'Opens in Word or Google Docs'], ['html', 'ti-world-www', 'Web page', 'One file, opens anywhere'], ['md', 'ti-markdown', 'Markdown', 'Plain text, no styling']].map(([k, ic, n, d]) => `<button type="button" data-f="${k}" class="${EXP.fmt === k ? 'on' : ''}"><i class="ti ${ic}"></i><b>${n}</b><span>${d}</span></button>`).join('')}</div>
+      <div class="ex-l">Include</div>
+      <label class="ex-sw"><input type="checkbox" data-o="meta" ${EXP.meta ? 'checked' : ''}><span></span>Task details (status, owner, due)</label>
+      <label class="ex-sw"><input type="checkbox" data-o="cm" ${EXP.cm ? 'checked' : ''}><span></span>Notes &amp; log (comments)</label>
+      <div class="ex-bars">${BAR5.map(c => `<i style="background:${c}"></i>`).join('')}</div>
+      <button type="button" class="ex-go"><i class="ti ti-download"></i><span>Export</span></button>
+    </div></div>`;
+  document.body.appendChild(m);
+  requestAnimationFrame(() => m.classList.add('on'));
+  const fr = m.querySelector('iframe'), ld = m.querySelector('.ex-load');
+  let html = '', seq = 0;
+  const preview = async () => { const my = ++seq; ld.hidden = false; html = await exportDocHTML(t, EXP); if (my !== seq || !m.isConnected) return; fr.srcdoc = html; fr.onload = () => { ld.hidden = true; fit(); }; };
+  const fit = () => { const pv = m.querySelector('.ex-prev'), pp = m.querySelector('.ex-paper'), d = fr.contentDocument; const sc = Math.min(1, (pv.clientWidth - 56) / 794), h = Math.max(1123, d && d.documentElement ? d.documentElement.scrollHeight : 1123); fr.style.height = h + 'px'; fr.style.transform = `scale(${sc})`; pp.style.width = Math.round(794 * sc) + 'px'; pp.style.height = Math.round(h * sc) + 'px'; };
+  window.addEventListener('resize', EXP._rs = fit);
+  preview();
+  m.addEventListener('click', async e => {
+    if (e.target === m || e.target.closest('.ex-x')) { closeExport(); return; }
+    const f = e.target.closest('[data-f]'); if (f) { EXP.fmt = f.dataset.f; m.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === f)); return; }
+    if (e.target.closest('.ex-go')) {
+      const go = m.querySelector('.ex-go'); go.classList.add('busy');
+      if (!html) html = await exportDocHTML(t, EXP);
+      if (EXP.fmt === 'pdf') { fr.contentWindow.focus(); fr.contentWindow.print(); }
+      else if (EXP.fmt === 'html') expDownload(expFileName(t, 'html'), html, 'text/html');
+      else if (EXP.fmt === 'doc') expDownload(expFileName(t, 'doc'), html.replace('<html lang="en">', '<html lang="en" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">'), 'application/msword');
+      else expDownload(expFileName(t, 'md'), exportMd(t, EXP), 'text/markdown');
+      go.classList.remove('busy'); go.classList.add('done'); setTimeout(() => go.classList.remove('done'), 1400);
+      emitOnce('exp:' + t.id, 20000, { tk: 1, i: 'ti-file-export', c: '#43D9FF', v: 'exported', o: t.name, to: EXP.fmt.toUpperCase() });
+    }
+  });
+  m.addEventListener('change', e => { const o = e.target.dataset.o; if (o) { EXP[o] = e.target.checked; html = ''; preview(); } });
+  document.addEventListener('keydown', EXP._esc = ev => { if (ev.key === 'Escape') closeExport(); });
+}
+function closeExport() { const m = byId('obx-export'); if (m) m.remove(); if (EXP._rs) window.removeEventListener('resize', EXP._rs); if (EXP._esc) document.removeEventListener('keydown', EXP._esc); }
