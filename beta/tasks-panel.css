@@ -3033,3 +3033,23 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 #obx-people .obx-tag.offg { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex: none; height: 16px; padding: 0 5px; border-radius: 2px; font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em; color: rgba(255,255,255,0.62); background: repeating-linear-gradient(-45deg, rgba(255,255,255,0.07) 0 4px, transparent 4px 8px); box-shadow: none; border: 0; }
 #obx-people .obx-tag.offg b { color: #fff; font-weight: 800; }
 .obx-tn.pil.sel { background: color-mix(in srgb, var(--pc) 16%, #1a1a1a); }
+/* v207: images and attachments in a page; both sit on the dotted grid with a slim white outline */
+#obx-doc .obx-pb.k-image, #obx-doc .obx-pb.k-file { padding-top: 0; padding-bottom: 0; line-height: 24px; }
+#obx-doc .imgw { display: block; width: 100%; line-height: 0; user-select: none; }
+#obx-doc .imgw img { display: block; max-width: 100%; height: 48px; object-fit: cover; outline: 1px solid rgba(255,255,255,0.9); outline-offset: -1px; border-radius: 0; background: rgba(255,255,255,0.03); }
+#obx-doc .imgph { height: 48px; width: 96px; outline: 1px dashed rgba(255,255,255,0.4); outline-offset: -1px; font-size: 11px; line-height: 48px; text-align: center; color: rgba(255,255,255,0.4); }
+#obx-doc .filew { display: block; height: 48px; max-width: 432px; user-select: none; position: relative; }
+#obx-doc .filew .fl { display: grid; grid-template-columns: 48px 1fr auto; grid-template-rows: 24px 24px; align-items: center; height: 48px; text-decoration: none; color: #E6E6E6; outline: 1px solid rgba(255,255,255,0.9); outline-offset: -1px; background: rgba(255,255,255,0.03); overflow: hidden; position: relative; }
+#obx-doc .filew .fic { grid-row: 1 / 3; justify-self: center; font-size: 22px; color: #fff; }
+#obx-doc .filew .fn { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: end; line-height: 20px; }
+#obx-doc .filew .fs { grid-column: 2; font-size: 11px; color: rgba(255,255,255,0.5); align-self: start; line-height: 18px; }
+#obx-doc .filew .fo { grid-row: 1 / 3; grid-column: 3; padding: 0 14px; color: rgba(255,255,255,0.4); font-size: 15px; }
+#obx-doc .filew a.fl:hover { background: rgba(255,255,255,0.07); } #obx-doc .filew a.fl:hover .fo { color: #fff; }
+#obx-doc .filew.up .fl::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: calc(var(--p, 0) * 100%); background: #fff; transition: width .3s; }
+#obx-doc .filew.err .fs { color: #FF5A5A; }
+#obx-doc.obx-fdrop .obx-pb.dropat { box-shadow: 0 1px 0 0 #fff; }
+#obx-doc .filew { width: min(432px, 100%); } #obx-doc .filew .fl { width: 100%; box-sizing: border-box; }
+#obx-doc .imgw img { background: transparent; }
+#obx-doc .imgw { position: relative; }
+#obx-doc .imgw img.saving, #obx-doc .filew .fl.saving { -webkit-mask-image: linear-gradient(100deg, #000 40%, rgba(0,0,0,0.6) 50%, #000 60%); -webkit-mask-size: 300% 100%; mask-image: linear-gradient(100deg, #000 40%, rgba(0,0,0,0.6) 50%, #000 60%); mask-size: 300% 100%; animation: obxShim 1.1s linear infinite; }
+@keyframes obxShim { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: -50% 0; mask-position: -50% 0; } }

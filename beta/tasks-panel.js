@@ -3943,7 +3943,7 @@ function taskFromLine(b) {
   return newBlock('task', '', { task: id, name: r[0].t.replace(/^▸ /, ''), d: Math.min(b.d || 0, 8), nid: b.nid });
 }
 function trimBlocks(blocks) { const out = (blocks || []).slice(); const empty = b => b && b.k === 'paragraph' && !plainOf(b.t); while (out.length && empty(out[out.length - 1])) out.pop(); while (out.length && empty(out[0])) out.shift(); return out; }
-function docSig(blocks) { return hashStr(JSON.stringify(trimBlocks(blocks).map(b => [b.k, b.k === 'raw' ? b.nid : JSON.stringify(b.k === 'code' ? b.t : htmlToRich(b.t)), b.x ? 1 : 0, b.d || 0, b.rows ? JSON.stringify(b.rows.map(r => r.map(c => htmlToRich(c)))) : 0, b.hdr ? 1 : 0, b.em || '', b.lang || '', b.lv || 0]))); }
+function docSig(blocks) { return hashStr(JSON.stringify(trimBlocks(blocks).map(b => [b.k, b.k === 'raw' ? b.nid : JSON.stringify(b.k === 'code' ? b.t : htmlToRich(b.t)), b.x ? 1 : 0, b.d || 0, b.rows ? JSON.stringify(b.rows.map(r => r.map(c => htmlToRich(c)))) : 0, b.hdr ? 1 : 0, b.em || '', b.lang || '', b.lv || 0].concat(b.k === 'image' || b.k === 'file' ? [b.img || b.fid || b.url || ''] : [])))); }
 function plainOf(html) { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent.replace(/ /g, ' ').trim(); }
 
 // ---- rich text: what the editor shows (a small, clean HTML) <-> what Notion holds (annotated runs) --------
@@ -4028,6 +4028,8 @@ function notionToDoc(raw) {
       if (b.k === 'to_do') x.x = !!b.x; if (b.k === 'callout') x.em = b.em || '💡'; if (b.k === 'code') x.lang = b.lang || '';
       out.push(x); continue;
     }
+    if (b.k === 'image' && b.nid) { const m = mediaOfNid(b.nid); if (m) { out.push(newBlock('image', '', { img: m, d: Math.min(d, 3), nid: b.nid })); continue; } }
+    if (b.k === 'file' && /drive\.google\.com/.test(b.href || '')) { out.push(newBlock('file', '', { url: b.href, fid: (String(b.href).match(/\/d\/([\w-]+)/) || [])[1] || '', name: b.cap || 'File', d: Math.min(d, 3), nid: b.nid })); continue; }
     // images, bookmarks, sub-pages...: keep them whole, with whatever sits inside them
     const group = [b]; while (i + 1 < blocks.length && (blocks[i + 1].d || 0) > d) group.push(blocks[++i]);
     out.push(newBlock('raw', '', { html: blocksHTML(group.map(g => Object.assign({}, g, { d: (g.d || 0) - d }))), nid: b.nid }));
@@ -4135,7 +4137,7 @@ async function pushNotion(id) {
   DOC.pushing = true;
   try {
     const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : '';
-    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(taskAsLine).map(b => ({ k: b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; delete o.m; return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '' })) }) });
+    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(taskAsLine).map(b => ({ k: b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; delete o.m; return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '', img: b.img || undefined, url: b.k === 'file' ? b.url || '' : undefined, name: b.k === 'file' ? b.name || '' : undefined })), doc: id }) });
     const j = await r.json();
     if (j.ok) { await updateDoc(docRef(id), { notionSig: sig, notionAt: j.at || '', updatedAt: serverTimestamp(), updatedBy: st.me }).catch(() => {}); _content.delete(nid); pendingPush(id, false); if (DOC.id === id) docState('Synced to Notion', 'ok'); }
     else { pendingPush(id, true); console.warn('[OBX] notion push', j.error); }
@@ -4169,6 +4171,8 @@ function blockInner(b, num) {
       return `<div class="tblw"><div class="tbli"><table class="${b.hdr ? 'hdr' : ''}" style="width:${acc * GRID}px"><colgroup>${cw.map(c => `<col style="width:${c * GRID}px">`).join('')}</colgroup>${rows.map((r, ri) => `<tr>${Array.from({ length: w }, (_, ci) => `<td><div class="cell" data-r="${ri}" data-c="${ci}">${r[ci] || ''}</div></td>`).join('')}</tr>`).join('')}</table>${hs}</div>
         <button type="button" class="tadd col" data-tadd="col" title="Add a column" ${NE}><i class="ti ti-plus"></i></button><button type="button" class="tadd row" data-tadd="row" title="Add a row" ${NE}><i class="ti ti-plus"></i></button></div>`;
     }
+    case 'image': return `<div class="imgw" ${NE}>${b.img ? `<img data-img="${esc(b.img)}" alt="" draggable="false">` : '<div class="imgph">Image</div>'}</div>`;
+    case 'file': return fileHTML(b);
     case 'raw': return `<div class="raw" ${NE}>${b.html || ''}<span class="rawtag"><i class="ti ti-brand-notion"></i>Edit this part in Notion</span></div>`;
     default: return tx();
   }
@@ -4207,7 +4211,7 @@ function blockHTML(b, num, hidden) {
 function numbers(list) { const n = {}, c = {}; let prev = null; list.forEach(b => { const d = b.d || 0; if (b.k === 'numbered_list_item') { c[d] = prev && prev.k === 'numbered_list_item' && (prev.d || 0) >= d ? (c[d] || 0) + 1 : (prev && (prev.d || 0) > d && c[d] ? c[d] + 1 : 1); n[b.id] = c[d]; } else if ((b.d || 0) <= d) delete c[d]; prev = b; }); return n; }
 function hiddenSet(list) { const h = new Set(); let hideBelow = null; list.forEach(b => { const d = b.d || 0; if (hideBelow !== null && d > hideBelow) { h.add(b.id); return; } hideBelow = null; if (b.k === 'toggle' && DOC.closed.has(b.id)) hideBelow = d; }); return h; }
 function renderDoc() {
-  const box = byId('obx-doc'); if (!box || !DOC.data) return; DOC.dver = (DOC.dver || 0) + 1;
+  const box = byId('obx-doc'); if (!box || !DOC.data) return; DOC.dver = (DOC.dver || 0) + 1; initMediaDrop();
   const list = docList(); if (!list.length) { const b = newBlock('paragraph'); DOC.data.order = [b.id]; DOC.data.b = Object.assign({}, DOC.data.b, { [b.id]: b }); list.push(b); }
   DOC.blocks = list;
   const caret = saveCaret(), nums = numbers(list), hid = hiddenSet(list);
@@ -4303,7 +4307,7 @@ function snapGrid(box) {
   if (sc && !sc._ro) { sc._ro = new ResizeObserver(() => paintDecor()); sc._ro.observe(sc); gridScroll(sc, box); }
   if (!box._ro) { box._ro = new ResizeObserver(() => paintDecor()); box._ro.observe(box); }
   if (sc) { const cs = getComputedStyle(sc), avail = sc.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2, w = Math.max(GRID * 8, Math.floor(avail / GRID) * GRID); if (box.style.width !== w + 'px') box.style.width = w + 'px'; }
-  layoutGaps(box);
+  layoutGaps(box); layoutMedia(box);
   // the page's bottom room is sized so even the furthest scroll lands on a grid line
   // there is always room to scroll on past the last line (about half a screen of empty grid to write in)
   if (sc) {
@@ -4755,6 +4759,7 @@ function onDocPointerDown(e) {
 // ---- paste: tables (from Sheets, Excel, Notion, the web), lists and headings, plain text ------------------
 function onDocPaste(e) {
   const cd = e.clipboardData, html = cd.getData('text/html'), text = cd.getData('text/plain');
+  { const fl = [...(cd.files || [])]; if (fl.length) { e.preventDefault(); const b0 = blkOf(curEd()); addMedia(fl, b0 && b0.id); return; } }
   if (selBlocks().length > 1) deleteSelection();
   const ed = curEd(); if (!ed) { e.preventDefault(); return; }
   const b = blkOf(ed); if (!b) return;
@@ -5641,3 +5646,119 @@ function paintComments() {
   if (l.dataset.h !== html) { const atEnd = l.scrollHeight - l.scrollTop - l.clientHeight < 30; l.dataset.h = html; l.innerHTML = html; if (atEnd || !l.dataset.once) { l.scrollTop = l.scrollHeight; l.dataset.once = 1; } }
 }
 function closeBlockForm() { const m = byId('obx-bform'); if (m) m.remove(); document.removeEventListener('pointerdown', _bfOutside, true); }
+
+
+// ---- images and attachments inside a page ---------------------------------------------------------------
+// Images: shrunk here, kept in the live layer (images/<id>), shown on the dotted grid, pushed to Notion as images.
+// Files: any type and size, sent from this browser straight into the studio Google Drive; the page keeps a card.
+const IMGC = new Map(), UPL = new Map();
+function mediaOfNid(nid) { const n = String(nid || '').replace(/-/g, ''), m = (DOC.data && DOC.data.nids) || {}; return Object.keys(m).find(k => String(m[k]).replace(/-/g, '') === n) || ''; }
+function imgData(id) {
+  if (!IMGC.has(id)) IMGC.set(id, getDoc(doc(db, 'images', id)).then(sn => { const d = sn.exists() ? sn.data() : null; return d ? { src: d.data || '', iw: d.iw || 4, ih: d.ih || 3 } : null; }).catch(() => { IMGC.delete(id); return null; }));
+  return IMGC.get(id);
+}
+// height lands on the grid lines; width follows the picture, never wider than the page
+function layoutMedia(root) {
+  (root || document).querySelectorAll('#obx-doc .imgw img[data-img]').forEach(async im => {
+    const w = im.parentNode, d = await imgData(im.dataset.img); if (!d || !im.isConnected) return;
+    if (im.getAttribute('src') !== d.src) im.src = d.src;
+    const avail = Math.max(GRID * 4, w.clientWidth), r = d.ih / d.iw;
+    let rows = Math.max(2, Math.round(Math.min(avail * r, GRID * 18) / GRID)), h = rows * GRID, wd = h / r;
+    while (wd > avail && rows > 2) { rows--; h = rows * GRID; wd = h / r; }
+    im.style.height = h + 'px'; im.style.width = Math.round(Math.min(wd, avail)) + 'px';
+  });
+  (root || document).querySelectorAll('#obx-doc .filew[data-up]').forEach(f => { const p = UPL.get(f.closest('.obx-pb') && f.closest('.obx-pb').dataset.b); if (p != null) f.style.setProperty('--p', p); });
+}
+const FILE_IC = [[/pdf/, 'ti-file-type-pdf'], [/^image\//, 'ti-photo'], [/^video\//, 'ti-movie'], [/^audio\//, 'ti-music'], [/zip|rar|7z|tar|gzip/, 'ti-file-zip'], [/sheet|excel|csv/, 'ti-file-spreadsheet'], [/presentation|powerpoint/, 'ti-presentation'], [/word|document|text/, 'ti-file-text']];
+function fileSize(n) { n = Number(n) || 0; return !n ? '' : n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB' : (n / 1073741824).toFixed(1) + ' GB'; }
+function fileHTML(b) {
+  const ic = (FILE_IC.find(([re]) => re.test(b.mime || '') || re.test(String(b.name || '').split('.').pop())) || [0, 'ti-file'])[1];
+  const up = !b.url, p = UPL.get(b.id);
+  const sub = up ? (p != null ? `Uploading ${Math.round(p * 100)}%` : b.err ? 'Upload failed' : 'Uploading…') : [fileSize(b.size), 'Google Drive'].filter(Boolean).join(' · ');
+  const inner = `<i class="ti ${ic} fic"></i><span class="fn">${esc(b.name || 'File')}</span><span class="fs">${esc(sub)}</span>`;
+  return `<div class="filew${up ? ' up' : ''}${b.err ? ' err' : ''}"${up ? ' data-up="1"' : ''} style="--p:${p || 0}" ${NE}>${up ? `<span class="fl">${inner}</span>` : `<a class="fl" href="${esc(b.url)}" target="_blank" rel="noopener">${inner}<i class="ti ti-external-link fo"></i></a>`}</div>`;
+}
+async function shrinkImage(f) {
+  const bmp = await createImageBitmap(f), iw = bmp.width, ih = bmp.height, alpha = /png|webp|gif/.test(f.type);
+  let side = 1800;
+  for (let k = 0; k < 6; k++) {
+    const s = Math.min(1, side / Math.max(iw, ih)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(iw * s)); c.height = Math.max(1, Math.round(ih * s));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    for (const q of [0.86, 0.76, 0.66]) {
+      let data = c.toDataURL('image/webp', q); if (!/^data:image\/webp/.test(data)) data = alpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', q);   // transparency is kept
+      if (data.length < 900000) return { data, iw: c.width, ih: c.height };
+    }
+    side = Math.round(side * 0.75);
+  }
+  throw new Error('image too large');
+}
+async function addMedia(files, afterId) {
+  if (!DOC.id || !DOC.data) return;
+  const pageId = DOC.id;
+  let after = afterId || (DOC.data.order[DOC.data.order.length - 1]);
+  const a0 = DOC.data.b[after]; let replace = a0 && a0.k === 'paragraph' && !plainOf(a0.t) ? after : '';
+  for (const f of files) {
+    const isImg = /^image\/(png|jpe?g|webp|bmp)$/.test(f.type) || (f.type === 'image/gif' && f.size < 600000);
+    const nb = isImg ? newBlock('image', '', { img: 'i' + bid().slice(1) }) : newBlock('file', '', { name: f.name || 'file', size: f.size, mime: f.type || '' });
+    if (replace) { const i = idx(replace); DOC.data.order.splice(i, 1, nb.id); delete DOC.data.b[replace]; DOC.del.add(replace); DOC.data.b[nb.id] = nb; touch(nb.id); touchOrder(); replace = ''; }
+    else insertAfter(after, nb);
+    after = nb.id; renderDoc();
+    if (isImg) {
+      try {
+        { const u = URL.createObjectURL(f), bm = await createImageBitmap(f); IMGC.set(nb.img, Promise.resolve({ src: u, iw: bm.width, ih: bm.height })); }   // on the page right away
+        layoutMedia(); popMedia(nb.id, true);
+        const sh = await shrinkImage(f); IMGC.set(nb.img, Promise.resolve({ src: sh.data, iw: sh.iw, ih: sh.ih }));
+        await setDoc(doc(db, 'images', nb.img), { data: sh.data, iw: sh.iw, ih: sh.ih, page: pageId, name: String(f.name || 'image').slice(0, 200), by: canonical(st.me), at: serverTimestamp() });
+        if (DOC.id === pageId) { touch(nb.id); docState('Image saved', 'ok'); popMedia(nb.id, false); }
+      } catch (e) { console.warn('[OBX] image', e.code || e); toast('Could not save that image (' + (e.code || e.message || e) + ')'); if (DOC.id === pageId) { removeBlock(nb.id); renderDoc(); } }
+    } else uploadFile(f, nb, pageId);
+  }
+}
+async function uploadFile(f, nb, pageId) {
+  const paint = () => { const el = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(nb.id)}"] .filew`); if (el) el.outerHTML = fileHTML(nb); };
+  UPL.set(nb.id, 0); paint(); popMedia(nb.id, true);
+  try {
+    const idToken = await auth.currentUser.getIdToken(), t = find(pageId);
+    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'driveStart', idToken, name: f.name || 'file', mime: f.type || 'application/octet-stream', size: f.size, title: t ? t.name : '', origin: location.origin }) });
+    const j = await r.json(); if (!j.ok) throw new Error(j.error || 'drive');
+    const CH = 8 * 1024 * 1024; let pos = 0, out = null;
+    do {
+      const end = Math.min(f.size, pos + CH);
+      const res = await fetch(j.url, { method: 'PUT', headers: { 'Content-Range': f.size ? `bytes ${pos}-${end - 1}/${f.size}` : 'bytes */0' }, body: f.slice(pos, end) });
+      if (res.status === 200 || res.status === 201) { out = await res.json(); break; }
+      if (res.status !== 308) throw new Error('upload ' + res.status);
+      pos = end; UPL.set(nb.id, f.size ? pos / f.size : 1); paint();
+    } while (pos < f.size);
+    if (!out || !out.id) throw new Error('no file id');
+    UPL.delete(nb.id);
+    Object.assign(nb, { fid: out.id, url: out.webViewLink || `https://drive.google.com/file/d/${out.id}/view`, mime: out.mimeType || nb.mime, size: Number(out.size) || nb.size }); delete nb.err;
+    if (DOC.id === pageId && DOC.data && DOC.data.b[nb.id]) { DOC.data.b[nb.id] = nb; touch(nb.id); paint(); docState('File attached', 'ok'); }
+    else { try { await updateDoc(docRef(pageId), { ['b.' + nb.id]: storeB(nb), updatedAt: serverTimestamp(), updatedBy: st.me }); } catch (e) {} }
+  } catch (e) {
+    console.warn('[OBX] upload', e); UPL.delete(nb.id); nb.err = 1; paint(); toast('Upload failed: ' + (e.message || e));
+  }
+}
+function initMediaDrop() {
+  const box = byId('obx-doc'); if (!box || box._mdrop) return; box._mdrop = 1;
+  const has = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  const target = e => { const pb = document.elementFromPoint(e.clientX, e.clientY); const el = pb && pb.closest && pb.closest('#obx-doc .obx-pb'); return el ? el.dataset.b : ''; };
+  box.addEventListener('dragover', e => { if (!has(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; box.classList.add('obx-fdrop'); document.querySelectorAll('#obx-doc .obx-pb.dropat').forEach(x => x.classList.remove('dropat')); const id = target(e); if (id) { const el = box.querySelector(`.obx-pb[data-b="${CSS.escape(id)}"]`); if (el) el.classList.add('dropat'); } });
+  const off = () => { box.classList.remove('obx-fdrop'); document.querySelectorAll('#obx-doc .obx-pb.dropat').forEach(x => x.classList.remove('dropat')); };
+  box.addEventListener('dragleave', e => { if (!box.contains(e.relatedTarget)) off(); });
+  box.addEventListener('drop', e => { if (!has(e)) return; e.preventDefault(); const id = target(e); off(); addMedia([...e.dataTransfer.files], id); });
+}
+
+// paste / drop feedback: the picture opens from the top with a light sweep, then settles; a shimmer runs until it is saved
+function popMedia(id, start) {
+  requestAnimationFrame(() => {
+    const el = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(id)}"] :is(.imgw img, .filew .fl)`); if (!el) return;
+    if (start) {
+      el.classList.add('saving');
+      el.animate([{ clipPath: 'inset(0 0 100% 0)', transform: 'translateY(-6px)', filter: 'brightness(1.8)' }, { clipPath: 'inset(0 0 0 0)', transform: 'none', filter: 'brightness(1.15)', offset: 0.7 }, { clipPath: 'inset(0 0 0 0)', transform: 'none', filter: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      el.animate([{ outlineColor: 'rgba(255,255,255,0)' }, { outlineColor: '#fff', offset: 0.5 }, { outlineColor: 'rgba(255,255,255,0.9)' }], { duration: 600 });
+    } else {
+      el.classList.remove('saving');
+      el.animate([{ filter: 'brightness(1.35)' }, { filter: 'none' }], { duration: 380, easing: 'ease-out' });
+    }
+  });
+}

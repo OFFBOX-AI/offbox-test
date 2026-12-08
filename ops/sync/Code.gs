@@ -487,6 +487,7 @@ function api(e, method) {
   if (action === 'setContent') { try { return json(setPageContent(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
   if (action === 'content') { try { return json(pageContent(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
   if (action === 'comments') { try { return json(pullComments(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
+  if (action === 'driveStart') { try { return json(driveStart(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
   if (action === 'setDoc') { try { return json(setPageDoc(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
   var who = agentFor(args.key);
   if (!who) return json({ ok: false, error: 'Invalid or missing key' });
@@ -699,6 +700,7 @@ function blocksOut(id, depth, budget) {
       if (b.type === 'callout' && v.icon && v.icon.emoji) o.em = v.icon.emoji;
       if (b.type === 'image') o.src = (v.type === 'external' ? v.external.url : v.file && v.file.url) || '';
       if (b.type === 'bookmark' || b.type === 'embed' || b.type === 'link_preview') o.href = v.url || '';
+      if (b.type === 'file' || b.type === 'pdf' || b.type === 'video' || b.type === 'audio') { o.href = (v.type === 'external' ? v.external.url : v.file && v.file.url) || ''; o.cap = (v.caption || []).map(function (r) { return r.plain_text || ''; }).join('') || v.name || ''; }
       if (b.type === 'child_page' || b.type === 'child_database') o.r = [{ t: v.title || 'Page' }];
       out.push(o);
       if (b.has_children && depth < 2 && b.type !== 'child_page' && b.type !== 'child_database' && budget.n > 0) out = out.concat(blocksOut(b.id, depth + 1, budget));
@@ -825,6 +827,7 @@ function docBlock(b) {
       return { object: 'block', type: 'table_row', table_row: { cells: cells } };
     }) } };
   }
+  else if (k === 'file') o = { type: 'file', file: { type: 'external', external: { url: String(b.url || '') }, caption: [{ type: 'text', text: { content: String(b.name || 'File').slice(0, 1900) } }] } };
   else if (k === 'code') o = { type: 'code', code: { rich_text: [{ type: 'text', text: { content: String(b.t || '').slice(0, 1900) } }], language: b.lang || 'plain text' } };
   else if (k === 'callout') o = { type: 'callout', callout: { rich_text: rt(b), icon: { type: 'emoji', emoji: b.em || '💡' } } };
   else if (k === 'to_do') o = { type: 'to_do', to_do: { rich_text: rt(b), checked: !!b.x } };
@@ -845,6 +848,11 @@ function setPageDoc(args) {
     var kids = [], cursor = null;
     do { var res = notion('get', 'blocks/' + id + '/children?page_size=100' + (cursor ? '&start_cursor=' + cursor : '')); kids = kids.concat(res.results || []); cursor = res.has_more ? res.next_cursor : null; } while (cursor);
     var keep = {}; list.forEach(function (b) { if (b.nid && b.k === 'raw') keep[String(b.nid).replace(/-/g, '')] = 1; });
+    // images pasted in the panel: uploaded to Notion once, then kept (docs/<doc>.nids maps image id -> Notion block id)
+    var docId = String(args.doc || '').replace(/[^a-zA-Z0-9_-]/g, ''), media = {}, newNids = {}, kidSet = {};
+    kids.forEach(function (kb) { kidSet[String(kb.id).replace(/-/g, '')] = kb.id; });
+    if (docId && list.some(function (b) { return b.k === 'image' && b.img; })) { var dd = fsGet('docs/' + docId); media = (dd && dd.nids) || {}; }
+    list.forEach(function (b) { if (b.k === 'image' && b.img && media[b.img] && kidSet[String(media[b.img]).replace(/-/g, '')]) keep[String(media[b.img]).replace(/-/g, '')] = 1; });
     var anchor = null, seen = false, drop = [];
     for (var i = 0; i < kids.length; i++) {
       var kb = kids[i], txt = plainOf(kb);
@@ -872,6 +880,16 @@ function setPageDoc(args) {
     var stack = [];   // [{d, block}]
     list.forEach(function (b) {
       if (b.k === 'raw') { flush(); stack = []; if (b.nid) prev = b.nid; return; }
+      if (b.k === 'image') {
+        flush(); stack = []; if (!b.img) return;
+        var have = media[b.img]; if (have && kidSet[String(have).replace(/-/g, '')]) { prev = have; return; }
+        var ib = imageUploadBlock(b.img); if (!ib) return;
+        var body1 = { children: [ib] }; if (prev) body1.after = prev;
+        var r1 = notion('patch', 'blocks/' + id + '/children', body1), n1 = r1 && r1.results && r1.results[0] && r1.results[0].id;
+        if (n1) { prev = n1; newNids[b.img] = n1; }
+        return;
+      }
+      if (b.k === 'file' && !b.url) return;   // still uploading
       var nb = docBlock(b), d = Math.max(0, Math.min(2, Number(b.d) || 0));
       while (stack.length && stack[stack.length - 1].d >= d) stack.pop();
       var parent = stack.length ? stack[stack.length - 1].block : null;
@@ -881,6 +899,7 @@ function setPageDoc(args) {
       stack.push({ d: d, block: nb });
     });
     flush();
+    if (docId && Object.keys(newNids).length) fsCommit([{ path: 'docs/' + docId, data: { nids: newNids }, mask: Object.keys(newNids).map(function (k) { return 'nids.' + k; }) }]);
     CacheService.getScriptCache().remove('pc3_' + id);
     return { ok: true, savedBy: email, at: new Date().toISOString() };
   } finally { lock.releaseLock(); }
@@ -941,4 +960,51 @@ function pullComments(args) {
   if (ops.length) fsCommit(ops);
   c.put(ck, '1', 45);
   return { ok: true, pulled: ops.length };
+}
+
+
+// =====================================================================================
+// IMAGES pasted in the panel live in Firestore (images/<id>, a small data URL). On first push they are
+// uploaded to Notion with the File Upload API and become a normal Notion image block.
+// =====================================================================================
+function imageUploadBlock(img) {
+  var d = fsGet('images/' + String(img).replace(/[^a-zA-Z0-9_-]/g, '')); if (!d || !d.data) return null;
+  var m = /^data:([^;]+);base64,(.*)$/.exec(String(d.data)); if (!m) return null;
+  var mime = m[1], ext = (mime.split('/')[1] || 'png').replace('jpeg', 'jpg');
+  var fu = notion('post', 'file_uploads', { filename: 'image.' + ext, content_type: mime });
+  if (!fu || !fu.id) return null;
+  var res = UrlFetchApp.fetch('https://api.notion.com/v1/file_uploads/' + fu.id + '/send', {
+    method: 'post', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + prop('NOTION_TOKEN'), 'Notion-Version': CFG.NOTION_VERSION },
+    payload: { file: Utilities.newBlob(Utilities.base64Decode(m[2]), mime, 'image.' + ext) }
+  });
+  if (res.getResponseCode() !== 200) { console.error('notion image send', res.getResponseCode(), res.getContentText().slice(0, 300)); return null; }
+  return { object: 'block', type: 'image', image: { type: 'file_upload', file_upload: { id: fu.id } } };
+}
+
+// =====================================================================================
+// ATTACHMENTS: any file, any size, into the studio Google Drive (the account this script runs as).
+// We open a resumable upload session for the signed-in founder; their browser sends the bytes straight to Drive.
+// Files go in "OFF BOX Ops · Attachments", shared with the team.
+// =====================================================================================
+function attachFolderId() {
+  var pr = PropertiesService.getScriptProperties(), id = pr.getProperty('ATTACH_FOLDER');
+  if (id) { try { if (!DriveApp.getFolderById(id).isTrashed()) return id; } catch (e) {} }
+  var f = DriveApp.createFolder('OFF BOX Ops · Attachments');
+  people().forEach(function (p) { try { if (p.email) f.addEditor(p.email); } catch (e) {} });
+  pr.setProperty('ATTACH_FOLDER', f.getId());
+  return f.getId();
+}
+function driveStart(args) {
+  var email = teamEmailFromToken(args.idToken);
+  if (!email) return { ok: false, error: 'Not signed in' };
+  var name = String(args.name || 'file').slice(0, 250), mime = String(args.mime || 'application/octet-stream'), size = Math.max(0, Number(args.size) || 0);
+  var meta = { name: name, parents: [attachFolderId()], description: 'Attached in OFF BOX Ops by ' + email + (args.title ? ' to: ' + String(args.title).slice(0, 300) : '') };
+  var res = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,size,mimeType,webViewLink,iconLink', {
+    method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true, payload: JSON.stringify(meta),
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(size), Origin: String(args.origin || 'https://offbox-ai.github.io') }
+  });
+  var loc = res.getHeaders()['Location'] || res.getHeaders()['location'];
+  if (res.getResponseCode() !== 200 || !loc) return { ok: false, error: 'drive ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 200) };
+  return { ok: true, url: loc };
 }
