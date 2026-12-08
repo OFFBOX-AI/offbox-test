@@ -3913,6 +3913,8 @@ const SLASH = [
   ['toggle_h1', 'Toggle heading 1', 'ti-h-1', 'A big heading that opens and closes'],
   ['toggle_h2', 'Toggle heading 2', 'ti-h-2', 'A medium heading that opens and closes'],
   ['toggle_h3', 'Toggle heading 3', 'ti-h-3', 'A small heading that opens and closes'],
+  ['image', 'Image', 'ti-photo', 'Upload a picture or take a photo'],
+  ['file', 'File', 'ti-paperclip', 'Attach any file (saved to Google Drive)'],
   ['table', 'Table', 'ti-table', 'Rows and columns'],
   ['quote', 'Quote', 'ti-quote', 'Type " and a space'],
   ['callout', 'Callout', 'ti-info-square-rounded', 'Make it stand out'],
@@ -4181,7 +4183,7 @@ function blockInner(b, num) {
       return `<div class="tblw"><div class="tbli"><table class="${b.hdr ? 'hdr' : ''}" style="width:${acc * GRID}px"><colgroup>${cw.map(c => `<col style="width:${c * GRID}px">`).join('')}</colgroup>${rows.map((r, ri) => `<tr>${Array.from({ length: w }, (_, ci) => `<td><div class="cell" data-r="${ri}" data-c="${ci}">${r[ci] || ''}</div></td>`).join('')}</tr>`).join('')}</table>${hs}</div>
         <button type="button" class="tadd col" data-tadd="col" title="Add a column" ${NE}><i class="ti ti-plus"></i></button><button type="button" class="tadd row" data-tadd="row" title="Add a row" ${NE}><i class="ti ti-plus"></i></button></div>`;
     }
-    case 'image': return `<div class="imgw" ${NE}>${b.img ? `<img data-img="${esc(b.img)}" alt="" draggable="false">` : '<div class="imgph">Image</div>'}</div>`;
+    case 'image': return `<div class="imgw" ${NE}>${b.img ? `<span class="imgbox"><img data-img="${esc(b.img)}" alt="" draggable="false"><i class="imgrs" title="Drag to resize"></i></span>` : '<div class="imgph">Image</div>'}</div>`;
     case 'file': return fileHTML(b);
     case 'raw': return `<div class="raw" ${NE}>${b.html || ''}<span class="rawtag"><i class="ti ti-brand-notion"></i>Edit this part in Notion</span></div>`;
     default: return tx();
@@ -4904,6 +4906,11 @@ function openSheet() {
   if (!document.body.classList.contains('obx-sheet')) { document.body.classList.add('obx-sheet'); try { history.pushState({ obxSheet: 1 }, ''); } catch (e) {} }
   let x = byId('obx-sheet-x'); if (!x) { x = document.createElement('button'); x.type = 'button'; x.id = 'obx-sheet-x'; x.title = 'Close'; x.innerHTML = '<i class="ti ti-arrow-left"></i>'; x.addEventListener('click', () => closeSheet()); }
   const h = info.querySelector('.obx-info-h'); if (h && x.parentNode !== h) h.insertBefore(x, h.firstChild);
+  let ac = byId('obx-sheet-acts');
+  if (!ac) { ac = document.createElement('span'); ac.id = 'obx-sheet-acts';
+    ac.innerHTML = `<button type="button" data-pages="1" class="${PG.on ? 'on' : ''}" title="A4 pages"><i class="ti ti-file-text"></i></button><button type="button" data-exp="1" title="Export"><i class="ti ti-file-export"></i></button>`;
+    ac.addEventListener('click', e => { if (e.target.closest('[data-pages]')) { togglePages(); ac.querySelector('[data-pages]').classList.toggle('on', PG.on); } else if (e.target.closest('[data-exp]')) openExport(); }); }
+  if (h && ac.parentNode !== h) h.appendChild(ac);
   paintDecor();
 }
 function closeSheet(fromPop) {
@@ -4936,7 +4943,7 @@ function paintMbar() {
   if (!m) {
     m = document.createElement('div'); m.id = 'obx-mbar';
     const B = (a, i, t) => `<button type="button" data-a="${a}" title="${t}"><i class="ti ${i}"></i></button>`;
-    m.innerHTML = B('undo', 'ti-arrow-back-up', 'Undo') + B('redo', 'ti-arrow-forward-up', 'Redo') + '<i class="sep"></i>' + B('slash', 'ti-plus', 'Add a block') + B('at', 'ti-at', 'Mention someone') + B('task', 'ti-file-text', 'Put a task inside') + '<i class="sep"></i>'
+    m.innerHTML = B('undo', 'ti-arrow-back-up', 'Undo') + B('redo', 'ti-arrow-forward-up', 'Redo') + '<i class="sep"></i>' + B('slash', 'ti-plus', 'Add a block') + B('at', 'ti-at', 'Mention someone') + B('task', 'ti-file-text', 'Put a task inside') + B('media', 'ti-photo-plus', 'Add a photo or file') + '<i class="sep"></i>'
       + B('bold', 'ti-bold', 'Bold') + B('italic', 'ti-italic', 'Italic') + B('code', 'ti-code', 'Code') + B('color', 'ti-palette', 'Colour') + B('link', 'ti-link', 'Link') + '<i class="sep"></i>'
       + B('out', 'ti-indent-decrease', 'Move left') + B('in', 'ti-indent-increase', 'Move right') + B('done', 'ti-keyboard-off', 'Done');
     document.body.appendChild(m);
@@ -4948,6 +4955,7 @@ function paintMbar() {
       else if (a === 'slash') { document.execCommand('insertText', false, '/'); onDocInput({}); }
       else if (a === 'at') { document.execCommand('insertText', false, (curEd() && /\S$/.test(textBeforeCaret()) ? ' @' : '@')); onDocInput({}); }
       else if (a === 'task') { const ed = curEd(), b = ed && blkOf(ed); if (b) taskPicker(b); }
+      else if (a === 'media') pickMedia();
       else if (a === 'bold') fmtCmd('bold'); else if (a === 'italic') fmtCmd('italic'); else if (a === 'code') fmtCode(); else if (a === 'link') fmtLink();
       else if (a === 'color') { const sel = window.getSelection(); if (sel.isCollapsed) toast('Select some text first, then pick a colour.'); else paintFmt(true); }
       else if (a === 'in') key('Tab'); else if (a === 'out') key('Tab', { shiftKey: true });
@@ -5010,6 +5018,7 @@ function slashPick() {
   const ed = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"] .tx`);
   if (ed) { const off = caretOffset(ed); deleteRange(ed, off - s.cut, off); b.t = cleanHtml(ed.innerHTML); }
   if (k === 'task') { touch(b.id); taskPicker(b); return; }
+  if (k === 'image' || k === 'file') { touch(b.id); pickMedia(k === 'image' ? 'image/*' : '', b.id); return; }
   if (k === 'divider' || k === 'table' || k === 'pagebreak') {
     const empty = !plainOf(b.t) && b.k === 'paragraph';
     let target = b;
@@ -5670,10 +5679,11 @@ function imgData(id) {
 // height lands on the grid lines; width follows the picture, never wider than the page
 function layoutMedia(root) {
   (root || document).querySelectorAll('#obx-doc .imgw img[data-img]').forEach(async im => {
-    const w = im.parentNode, d = await imgData(im.dataset.img); if (!d || !im.isConnected) return;
+    const w = im.closest('.imgw'), d = await imgData(im.dataset.img); if (!d || !im.isConnected || !w) return;
     if (im.getAttribute('src') !== d.src) im.src = d.src;
-    const avail = Math.max(GRID * 4, w.clientWidth), r = d.ih / d.iw;
-    let rows = Math.max(2, Math.round(Math.min(avail * r, GRID * 18) / GRID)), h = rows * GRID, wd = h / r;
+    const blk = DOC.data && DOC.data.b[(w.closest('.obx-pb') || {}).dataset && w.closest('.obx-pb').dataset.b], sz = blk && blk.sz ? Math.max(0.15, Math.min(1, blk.sz)) : 1;
+    const avail = Math.max(GRID * 4, w.clientWidth * sz), r = d.ih / d.iw;
+    let rows = Math.max(2, Math.round(Math.min(avail * r, GRID * (sz < 1 ? 40 : 18)) / GRID)), h = rows * GRID, wd = h / r;
     while (wd > avail && rows > 2) { rows--; h = rows * GRID; wd = h / r; }
     im.style.height = h + 'px'; im.style.width = Math.round(Math.min(wd, avail)) + 'px';
   });
@@ -5804,7 +5814,7 @@ async function expBlocksHTML(list) {
       case 'pagebreak': out += `<div class="pb"${pad}></div>`; break;
       case 'table': { const rows = b.rows || []; out += `<table${pad}>${rows.map((r, ri) => `<tr>${r.map(c => ri === 0 && b.hdr ? `<th>${c || ''}</th>` : `<td>${c || ''}</td>`).join('')}</tr>`).join('')}</table>`; break; }
       case 'task': { const tk = find(b.task); out += `<div class="sub"${pad}><span class="st">${expEsc(tk ? bucket(tk.status).toUpperCase() : 'TASK')}</span>${expEsc(tk ? tk.name : b.name || 'Task')}</div>`; break; }
-      case 'image': { const d = b.img ? await imgData(b.img) : null; let src = d && d.src; if (src && src.startsWith('blob:')) src = await blobToData(src); if (src) out += `<figure${pad}><img src="${src}" alt=""></figure>`; break; }
+      case 'image': { const d = b.img ? await imgData(b.img) : null; let src = d && d.src; if (src && src.startsWith('blob:')) src = await blobToData(src); if (src) out += `<figure${pad}><img src="${src}" alt=""${b.sz ? ` style="width:${Math.round(b.sz * 100)}%"` : ''}></figure>`; break; }
       case 'file': out += `<div class="file"${pad}><span class="fi">FILE</span><a href="${expEsc(b.url || '#')}">${expEsc(b.name || 'File')}</a><span class="fsz">${expEsc([fileSize(b.size), b.url ? 'Google Drive' : 'uploading'].filter(Boolean).join(' · '))}</span></div>`; break;
       case 'raw': out += `<div class="raw"${pad}>${b.html || ''}</div>`; break;
       default: out += plainOf(t) ? `<p${pad}>${t}</p>` : '<p class="sp">&nbsp;</p>';
@@ -5996,3 +6006,82 @@ function togglePages() {
   const b = document.querySelector('#obx-info-wide [data-pages]'); if (b) b.classList.toggle('on', PG.on);
   PG.sig = ''; schedulePages();
 }
+
+
+// ---- photos and files from a phone, and image sizes --------------------------------------------------------
+function pickMedia(accept, afterId) {
+  const ed = curEd(), b0 = ed && blkOf(ed), after = afterId || (b0 ? b0.id : '');
+  const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; if (accept) inp.accept = accept;
+  inp.style.display = 'none'; document.body.appendChild(inp);
+  inp.addEventListener('change', () => { const fl = [...(inp.files || [])]; inp.remove(); if (fl.length) addMedia(fl, after); });
+  inp.click();
+}
+// tap an image: a small bar with sizes (S M L Full) and delete; on a computer the corner handle drags the size
+const IMG_SZ = [['S', 0.33], ['M', 0.5], ['L', 0.75], ['Full', 1]];
+function selectImg(pb) {
+  document.querySelectorAll('#obx-doc .obx-pb.imgsel').forEach(x => { if (x !== pb) { x.classList.remove('imgsel'); const bar = x.querySelector('.imgbar'); if (bar) bar.remove(); } });
+  if (!pb || pb.classList.contains('imgsel')) return;
+  const b = DOC.data && DOC.data.b[pb.dataset.b]; if (!b) return;
+  pb.classList.add('imgsel');
+  const bar = document.createElement('div'); bar.className = 'imgbar'; bar.setAttribute('contenteditable', 'false');
+  const cur = b.sz || 1;
+  bar.innerHTML = IMG_SZ.map(([l, v]) => `<button type="button" data-sz="${v}" class="${Math.abs(cur - v) < 0.01 ? 'on' : ''}">${l}</button>`).join('') + '<i class="sep"></i><button type="button" data-del="1" title="Delete image"><i class="ti ti-trash"></i></button>';
+  bar.addEventListener('pointerdown', e => e.preventDefault());
+  bar.addEventListener('click', e => {
+    e.stopPropagation();
+    const z = e.target.closest('[data-sz]'), d = e.target.closest('[data-del]');
+    if (z) { setImgSize(b, +z.dataset.sz); bar.querySelectorAll('[data-sz]').forEach(x => x.classList.toggle('on', x === z)); }
+    if (d) { removeBlock(b.id); renderDoc(); }
+  });
+  pb.querySelector('.imgw').appendChild(bar);
+}
+function setImgSize(b, v) { b.sz = v >= 0.99 ? undefined : Math.round(v * 100) / 100; if (!b.sz) delete b.sz; touch(b.id); layoutMedia(); if (PG.on) { PG.sig = ''; schedulePages(); } }
+document.addEventListener('click', e => {
+  const im = e.target.closest && e.target.closest('#obx-doc .imgw');
+  if (im) { const pb = im.closest('.obx-pb'); if (!e.target.closest('.imgbar')) selectImg(pb); return; }
+  if (!(e.target.closest && e.target.closest('.imgbar'))) selectImg(null);
+}, true);
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest && e.target.closest('#obx-doc .imgrs'); if (!h) return;
+  e.preventDefault(); e.stopPropagation();
+  const pb = h.closest('.obx-pb'), w = pb.querySelector('.imgw'), im = pb.querySelector('img'), b = DOC.data.b[pb.dataset.b]; if (!b || !im) return;
+  const full = w.clientWidth, x0 = e.clientX, w0 = im.getBoundingClientRect().width;
+  pb.classList.add('imgsizing');
+  const mv = ev => { const nw = Math.max(GRID * 4, Math.min(full, w0 + (ev.clientX - x0))); im.style.width = nw + 'px'; im.style.height = 'auto'; };
+  const up = ev => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); pb.classList.remove('imgsizing');
+    const nw = Math.max(GRID * 4, Math.min(full, w0 + (ev.clientX - x0))), steps = Math.max(1, Math.round(nw / full * 20)) / 20; setImgSize(b, steps); };
+  document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+}, true);
+
+// phone: while writing, the comments step aside so the page gets the screen; they come back when you're done
+document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('#obx-doc') && mbarOn()) document.body.classList.add('obx-writing'); });
+document.addEventListener('focusout', e => { if (e.target.closest && e.target.closest('#obx-doc')) setTimeout(() => { const a = document.activeElement; if (!(a && a.closest && a.closest('#obx-doc'))) document.body.classList.remove('obx-writing'); }, 120); });
+
+// phone keyboard: the page fits the space above the keyboard and its toolbar, and the line you're typing stays in view
+(function keepCaretVisible() {
+  const vv = window.visualViewport; if (!vv) return;
+  const scrollParent = el => { for (let n = el; n && n !== document.body; n = n.parentElement) { const cs = getComputedStyle(n); if (/(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 2) return n; } return document.scrollingElement; };
+  const caretRect = () => { const sel = window.getSelection(); if (!sel || !sel.rangeCount) return null; const r = sel.getRangeAt(0).cloneRange(); r.collapse(false); let rc = r.getClientRects()[0] || r.getBoundingClientRect(); if ((!rc || !rc.height) && sel.focusNode) { const el = sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentElement; rc = el && el.getBoundingClientRect(); } return rc && rc.height ? rc : null; };
+  let raf = 0;
+  const fit = () => {
+    raf = 0;
+    const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    document.documentElement.style.setProperty('--obx-vvh', Math.round(vv.height) + 'px');
+    document.body.classList.toggle('obx-kb', kb > 80 && mbarOn());
+    document.body.classList.toggle('obx-tight', mbarOn() && vv.height < 620);   // keyboard up on a phone: the status row tucks away while writing
+    if (!mbarOn()) return;
+    const a = document.activeElement; if (!(a && a.closest && a.closest('#obx-doc'))) return;
+    const rc = caretRect(); if (!rc) return;
+    const bar = byId('obx-mbar'), barH = bar && bar.classList.contains('on') ? bar.getBoundingClientRect().height : 0;
+    const bottom = vv.offsetTop + vv.height - barH - 28, top = vv.offsetTop + 96;
+    const sp = scrollParent(a);
+    if (rc.bottom > bottom) sp.scrollTop += rc.bottom - bottom;
+    else if (rc.top < top) sp.scrollTop -= top - rc.top;
+  };
+  const later = () => { if (!raf) raf = requestAnimationFrame(fit); };
+  vv.addEventListener('resize', () => { later(); setTimeout(later, 250); });
+  vv.addEventListener('scroll', later);
+  document.addEventListener('selectionchange', later);
+  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#obx-doc')) later(); });
+  document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('#obx-doc')) { setTimeout(later, 60); setTimeout(later, 350); setTimeout(later, 700); } });
+})();

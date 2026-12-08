@@ -3094,3 +3094,34 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 #obx-doc .pgb span { font: 700 9px/1 ui-monospace, "Courier New", monospace; letter-spacing: .12em; color: rgba(230,230,230,0.7); }
 #obx-info-wide .obx-pages.on { color: #191919; background: #E6E6E6; }
 #obx-export .ex-pc { font: 700 10px/1 ui-monospace, "Courier New", monospace; letter-spacing: .12em; color: rgba(230,230,230,0.55); }
+/* v214: image sizes + phone polish */
+#obx-doc .imgw { position: relative; }
+#obx-doc .imgbox { position: relative; display: inline-block; line-height: 0; }
+#obx-doc .imgrs { position: absolute; right: -5px; bottom: -5px; width: 10px; height: 10px; background: #fff; box-shadow: 0 0 0 1px #191919; cursor: nwse-resize; opacity: 0; transition: opacity .12s; touch-action: none; }
+#obx-doc .imgw:hover .imgrs, #obx-doc .obx-pb.imgsel .imgrs { opacity: 1; }
+.obx-touch #obx-doc .imgrs { display: none; }
+#obx-doc .obx-pb.imgsel .imgw img { outline: 2px solid #43D9FF; outline-offset: -2px; }
+#obx-doc .obx-pb.imgsizing .imgw img { outline: 1px dashed #fff; }
+#obx-doc .imgbar { position: absolute; top: 8px; left: 8px; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 3px; background: rgba(25,25,25,0.88); backdrop-filter: blur(10px); border: 1px solid rgba(230,230,230,0.16); line-height: 1; animation: obxBarIn .16s cubic-bezier(.2,.8,.2,1); }
+@keyframes obxBarIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+#obx-doc .imgbar button { min-width: 36px; height: 32px; padding: 0 8px; background: none; border: 0; color: rgba(230,230,230,0.8); font: 700 11px/1 ui-monospace, "Courier New", monospace; letter-spacing: .06em; cursor: pointer; }
+#obx-doc .imgbar button.on { background: #E6E6E6; color: #191919; } #obx-doc .imgbar button:hover:not(.on) { background: rgba(255,255,255,0.08); }
+#obx-doc .imgbar button[data-del] { color: #FF518F; font-size: 15px; } #obx-doc .imgbar .sep { width: 1px; height: 20px; background: rgba(230,230,230,0.16); margin: 0 3px; }
+/* phone: page header actions, wider page, roomier text, comments step aside while writing */
+#obx-sheet-acts { display: none; }
+body.obx-sheet #obx-sheet-acts { display: inline-flex; gap: 8px; margin-left: auto; }
+body.obx-sheet #obx-sheet-acts button { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 1px solid rgba(230,230,230,0.14); color: #E6E6E6; font-size: 18px; }
+body.obx-sheet #obx-sheet-acts button.on { background: #E6E6E6; color: #191919; }
+.obx-touch .obx-doc { padding-left: var(--g) !important; }
+.obx-touch .obx-doc .obx-pb .tx { font-size: 16px; }
+.obx-touch #obx-cmts input, .obx-touch #obx-cmts textarea { font-size: 16px; }
+body.obx-sheet.obx-writing #obx-cmts { display: none; }
+#obx-mbar button[data-a="media"] i { color: #43D9FF; }
+/* phone keyboard: the sheet is exactly the visible area, and leaves room for the toolbar under the page */
+body.obx-sheet.obx-kb #obx-info { height: var(--obx-vvh, 100vh) !important; max-height: var(--obx-vvh, 100vh) !important; }
+body.obx-sheet.obx-kb #obx-docscroll, body.obx-sheet.obx-kb .obx-doc { scroll-padding-bottom: 72px; }
+body.obx-sheet.obx-kb #obx-doc { padding-bottom: 120px !important; }
+/* resize handle sits inside the picture's corner */
+#obx-doc .imgrs { right: 3px; bottom: 3px; z-index: 4; width: 12px; height: 12px; }
+body.obx-sheet.obx-writing.obx-tight #obx-info .obx-ix-bar, body.obx-sheet.obx-writing.obx-tight #obx-info .obx-ix-sec { display: none; }
+body.obx-sheet.obx-writing.obx-tight #obx-info .obx-ix-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
