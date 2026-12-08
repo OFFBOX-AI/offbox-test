@@ -3261,3 +3261,8 @@ body.obx-sheet #obx-heads .obx-head.me { display: none !important; }
 @keyframes obxRcar { from { box-shadow: 0 0 14px 3px var(--pc); } to { box-shadow: 0 0 6px color-mix(in srgb, var(--pc) 55%, transparent); } }
 /* phones: no empty column between the frame and the handle step; dots start on the text column */
 body.obx-sheet #obx-docscroll { padding-left: 0 !important; }
+/* v225: the handle on your line is just the grip, white at ~30%; no blue bar */
+body.obx-sheet #obx-doc > .obx-pb.cur > .obx-bgrip::before { content: none !important; display: none !important; }
+body.obx-sheet #obx-doc > .obx-pb.cur > .obx-bgrip, body.obx-sheet #obx-doc > .obx-pb.imgsel > .obx-bgrip, body.obx-sheet #obx-doc > .obx-pb.xsel > .obx-bgrip { opacity: 1 !important; color: rgba(255,255,255,0.3) !important; background: none !important; }
+body.obx-sheet #obx-doc > .obx-pb > .obx-bgrip:active { color: rgba(255,255,255,0.4) !important; }
+#obx-docscroll > .obx-caret, #obx-caret { display: none !important; }
