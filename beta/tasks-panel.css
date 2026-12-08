@@ -3266,3 +3266,11 @@ body.obx-sheet #obx-doc > .obx-pb.cur > .obx-bgrip::before { content: none !impo
 body.obx-sheet #obx-doc > .obx-pb.cur > .obx-bgrip, body.obx-sheet #obx-doc > .obx-pb.imgsel > .obx-bgrip, body.obx-sheet #obx-doc > .obx-pb.xsel > .obx-bgrip { opacity: 1 !important; color: rgba(255,255,255,0.3) !important; background: none !important; }
 body.obx-sheet #obx-doc > .obx-pb > .obx-bgrip:active { color: rgba(255,255,255,0.4) !important; }
 #obx-docscroll > .obx-caret, #obx-caret { display: none !important; }
+/* v226: the cursor and its effects sit above the full-screen Task details on phones (it is at 9500) */
+#obx-cur { z-index: 9620 !important; } #obx-curtag { z-index: 9621 !important; }
+.obx-trail { z-index: 9610 !important; } .obx-curghost { z-index: 9611 !important; } .obx-rcar { z-index: 9605 !important; }
+#obx-crop { z-index: 9700 !important; } #obx-export { z-index: 9700 !important; }
+.obx-trail.typ.flat { background: linear-gradient(90deg, rgba(67,217,255,0), rgba(67,217,255,0.6)) !important; box-shadow: 0 0 12px rgba(67,217,255,0.35) !important; }
+.obx-trail.typ.flat.back { background: linear-gradient(90deg, rgba(67,217,255,0.6), rgba(67,217,255,0)) !important; }
+.obx-trail.mv.flat { background: linear-gradient(90deg, rgba(67,217,255,0), rgba(67,217,255,0.4)) !important; }
+.obx-trail.mv.flat.back { background: linear-gradient(90deg, rgba(67,217,255,0.4), rgba(67,217,255,0)) !important; }
