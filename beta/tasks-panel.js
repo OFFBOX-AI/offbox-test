@@ -5768,6 +5768,9 @@ function popMedia(id, start) {
 // White paper, B&W logo top left, the colour bars, near-black headings, Arial body (brand guidelines v1.0).
 const EXP = { fmt: 'pdf', cm: true, meta: true };
 const BAR5 = ['#FF518F', '#00FF9E', '#FFBF25', '#43D9FF', '#9B5DE5'];
+const BAR5D = ['#D63A72', '#13B877', '#D89A12', '#1FA7CC', '#7E45C4'];   // the brand accents, darkened for paper (brand guidelines 6.1)
+// Company identity for documents that leave the studio (source: Notion "OFF BOX - Full Info"). Public registration details only.
+const CO = { legal: 'OFF BOX Studios', legalAr: 'شركة أوف بوكس لتطوير الألعاب الإلكترونية', cr: '7051517493', vat: '314200648200003', address: '2962 Abi Muhammad Al Khazraji St, Tuwaiq Dist, Riyadh 14927, Saudi Arabia', email: 'offbox.team@gmail.com' };
 function expEsc(s) { return esc(String(s == null ? '' : s)); }
 async function expBlocksHTML(list) {
   const nums = numbers(list); let out = '', open = '';
@@ -5815,47 +5818,56 @@ async function exportDocHTML(t, opt) {
   const cmHTML = cms.length ? `<section class="log"><h5>Notes &amp; log</h5>${cms.map(c => `<div class="cm"><div class="cmh"><b>${expEsc(c.byName || nameOf(c.by))}</b>${c.kind === 'unblock' ? '<span class="tag g">SOLVED</span>' : c.kind === 'block' ? '<span class="tag y">BLOCKED</span>' : ''}<span class="cmt">${expEsc(c.at && c.at.seconds ? new Date(c.at.seconds * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) : '')}</span></div><div>${expEsc(c.text)}</div></div>`).join('')}</section>` : '';
   const meta = opt.meta ? `<table class="meta">${expMeta(t).map(([k, v]) => `<tr><th>${k}</th><td>${expEsc(v)}</td></tr>`).join('')}</table>` : '';
   const title = String(t.name || 'Untitled').replace(/^\s*OBJ\s*[:\-]\s*/i, '');
+  const ref = 'OBX-' + when.toISOString().slice(0, 10).replace(/-/g, '') + '-' + String(t.id || '').replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase();
+  const dateTxt = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const m = expMeta(t), mv = k => (m.find(x => x[0] === k) || [])[1] || '—';
+  const strip = opt.meta ? `<div class="strip">${[['Status', mv('Status')], ['Owner', mv('Owner')], ['Due', mv('Due')], ['Pillar', mv('Pillar')]].map(([k, v]) => `<div><span>${k}</span><b>${expEsc(v)}</b></div>`).join('')}</div>` : '';
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${expEsc(title)} · OFF BOX Studios</title><style>
-@page { size: A4; margin: 18mm 18mm 20mm; @bottom-left { content: "OFF BOX Studios · Confidential"; font: 8pt Arial, sans-serif; color: #AAAAAA; } @bottom-right { content: counter(page) " / " counter(pages); font: 8pt "Courier New", monospace; color: #AAAAAA; } }
+@page { size: A4; margin: 16mm 18mm 18mm; @bottom-left { content: "${CO.legal} · CR ${CO.cr} · VAT ${CO.vat}"; font: 6.5pt Arial, sans-serif; color: #999; } @bottom-right { content: "${ref}   " counter(page) " / " counter(pages); font: 6.5pt "Courier New", monospace; color: #999; } }
 * { box-sizing: border-box; } html { background: #FCFCFC; }
-body { margin: 0 auto; max-width: 780px; padding: 40px 48px 64px; font: 10.5pt/1.65 Arial, Helvetica, sans-serif; color: #444444; background: #FCFCFC; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0 auto; max-width: 780px; padding: 36px 48px 56px; font: 10pt/1.6 Arial, Helvetica, sans-serif; color: #444; background: #FCFCFC; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 @media print { body { padding: 0; max-width: none; background: #fff; } html { background: #fff; } }
-header.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
-header.top img { height: 46px; width: auto; display: block; }
-header.top .ref { text-align: right; font: 7.5pt/1.7 "Courier New", monospace; color: #777777; letter-spacing: .04em; text-transform: uppercase; }
-.bars { display: flex; height: 4px; margin: 16px 0 30px; } .bars i { flex: 1; } ${BAR5.map((c, i) => `.bars i:nth-child(${i + 1}) { background: ${c}; }`).join(' ')}
-.kicker { font: 700 7.5pt "Courier New", monospace; letter-spacing: .12em; text-transform: uppercase; color: #777777; margin-bottom: 6px; }
-h1 { font: 700 26pt/1.15 Arial, sans-serif; letter-spacing: .02em; color: #191919; margin: 0 0 18px; }
-table.meta { border-collapse: collapse; width: 100%; margin: 0 0 28px; font-size: 9pt; }
-table.meta th { text-align: left; width: 96px; font: 700 7.5pt "Courier New", monospace; letter-spacing: .08em; text-transform: uppercase; color: #777777; padding: 5px 0; vertical-align: top; }
-table.meta td { padding: 5px 0; color: #191919; border-bottom: 1px solid #EDEDED; }
-main h2 { font: 700 16pt/1.3 Arial; color: #191919; margin: 26px 0 8px; } main h3 { font: 700 13pt/1.35 Arial; color: #191919; margin: 20px 0 6px; } main h4 { font: 700 11pt/1.4 Arial; color: #191919; margin: 16px 0 4px; }
-main p { margin: 0 0 8px; } main p.sp { margin: 0; line-height: .8; } main ul, main ol { margin: 0 0 8px; padding-left: 22px; } main li { margin: 2px 0; }
-main a { color: #0E7FA0; } main code { font: 9pt "Courier New", monospace; background: #F1F1F1; padding: 1px 4px; border-radius: 3px; }
-main pre { font: 9pt/1.5 "Courier New", monospace; background: #F4F4F4; border-left: 3px solid #43D9FF; padding: 10px 12px; white-space: pre-wrap; margin: 0 0 10px; }
-main blockquote { margin: 0 0 10px; padding: 2px 0 2px 14px; border-left: 3px solid #191919; color: #333; }
-main .callout { display: flex; gap: 10px; background: #F6F6F6; border-left: 3px solid #FFBF25; padding: 10px 12px; margin: 0 0 10px; }
-main .todo { display: flex; gap: 8px; align-items: baseline; margin: 2px 0; } main .todo .box { width: 12px; height: 12px; border: 1.5px solid #191919; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; flex: none; transform: translateY(1px); } main .todo.done > span:last-child { color: #AAAAAA; text-decoration: line-through; }
-main .tgl { font-weight: 700; color: #191919; margin: 12px 0 4px; } main .tgl.lv1 { font-size: 16pt; } main .tgl.lv2 { font-size: 13pt; }
-main hr { border: 0; border-top: 1px solid #DDDDDD; margin: 18px 0; }
-main table { border-collapse: collapse; margin: 0 0 12px; font-size: 9.5pt; } main th, main td { border: 1px solid #DDDDDD; padding: 5px 8px; text-align: left; vertical-align: top; } main th { background: #F4F4F4; color: #191919; }
-main figure { margin: 6px 0 14px; } main figure img { max-width: 100%; max-height: 520px; display: block; border: 1px solid #E2E2E2; }
-main .raw img { max-width: 100%; } main .raw { margin: 0 0 10px; }
-main .file { display: flex; align-items: center; gap: 10px; border: 1px solid #DDDDDD; padding: 8px 12px; margin: 0 0 10px; break-inside: avoid; } main .file .fi { font: 700 7pt "Courier New", monospace; letter-spacing: .1em; background: #191919; color: #fff; padding: 2px 5px; } main .file a { color: #191919; font-weight: 700; text-decoration: none; flex: 1; } main .file .fsz { font: 8pt "Courier New", monospace; color: #777; }
-main .sub { display: flex; gap: 10px; align-items: baseline; border-bottom: 1px solid #EDEDED; padding: 5px 0; color: #191919; } main .sub .st { font: 700 7pt "Courier New", monospace; letter-spacing: .08em; color: #777; min-width: 64px; }
-section.log { margin-top: 34px; border-top: 2px solid #191919; padding-top: 12px; break-inside: auto; } section.log h5 { font: 700 7.5pt "Courier New", monospace; letter-spacing: .12em; text-transform: uppercase; color: #777; margin: 0 0 10px; }
-.cm { padding: 7px 0; border-bottom: 1px solid #EDEDED; font-size: 9.5pt; break-inside: avoid; } .cmh { display: flex; gap: 8px; align-items: baseline; margin-bottom: 2px; } .cmh b { color: #191919; } .cmt { margin-left: auto; font: 8pt "Courier New", monospace; color: #AAAAAA; }
-.tag { font: 700 7pt "Courier New", monospace; letter-spacing: .08em; padding: 1px 5px; } .tag.g { background: #00FF9E; color: #0b2016; } .tag.y { background: #FFBF25; color: #191919; }
-footer.end { margin-top: 40px; display: flex; justify-content: space-between; font: 7.5pt "Courier New", monospace; color: #AAAAAA; letter-spacing: .04em; } @media print { footer.end { display: none; } }
+/* letterhead: logo left, legal identity right, one hairline */
+.lh { display: grid; grid-template-columns: auto 1fr; align-items: end; gap: 24px; padding-bottom: 10px; border-bottom: 0.75pt solid #191919; position: relative; }
+.lh img { height: 34px; width: auto; display: block; }
+.lh .id { text-align: right; font: 6.8pt/1.55 Arial, sans-serif; color: #777; }
+.lh .id b { font-weight: 700; color: #191919; letter-spacing: .02em; } .lh .id .ar { font-family: Tahoma, Arial, sans-serif; direction: rtl; unicode-bidi: isolate; }
+.lh::after { content: ''; position: absolute; left: 0; bottom: -0.75pt; width: 60px; height: 2pt; background: linear-gradient(90deg, ${BAR5D.map((c, i) => `${c} ${i * 20}% ${(i + 1) * 20}%`).join(', ')}); }
+/* document line: type, reference, date, classification */
+.dl { display: flex; justify-content: space-between; font: 6.8pt/1 "Courier New", monospace; letter-spacing: .08em; text-transform: uppercase; color: #999; padding: 7px 0 0; }
+.dl b { color: #191919; font-weight: 700; }
+.kicker { font: 700 6.8pt "Courier New", monospace; letter-spacing: .12em; text-transform: uppercase; color: #999; margin: 26px 0 4px; }
+h1 { font: 700 19pt/1.2 Arial, sans-serif; letter-spacing: .01em; color: #191919; margin: 0 0 12px; }
+.strip { display: flex; border-top: 0.5pt solid #DDD; border-bottom: 0.5pt solid #DDD; margin: 0 0 22px; }
+.strip div { flex: 1; padding: 6px 10px 6px 0; } .strip div + div { padding-left: 10px; border-left: 0.5pt solid #EEE; }
+.strip span { display: block; font: 6.5pt "Courier New", monospace; letter-spacing: .1em; text-transform: uppercase; color: #999; } .strip b { font-size: 8.8pt; color: #191919; font-weight: 600; }
+main h2 { font: 700 13.5pt/1.3 Arial; color: #191919; margin: 20px 0 6px; } main h3 { font: 700 11.5pt/1.35 Arial; color: #191919; margin: 16px 0 4px; } main h4 { font: 700 10pt/1.4 Arial; color: #191919; margin: 12px 0 3px; }
+main p { margin: 0 0 7px; } main p.sp { margin: 0; line-height: .7; } main ul, main ol { margin: 0 0 7px; padding-left: 20px; } main li { margin: 1px 0; }
+main a { color: #0E6F8C; } main code { font: 8.5pt "Courier New", monospace; background: #F1F1F1; padding: 1px 4px; }
+main pre { font: 8.5pt/1.5 "Courier New", monospace; background: #F4F4F4; border-left: 2pt solid #191919; padding: 9px 11px; white-space: pre-wrap; margin: 0 0 9px; }
+main blockquote { margin: 0 0 9px; padding: 1px 0 1px 12px; border-left: 2pt solid #191919; color: #333; }
+main .callout { display: flex; gap: 9px; background: #F5F5F5; border-left: 2pt solid #B88A12; padding: 9px 11px; margin: 0 0 9px; }
+main .todo { display: flex; gap: 7px; align-items: baseline; margin: 1px 0; } main .todo .box { width: 9pt; height: 9pt; border: 1pt solid #191919; display: inline-flex; align-items: center; justify-content: center; font-size: 7pt; flex: none; transform: translateY(1px); } main .todo.done > span:last-child { color: #AAA; text-decoration: line-through; }
+main .tgl { font-weight: 700; color: #191919; margin: 10px 0 3px; } main .tgl.lv1 { font-size: 13.5pt; } main .tgl.lv2 { font-size: 11.5pt; }
+main hr { border: 0; border-top: 0.5pt solid #CCC; margin: 14px 0; }
+main table { border-collapse: collapse; margin: 0 0 10px; font-size: 8.8pt; } main th, main td { border: 0.5pt solid #D5D5D5; padding: 4px 7px; text-align: left; vertical-align: top; } main th { background: #F4F4F4; color: #191919; }
+main figure { margin: 4px 0 12px; } main figure img { max-width: 100%; max-height: 480px; display: block; border: 0.5pt solid #DDD; }
+main .raw img { max-width: 100%; } main .raw { margin: 0 0 9px; }
+main .file { display: flex; align-items: center; gap: 9px; border: 0.5pt solid #CCC; padding: 7px 11px; margin: 0 0 9px; break-inside: avoid; } main .file .fi { font: 700 6.5pt "Courier New", monospace; letter-spacing: .1em; background: #191919; color: #fff; padding: 2px 5px; } main .file a { color: #191919; font-weight: 700; text-decoration: none; flex: 1; } main .file .fsz { font: 7.5pt "Courier New", monospace; color: #777; }
+main .sub { display: flex; gap: 10px; align-items: baseline; border-bottom: 0.5pt solid #EEE; padding: 4px 0; color: #191919; } main .sub .st { font: 700 6.5pt "Courier New", monospace; letter-spacing: .08em; color: #888; min-width: 60px; }
+section.log { margin-top: 28px; border-top: 0.75pt solid #191919; padding-top: 10px; } section.log h5 { font: 700 6.8pt "Courier New", monospace; letter-spacing: .12em; text-transform: uppercase; color: #999; margin: 0 0 8px; }
+.cm { padding: 6px 0; border-bottom: 0.5pt solid #EEE; font-size: 9pt; break-inside: avoid; } .cmh { display: flex; gap: 8px; align-items: baseline; margin-bottom: 2px; } .cmh b { color: #191919; } .cmt { margin-left: auto; font: 7.5pt "Courier New", monospace; color: #AAA; }
+.tag { font: 700 6.5pt "Courier New", monospace; letter-spacing: .08em; padding: 1px 4px; border: 0.75pt solid currentColor; } .tag.g { color: #0E7A4E; } .tag.y { color: #A2760A; }
+footer.end { margin-top: 36px; padding-top: 8px; border-top: 0.5pt solid #DDD; display: flex; justify-content: space-between; gap: 16px; font: 6.5pt/1.5 Arial, sans-serif; color: #999; } @media print { footer.end { display: none; } }
 </style></head><body>
-<header class="top"><img src="${logo}" alt="OFF BOX Studios"><div class="ref">Task document<br>${expEsc(whenTxt)}<br>Exported by ${expEsc(nameOf(st.me))}</div></header>
-<div class="bars">${BAR5.map(() => '<i></i>').join('')}</div>
+<header class="lh"><img src="${logo}" alt="OFF BOX Studios"><div class="id"><b>${CO.legal}</b><br><span class="ar">${CO.legalAr}</span><br>CR ${CO.cr} · VAT ${CO.vat}<br>${CO.address}<br>${CO.email}</div></header>
+<div class="dl"><span>${expEsc(opt.kind || 'Task brief')}</span><span>Ref <b>${ref}</b></span><span>${expEsc(dateTxt)}</span><span><b>Confidential</b></span></div>
 <div class="kicker">${expEsc(crumbsOf(t).pillar || 'OFF BOX Studios')}</div>
 <h1>${expEsc(title)}</h1>
-${meta}
-<main>${body || '<p style="color:#AAAAAA">Nothing written on this page yet.</p>'}</main>
+${strip}
+<main>${body || '<p style="color:#AAA">Nothing written on this page yet.</p>'}</main>
 ${cmHTML}
-<footer class="end"><span>OFF BOX Studios · Confidential</span><span>${expEsc(whenTxt)}</span></footer>
+<footer class="end"><span>${CO.legal} · CR ${CO.cr} · VAT ${CO.vat}<br>${CO.address}</span><span style="text-align:right">${ref}<br>Prepared by ${expEsc(nameOf(st.me))}, ${expEsc(whenTxt)}</span></footer>
 </body></html>`;
 }
 function exportMd(t, opt) {
