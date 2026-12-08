@@ -6331,7 +6331,7 @@ function paintCur() {
   }
   if (DOC.mediaSel && inDoc) {   // a picture (or other block) is selected: the cursor frames it
     const pb = document.querySelector(`#obx-doc > .obx-pb[data-b="${CSS.escape(DOC.mediaSel)}"]`), tgt = pb && (pb.querySelector('.imgw img, .filew .fl, .tl, .hr, .pgb, .raw') || pb);
-    if (tgt) { const r = tgt.getBoundingClientRect(); c.className = 'on media'; c.style.transitionDuration = '0ms'; c.style.transform = `translate(${Math.round(r.left - 3)}px, ${Math.round(r.top - 3)}px)`; c.style.height = Math.round(r.height + 6) + 'px'; c.style.width = Math.round(r.width + 6) + 'px';
+    if (tgt) { const r = tgt.getBoundingClientRect(); c.className = 'on media' + (tgt.tagName === 'IMG' ? ' img' : ''); c.style.transitionDuration = '0ms'; c.style.transform = `translate(${Math.round(r.left - 3)}px, ${Math.round(r.top - 3)}px)`; c.style.height = Math.round(r.height + 6) + 'px'; c.style.width = Math.round(r.width + 6) + 'px';
       if (CUR.pos) curTrail(CUR.pos, [Math.round(r.left), Math.round(r.top)], Math.min(40, Math.round(r.height)), 'mv', null); CUR.pos = [Math.round(r.left), Math.round(r.top)]; document.body.classList.add('obx-owncur'); return; }
   }
   c.style.width = '';

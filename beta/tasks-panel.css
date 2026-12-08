@@ -3309,3 +3309,13 @@ body.obx-sheet.obx-owncur #obx-doc, body.obx-sheet.obx-owncur #obx-doc * { caret
 #obx-cur.media i { background: rgba(67,217,255,0.10) !important; box-shadow: inset 0 0 0 2px #43D9FF, 0 0 14px rgba(67,217,255,0.35) !important; animation: none !important; transform: none !important; }
 #obx-cur.media { transition: none; }
 #obx-doc .obx-pb.msel > .obx-bgrip { opacity: 1 !important; }
+/* v233: a selected image: one thin line, no thick outline, no glow, no second frame */
+#obx-doc .obx-pb.imgsel .imgw img, #obx-doc .obx-pb.msel .imgw img { outline: 1px solid rgba(67,217,255,0.85) !important; outline-offset: 0 !important; box-shadow: none !important; }
+#obx-doc .obx-pb.imgsizing .imgw img { outline: 1px dashed rgba(255,255,255,0.7) !important; outline-offset: 0 !important; }
+#obx-cur.media.img { opacity: 0 !important; }
+#obx-cur.media i { box-shadow: inset 0 0 0 1px rgba(67,217,255,0.85) !important; background: none !important; }
+#obx-doc .imgrs.ir-r::after { width: 2px !important; left: 5px; height: 20px; margin-top: -10px; box-shadow: none !important; background: rgba(255,255,255,0.85) !important; }
+#obx-doc .imgrs.ir-b::after { height: 2px !important; top: 5px; width: 20px; margin-left: -10px; box-shadow: none !important; background: rgba(255,255,255,0.85) !important; }
+#obx-doc .imgrs.ir-c { width: 8px !important; height: 8px !important; right: -4px !important; bottom: -4px !important; background: rgba(255,255,255,0.9) !important; box-shadow: none !important; }
+body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-c { width: 12px !important; height: 12px !important; right: -6px !important; bottom: -6px !important; }
+body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-r::after { left: 13px; } body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-b::after { top: 13px; }
