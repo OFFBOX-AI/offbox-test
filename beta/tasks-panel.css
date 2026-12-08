@@ -3274,3 +3274,10 @@ body.obx-sheet #obx-doc > .obx-pb > .obx-bgrip:active { color: rgba(255,255,255,
 .obx-trail.typ.flat.back { background: linear-gradient(90deg, rgba(67,217,255,0.6), rgba(67,217,255,0)) !important; }
 .obx-trail.mv.flat { background: linear-gradient(90deg, rgba(67,217,255,0), rgba(67,217,255,0.4)) !important; }
 .obx-trail.mv.flat.back { background: linear-gradient(90deg, rgba(67,217,255,0.4), rgba(67,217,255,0)) !important; }
+/* v227: the handle is a box filling its grid column, as tall as the line; white at ~22% */
+#obx-doc > .obx-pb > .obx-bgrip { border-radius: 0 !important; }
+body.obx-sheet #obx-doc > .obx-pb.cur > .obx-bgrip, body.obx-sheet #obx-doc > .obx-pb.imgsel > .obx-bgrip, body.obx-sheet #obx-doc > .obx-pb.xsel > .obx-bgrip { background: rgba(255,255,255,0.22) !important; color: rgba(255,255,255,0.75) !important; }
+body.obx-sheet #obx-doc > .obx-pb > .obx-bgrip:active { background: rgba(255,255,255,0.32) !important; }
+#obx-doc > .obx-pb:hover > .obx-bgrip { background: rgba(255,255,255,0.14); }
+/* phones: the system cursor stays on (blue) under the drawn one, so there is always a visible cursor */
+body.obx-sheet.obx-owncur #obx-doc, body.obx-sheet.obx-owncur #obx-doc * { caret-color: #43D9FF !important; }
