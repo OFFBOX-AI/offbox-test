@@ -3956,7 +3956,9 @@ function taskFromLine(b) {
   return newBlock('task', '', { task: id, name: r[0].t.replace(/^▸ /, ''), d: Math.min(b.d || 0, 8), nid: b.nid });
 }
 function trimBlocks(blocks) { const out = (blocks || []).slice(); const empty = b => b && b.k === 'paragraph' && !plainOf(b.t); while (out.length && empty(out[out.length - 1])) out.pop(); while (out.length && empty(out[0])) out.shift(); return out; }
-function docSig(blocks) { return hashStr(JSON.stringify(trimBlocks(blocks).map(b => [b.k === 'pagebreak' ? 'divider' : b.k, b.k === 'raw' ? b.nid : JSON.stringify(b.k === 'code' ? b.t : htmlToRich(b.t)), b.x ? 1 : 0, b.d || 0, b.rows ? JSON.stringify(b.rows.map(r => r.map(c => htmlToRich(c)))) : 0, b.hdr ? 1 : 0, b.em || '', b.lang || '', b.lv || 0].concat(b.k === 'image' || b.k === 'file' ? [b.img || b.fid || b.url || ''] : [])))); }
+const sigRuns = html => mergeRuns(htmlToRich(html).map(x => { const o = Object.assign({}, x); delete o.tk; delete o.pg; return o; }));
+function mergeRuns(rs) { const out = []; rs.forEach(r => { const p = out[out.length - 1], k = o => JSON.stringify(Object.assign({}, o, { t: '' })); if (p && k(p) === k(r)) p.t += r.t; else out.push(Object.assign({}, r)); }); return out.map(r => Object.assign(r, { t: r.t.replace(/\u00a0/g, ' ') })); }
+function docSig(blocks) { return hashStr(JSON.stringify(trimBlocks(blocks).map(b => [b.k === 'pagebreak' ? 'divider' : b.k, b.k === 'raw' ? b.nid : JSON.stringify(b.k === 'code' ? b.t : sigRuns(b.t)), b.x ? 1 : 0, b.d || 0, b.rows ? JSON.stringify(b.rows.map(r => r.map(c => htmlToRich(c)))) : 0, b.hdr ? 1 : 0, b.em || '', b.lang || '', b.lv || 0].concat(b.k === 'image' || b.k === 'file' ? [b.img || b.fid || b.url || ''] : [])))); }
 function plainOf(html) { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent.replace(/ /g, ' ').trim(); }
 
 // ---- rich text: what the editor shows (a small, clean HTML) <-> what Notion holds (annotated runs) --------
@@ -4191,7 +4193,7 @@ function blockInner(b, num) {
       return `<div class="tblw"><div class="tbli"><table class="${b.hdr ? 'hdr' : ''}" style="width:${acc * GRID}px"><colgroup>${cw.map(c => `<col style="width:${c * GRID}px">`).join('')}</colgroup>${rows.map((r, ri) => `<tr>${Array.from({ length: w }, (_, ci) => `<td><div class="cell" data-r="${ri}" data-c="${ci}">${r[ci] || ''}</div></td>`).join('')}</tr>`).join('')}</table>${hs}</div>
         <button type="button" class="tadd col" data-tadd="col" title="Add a column" ${NE}><i class="ti ti-plus"></i></button><button type="button" class="tadd row" data-tadd="row" title="Add a row" ${NE}><i class="ti ti-plus"></i></button></div>`;
     }
-    case 'image': return `<div class="imgw" ${NE}>${b.img ? `<span class="imgbox"><img data-img="${esc(b.img)}" alt="" draggable="false"><i class="imgrs" title="Drag to resize"></i></span>` : '<div class="imgph">Image</div>'}</div>`;
+    case 'image': return `<div class="imgw" ${NE}>${b.img ? `<span class="imgbox"><img data-img="${esc(b.img)}" alt="" draggable="false"><i class="imgrs ir-r" data-e="r" title="Drag: width, one grid square at a time"></i><i class="imgrs ir-b" data-e="b" title="Drag: height, one grid square at a time"></i><i class="imgrs ir-c" data-e="c" title="Drag: size, one grid square at a time"></i></span>` : '<div class="imgph">Image</div>'}</div>`;
     case 'file': return fileHTML(b);
     case 'raw': return `<div class="raw" ${NE}>${b.html || ''}<span class="rawtag"><i class="ti ti-brand-notion"></i>Edit this part in Notion</span></div>`;
     default: return tx();
@@ -4205,7 +4207,7 @@ function paintLineColors(el, b) { const c = lineColors(b.t); el.style.setPropert
 // ---- a task inside a page: opens like a toggle and shows that task's own page; nest pages as deep as you like
 function taskLinkHTML(id, name, open) {
   const t = find(id), nm = t ? t.name : name || 'Task', stt = t ? bucket(t.status) : '';
-  return `<div class="tl${open ? ' open' : ''}" data-task="${esc(id)}" ${NE}><div class="tlh"><button type="button" class="tg tlt${open ? ' open' : ''}" data-tl="toggle" tabindex="-1" title="${open ? 'Close' : 'Show its page'}"><i class="ti ti-chevron-right"></i></button><i class="ti ti-file-text tli"></i><span class="tln">${esc(nm)}</span>${stt ? `<span class="tls s-${stt}">${esc((SECTIONS.find(x => x.key === stt) || {}).title || stt)}</span>` : ''}<button type="button" class="tlgo" data-tl="go" tabindex="-1" title="Open this task"><i class="ti ti-arrow-up-right"></i></button></div>${open ? '<div class="tlbody" data-pending="1"></div>' : ''}</div>`;
+  return `<div class="tl${open ? ' open' : ''}" data-task="${esc(id)}" ${NE}><div class="tlh"><span class="tln" data-tl="toggle">${esc(nm)}</span>${stt ? `<span class="tls s-${stt}">${esc((SECTIONS.find(x => x.key === stt) || {}).title || stt)}</span>` : ''}<button type="button" class="tg tlt${open ? ' open' : ''}" data-tl="toggle" tabindex="-1" title="${open ? 'Close' : 'Show its page'}"><i class="ti ti-chevron-down"></i></button><button type="button" class="tlgo" data-tl="go" tabindex="-1" title="Open this task"><i class="ti ti-arrow-up-right"></i></button></div>${open ? '<div class="tlbody" data-pending="1"></div>' : ''}</div>`;
 }
 const TLCACHE = new Map();
 async function fillTaskLinks(root) {
@@ -4218,7 +4220,13 @@ async function fillTaskLinks(root) {
     if (!data) { body.innerHTML = '<div class="tlnote">Loading…</div>'; paintDecor(); try { const sn = await getDoc(docRef(id)); data = sn.exists() ? loadDocData(sn.data()) : { order: [], b: {} }; TLCACHE.set(id, { at: Date.now(), data }); } catch (e) { body.innerHTML = '<div class="tlnote">Couldn\'t load this page.</div>'; paintDecor(); return; } }
     if (!body.isConnected) return;
     const list = (data.order || []).map(k => data.b && data.b[k]).filter(Boolean), shown = trimBlocks(list);
-    if (!shown.length) { body.innerHTML = '<div class="tlnote">Nothing written on this page yet.</div>'; paintDecor(); return; }
+    if (!shown.length) {   // nothing yet: one empty line to start writing on; it becomes that page's first line
+      const nb = { id: bid(), k: 'paragraph', t: '' }; data.order = data.order || []; data.b = data.b || {};
+      body.dataset.doc = id; body.dataset.fresh = nb.id; data.b[nb.id] = nb; data.order.push(nb.id);
+      body.innerHTML = blockHTML(nb, 0, false).replace(' cur"', '"');
+      const tx = body.querySelector('.tx'); if (tx) { tx.setAttribute('contenteditable', 'true'); tx.setAttribute('data-ph', 'Write on this page…'); }
+      paintDecor(); return;
+    }
     const nums = numbers(shown);
     body.innerHTML = shown.map(b => b.k === 'task' ? `<div class="obx-pb k-task" style="--d:${b.d || 0}">${taskLinkHTML(b.task, b.name, false)}</div>` : blockHTML(b, nums[b.id], false).replace(' cur"', '"')).join('');
     // its text can be written right here: each line is its own little editor that saves to that task's page
@@ -4255,6 +4263,7 @@ function leftLine(id) {
     const t = b.t.replace(/\u200b/g, '').replace(/(<span class="gap"[^>]*><\/span>)+\s*$/, '');
     if (t !== b.t) { b.t = t; touch(b.id); renderBlockAt(b.id); }
   }
+  if (DOC.hold && Date.now() - DOC.hold < 120000) return;   // a picker is open: the line it will fill must stay
   trimTail();
 }
 // lines you opened at the end of the page but never wrote in are taken back
@@ -4874,7 +4883,7 @@ function mentionPick(i) {
 }
 // pick a task to put inside the page (from / Task page): search by name
 function taskPicker(b, mode, range) {
-  closeTaskPicker();
+  closeTaskPicker(); DOC.hold = Date.now();
   const m = document.createElement('div'); m.id = 'obx-tpick';
   m.innerHTML = '<div class="tpq"><i class="ti ti-search"></i><input type="text" placeholder="Find a task" enterkeyhint="done"></div><div class="tpl"></div>';
   document.body.appendChild(m);
@@ -4899,6 +4908,8 @@ function taskPicker(b, mode, range) {
       return;
     }
     let blk = DOC.data.b[b.id];
+    const edNow = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"] .tx`);   // what's on screen, not a copy that may still hold the "/task"
+    if (blk && edNow && !edNow.textContent.replace(/[\u00a0\u200b\s]/g, '')) blk.t = '';
     if (blk && blk.k === 'paragraph' && !plainOf(blk.t)) { blk.k = 'task'; blk.task = t.id; blk.name = t.name; blk.t = ''; touch(blk.id); }
     else { blk = newBlock('task', '', { task: t.id, name: t.name }); insertAfter(b.id, blk); }
     const nx = DOC.data.b[DOC.data.order[idx(blk.id) + 1]]; let tail = nx && nx.k === 'paragraph' && !plainOf(nx.t) ? nx : null; if (!tail) { tail = newBlock('paragraph'); insertAfter(blk.id, tail); }
@@ -4914,7 +4925,7 @@ function taskPicker(b, mode, range) {
   draw(); inp.focus();
 }
 function _tpOutside(e) { const m = byId('obx-tpick'); if (m && !m.contains(e.target)) closeTaskPicker(); }
-function closeTaskPicker() { const m = byId('obx-tpick'); if (m) m.remove(); document.removeEventListener('pointerdown', _tpOutside, true); }
+function closeTaskPicker() { const m = byId('obx-tpick'); if (m) m.remove(); setTimeout(() => { DOC.hold = 0; }, 400); document.removeEventListener('pointerdown', _tpOutside, true); }
 
 // ---- phones and tablets ---------------------------------------------------------------------------------
 // Narrow screens: a task's page opens full screen (back button or the phone's Back closes it), All tasks slides
@@ -5707,6 +5718,12 @@ function layoutMedia(root) {
     const w = im.closest('.imgw'), d = await imgData(im.dataset.img); if (!d || !im.isConnected || !w) return;
     if (im.getAttribute('src') !== d.src) im.src = d.src;
     const blk = DOC.data && DOC.data.b[(w.closest('.obx-pb') || {}).dataset && w.closest('.obx-pb').dataset.b], sz = blk && blk.sz ? Math.max(0.15, Math.min(1, blk.sz)) : 1;
+    if (blk && blk.cols) {   // sized by hand, in whole grid squares
+      const maxC = Math.max(4, Math.floor(w.clientWidth / GRID)), cols = Math.min(blk.cols, maxC), r0 = d.ih / d.iw;
+      const rows = blk.rows || Math.max(2, Math.round(cols * GRID * r0 / GRID));
+      im.style.width = cols * GRID + 'px'; im.style.height = rows * GRID + 'px'; im.style.objectFit = 'cover'; return;
+    }
+    im.style.objectFit = '';
     const avail = Math.max(GRID * 4, w.clientWidth * sz), r = d.ih / d.iw;
     let rows = Math.max(2, Math.round(Math.min(avail * r, GRID * (sz < 1 ? 40 : 18)) / GRID)), h = rows * GRID, wd = h / r;
     while (wd > avail && rows > 2) { rows--; h = rows * GRID; wd = h / r; }
@@ -5839,7 +5856,7 @@ async function expBlocksHTML(list) {
       case 'pagebreak': out += `<div class="pb"${pad}></div>`; break;
       case 'table': { const rows = b.rows || []; out += `<table${pad}>${rows.map((r, ri) => `<tr>${r.map(c => ri === 0 && b.hdr ? `<th>${c || ''}</th>` : `<td>${c || ''}</td>`).join('')}</tr>`).join('')}</table>`; break; }
       case 'task': { const tk = find(b.task); out += `<div class="sub"${pad}><span class="st">${expEsc(tk ? bucket(tk.status).toUpperCase() : 'TASK')}</span>${expEsc(tk ? tk.name : b.name || 'Task')}</div>`; break; }
-      case 'image': { const d = b.img ? await imgData(b.img) : null; let src = d && d.src; if (src && src.startsWith('blob:')) src = await blobToData(src); if (src) out += `<figure${pad}><img src="${src}" alt=""${b.sz ? ` style="width:${Math.round(b.sz * 100)}%"` : ''}></figure>`; break; }
+      case 'image': { const d = b.img ? await imgData(b.img) : null; let src = d && d.src; if (src && src.startsWith('blob:')) src = await blobToData(src); if (src) out += `<figure${pad}><img src="${src}" alt="" style="${b.sz ? `width:${Math.round(b.sz * 100)}%;` : ''}${b.cols && b.rows ? `aspect-ratio:${b.cols}/${b.rows};object-fit:cover;` : ''}"></figure>`; break; }
       case 'file': out += `<div class="file"${pad}><span class="fi">FILE</span><a href="${expEsc(b.url || '#')}">${expEsc(b.name || 'File')}</a><span class="fsz">${expEsc([fileSize(b.size), b.url ? 'Google Drive' : 'uploading'].filter(Boolean).join(' · '))}</span></div>`; break;
       case 'raw': out += `<div class="raw"${pad}>${b.html || ''}</div>`; break;
       default: out += plainOf(t) ? `<p${pad}>${t}</p>` : '<p class="sp">&nbsp;</p>';
@@ -6037,9 +6054,11 @@ function togglePages() {
 // ---- photos and files from a phone, and image sizes --------------------------------------------------------
 function pickMedia(accept, afterId) {
   const ed = curEd(), b0 = ed && blkOf(ed), after = afterId || (b0 ? b0.id : '') || (DOC.lastB && DOC.data && DOC.data.b[DOC.lastB] ? DOC.lastB : '');
+  DOC.hold = Date.now();
   const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; if (accept) inp.accept = accept;
   inp.style.display = 'none'; document.body.appendChild(inp);
-  inp.addEventListener('change', () => { const fl = [...(inp.files || [])]; inp.remove(); if (fl.length) addMedia(fl, after); });
+  inp.addEventListener('change', () => { const fl = [...(inp.files || [])]; inp.remove(); if (fl.length) addMedia(fl, after); setTimeout(() => { DOC.hold = 0; }, 1500); });
+  inp.addEventListener('cancel', () => { DOC.hold = 0; inp.remove(); });
   inp.click();
 }
 // tap an image: a small bar with sizes (S M L Full) and delete; on a computer the corner handle drags the size
@@ -6051,7 +6070,7 @@ function selectImg(pb) {
   pb.classList.add('imgsel');
   const bar = document.createElement('div'); bar.className = 'imgbar'; bar.setAttribute('contenteditable', 'false');
   const cur = b.sz || 1;
-  bar.innerHTML = IMG_SZ.map(([l, v]) => `<button type="button" data-sz="${v}" class="${Math.abs(cur - v) < 0.01 ? 'on' : ''}">${l}</button>`).join('') + '<i class="sep"></i><button type="button" data-crop="1" title="Crop and flip"><i class="ti ti-crop"></i></button><button type="button" data-fh="1" title="Flip horizontal"><i class="ti ti-flip-vertical"></i></button><button type="button" data-fv="1" title="Flip vertical"><i class="ti ti-flip-horizontal"></i></button><i class="sep"></i><button type="button" data-del="1" title="Delete image"><i class="ti ti-trash"></i></button>';
+  bar.innerHTML = '<button type="button" data-crop="1" title="Crop and flip"><i class="ti ti-crop"></i></button><button type="button" data-fh="1" title="Flip horizontal"><i class="ti ti-flip-vertical"></i></button><button type="button" data-fv="1" title="Flip vertical"><i class="ti ti-flip-horizontal"></i></button><i class="sep"></i><button type="button" data-del="1" title="Delete image"><i class="ti ti-trash"></i></button>';
   bar.addEventListener('pointerdown', e => e.preventDefault());
   bar.addEventListener('click', e => {
     e.stopPropagation();
@@ -6074,12 +6093,24 @@ document.addEventListener('pointerdown', e => {
   const h = e.target.closest && e.target.closest('#obx-doc .imgrs'); if (!h) return;
   e.preventDefault(); e.stopPropagation();
   const pb = h.closest('.obx-pb'), w = pb.querySelector('.imgw'), im = pb.querySelector('img'), b = DOC.data.b[pb.dataset.b]; if (!b || !im) return;
-  const full = w.clientWidth, x0 = e.clientX, w0 = im.getBoundingClientRect().width;
-  pb.classList.add('imgsizing');
-  const mv = ev => { const nw = Math.max(GRID * 4, Math.min(full, w0 + (ev.clientX - x0))); im.style.width = nw + 'px'; im.style.height = 'auto'; };
-  const up = ev => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); pb.classList.remove('imgsizing');
-    const nw = Math.max(GRID * 4, Math.min(full, w0 + (ev.clientX - x0))), steps = Math.max(1, Math.round(nw / full * 20)) / 20; setImgSize(b, steps); };
-  document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+  const edge = h.dataset.e || 'c', maxC = Math.max(4, Math.floor(w.clientWidth / GRID)), r0 = (im.naturalHeight || 3) / (im.naturalWidth || 4);
+  const rc = im.getBoundingClientRect(), c0 = Math.max(2, Math.round(rc.width / GRID)), w0 = c0 * GRID, h0 = Math.max(2, Math.round(rc.height / GRID)) * GRID, x0 = e.clientX, y0 = e.clientY;
+  let cols = c0, rows = Math.round(h0 / GRID), keepRows = edge === 'b' || (edge === 'r' && !!b.rows);
+  pb.classList.add('imgsizing'); try { h.setPointerCapture(e.pointerId); } catch (x) {}
+  const tip = document.createElement('span'); tip.className = 'imgtip'; w.appendChild(tip);
+  const mv = ev => {
+    if (edge !== 'b') cols = Math.max(2, Math.min(maxC, Math.round((w0 + ev.clientX - x0) / GRID)));
+    if (edge === 'b') rows = Math.max(2, Math.min(40, Math.round((h0 + ev.clientY - y0) / GRID)));
+    else if (!keepRows) rows = Math.max(2, Math.round(cols * GRID * r0 / GRID));
+    im.style.width = cols * GRID + 'px'; im.style.height = rows * GRID + 'px'; im.style.objectFit = 'cover';
+    tip.textContent = cols + ' × ' + rows;
+  };
+  const up = () => {
+    h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); tip.remove(); pb.classList.remove('imgsizing');
+    b.cols = cols; if (keepRows) b.rows = rows; else delete b.rows;
+    b.sz = Math.min(1, cols * GRID / Math.max(GRID, w.clientWidth)); touch(b.id); layoutMedia(); if (PG.on) { PG.sig = ''; schedulePages(); }
+  };
+  h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
 }, true);
 
 // phone: while writing, the comments step aside so the page gets the screen; they come back when you're done
@@ -6209,7 +6240,8 @@ function innerSave(docId, fields) {
 function innerText(c) {
   const data = innerData(c.doc); const b = data && data.b[c.bid]; if (!b) return;
   b.t = cleanHtml(c.tx.innerHTML); const c2 = TLCACHE.get(c.doc); if (c2) c2.at = Date.now();
-  clearTimeout(INNER.t.get(c.doc + c.bid)); INNER.t.set(c.doc + c.bid, setTimeout(() => innerSave(c.doc, { ['b.' + c.bid]: storeB(b) }), 500));
+  const fresh = c.body.dataset.fresh === c.bid;
+  clearTimeout(INNER.t.get(c.doc + c.bid)); INNER.t.set(c.doc + c.bid, setTimeout(() => { if (fresh) { delete c.body.dataset.fresh; setDoc(docRef(c.doc), { order: data.order, b: { [c.bid]: storeB(b) }, task: c.doc, updatedAt: serverTimestamp(), updatedBy: st.me }, { merge: true }).then(() => docState('Saved', 'ok')).catch(e => docState('Not saved', 'err')); clearTimeout(INNER.push.get(c.doc)); INNER.push.set(c.doc, setTimeout(() => pushNotion(c.doc), 3500)); } else innerSave(c.doc, { ['b.' + c.bid]: storeB(b) }); }, 500));
 }
 ['input', 'beforeinput', 'paste', 'keyup'].forEach(ev => document.addEventListener(ev, e => { const c = innerCtx(e.target); if (!c) return; e.stopPropagation(); if (ev === 'input') innerText(c); }, true));
 document.addEventListener('keydown', e => {

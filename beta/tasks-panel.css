@@ -3172,3 +3172,33 @@ body.obx-sheet.obx-writing.obx-tight #obx-info .obx-ix-title { white-space: nowr
 .obx-crumb .lv i.sq em { display: none; }
 .obx-crumb .lv i.sq { width: 6px; height: 6px; padding: 0; border: 1px solid rgba(230,230,230,0.35); background: transparent; align-self: center; }
 #obx-list .obx-crumb .lv i:not(.sq)[data-node]:hover { background: rgba(255,255,255,0.08); border-color: rgba(230,230,230,0.3); color: #fff; }
+/* v218: task toggle header: name on the first dotted column, status, then the arrow; nothing in the margin */
+.obx-pb .tlh { margin-left: 0 !important; }
+.obx-pb .tln { cursor: pointer; }
+.obx-pb .tlt { width: var(--g); flex: 0 0 var(--g); margin-left: 4px; }
+.obx-pb .tlt i { transform: rotate(-90deg); } .obx-pb .tlt.open i { transform: rotate(0deg); }
+.obx-pb.k-task > .obx-bgrip, .obx-pb.k-task .obx-bgrip { opacity: 0; }
+.obx-pb.k-task:hover > .obx-bgrip { opacity: 1; }
+.obx-pb .tlbody::before { left: calc(var(--g) * -0.5); }
+.obx-pb .tlbody .tx[contenteditable="true"]:empty::before { content: attr(data-ph); color: rgba(230,230,230,0.28); font-style: normal; }
+.obx-pb .tlbody .tx[contenteditable="true"]:not([data-ph]):empty::before { content: 'Write here'; }
+.obx-pb .tl .tlt i { transform: rotate(-90deg); } .obx-pb .tl.open .tlt i { transform: rotate(0deg); }
+/* v218: grid-by-grid image resizing: grab the right edge (width), the bottom edge (height) or the corner */
+#obx-doc .imgrs { position: absolute; opacity: 0; z-index: 4; background: transparent; box-shadow: none; touch-action: none; transition: opacity .12s; display: block !important; }
+#obx-doc .imgrs.ir-r { top: 0; bottom: 0; right: -6px; width: 12px; height: auto; cursor: ew-resize; }
+#obx-doc .imgrs.ir-b { left: 0; right: 0; bottom: -6px; height: 12px; width: auto; cursor: ns-resize; }
+#obx-doc .imgrs.ir-c { right: -7px; bottom: -7px; width: 14px; height: 14px; cursor: nwse-resize; background: #fff; box-shadow: 0 0 0 1px #191919; }
+#obx-doc .imgrs.ir-r::after { content: ''; position: absolute; left: 5px; top: 50%; width: 3px; height: 28px; margin-top: -14px; background: #fff; box-shadow: 0 0 0 1px #191919; }
+#obx-doc .imgrs.ir-b::after { content: ''; position: absolute; top: 5px; left: 50%; height: 3px; width: 28px; margin-left: -14px; background: #fff; box-shadow: 0 0 0 1px #191919; }
+#obx-doc .imgw:hover .imgrs, #obx-doc .obx-pb.imgsel .imgrs, #obx-doc .obx-pb.imgsizing .imgrs { opacity: 1; }
+body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-r { right: -14px; width: 28px; } body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-b { bottom: -14px; height: 28px; }
+body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-r::after { left: 12px; } body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-b::after { top: 12px; }
+body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-c { width: 22px; height: 22px; right: -11px; bottom: -11px; }
+#obx-doc .imgw .imgtip { position: absolute; left: 8px; bottom: 8px; padding: 3px 6px; background: rgba(25,25,25,0.9); color: #E6E6E6; font: 700 11px/1 ui-monospace, "Courier New", monospace; letter-spacing: .06em; pointer-events: none; z-index: 6; }
+#obx-doc .obx-pb.imgsizing .imgw img { outline: 1px dashed #fff !important; outline-offset: -1px; }
+/* phones (the full-screen Task details, whatever the pointer): handle at the page's far left, as tall as its block */
+body.obx-sheet #obx-doc.obx-doc { padding-left: var(--g) !important; }
+body.obx-sheet #obx-doc > .obx-pb > .obx-bgrip { left: calc((var(--d, 0) + 1) * var(--g) * -1) !important; opacity: .5 !important; visibility: visible !important; }
+body.obx-sheet #obx-doc > .obx-pb.cur > .obx-bgrip { opacity: 1 !important; }
+body.obx-sheet #obx-doc > .obx-pb > .obx-bwho { display: none !important; }
+body.obx-sheet .obx-doc .obx-pb .tx { font-size: 16px; }
