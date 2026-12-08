@@ -6531,8 +6531,11 @@ function txfTick() {
   if (TXF.typed.length || TXF.dels.length) TXF.raf = requestAnimationFrame(txfTick);
 }
 const txfSoon = () => { if (!TXF.raf) TXF.raf = requestAnimationFrame(txfTick); };
+// what counts as typed: the line really got longer (a phone keyboard re-sends its word when you delete: not typing)
+document.addEventListener('beforeinput', e => { const ed = curEd(); TXF.lenBefore = ed ? ed.textContent.length : -1; TXF.edBefore = ed; }, true);
 document.addEventListener('input', e => {
   if (!TXF.on || !(e.target.closest && e.target.closest('#obx-doc')) || !/^insert(Text|CompositionText|ReplacementText)$/.test(e.inputType || '')) return;
+  const edNow = curEd(); if (!edNow || edNow !== TXF.edBefore || edNow.textContent.length <= TXF.lenBefore) return;
   const sel = getSelection(), n = sel.focusNode, off = sel.focusOffset; if (!n || n.nodeType !== 3 || off < 1) return;
   const k = e.inputType === 'insertCompositionText' ? 1 : Math.max(1, Math.min(String(e.data || ' ').length, off));
   const r = document.createRange(); try { r.setStart(n, off - k); r.setEnd(n, off); } catch (x) { return; }
@@ -6547,16 +6550,24 @@ document.addEventListener('beforeinput', e => {
   if (!(n.parentElement && n.parentElement.closest('#obx-doc .tx'))) return;
   let k = 1; const code = n.nodeValue.charCodeAt(off - 1); if (code >= 0xDC00 && code <= 0xDFFF && off > 1) k = 2;   // emoji: both halves
   const r = document.createRange(); r.setStart(n, off - k); r.setEnd(n, off);
+  const tx0 = n.parentElement.closest('.tx'), pb0 = tx0 && tx0.closest('.obx-pb'), bidDel = pb0 && pb0.dataset.b;
+  // remember the letter and what's around it, so it can be found again if the line is redrawn meanwhile
+  const pre = document.createRange(); pre.selectNodeContents(tx0); pre.setEnd(n, off - k);
+  const full = tx0.textContent, at = pre.toString().length, ch = r.toString();
+  const ctx = { before: full.slice(Math.max(0, at - 16), at), after: full.slice(at + ch.length, at + ch.length + 16) };
   e.preventDefault();
   sel.collapse(n, off - k);   // the cursor moves on at once
   const item = { r, t: Date.now() }; TXF.dels.push(item); txfSoon();
   setTimeout(() => {   // then the letter really goes
     item.done = true;
-    if (!r.collapsed && r.startContainer.isConnected) {
-      const tx = r.startContainer.parentElement && r.startContainer.parentElement.closest('.tx');
-      r.deleteContents();
-      if (tx) tx.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
+    let tx = null;
+    if (!r.collapsed && r.startContainer.isConnected && r.toString() === ch) { tx = r.startContainer.parentElement && r.startContainer.parentElement.closest('.tx'); r.deleteContents(); }
+    else {   // redrawn: find the same letter by its surroundings; only if that spot is unique
+      const pbN = bidDel && document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(bidDel)}"]`), edN = pbN && pbN.querySelector('.tx');
+      if (edN) { const t = edN.textContent, key = ctx.before + ch + ctx.after, i = t.indexOf(key);
+        if (i >= 0 && t.indexOf(key, i + 1) < 0) { const s0 = i + ctx.before.length, a = rangeAt(edN, s0), b = rangeAt(edN, s0 + ch.length), rr = document.createRange(); rr.setStart(a.startContainer, a.startOffset); rr.setEnd(b.startContainer, b.startOffset); if (rr.toString() === ch) { rr.deleteContents(); tx = edN; } } }
     }
+    if (tx) tx.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
     txfSoon();
-  }, 400);
+  }, 380);
 }, true);
