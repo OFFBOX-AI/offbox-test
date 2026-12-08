@@ -6340,7 +6340,10 @@ function paintCur() {
     document.body.appendChild(g); setTimeout(() => g.remove(), 420);
     c.classList.add('fly'); clearTimeout(CUR.flyT); CUR.flyT = setTimeout(() => c.classList.remove('fly'), Math.min(340, 90 + dist * 0.45));
   }
-  if (was && CUR.actAt && Date.now() - CUR.actAt < 160 && Math.abs(nx - was[0]) + Math.abs(ny - was[1]) > 0 && Math.abs(nx - was[0]) < 160) curTrail(was, [nx, ny], Math.round(box.h), CUR.act === 'del' ? 'del' : 'typ', null);
+  const typing = was && CUR.actAt && Date.now() - CUR.actAt < 160;
+  if (typing && CUR.act === 'typ') letterFx(box);
+  else if (typing && CUR.act === 'del' && Math.abs(ny - was[1]) < 4 && was[0] > nx) delFx(nx, ny, was[0] - nx, Math.round(box.h));
+  else if (typing && Math.abs(nx - was[0]) + Math.abs(ny - was[1]) > 2) curTrail(was, [nx, ny], Math.round(box.h), CUR.act === 'del' ? 'del' : 'mv', null);
   c.style.transform = `translate(${nx}px, ${ny}px)`; c.style.height = Math.round(box.h) + 'px';
   if (was && !(CUR.actAt && Date.now() - CUR.actAt < 160) && dist > 3) curTrail(was, [nx, ny], Math.round(box.h), 'mv', null);
   CUR.pos = [nx, ny]; CUR.h = Math.round(box.h); c.dataset.on = '1';
@@ -6363,7 +6366,7 @@ document.addEventListener('focusin', curSoon); document.addEventListener('focuso
 document.addEventListener('beforeinput', e => {
   if (!(e.target.closest && e.target.closest('#obx-doc'))) return;
   const c = curEls(), del = /^delete/.test(e.inputType || '');
-  c.classList.remove('typ', 'del'); void c.offsetWidth; c.classList.add(del ? 'del' : 'typ'); CUR.act = del ? 'del' : 'typ'; CUR.actAt = Date.now();
+  c.classList.remove('typ', 'del'); void c.offsetWidth; c.classList.add(del ? 'del' : 'typ'); CUR.act = del ? 'del' : 'typ'; CUR.actAt = Date.now(); CUR.data = del ? '' : String(e.data || '');
   clearTimeout(CUR.fx); CUR.fx = setTimeout(() => c.classList.remove('typ', 'del'), del ? 260 : 180);
 }, true);
 document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#obx-doc')) curSoon(); }, true);
@@ -6380,23 +6383,40 @@ window.addEventListener('resize', () => requestAnimationFrame(fitGrips));
 // ---- cursor trails, and everyone's cursors -------------------------------------------------------------------
 // A move leaves a fading streak from where the cursor was to where it went (blue; red while deleting).
 // Teammates in the same page see your cursor live in your colour with your name, trail included, and you see theirs.
+// one swept shape: the cursor's height, stretched from where it was to where it is, solid at the new end
 function curTrail(a, b, h, kind, color) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); if (len < 2) return;
-  const add = (cls, x, y, w, hh, delay, life) => {
-    const el = document.createElement('div'); el.className = 'obx-trail ' + cls;
-    el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = w + 'px'; el.style.height = hh + 'px';
-    if (delay) el.style.animationDelay = delay + 'ms';
-    if (color) el.style.setProperty('--tc', color);
-    document.body.appendChild(el); setTimeout(() => el.remove(), (life || 520) + (delay || 0));
-  };
-  // typing / deleting on the same line: a box the size of the letter (blue in, red out)
-  if ((kind === 'typ' || kind === 'del') && Math.abs(dy) < 4) { add('chr ' + kind, Math.min(a[0], b[0]), b[1], Math.max(3, Math.abs(dx)), h, 0, 560); return; }
-  // any other move: a comet of cursor-tall ghosts from where it was to where it went; the oldest fade first
-  const n = Math.max(4, Math.min(12, Math.round(len / 14)));
-  for (let i = 0; i < n; i++) {
-    const t = i / n, x = a[0] + dx * t, y = a[1] + dy * t;
-    add('gh ' + (kind === 'del' ? 'del' : kind === 'rm' ? 'rm' : 'mv'), Math.round(x), Math.round(y), 2, h, Math.round(t * 70), 380);
-  }
+  const dx = b[0] - a[0], dy = b[1] - a[1]; if (Math.hypot(dx, dy) < 2) return;
+  const col = color || (kind === 'del' ? '#FF518F' : '#43D9FF'), pad = 6;
+  const L = Math.min(a[0], b[0]) - pad, T = Math.min(a[1], b[1]) - pad, W = Math.abs(dx) + pad * 2 + 3, H = Math.abs(dy) + h + pad * 2;
+  const ax = a[0] - L, ay = a[1] - T, bx = b[0] - L, by = b[1] - T, id = 'g' + Math.random().toString(36).slice(2, 8);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'obx-trail sw'); svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.style.left = L + 'px'; svg.style.top = T + 'px';
+  svg.innerHTML = `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${ax}" y1="${ay + h / 2}" x2="${bx}" y2="${by + h / 2}"><stop offset="0" stop-color="${col}" stop-opacity="0"/><stop offset="1" stop-color="${col}" stop-opacity="0.7"/></linearGradient></defs>`
+    + `<polygon points="${ax},${ay} ${bx},${by} ${bx + 2},${by} ${bx + 2},${by + h} ${bx},${by + h} ${ax},${ay + h}" fill="url(#${id})"/>`;
+  document.body.appendChild(svg); setTimeout(() => svg.remove(), 480);
+}
+// a letter just written: a flat box behind it and the letter itself in blue, both fading to nothing over a second
+function letterFx(box) {
+  const sel = window.getSelection(), n = sel && sel.focusNode, off = sel && sel.focusOffset; if (!n || n.nodeType !== 3) return;
+  const k = Math.max(1, Math.min((CUR.data || ' ').length || 1, off)); if (off < 1) return;
+  const r = document.createRange(); try { r.setStart(n, off - k); r.setEnd(n, off); } catch (e) { return; }
+  const txt = r.toString(); if (!txt.trim()) return;
+  const rc = r.getBoundingClientRect(); if (!rc.width) return;
+  const cs = getComputedStyle(n.parentElement);
+  const bx = document.createElement('div'); bx.className = 'obx-trail chr typ';
+  const x0 = Math.round(rc.left), x1 = Math.round(rc.right);   // whole pixels: neighbouring letters' boxes meet without a seam
+  bx.style.left = x0 + 'px'; bx.style.top = Math.round(rc.top) + 'px'; bx.style.width = Math.max(1, x1 - x0) + 'px'; bx.style.height = Math.round(rc.height) + 'px';
+  const gl = document.createElement('div'); gl.className = 'obx-trail glyph'; gl.textContent = txt;
+  gl.style.left = rc.left + 'px'; gl.style.top = rc.top + 'px'; gl.style.height = rc.height + 'px'; gl.style.lineHeight = rc.height + 'px';
+  gl.style.font = cs.font; gl.style.letterSpacing = cs.letterSpacing; gl.style.fontStyle = cs.fontStyle; gl.style.fontWeight = cs.fontWeight;
+  document.body.appendChild(bx); document.body.appendChild(gl);
+  setTimeout(() => { bx.remove(); gl.remove(); }, 1050);
+}
+function delFx(x, y, w, h) {
+  const bx = document.createElement('div'); bx.className = 'obx-trail chr del';
+  bx.style.left = x + 'px'; bx.style.top = y + 'px'; bx.style.width = Math.max(3, w) + 'px'; bx.style.height = h + 'px';
+  document.body.appendChild(bx); setTimeout(() => bx.remove(), 820);
 }
 function rangeAt(ed, off) {
   let left = off, node = null, o = 0; const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
