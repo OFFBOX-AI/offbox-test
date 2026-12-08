@@ -6278,3 +6278,71 @@ const fitCrumbsSoon = () => { if (!_crT) _crT = setTimeout(() => requestAnimatio
 new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.classList.contains('obx-crumb') || (n.querySelector && n.querySelector('.obx-crumb')))))) fitCrumbsSoon(); }).observe(document.documentElement, { childList: true, subtree: true });
 window.addEventListener('resize', fitCrumbsSoon);
 try { new ResizeObserver(fitCrumbsSoon).observe(document.body); } catch (e) {}
+
+
+// ---- the cursor: drawn by the page so it can say where you are and what you're doing ------------------------------
+// Glides between spots, breathes when idle, glows while you type, flashes pink when you delete. Bold makes it thicker,
+// italic slants it, code turns it green, links blue; headings make it taller. Entering a new kind of line shows a
+// small tag (HEADING 1, LIST, CODE…). Selections across lines light up each line in the gutter.
+const CUR = { el: null, tag: null, kind: '', t: 0, raf: 0, tagT: 0 };
+const CUR_KIND = { heading_1: 'HEADING 1', heading_2: 'HEADING 2', heading_3: 'HEADING 3', bulleted_list_item: 'LIST', numbered_list_item: 'NUMBERED', to_do: 'TO-DO', quote: 'QUOTE', callout: 'CALLOUT', code: 'CODE', toggle: 'TOGGLE', paragraph: 'TEXT' };
+function curEls() {
+  if (!CUR.el) { CUR.el = document.createElement('div'); CUR.el.id = 'obx-cur'; CUR.el.innerHTML = '<i></i>'; document.body.appendChild(CUR.el); }
+  if (!CUR.tag) { CUR.tag = document.createElement('div'); CUR.tag.id = 'obx-curtag'; document.body.appendChild(CUR.tag); }
+  return CUR.el;
+}
+function caretBox() {
+  const sel = window.getSelection(); if (!sel || !sel.rangeCount) return null;
+  const n = sel.focusNode, el = n && (n.nodeType === 1 ? n : n.parentElement);
+  const ed = el && el.closest && el.closest('#obx-doc .tx[contenteditable="true"], #obx-doc .tx, #obx-doc .cell');
+  if (!ed || !ed.isContentEditable) return null;
+  const r = document.createRange(); try { r.setStart(sel.focusNode, sel.focusOffset); } catch (e) { return null; } r.collapse(true);
+  let rc = [...r.getClientRects()].pop();
+  const cs = getComputedStyle(ed), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5 || 24, fs = parseFloat(cs.fontSize) || 15;
+  if (!rc || (!rc.height && !rc.width && !rc.left)) {   // empty line: sit at its start
+    const er = ed.getBoundingClientRect(); rc = { left: er.left + (parseFloat(cs.paddingLeft) || 0), top: er.top + (parseFloat(cs.paddingTop) || 0), height: lh };
+  }
+  const h = Math.min(lh, Math.max(fs * 1.25, rc.height || lh));
+  return { x: rc.left, y: rc.top + ((rc.height || lh) - h) / 2, h, ed, el, sel };
+}
+function paintCur() {
+  CUR.raf = 0;
+  const c = curEls(), a = document.activeElement, inDoc = a && a.closest && a.closest('#obx-doc');
+  const sel = window.getSelection();
+  // lines inside a selection that spans several of them
+  document.querySelectorAll('#obx-doc .obx-pb.xsel').forEach(x => x.classList.remove('xsel'));
+  if (inDoc && sel && sel.rangeCount && !sel.isCollapsed) {
+    const rg = sel.getRangeAt(0); const pbs = [...document.querySelectorAll('#obx-doc > .obx-pb')].filter(pb => rg.intersectsNode(pb));
+    if (pbs.length > 1) pbs.forEach(pb => pb.classList.add('xsel'));
+  }
+  const box = inDoc && sel && sel.isCollapsed ? caretBox() : null;
+  document.body.classList.toggle('obx-owncur', !!box);
+  if (!box) { c.classList.remove('on'); if (CUR.tag) CUR.tag.className = ''; CUR.kind = ''; return; }
+  const pb = box.ed.closest('.obx-pb'), b = pb && DOC.data && DOC.data.b[pb.dataset.b];
+  let kind = b ? b.k : 'paragraph';
+  const inA = box.el.closest('a'), inCode = box.el.closest('code') || kind === 'code';
+  let bold = false, ital = false; try { bold = document.queryCommandState('bold'); ital = document.queryCommandState('italic'); } catch (e) {}
+  c.className = 'on' + (bold ? ' b' : '') + (ital ? ' i' : '') + (inCode ? ' code' : '') + (inA ? ' link' : '') + (/^heading/.test(kind) ? ' hd' : '') + (c.classList.contains('typ') ? ' typ' : '') + (c.classList.contains('del') ? ' del' : '');
+  c.style.transform = `translate(${Math.round(box.x)}px, ${Math.round(box.y)}px)`; c.style.height = Math.round(box.h) + 'px';
+  // a new kind of line: say which
+  const label = inCode ? 'CODE' : inA ? 'LINK' : (CUR_KIND[kind] || '');
+  if (label === 'TEXT') CUR.kind = 'TEXT';   // ordinary lines need no tag
+  else if (label && label !== CUR.kind) {
+    CUR.kind = label; const tg = CUR.tag; tg.textContent = label; tg.style.transform = `translate(${Math.round(box.x + 8)}px, ${Math.round(box.y - 18)}px)`;
+    tg.className = 'on' + (inCode ? ' code' : inA ? ' link' : ''); clearTimeout(CUR.tagT); CUR.tagT = setTimeout(() => { tg.className = ''; }, 900);
+  }
+  // moved: start breathing again from full
+  c.classList.remove('idle'); void c.offsetWidth; clearTimeout(CUR.t); CUR.t = setTimeout(() => c.classList.add('idle'), 600);
+}
+const curSoon = () => { if (!CUR.raf) CUR.raf = requestAnimationFrame(paintCur); };
+document.addEventListener('selectionchange', curSoon);
+document.addEventListener('scroll', curSoon, true);
+window.addEventListener('resize', curSoon);
+document.addEventListener('focusin', curSoon); document.addEventListener('focusout', () => setTimeout(curSoon, 0));
+document.addEventListener('beforeinput', e => {
+  if (!(e.target.closest && e.target.closest('#obx-doc'))) return;
+  const c = curEls(), del = /^delete/.test(e.inputType || '');
+  c.classList.remove('typ', 'del'); void c.offsetWidth; c.classList.add(del ? 'del' : 'typ');
+  clearTimeout(CUR.fx); CUR.fx = setTimeout(() => c.classList.remove('typ', 'del'), del ? 260 : 180);
+}, true);
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#obx-doc')) curSoon(); }, true);
