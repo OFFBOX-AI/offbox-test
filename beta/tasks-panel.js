@@ -6317,13 +6317,23 @@ function paintCur() {
   }
   const box = inDoc && sel && sel.isCollapsed ? caretBox() : null;
   document.body.classList.toggle('obx-owncur', !!box);
-  if (!box) { c.classList.remove('on'); if (CUR.tag) CUR.tag.className = ''; CUR.kind = ''; return; }
+  if (!box) { c.classList.remove('on'); c.dataset.on = ''; if (CUR.tag) CUR.tag.className = ''; CUR.kind = ''; return; }
   const pb = box.ed.closest('.obx-pb'), b = pb && DOC.data && DOC.data.b[pb.dataset.b];
   let kind = b ? b.k : 'paragraph';
   const inA = box.el.closest('a'), inCode = box.el.closest('code') || kind === 'code';
   let bold = false, ital = false; try { bold = document.queryCommandState('bold'); ital = document.queryCommandState('italic'); } catch (e) {}
-  c.className = 'on' + (bold ? ' b' : '') + (ital ? ' i' : '') + (inCode ? ' code' : '') + (inA ? ' link' : '') + (/^heading/.test(kind) ? ' hd' : '') + (c.classList.contains('typ') ? ' typ' : '') + (c.classList.contains('del') ? ' del' : '');
-  c.style.transform = `translate(${Math.round(box.x)}px, ${Math.round(box.y)}px)`; c.style.height = Math.round(box.h) + 'px';
+  c.className = 'on' + (c.classList.contains('fly') ? ' fly' : '') + (bold ? ' b' : '') + (ital ? ' i' : '') + (inCode ? ' code' : '') + (inA ? ' link' : '') + (/^heading/.test(kind) ? ' hd' : '') + (c.classList.contains('typ') ? ' typ' : '') + (c.classList.contains('del') ? ' del' : '');
+  const nx = Math.round(box.x), ny = Math.round(box.y), was = CUR.pos, wasOn = c.dataset.on === '1';
+  const dist = was ? Math.hypot(nx - was[0], ny - was[1]) : 0;
+  // travel time grows with distance: a letter is a quick hop, a jump across the page is a visible flight
+  c.style.transitionDuration = !wasOn || !was ? '0ms' : Math.round(Math.min(340, 90 + dist * 0.45)) + 'ms, 140ms, 120ms';
+  if (wasOn && was && dist > 36) {   // a fading ghost where it left from
+    const g = document.createElement('div'); g.className = 'obx-curghost'; g.style.transform = `translate(${was[0]}px, ${was[1]}px)`; g.style.height = (CUR.h || box.h) + 'px';
+    document.body.appendChild(g); setTimeout(() => g.remove(), 420);
+    c.classList.add('fly'); clearTimeout(CUR.flyT); CUR.flyT = setTimeout(() => c.classList.remove('fly'), Math.min(340, 90 + dist * 0.45));
+  }
+  c.style.transform = `translate(${nx}px, ${ny}px)`; c.style.height = Math.round(box.h) + 'px';
+  CUR.pos = [nx, ny]; CUR.h = Math.round(box.h); c.dataset.on = '1';
   // a new kind of line: say which
   const label = inCode ? 'CODE' : inA ? 'LINK' : (CUR_KIND[kind] || '');
   if (label === 'TEXT') CUR.kind = 'TEXT';   // ordinary lines need no tag

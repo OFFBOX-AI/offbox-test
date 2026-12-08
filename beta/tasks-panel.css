@@ -3223,3 +3223,8 @@ body.obx-owncur #obx-doc, body.obx-owncur #obx-doc * { caret-color: transparent;
 #obx-doc ::selection, .obx-info ::selection { background: rgba(67,217,255,0.30); color: #fff; }
 #obx-doc .obx-pb.xsel { background: linear-gradient(90deg, rgba(67,217,255,0.07), rgba(67,217,255,0.02)); }
 #obx-doc .obx-pb.xsel::before { content: ''; position: absolute; left: calc((var(--d, 0) + 1) * var(--g) * -1 + var(--g) - 3px); top: 2px; bottom: 2px; width: 2px; background: #43D9FF; box-shadow: 0 0 6px rgba(67,217,255,0.6); }
+/* v221: the cursor travels instead of teleporting */
+#obx-cur { transition-property: transform, height, opacity; transition-timing-function: cubic-bezier(.22,.9,.25,1), ease, ease; }
+#obx-cur.fly i { box-shadow: 0 0 14px 3px rgba(67,217,255,0.7); width: 3px; }
+.obx-curghost { position: fixed; left: 0; top: 0; width: 2px; z-index: 8999; pointer-events: none; background: #43D9FF; animation: obxGhost .4s ease-out forwards; }
+@keyframes obxGhost { from { opacity: .55; } to { opacity: 0; } }
