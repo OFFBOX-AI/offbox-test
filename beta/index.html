@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="tasks-panel.css?v=212">
+<link rel="stylesheet" href="tasks-panel.css?v=213">
 <style>
   .auth-gate { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
     background: rgba(10,10,10,0.96); padding: 24px; }
@@ -4815,6 +4815,9 @@
   // renewed silently whenever the page needs to talk to the server.
   function curMonth() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }).slice(0, 7); }
   function authValid() { return !!(authState && authState.token && authState.month === curMonth()); }
+  // soft = the network or an expired 1-hour token, not who you are; keep the sign-in and retry quietly
+  function authHard(res) { const m = String((res && res.message) || '').toLowerCase(); return !!m && !/reach|network|timeout|time out|expired|try again|temporar|could not|fetch|offline|sign-in needed/.test(m); }
+  let _lastPrompt = 0;
   let _refreshWait = null;
   function freshToken() {
     if (tokenFresh(90)) return Promise.resolve(true);
@@ -4822,7 +4825,8 @@
     let done; const p = new Promise(function(res) { done = res; });
     _refreshWait = { p: p, done: done };
     initGoogleSignIn();
-    try { google.accounts.id.prompt(); } catch (e) {}
+    // no network, or asked less than 3 minutes ago: don't pop Google's sign-in again
+    if (navigator.onLine !== false && Date.now() - _lastPrompt > 180000) { _lastPrompt = Date.now(); try { google.accounts.id.prompt(); } catch (e) {} }
     setTimeout(function() { if (_refreshWait) { const w = _refreshWait; _refreshWait = null; w.done(tokenFresh(30)); } }, 9000);
     return p;
   }
@@ -4880,9 +4884,10 @@
         try { localStorage.setItem(AUTH_KEY, JSON.stringify(authState)); } catch (e) {}
         applyAuthToPage();
       } else if (res && res.status === 'unauthorized') {
-        clearAuth(); applyAuthToPage(); showAuthGate(res.message || 'Sign-in needed.');
+        if (authHard(res)) { clearAuth(); applyAuthToPage(); showAuthGate(res.message || 'Sign-in needed.'); }
+        else setTimeout(fetchOfficialName, 60000);   // weak connection: keep the sign-in, try again later
       }
-    }).catch(function() { _officialBusy = false; setTimeout(fetchOfficialName, 5000); });
+    }).catch(function() { _officialBusy = false; setTimeout(fetchOfficialName, 30000); });
   }
   function onGoogleCredential(resp) {
     try {
@@ -4958,6 +4963,7 @@
         if (res && (res.status === 'ok' || res.status === 'duplicate_ignored')) { showSuccess(); return; }
         unlockSubmit();
         if (res && res.status === 'unauthorized') {
+          if (!authHard(res)) { freshToken(); showFormToast('Could not check your sign-in (weak connection). Your answers are kept, try again in a moment.'); return; }
           clearAuth();
           applyAuthToPage();
           showAuthGate((res.message || 'Sign-in needed.') + ' Your answers are kept.');
@@ -10508,7 +10514,8 @@
     loadAuth();
     if (authValid()) { applyAuthToPage(); setTimeout(function() { if (!tokenFresh(300)) freshToken(); }, 1500); }
     else { if (authState) clearAuth(); showAuthGate(''); }
-    setInterval(function() { if (authValid() && !tokenFresh(600) && document.visibilityState === 'visible') freshToken(); }, 5 * 60 * 1000);
+    setInterval(function() { if (authValid() && !tokenFresh(600) && document.visibilityState === 'visible' && navigator.onLine !== false) freshToken(); }, 5 * 60 * 1000);
+    window.addEventListener('online', function() { if (authValid() && !tokenFresh(300)) freshToken(); });
     startClock();
     updateDayDisplay();
     // Migrate any existing task data to new structure
@@ -10603,6 +10610,6 @@
   }
 </script>
 
-<script type="module" src="tasks-panel.js?v=212"></script>
+<script type="module" src="tasks-panel.js?v=213"></script>
 </body>
 </html>

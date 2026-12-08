@@ -274,7 +274,15 @@ function paintSound() { const b = byId('obx-sound'); if (b) b.innerHTML = `<i cl
 async function signInWithToken(idToken) {
   if (!idToken || auth.currentUser) return;
   try { await signInWithCredential(auth, GoogleAuthProvider.credential(idToken)); }
-  catch (e) { console.warn('[OBX] sign-in', e.code || e); showEmpty('COULD NOT CONNECT. SIGN OUT AND IN AGAIN.'); }
+  catch (e) {
+    console.warn('[OBX] sign-in', e.code || e);
+    // weak or no connection: wait and try again by itself, never ask to sign out for that
+    if (e.code === 'auth/network-request-failed' || navigator.onLine === false) {
+      showEmpty('OFFLINE. RECONNECTING…');
+      const again = () => { window.removeEventListener('online', again); let a = null; try { a = JSON.parse(localStorage.getItem('offbox_auth_v1') || 'null'); } catch (x) {} if (a && a.token) signInWithToken(a.token); };
+      window.addEventListener('online', again); setTimeout(again, 20000);
+    } else showEmpty('COULD NOT CONNECT. SIGN OUT AND IN AGAIN.');
+  }
 }
 onAuthStateChanged(auth, user => {
   st.unsubs.forEach(u => u()); st.unsubs = []; st.open.clear(); st.closedToday.clear(); st.ready = false; st.seen.clear(); st.loaded = { open: false, closed: false };
