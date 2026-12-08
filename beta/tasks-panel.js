@@ -4339,7 +4339,7 @@ function snapGrid(box) {
   if (sc && !sc._ro) { sc._ro = new ResizeObserver(() => paintDecor()); sc._ro.observe(sc); gridScroll(sc, box); }
   if (!box._ro) { box._ro = new ResizeObserver(() => paintDecor()); box._ro.observe(box); }
   if (sc) { const cs = getComputedStyle(sc), avail = sc.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2, w = Math.max(GRID * 8, Math.floor(avail / GRID) * GRID); if (box.style.width !== w + 'px') box.style.width = w + 'px'; }
-  layoutGaps(box); layoutMedia(box); if (PG.on) schedulePages();
+  layoutGaps(box); layoutMedia(box); fitGrips(); if (PG.on) schedulePages();
   // the page's bottom room is sized so even the furthest scroll lands on a grid line
   // there is always room to scroll on past the last line (about half a screen of empty grid to write in)
   if (sc) {
@@ -6332,6 +6332,12 @@ function paintCur() {
     document.body.appendChild(g); setTimeout(() => g.remove(), 420);
     c.classList.add('fly'); clearTimeout(CUR.flyT); CUR.flyT = setTimeout(() => c.classList.remove('fly'), Math.min(340, 90 + dist * 0.45));
   }
+  if (was && CUR.actAt && Date.now() - CUR.actAt < 160 && Math.abs(ny - was[1]) < 4 && Math.abs(nx - was[0]) > 0 && Math.abs(nx - was[0]) < 120) {
+    const tr = document.createElement('div'), x0 = Math.min(nx, was[0]), w = Math.abs(nx - was[0]) + 2;
+    tr.className = 'obx-trail ' + (CUR.act === 'del' ? 'del' : 'typ') + (nx < was[0] ? ' back' : '');
+    tr.style.transform = `translate(${x0}px, ${ny}px)`; tr.style.width = w + 'px'; tr.style.height = Math.round(box.h) + 'px';
+    document.body.appendChild(tr); setTimeout(() => tr.remove(), 460);
+  }
   c.style.transform = `translate(${nx}px, ${ny}px)`; c.style.height = Math.round(box.h) + 'px';
   CUR.pos = [nx, ny]; CUR.h = Math.round(box.h); c.dataset.on = '1';
   // a new kind of line: say which
@@ -6352,7 +6358,15 @@ document.addEventListener('focusin', curSoon); document.addEventListener('focuso
 document.addEventListener('beforeinput', e => {
   if (!(e.target.closest && e.target.closest('#obx-doc'))) return;
   const c = curEls(), del = /^delete/.test(e.inputType || '');
-  c.classList.remove('typ', 'del'); void c.offsetWidth; c.classList.add(del ? 'del' : 'typ');
+  c.classList.remove('typ', 'del'); void c.offsetWidth; c.classList.add(del ? 'del' : 'typ'); CUR.act = del ? 'del' : 'typ'; CUR.actAt = Date.now();
   clearTimeout(CUR.fx); CUR.fx = setTimeout(() => c.classList.remove('typ', 'del'), del ? 260 : 180);
 }, true);
 document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#obx-doc')) curSoon(); }, true);
+
+// phones: the move handle sits at the page box's left edge (measured), whatever margins the page has
+function fitGrips() {
+  const box = byId('obx-doc'), sc = box && box.closest('#obx-docscroll'); if (!box || !sc) return;
+  const edge = Math.round(sc.getBoundingClientRect().left + (parseFloat(getComputedStyle(sc).borderLeftWidth) || 0) - box.getBoundingClientRect().left - (parseFloat(getComputedStyle(box).paddingLeft) || 0));
+  box.style.setProperty('--obx-edge', edge + 'px');
+}
+window.addEventListener('resize', () => requestAnimationFrame(fitGrips));

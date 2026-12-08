@@ -3228,3 +3228,18 @@ body.obx-owncur #obx-doc, body.obx-owncur #obx-doc * { caret-color: transparent;
 #obx-cur.fly i { box-shadow: 0 0 14px 3px rgba(67,217,255,0.7); width: 3px; }
 .obx-curghost { position: fixed; left: 0; top: 0; width: 2px; z-index: 8999; pointer-events: none; background: #43D9FF; animation: obxGhost .4s ease-out forwards; }
 @keyframes obxGhost { from { opacity: .55; } to { opacity: 0; } }
+/* v222: handles only on the line you're on (phones), pinned to the page box's left edge */
+body.obx-sheet #obx-doc > .obx-pb > .obx-bgrip { left: calc(var(--obx-edge, calc(var(--g) * -1)) - var(--d, 0) * var(--g)) !important; opacity: 0 !important; transition: opacity .15s; }
+body.obx-sheet #obx-doc > .obx-pb.cur > .obx-bgrip, body.obx-sheet #obx-doc > .obx-pb.imgsel > .obx-bgrip, body.obx-sheet #obx-doc > .obx-pb.xsel > .obx-bgrip { opacity: .9 !important; }
+body.obx-sheet #obx-doc > .obx-pb.cur > .obx-bgrip::before { content: ''; position: absolute; left: 0; top: 3px; bottom: 3px; width: 2px; background: #43D9FF; box-shadow: 0 0 6px rgba(67,217,255,.5); }
+/* typing trail: a short glow left behind the cursor (blue), deleting leaves a red one */
+.obx-trail { position: fixed; left: 0; top: 0; z-index: 8998; pointer-events: none; animation: obxTrail .44s cubic-bezier(.2,.8,.2,1) forwards; }
+.obx-trail.typ { background: linear-gradient(90deg, rgba(67,217,255,0), rgba(67,217,255,0.32)); }
+.obx-trail.del { background: linear-gradient(90deg, rgba(255,81,143,0.4), rgba(255,81,143,0)); }
+.obx-trail.typ.back { background: linear-gradient(90deg, rgba(67,217,255,0.32), rgba(67,217,255,0)); }
+@keyframes obxTrail { 0% { opacity: 1; clip-path: inset(0 0 0 0); } 100% { opacity: 0; clip-path: inset(38% 0 38% 0); } }
+body.obx-sheet #obx-heads .obx-head.me { display: none !important; }
+.obx-trail.typ { background: linear-gradient(90deg, rgba(67,217,255,0), rgba(67,217,255,0.45)); box-shadow: 0 0 10px rgba(67,217,255,0.25); }
+.obx-trail.typ.back { background: linear-gradient(90deg, rgba(67,217,255,0.45), rgba(67,217,255,0)); }
+.obx-trail.del { background: linear-gradient(90deg, rgba(255,81,143,0.55), rgba(255,81,143,0)); box-shadow: 0 0 10px rgba(255,81,143,0.3); }
+.obx-trail { animation-duration: .52s; }
