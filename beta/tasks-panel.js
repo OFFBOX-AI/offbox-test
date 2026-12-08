@@ -6527,7 +6527,7 @@ function txfTick() {
   TXF.typed.forEach(x => buckets[Math.min(TXF.steps - 1, Math.floor((now - x.t) / 1000 * TXF.steps))].push(x.r));
   TXF.dels.forEach(x => db[Math.min(TXF.dsteps - 1, Math.floor((now - x.t) / 400 * TXF.dsteps))].push(x.r));
   buckets.forEach((rs, i) => CSS.highlights.set('obxT' + i, new Highlight(...rs)));
-  db.forEach((rs, i) => CSS.highlights.set('obxD' + i, new Highlight(...rs)));
+  db.forEach((rs, i) => { const h = new Highlight(...rs); h.priority = 100; CSS.highlights.set('obxD' + i, h); });   // red always wins over blue
   if (TXF.typed.length || TXF.dels.length) TXF.raf = requestAnimationFrame(txfTick);
 }
 const txfSoon = () => { if (!TXF.raf) TXF.raf = requestAnimationFrame(txfTick); };
@@ -6557,6 +6557,8 @@ document.addEventListener('beforeinput', e => {
   const ctx = { before: full.slice(Math.max(0, at - 16), at), after: full.slice(at + ch.length, at + ch.length + 16) };
   e.preventDefault();
   sel.collapse(n, off - k);   // the cursor moves on at once
+  // a letter being deleted is no longer 'new': drop its blue at once
+  TXF.typed = TXF.typed.filter(x => { try { return !(x.r.compareBoundaryPoints(Range.END_TO_START, r) < 0 && x.r.compareBoundaryPoints(Range.START_TO_END, r) > 0); } catch (er) { return true; } });
   const item = { r, t: Date.now() }; TXF.dels.push(item); txfSoon();
   setTimeout(() => {   // then the letter really goes
     item.done = true;
