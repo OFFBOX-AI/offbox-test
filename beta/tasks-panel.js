@@ -6353,9 +6353,7 @@ function paintCur() {
     c.classList.add('fly'); clearTimeout(CUR.flyT); CUR.flyT = setTimeout(() => c.classList.remove('fly'), Math.min(340, 90 + dist * 0.45));
   }
   const typing = was && CUR.actAt && Date.now() - CUR.actAt < 160;
-  if (typing && CUR.act === 'typ') letterFx(box);
-  else if (typing && CUR.act === 'del' && Math.abs(ny - was[1]) < 4 && was[0] > nx) delFx(nx, ny, was[0] - nx, Math.round(box.h));
-  else if (typing && Math.abs(nx - was[0]) + Math.abs(ny - was[1]) > 2) curTrail(was, [nx, ny], Math.round(box.h), CUR.act === 'del' ? 'del' : 'mv', null);
+  if (typing && Math.abs(ny - was[1]) > 3) curTrail(was, [nx, ny], Math.round(box.h), CUR.act === 'del' ? 'del' : 'mv', null);   // typing onto a new line still sweeps
   c.style.transform = `translate(${nx}px, ${ny}px)`; c.style.height = Math.round(box.h) + 'px';
   if (was && !(CUR.actAt && Date.now() - CUR.actAt < 160) && dist > 3) curTrail(was, [nx, ny], Math.round(box.h), 'mv', null);
   CUR.pos = [nx, ny]; CUR.h = Math.round(box.h); c.dataset.on = '1';
@@ -6506,3 +6504,59 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); e.stopPropagation(); selectMedia(nid);
 }, true);
 document.addEventListener('pointerdown', e => { if (DOC.mediaSel && !(e.target.closest && e.target.closest('.obx-pb.msel'))) clearMedia(); }, true);
+
+
+// ---- letters change colour on the real text (CSS highlights: no layers, nothing saved) ----------------------
+// Typed letters start blue and turn white over a second. Backspace turns the letter red and fades it out, then
+// removes it; the cursor moves left at once, so typing and deleting stay instant.
+const TXF = { on: !!(window.CSS && CSS.highlights && window.Highlight), typed: [], dels: [], raf: 0, steps: 10, dsteps: 5 };
+(function txfStyles() {
+  if (!TXF.on) return;
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const blue = [67, 217, 255], white = [230, 230, 230], red = [255, 81, 143];
+  let css = '';
+  for (let i = 0; i < TXF.steps; i++) { const c = mix(blue, white, i / (TXF.steps - 1)); css += `#obx-doc ::highlight(obxT${i}) { color: rgb(${c}); }\n`; }
+  for (let i = 0; i < TXF.dsteps; i++) { const a = 1 - i / TXF.dsteps; css += `#obx-doc ::highlight(obxD${i}) { color: rgba(${red}, ${a.toFixed(2)}); background-color: rgba(${red}, ${(0.16 * a).toFixed(2)}); }\n`; }
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+})();
+function txfTick() {
+  TXF.raf = 0; const now = Date.now();
+  TXF.typed = TXF.typed.filter(x => now - x.t < 1000 && !x.r.collapsed && x.r.startContainer.isConnected);
+  TXF.dels = TXF.dels.filter(x => !x.done);
+  const buckets = Array.from({ length: TXF.steps }, () => []), db = Array.from({ length: TXF.dsteps }, () => []);
+  TXF.typed.forEach(x => buckets[Math.min(TXF.steps - 1, Math.floor((now - x.t) / 1000 * TXF.steps))].push(x.r));
+  TXF.dels.forEach(x => db[Math.min(TXF.dsteps - 1, Math.floor((now - x.t) / 400 * TXF.dsteps))].push(x.r));
+  buckets.forEach((rs, i) => CSS.highlights.set('obxT' + i, new Highlight(...rs)));
+  db.forEach((rs, i) => CSS.highlights.set('obxD' + i, new Highlight(...rs)));
+  if (TXF.typed.length || TXF.dels.length) TXF.raf = requestAnimationFrame(txfTick);
+}
+const txfSoon = () => { if (!TXF.raf) TXF.raf = requestAnimationFrame(txfTick); };
+document.addEventListener('input', e => {
+  if (!TXF.on || !(e.target.closest && e.target.closest('#obx-doc')) || !/^insert(Text|CompositionText|ReplacementText)$/.test(e.inputType || '')) return;
+  const sel = getSelection(), n = sel.focusNode, off = sel.focusOffset; if (!n || n.nodeType !== 3 || off < 1) return;
+  const k = e.inputType === 'insertCompositionText' ? 1 : Math.max(1, Math.min(String(e.data || ' ').length, off));
+  const r = document.createRange(); try { r.setStart(n, off - k); r.setEnd(n, off); } catch (x) { return; }
+  if (!r.toString().trim()) return;
+  TXF.typed.push({ r, t: Date.now() }); txfSoon();
+}, true);
+document.addEventListener('beforeinput', e => {
+  if (!TXF.on || e.inputType !== 'deleteContentBackward' || !e.cancelable) return;
+  const ed = e.target.closest && e.target.closest('#obx-doc'); if (!ed || (e.target.closest('.tlbody'))) return;
+  const sel = getSelection(); if (!sel.isCollapsed) return;
+  const n = sel.focusNode, off = sel.focusOffset; if (!n || n.nodeType !== 3 || off < 1) return;
+  if (!(n.parentElement && n.parentElement.closest('#obx-doc .tx'))) return;
+  let k = 1; const code = n.nodeValue.charCodeAt(off - 1); if (code >= 0xDC00 && code <= 0xDFFF && off > 1) k = 2;   // emoji: both halves
+  const r = document.createRange(); r.setStart(n, off - k); r.setEnd(n, off);
+  e.preventDefault();
+  sel.collapse(n, off - k);   // the cursor moves on at once
+  const item = { r, t: Date.now() }; TXF.dels.push(item); txfSoon();
+  setTimeout(() => {   // then the letter really goes
+    item.done = true;
+    if (!r.collapsed && r.startContainer.isConnected) {
+      const tx = r.startContainer.parentElement && r.startContainer.parentElement.closest('.tx');
+      r.deleteContents();
+      if (tx) tx.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
+    }
+    txfSoon();
+  }, 400);
+}, true);
