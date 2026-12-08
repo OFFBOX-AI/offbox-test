@@ -3909,7 +3909,8 @@ const SLASH = [
   ['quote', 'Quote', 'ti-quote', 'Type " and a space'],
   ['callout', 'Callout', 'ti-info-square-rounded', 'Make it stand out'],
   ['code', 'Code', 'ti-code', 'Type ``` '],
-  ['divider', 'Divider', 'ti-separator', 'Type ---']
+  ['divider', 'Divider', 'ti-separator', 'Type ---'],
+  ['pagebreak', 'Page break', 'ti-page-break', 'Start a new A4 page here (export)']
 ];
 const COLORS = [['', 'Default'], ['gray', 'Gray'], ['brown', 'Brown'], ['orange', 'Orange'], ['yellow', 'Yellow'], ['green', 'Green'], ['blue', 'Blue'], ['purple', 'Purple'], ['pink', 'Pink'], ['red', 'Red']];
 const GRID = 24;
@@ -3943,7 +3944,7 @@ function taskFromLine(b) {
   return newBlock('task', '', { task: id, name: r[0].t.replace(/^▸ /, ''), d: Math.min(b.d || 0, 8), nid: b.nid });
 }
 function trimBlocks(blocks) { const out = (blocks || []).slice(); const empty = b => b && b.k === 'paragraph' && !plainOf(b.t); while (out.length && empty(out[out.length - 1])) out.pop(); while (out.length && empty(out[0])) out.shift(); return out; }
-function docSig(blocks) { return hashStr(JSON.stringify(trimBlocks(blocks).map(b => [b.k, b.k === 'raw' ? b.nid : JSON.stringify(b.k === 'code' ? b.t : htmlToRich(b.t)), b.x ? 1 : 0, b.d || 0, b.rows ? JSON.stringify(b.rows.map(r => r.map(c => htmlToRich(c)))) : 0, b.hdr ? 1 : 0, b.em || '', b.lang || '', b.lv || 0].concat(b.k === 'image' || b.k === 'file' ? [b.img || b.fid || b.url || ''] : [])))); }
+function docSig(blocks) { return hashStr(JSON.stringify(trimBlocks(blocks).map(b => [b.k === 'pagebreak' ? 'divider' : b.k, b.k === 'raw' ? b.nid : JSON.stringify(b.k === 'code' ? b.t : htmlToRich(b.t)), b.x ? 1 : 0, b.d || 0, b.rows ? JSON.stringify(b.rows.map(r => r.map(c => htmlToRich(c)))) : 0, b.hdr ? 1 : 0, b.em || '', b.lang || '', b.lv || 0].concat(b.k === 'image' || b.k === 'file' ? [b.img || b.fid || b.url || ''] : [])))); }
 function plainOf(html) { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent.replace(/ /g, ' ').trim(); }
 
 // ---- rich text: what the editor shows (a small, clean HTML) <-> what Notion holds (annotated runs) --------
@@ -4023,7 +4024,7 @@ function notionToDoc(raw) {
     }
     { const tb = taskFromLine(b); if (tb) { out.push(tb); continue; } }
     if (/^heading_/.test(b.k) && b.tg) { out.push(newBlock('toggle', richToHtml(b.r), { lv: +b.k.slice(-1), d: Math.min(d, 8), nid: b.nid })); continue; }
-    if (DOC_TEXT.has(b.k) || b.k === 'code' || b.k === 'divider') {
+    if (DOC_TEXT.has(b.k) || b.k === 'code' || b.k === 'divider' || b.k === 'pagebreak') {
       const x = newBlock(b.k, b.k === 'code' ? (b.r || []).map(r => r.t).join('') : richToHtml(b.r), { d: Math.min(d, 3), nid: b.nid });
       if (b.k === 'to_do') x.x = !!b.x; if (b.k === 'callout') x.em = b.em || '💡'; if (b.k === 'code') x.lang = b.lang || '';
       out.push(x); continue;
@@ -4137,7 +4138,7 @@ async function pushNotion(id) {
   DOC.pushing = true;
   try {
     const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : '';
-    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(taskAsLine).map(b => ({ k: b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; delete o.m; return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '', img: b.img || undefined, url: b.k === 'file' ? b.url || '' : undefined, name: b.k === 'file' ? b.name || '' : undefined })), doc: id }) });
+    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(taskAsLine).map(b => ({ k: b.k === 'pagebreak' ? 'divider' : b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; delete o.m; return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '', img: b.img || undefined, url: b.k === 'file' ? b.url || '' : undefined, name: b.k === 'file' ? b.name || '' : undefined })), doc: id }) });
     const j = await r.json();
     if (j.ok) { await updateDoc(docRef(id), { notionSig: sig, notionAt: j.at || '', updatedAt: serverTimestamp(), updatedBy: st.me }).catch(() => {}); _content.delete(nid); pendingPush(id, false); if (DOC.id === id) docState('Synced to Notion', 'ok'); }
     else { pendingPush(id, true); console.warn('[OBX] notion push', j.error); }
@@ -4163,6 +4164,7 @@ function blockInner(b, num) {
     case 'callout': return `<span class="em" ${NE}>${esc(b.em || '💡')}</span>${tx('callout')}`;
     case 'code': return `<pre class="tx code" spellcheck="false" data-ph="Code">${esc(b.t || '')}</pre>`;
     case 'divider': return `<div class="hr" ${NE}><i></i></div>`;
+    case 'pagebreak': return `<div class="pgb" ${NE}><i></i><span>PAGE BREAK</span><i></i></div>`;
     case 'task': return taskLinkHTML(b.task, b.name, DOC.topen.has(b.id));
     case 'table': {
       const rows = b.rows && b.rows.length ? b.rows : [['', ''], ['', '']], w = Math.max(...rows.map(r => r.length));
@@ -4307,7 +4309,7 @@ function snapGrid(box) {
   if (sc && !sc._ro) { sc._ro = new ResizeObserver(() => paintDecor()); sc._ro.observe(sc); gridScroll(sc, box); }
   if (!box._ro) { box._ro = new ResizeObserver(() => paintDecor()); box._ro.observe(box); }
   if (sc) { const cs = getComputedStyle(sc), avail = sc.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2, w = Math.max(GRID * 8, Math.floor(avail / GRID) * GRID); if (box.style.width !== w + 'px') box.style.width = w + 'px'; }
-  layoutGaps(box); layoutMedia(box);
+  layoutGaps(box); layoutMedia(box); if (PG.on) schedulePages();
   // the page's bottom room is sized so even the furthest scroll lands on a grid line
   // there is always room to scroll on past the last line (about half a screen of empty grid to write in)
   if (sc) {
@@ -4483,7 +4485,7 @@ function setKind(b, k) {
   b.k = k; if (k === 'to_do') b.x = !!b.x; else delete b.x;
   if (k === 'callout') b.em = b.em || '💡';
   if (k === 'table') b.rows = b.rows || [['', ''], ['', '']];
-  if (k === 'divider') b.t = '';
+  if (k === 'divider' || k === 'pagebreak') b.t = '';
   if (k === 'code') b.t = plainOf(b.t);
   touch(b.id); renderBlockAt(b.id); renumber();
 }
@@ -4619,7 +4621,7 @@ function onDocKey(e) {
     if (b.d) { b.d--; touch(b.id); renderBlockAt(b.id); focusBlock(b.id, 'start'); return; }
     const i = idx(b.id), prevId = DOC.data.order[i - 1], prev = prevId && DOC.data.b[prevId];
     if (!prev) return;
-    if (prev.k === 'divider') {
+    if (prev.k === 'divider' || prev.k === 'pagebreak') {
       // an empty line under a divider goes away; a written one takes the divider's place
       if (!plainOf(b.t)) { removeBlock(b.id); renderDoc(); const before = DOC.data.order[idx(prevId) - 1]; if (before) focusBlock(before, 'end'); }
       else { removeBlock(prevId); renderDoc(); focusBlock(b.id, 'start'); }
@@ -4634,7 +4636,7 @@ function onDocKey(e) {
   if (e.key === 'Delete' && caretAtEnd(ed)) {
     const i = idx(b.id), nextId = DOC.data.order[i + 1], next = nextId && DOC.data.b[nextId];
     if (next && DOC_TEXT.has(next.k)) { e.preventDefault(); const at = ed.textContent.length; b.t = (b.t || '') + (next.t || ''); touch(b.id); removeBlock(nextId); renderDoc(); focusBlock(b.id, at); }
-    else if (next && next.k === 'divider') { e.preventDefault(); removeBlock(nextId); renderDoc(); focusBlock(b.id, 'end'); }
+    else if (next && (next.k === 'divider' || next.k === 'pagebreak')) { e.preventDefault(); removeBlock(nextId); renderDoc(); focusBlock(b.id, 'end'); }
     return;
   }
   if (e.key === 'Tab' && DOC_TEXT.has(b.k) && !b.k.startsWith('heading')) {
@@ -5000,7 +5002,7 @@ function slashPick() {
   const ed = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"] .tx`);
   if (ed) { const off = caretOffset(ed); deleteRange(ed, off - s.cut, off); b.t = cleanHtml(ed.innerHTML); }
   if (k === 'task') { touch(b.id); taskPicker(b); return; }
-  if (k === 'divider' || k === 'table') {
+  if (k === 'divider' || k === 'table' || k === 'pagebreak') {
     const empty = !plainOf(b.t) && b.k === 'paragraph';
     let target = b;
     if (empty) { b.k = k; b.t = ''; if (k === 'table') { b.rows = [['', ''], ['', ''], ['', '']]; b.hdr = true; } touch(b.id); }
@@ -5441,8 +5443,8 @@ function placeInfo() {
   let xb = byId('obx-info-wide');
   if (h && !xb) {
     xb = document.createElement('div'); xb.id = 'obx-info-wide'; xb.className = 'obx-lay';
-    xb.innerHTML = '<button type="button" class="obx-exp" data-exp="1" title="Export this page"><i class="ti ti-file-export"></i></button><button type="button" class="obx-drop" data-drop="1" title="Drop it to the bottom"><i class="ti ti-chevrons-down"></i></button><span class="obx-span">' + ['c1', 'c2', 'c3'].map((c, i) => `<button type="button" data-c="${c}" title="Under ${['All tasks', 'This week', "Today's goals"][i]}">${colIcon(i)}</button>`).join('') + '</span><button type="button" data-lay="wide" class="obx-big" title="Big: full page on the right">' + layIcon('wide') + '</button>';
-    xb.addEventListener('click', e => { if (e.target.closest('[data-exp]')) { openExport(); return; } if (e.target.closest('[data-drop]')) { if (document.body.classList.contains('obx-side-on')) closeSide(); const i = byId('obx-info'); setInfoFold(!(i && i.classList.contains('min')), true); paintSpan(); const ic = xb.querySelector('[data-drop] i'); if (ic) ic.animate([{ transform: 'translateY(' + (i && i.classList.contains('min') ? '-4px' : '4px') + ')', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); return; } const c = e.target.closest('[data-c]'); if (c) { if (document.body.classList.contains('obx-side-on')) { closeSide(); return; } toggleSpan(c.dataset.c); return; } const b = e.target.closest('[data-lay]'); if (b) document.body.classList.contains('obx-side-on') ? closeSide() : openSide(); });
+    xb.innerHTML = '<button type="button" class="obx-pages' + (PG.on ? ' on' : '') + '" data-pages="1" title="A4 pages: show where each page ends when exported"><i class="ti ti-file-text"></i></button><button type="button" class="obx-exp" data-exp="1" title="Export this page"><i class="ti ti-file-export"></i></button><button type="button" class="obx-drop" data-drop="1" title="Drop it to the bottom"><i class="ti ti-chevrons-down"></i></button><span class="obx-span">' + ['c1', 'c2', 'c3'].map((c, i) => `<button type="button" data-c="${c}" title="Under ${['All tasks', 'This week', "Today's goals"][i]}">${colIcon(i)}</button>`).join('') + '</span><button type="button" data-lay="wide" class="obx-big" title="Big: full page on the right">' + layIcon('wide') + '</button>';
+    xb.addEventListener('click', e => { if (e.target.closest('[data-pages]')) { togglePages(); return; } if (e.target.closest('[data-exp]')) { openExport(); return; } if (e.target.closest('[data-drop]')) { if (document.body.classList.contains('obx-side-on')) closeSide(); const i = byId('obx-info'); setInfoFold(!(i && i.classList.contains('min')), true); paintSpan(); const ic = xb.querySelector('[data-drop] i'); if (ic) ic.animate([{ transform: 'translateY(' + (i && i.classList.contains('min') ? '-4px' : '4px') + ')', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); return; } const c = e.target.closest('[data-c]'); if (c) { if (document.body.classList.contains('obx-side-on')) { closeSide(); return; } toggleSpan(c.dataset.c); return; } const b = e.target.closest('[data-lay]'); if (b) document.body.classList.contains('obx-side-on') ? closeSide() : openSide(); });
     const op = byId('obx-info-open'); op ? op.before(xb) : h.appendChild(xb);
   }
   if (xb) { xb.hidden = !under; const sp = xb.querySelector('.obx-span'); if (sp) sp.hidden = narrowCols(); paintSpan(); }
@@ -5776,7 +5778,7 @@ async function expBlocksHTML(list) {
   const nums = numbers(list); let out = '', open = '';
   const close = () => { if (open) { out += `</${open}>`; open = ''; } };
   for (const b of list) {
-    const pad = b.d ? ` style="margin-left:${(b.d || 0) * 22}px"` : '';
+    const pad = ` data-b="${b.id}"` + (b.d ? ` style="margin-left:${(b.d || 0) * 22}px"` : '');
     const lk = b.k === 'bulleted_list_item' ? 'ul' : b.k === 'numbered_list_item' ? 'ol' : '';
     if (lk !== open) { close(); if (lk) { out += lk === 'ol' ? `<ol start="${nums[b.id] || 1}">` : '<ul>'; open = lk; } }
     const t = b.t || '';
@@ -5790,7 +5792,8 @@ async function expBlocksHTML(list) {
       case 'callout': out += `<div class="callout"${pad}><span class="em">${expEsc(b.em || '💡')}</span><div>${t}</div></div>`; break;
       case 'toggle': out += `<div class="tgl lv${b.lv || 0}"${pad}>${t}</div>`; break;
       case 'code': out += `<pre${pad}>${expEsc(b.t)}</pre>`; break;
-      case 'divider': out += '<hr>'; break;
+      case 'divider': out += `<hr${pad}>`; break;
+      case 'pagebreak': out += `<div class="pb"${pad}></div>`; break;
       case 'table': { const rows = b.rows || []; out += `<table${pad}>${rows.map((r, ri) => `<tr>${r.map(c => ri === 0 && b.hdr ? `<th>${c || ''}</th>` : `<td>${c || ''}</td>`).join('')}</tr>`).join('')}</table>`; break; }
       case 'task': { const tk = find(b.task); out += `<div class="sub"${pad}><span class="st">${expEsc(tk ? bucket(tk.status).toUpperCase() : 'TASK')}</span>${expEsc(tk ? tk.name : b.name || 'Task')}</div>`; break; }
       case 'image': { const d = b.img ? await imgData(b.img) : null; let src = d && d.src; if (src && src.startsWith('blob:')) src = await blobToData(src); if (src) out += `<figure${pad}><img src="${src}" alt=""></figure>`; break; }
@@ -5812,7 +5815,7 @@ function expMeta(t) {
 async function exportDocHTML(t, opt) {
   const list = trimBlocks(DOC.id === t.id ? docList() : []);
   const body = await expBlocksHTML(list);
-  const logo = await blobToData(new URL('brand/offbox-logo.png', import.meta.url).href);
+  const logo = EXP._logo || (EXP._logo = await blobToData(new URL('brand/offbox-logo.png?v=2', import.meta.url).href));
   const when = new Date(), whenTxt = when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   const cms = opt.cm && CM.id === t.id ? CM.list.filter(c => !c._pending).slice().sort((a, b) => ((a.at && a.at.seconds) || 0) - ((b.at && b.at.seconds) || 0)) : [];
   const cmHTML = cms.length ? `<section class="log"><h5>Notes &amp; log</h5>${cms.map(c => `<div class="cm"><div class="cmh"><b>${expEsc(c.byName || nameOf(c.by))}</b>${c.kind === 'unblock' ? '<span class="tag g">SOLVED</span>' : c.kind === 'block' ? '<span class="tag y">BLOCKED</span>' : ''}<span class="cmt">${expEsc(c.at && c.at.seconds ? new Date(c.at.seconds * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) : '')}</span></div><div>${expEsc(c.text)}</div></div>`).join('')}</section>` : '';
@@ -5858,6 +5861,8 @@ main .sub { display: flex; gap: 10px; align-items: baseline; border-bottom: 0.5p
 section.log { margin-top: 28px; border-top: 0.75pt solid #191919; padding-top: 10px; } section.log h5 { font: 700 6.8pt "Courier New", monospace; letter-spacing: .12em; text-transform: uppercase; color: #999; margin: 0 0 8px; }
 .cm { padding: 6px 0; border-bottom: 0.5pt solid #EEE; font-size: 9pt; break-inside: avoid; } .cmh { display: flex; gap: 8px; align-items: baseline; margin-bottom: 2px; } .cmh b { color: #191919; } .cmt { margin-left: auto; font: 7.5pt "Courier New", monospace; color: #AAA; }
 .tag { font: 700 6.5pt "Courier New", monospace; letter-spacing: .08em; padding: 1px 4px; border: 0.75pt solid currentColor; } .tag.g { color: #0E7A4E; } .tag.y { color: #A2760A; }
+main [data-b] { break-inside: avoid; } main .pb { height: 0; margin: 0; }
+${(opt.breaks || []).map(id => `main [data-b="${id}"]`).join(', ')}${(opt.breaks || []).length ? ' { break-before: page; }' : ''}
 footer.end { margin-top: 36px; padding-top: 8px; border-top: 0.5pt solid #DDD; display: flex; justify-content: space-between; gap: 16px; font: 6.5pt/1.5 Arial, sans-serif; color: #999; } @media print { footer.end { display: none; } }
 </style></head><body>
 <header class="lh"><img src="${logo}" alt="OFF BOX Studios"><div class="id"><b>${CO.legal}</b><span class="ar">${CO.legalAr}</span><span>CR ${CO.cr}&nbsp;&nbsp;·&nbsp;&nbsp;VAT ${CO.vat}</span><span>${CO.address}</span><span>${CO.email}</span></div></header>
@@ -5888,6 +5893,7 @@ async function openExport() {
     <div class="ex-side">
       <div class="ex-h"><span>EXPORT</span><button type="button" class="ex-x" title="Close"><i class="ti ti-x"></i></button></div>
       <div class="ex-t">${esc(String(t.name || '').replace(/^\s*OBJ\s*[:\-]\s*/i, ''))}</div>
+      <div class="ex-pc">A4</div>
       <div class="ex-l">Format</div>
       <div class="ex-fmts">${[['pdf', 'ti-file-type-pdf', 'PDF', 'Print-ready, A4'], ['doc', 'ti-file-type-doc', 'Word', 'Opens in Word or Google Docs'], ['html', 'ti-world-www', 'Web page', 'One file, opens anywhere'], ['md', 'ti-markdown', 'Markdown', 'Plain text, no styling']].map(([k, ic, n, d]) => `<button type="button" data-f="${k}" class="${EXP.fmt === k ? 'on' : ''}"><i class="ti ${ic}"></i><b>${n}</b><span>${d}</span></button>`).join('')}</div>
       <div class="ex-l">Include</div>
@@ -5900,7 +5906,7 @@ async function openExport() {
   requestAnimationFrame(() => m.classList.add('on'));
   const fr = m.querySelector('iframe'), ld = m.querySelector('.ex-load');
   let html = '', seq = 0;
-  const preview = async () => { const my = ++seq; ld.hidden = false; html = await exportDocHTML(t, EXP); if (my !== seq || !m.isConnected) return; fr.srcdoc = html; fr.onload = () => { ld.hidden = true; fit(); }; };
+  const preview = async () => { const my = ++seq; ld.hidden = false; const pg = await paginate(t, EXP).catch(() => ({ breaks: [] })); html = await exportDocHTML(t, Object.assign({}, EXP, { breaks: pg.breaks })); if (my === seq) { const pc = m.querySelector('.ex-pc'); if (pc) pc.textContent = `A4 · ${pg.pages || 1} ${pg.pages === 1 ? 'page' : 'pages'}`; } if (my !== seq || !m.isConnected) return; fr.srcdoc = html; fr.onload = () => { ld.hidden = true; fit(); }; };
   const fit = () => { const pv = m.querySelector('.ex-prev'), pp = m.querySelector('.ex-paper'), d = fr.contentDocument; const sc = Math.min(1, (pv.clientWidth - 56) / 794), h = Math.max(1123, d && d.documentElement ? d.documentElement.scrollHeight : 1123); fr.style.height = h + 'px'; fr.style.transform = `scale(${sc})`; pp.style.width = Math.round(794 * sc) + 'px'; pp.style.height = Math.round(h * sc) + 'px'; };
   window.addEventListener('resize', EXP._rs = fit);
   preview();
@@ -5909,7 +5915,7 @@ async function openExport() {
     const f = e.target.closest('[data-f]'); if (f) { EXP.fmt = f.dataset.f; m.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === f)); return; }
     if (e.target.closest('.ex-go')) {
       const go = m.querySelector('.ex-go'); go.classList.add('busy');
-      if (!html) html = await exportDocHTML(t, EXP);
+      if (!html) { const pg = await paginate(t, EXP).catch(() => ({ breaks: [] })); html = await exportDocHTML(t, Object.assign({}, EXP, { breaks: pg.breaks })); }
       if (EXP.fmt === 'pdf') { fr.contentWindow.focus(); fr.contentWindow.print(); }
       else if (EXP.fmt === 'html') expDownload(expFileName(t, 'html'), html, 'text/html');
       else if (EXP.fmt === 'doc') expDownload(expFileName(t, 'doc'), html.replace('<html lang="en">', '<html lang="en" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">'), 'application/msword');
@@ -5922,3 +5928,63 @@ async function openExport() {
   document.addEventListener('keydown', EXP._esc = ev => { if (ev.key === 'Escape') closeExport(); });
 }
 function closeExport() { const m = byId('obx-export'); if (m) m.remove(); if (EXP._rs) window.removeEventListener('resize', EXP._rs); if (EXP._esc) document.removeEventListener('keydown', EXP._esc); }
+
+
+// ---- A4 PAGES: lay the export out on a real A4 sheet, measure every block, break only between blocks ------
+// The same breaks are drawn in the editor (Pages on) and forced in the export, so what you see is what prints.
+const A4 = { w: 657.6, h: 994 - 6 };   // 210mm - 2*18mm wide, 297mm - 16mm - 18mm tall (96 dpi), a little slack
+const PG = { on: (() => { try { return localStorage.getItem('obx_pages') === '1'; } catch (e) { return false; } })(), breaks: [], pages: 1, t: 0, seq: 0, sig: '' };
+async function paginate(t, opt) {
+  const html = await exportDocHTML(t, Object.assign({}, opt || EXP, { breaks: [] }));
+  const fr = document.createElement('iframe'); fr.setAttribute('aria-hidden', 'true');
+  fr.style.cssText = `position:fixed;left:-10000px;top:0;width:${Math.ceil(A4.w)}px;height:2000px;border:0;visibility:hidden;`;
+  document.body.appendChild(fr);
+  try {
+    await new Promise(res => { fr.onload = res; fr.srcdoc = html.replace('</style>', 'html,body{background:#fff!important}body{padding:0!important;max-width:none!important;width:' + A4.w + 'px}footer.end{display:none!important}</style>'); });
+    const d = fr.contentDocument; await Promise.all([...d.images].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+    if (d.fonts && d.fonts.ready) await d.fonts.ready;
+    const top0 = d.body.getBoundingClientRect().top, els = [...d.querySelectorAll('main [data-b]')];
+    const breaks = []; let start = 0;
+    const isHead = el => el && /^(H2|H3|H4)$/.test(el.tagName) || (el && el.classList.contains('tgl'));
+    els.forEach((el, i) => {
+      const r = el.getBoundingClientRect(), cs = d.defaultView.getComputedStyle(el), mt = parseFloat(cs.marginTop) || 0;
+      const top = r.top - top0, bot = r.bottom - top0;
+      if (el.classList.contains('pb')) { breaks.push(el.dataset.b); start = top; return; }
+      if (bot - start > A4.h && top - mt > start + 1) {
+        let at = el, k = i;   // never leave a heading alone at the bottom of a page: it goes over with its text
+        while (k > 0 && isHead(els[k - 1]) && (els[k - 1].getBoundingClientRect().top - top0) > start + 1) { k--; at = els[k]; }
+        const at0 = at.getBoundingClientRect().top - top0 - (parseFloat(d.defaultView.getComputedStyle(at).marginTop) || 0);
+        breaks.push(at.dataset.b); start = at0;
+      }
+    });
+    // a forced break block itself is zero-height: the break goes on the block after it
+    const ids = els.map(e => e.dataset.b), fixed = breaks.map(id => { const el = d.querySelector(`main [data-b="${CSS.escape(id)}"]`); return el && el.classList.contains('pb') ? (ids[ids.indexOf(id) + 1] || '') : id; }).filter(Boolean);
+    return { breaks: [...new Set(fixed)], pages: fixed.length + 1 };
+  } finally { fr.remove(); }
+}
+function schedulePages() {
+  clearTimeout(PG.t);
+  if (!PG.on) { clearPageMarks(); return; }
+  PG.t = setTimeout(async () => {
+    const t = find(DOC.id); if (!t || !DOC.data) return;
+    const my = ++PG.seq, sig = DOC.id + ':' + docSig(docList()) + ':' + EXP.meta + EXP.cm;
+    if (sig === PG.sig) { drawPageMarks(); return; }
+    try { const r = await paginate(t); if (my !== PG.seq) return; PG.breaks = r.breaks; PG.pages = r.pages; PG.sig = sig; drawPageMarks(); } catch (e) { console.warn('[OBX] pages', e); }
+  }, 450);
+}
+function clearPageMarks() { document.querySelectorAll('#obx-doc .obx-pgline').forEach(x => x.remove()); const c = byId('obx-pgcount'); if (c) c.remove(); }
+function drawPageMarks() {
+  const box = byId('obx-doc'); if (!box) return; clearPageMarks(); if (!PG.on) return;
+  if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+  PG.breaks.forEach((id, i) => {
+    const el = box.querySelector(`.obx-pb[data-b="${CSS.escape(id)}"]`); if (!el) return;
+    const ln = document.createElement('div'); ln.className = 'obx-pgline'; ln.style.top = (el.offsetTop - 1) + 'px';
+    ln.innerHTML = `<span>PAGE ${i + 2}</span>`; box.appendChild(ln);
+  });
+  const c = document.createElement('div'); c.id = 'obx-pgcount'; c.textContent = `A4 · ${PG.pages} ${PG.pages === 1 ? 'page' : 'pages'}`; box.appendChild(c);
+}
+function togglePages() {
+  PG.on = !PG.on; try { localStorage.setItem('obx_pages', PG.on ? '1' : '0'); } catch (e) {}
+  const b = document.querySelector('#obx-info-wide [data-pages]'); if (b) b.classList.toggle('on', PG.on);
+  PG.sig = ''; schedulePages();
+}

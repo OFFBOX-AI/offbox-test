@@ -3085,3 +3085,12 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 #obx-export .ex-go.busy { opacity: .6; pointer-events: none; } #obx-export .ex-go.done { background: #00FF9E; }
 #obx-export .ex-paper { transform: none; margin: 0; overflow: hidden; flex: none; }
 #obx-export .ex-paper iframe { transform-origin: 0 0; }
+/* v212: A4 pages */
+#obx-doc .obx-pgline { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed rgba(255,255,255,0.42); pointer-events: none; z-index: 3; }
+#obx-doc .obx-pgline span { position: absolute; right: 0; top: -9px; height: 16px; line-height: 16px; padding: 0 6px; font: 700 9px/16px ui-monospace, "Courier New", monospace; letter-spacing: .1em; color: #191919; background: rgba(230,230,230,0.9); }
+#obx-doc #obx-pgcount { position: absolute; right: 0; top: -20px; font: 700 9px/1 ui-monospace, "Courier New", monospace; letter-spacing: .1em; color: rgba(230,230,230,0.5); pointer-events: none; }
+#obx-doc .pgb { display: flex; align-items: center; gap: 10px; height: 24px; user-select: none; }
+#obx-doc .pgb i { flex: 1; border-top: 1px dashed rgba(255,255,255,0.5); }
+#obx-doc .pgb span { font: 700 9px/1 ui-monospace, "Courier New", monospace; letter-spacing: .12em; color: rgba(230,230,230,0.7); }
+#obx-info-wide .obx-pages.on { color: #191919; background: #E6E6E6; }
+#obx-export .ex-pc { font: 700 10px/1 ui-monospace, "Courier New", monospace; letter-spacing: .12em; color: rgba(230,230,230,0.55); }
