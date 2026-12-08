@@ -6334,7 +6334,7 @@ function paintCur() {
   const nx = Math.round(box.x), ny = Math.round(box.y), was = CUR.pos, wasOn = c.dataset.on === '1';
   const dist = was ? Math.hypot(nx - was[0], ny - was[1]) : 0;
   // travel time grows with distance: a letter is a quick hop, a jump across the page is a visible flight
-  c.style.transitionDuration = !wasOn || !was ? '0ms' : Math.round(Math.min(340, 90 + dist * 0.45)) + 'ms, 140ms, 120ms';
+  c.style.transitionDuration = '0ms, 120ms, 120ms';   // the cursor is always exactly where you are; the trail shows the move
   if (wasOn && was && dist > 36) {   // a fading ghost where it left from
     const g = document.createElement('div'); g.className = 'obx-curghost'; g.style.transform = `translate(${was[0]}px, ${was[1]}px)`; g.style.height = (CUR.h || box.h) + 'px';
     document.body.appendChild(g); setTimeout(() => g.remove(), 420);
