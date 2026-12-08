@@ -6340,12 +6340,7 @@ function paintCur() {
     document.body.appendChild(g); setTimeout(() => g.remove(), 420);
     c.classList.add('fly'); clearTimeout(CUR.flyT); CUR.flyT = setTimeout(() => c.classList.remove('fly'), Math.min(340, 90 + dist * 0.45));
   }
-  if (was && CUR.actAt && Date.now() - CUR.actAt < 160 && Math.abs(ny - was[1]) < 4 && Math.abs(nx - was[0]) > 0 && Math.abs(nx - was[0]) < 120) {
-    const tr = document.createElement('div'), x0 = Math.min(nx, was[0]), w = Math.abs(nx - was[0]) + 2;
-    tr.className = 'obx-trail ' + (CUR.act === 'del' ? 'del' : 'typ') + (nx < was[0] ? ' back' : '');
-    tr.style.transform = `translate(${x0}px, ${ny}px)`; tr.style.width = w + 'px'; tr.style.height = Math.round(box.h) + 'px';
-    document.body.appendChild(tr); setTimeout(() => tr.remove(), 460);
-  }
+  if (was && CUR.actAt && Date.now() - CUR.actAt < 160 && Math.abs(nx - was[0]) + Math.abs(ny - was[1]) > 0 && Math.abs(nx - was[0]) < 160) curTrail(was, [nx, ny], Math.round(box.h), CUR.act === 'del' ? 'del' : 'typ', null);
   c.style.transform = `translate(${nx}px, ${ny}px)`; c.style.height = Math.round(box.h) + 'px';
   if (was && !(CUR.actAt && Date.now() - CUR.actAt < 160) && dist > 3) curTrail(was, [nx, ny], Math.round(box.h), 'mv', null);
   CUR.pos = [nx, ny]; CUR.h = Math.round(box.h); c.dataset.on = '1';
@@ -6387,17 +6382,21 @@ window.addEventListener('resize', () => requestAnimationFrame(fitGrips));
 // Teammates in the same page see your cursor live in your colour with your name, trail included, and you see theirs.
 function curTrail(a, b, h, kind, color) {
   const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); if (len < 2) return;
-  const tr = document.createElement('div'); tr.className = 'obx-trail ' + (kind || 'mv') + (Math.abs(dy) < 4 ? ' flat' : ' line');
-  if (Math.abs(dy) < 4) {   // same line: a band as tall as the cursor
-    tr.style.transform = `translate(${Math.min(a[0], b[0])}px, ${b[1]}px)`; tr.style.width = Math.abs(dx) + 2 + 'px'; tr.style.height = h + 'px';
-    if (dx < 0) tr.classList.add('back');
-  } else {   // another line: a thin streak along the way it went
-    const ang = Math.atan2(dy, dx) * 180 / Math.PI;
-    tr.style.width = len + 'px'; tr.style.height = '2px'; tr.style.transformOrigin = '0 50%';
-    tr.style.transform = `translate(${a[0]}px, ${a[1] + h / 2}px) rotate(${ang}deg)`;
+  const add = (cls, x, y, w, hh, delay, life) => {
+    const el = document.createElement('div'); el.className = 'obx-trail ' + cls;
+    el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = w + 'px'; el.style.height = hh + 'px';
+    if (delay) el.style.animationDelay = delay + 'ms';
+    if (color) el.style.setProperty('--tc', color);
+    document.body.appendChild(el); setTimeout(() => el.remove(), (life || 520) + (delay || 0));
+  };
+  // typing / deleting on the same line: a box the size of the letter (blue in, red out)
+  if ((kind === 'typ' || kind === 'del') && Math.abs(dy) < 4) { add('chr ' + kind, Math.min(a[0], b[0]), b[1], Math.max(3, Math.abs(dx)), h, 0, 560); return; }
+  // any other move: a comet of cursor-tall ghosts from where it was to where it went; the oldest fade first
+  const n = Math.max(4, Math.min(12, Math.round(len / 14)));
+  for (let i = 0; i < n; i++) {
+    const t = i / n, x = a[0] + dx * t, y = a[1] + dy * t;
+    add('gh ' + (kind === 'del' ? 'del' : kind === 'rm' ? 'rm' : 'mv'), Math.round(x), Math.round(y), 2, h, Math.round(t * 70), 380);
   }
-  if (color) tr.style.setProperty('--tc', color);
-  document.body.appendChild(tr); setTimeout(() => tr.remove(), 560);
 }
 function rangeAt(ed, off) {
   let left = off, node = null, o = 0; const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
