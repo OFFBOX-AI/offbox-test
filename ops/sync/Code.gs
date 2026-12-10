@@ -211,6 +211,7 @@ function queryNotion(filter) {
 
 // Every minute. A lock stops two runs overlapping.
 function syncTick() {
+  if (quotaOut()) return;
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return;
   try {
@@ -220,7 +221,7 @@ function syncTick() {
     try { pushToday(); } catch (eT) { console.error('pushToday', eT); }
     setMeta({ lastTick: new Date().toISOString(), lastPushed: pushed, lastPulled: pulled, lastError: '' });
   } catch (e) {
-    console.error(e);
+    console.error(e); noteQuota(e);
     try { setMeta({ lastTick: new Date().toISOString(), lastError: String(e.message || e).slice(0, 300) }); } catch (e2) {}
   } finally {
     lock.releaseLock();
@@ -475,7 +476,10 @@ function pushToday() {
 function doGet(e) { return api(e, 'GET'); }
 function doPost(e) { return api(e, 'POST'); }
 
+function quotaOut() { return CacheService.getScriptCache().get('quota_out') === '1'; }
+function noteQuota(err) { if (/too many times/i.test(String(err && err.message || err))) CacheService.getScriptCache().put('quota_out', '1', 1200); }
 function api(e, method) {
+  if (quotaOut()) return json({ ok: false, error: 'Google daily limit reached for the sync account. Trying again later.' });
   var p = (e && e.parameter) || {};
   var body = {};
   if (method === 'POST' && e.postData && e.postData.contents) {
@@ -484,11 +488,11 @@ function api(e, method) {
   var args = {}; Object.keys(p).forEach(function (k) { args[k] = p[k]; }); Object.keys(body).forEach(function (k) { args[k] = body[k]; });
   var action = args.action || 'help';
   if (action === 'help') return json({ ok: true, help: HELP });
-  if (action === 'setContent') { try { return json(setPageContent(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
-  if (action === 'content') { try { return json(pageContent(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
-  if (action === 'comments') { try { return json(pullComments(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
-  if (action === 'driveStart') { try { return json(driveStart(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
-  if (action === 'setDoc') { try { return json(setPageDoc(args)); } catch (err) { return json({ ok: false, error: String(err.message || err) }); } }
+  if (action === 'setContent') { try { return json(setPageContent(args)); } catch (err) { noteQuota(err); return json({ ok: false, error: String(err.message || err) }); } }
+  if (action === 'content') { try { return json(pageContent(args)); } catch (err) { noteQuota(err); return json({ ok: false, error: String(err.message || err) }); } }
+  if (action === 'comments') { try { return json(pullComments(args)); } catch (err) { noteQuota(err); return json({ ok: false, error: String(err.message || err) }); } }
+  if (action === 'driveStart') { try { return json(driveStart(args)); } catch (err) { noteQuota(err); return json({ ok: false, error: String(err.message || err) }); } }
+  if (action === 'setDoc') { try { return json(setPageDoc(args)); } catch (err) { noteQuota(err); return json({ ok: false, error: String(err.message || err) }); } }
   var who = agentFor(args.key);
   if (!who) return json({ ok: false, error: 'Invalid or missing key' });
   if (rateLimited(who)) return json({ ok: false, error: 'Too many requests, slow down (60 per minute)' });
@@ -845,6 +849,9 @@ function setPageDoc(args) {
   var id = String(args.id || '').replace(/[^a-zA-Z0-9-]/g, '');
   if (!id) return { ok: false, error: 'Missing id' };
   var list = args.blocks || []; if (typeof list === 'string') list = JSON.parse(list);
+  // the same page content sent again (a retry, another tab): already in Notion, do nothing
+  var dc = CacheService.getScriptCache(), dk = 'doc_' + sha256(id + '|' + JSON.stringify(list)).slice(0, 40), dhit = dc.get(dk);
+  if (dhit) return { ok: true, savedBy: email, at: dhit, same: true };
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     var kids = [], cursor = null;
@@ -903,7 +910,8 @@ function setPageDoc(args) {
     flush();
     if (docId && Object.keys(newNids).length) fsCommit([{ path: 'docs/' + docId, data: { nids: newNids }, mask: Object.keys(newNids).map(function (k) { return 'nids.' + k; }) }]);
     CacheService.getScriptCache().remove('pc3_' + id);
-    return { ok: true, savedBy: email, at: new Date().toISOString() };
+    var at0 = new Date().toISOString(); try { dc.put(dk, at0, 21600); } catch (eP) {}
+    return { ok: true, savedBy: email, at: at0 };
   } finally { lock.releaseLock(); }
 }
 
