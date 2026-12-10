@@ -3370,3 +3370,8 @@ body.obx-daygate #obx-daybar { display: flex; align-items: center; gap: 14px; ma
 body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logface #submit-btn-late { display: none !important; }
 /* v248: the waiting side's label is plain yellow text (no box, no tape); only BLOCKER keeps its box */
 #obx-people .obx-dlist li.k-blocked .kl, .obx-fold1 li.k-blocked .kl { background: none !important; animation: none !important; padding: 0 !important; color: #FFB800 !important; font-weight: 700; }
+/* v249: hovering lights only that link's own route, never the whole shared trunk */
+#obx-people > svg.obx-bl path.route { stroke-dasharray: none !important; animation: none !important; opacity: 0 !important; stroke-width: 1.6; }
+#obx-people > svg.obx-bl path.route.obx-bl-hot { opacity: 1 !important; }
+#obx-people.obx-bl-focus > svg.obx-bl path.trunk { opacity: 0.08 !important; }
+#obx-people.obx-bl-focus > svg.obx-bl path.flow:not(.obx-bl-hot) { animation: none !important; opacity: 0 !important; }

@@ -1603,7 +1603,7 @@ function drawBlockLinks() {
     const ids = gr.ps.map(p => p.id).join(' '), lx = gr.lx;
     // trunk from the topmost to the bottommost end (corners are drawn by the stubs)
     const top = gr.lo + (gr.hi - gr.lo > 2 * r0 ? r0 : 0), bot = gr.hi - (gr.hi - gr.lo > 2 * r0 ? r0 : 0);
-    let out = gr.hi - gr.lo > 1 ? `<path class="trunk" data-blg="${esc(ids)}" d="M${lx} ${top} V${bot}"/>` : '';
+    let out = gr.hi - gr.lo > 1 ? `<path class="trunk" data-blt="${esc(ids)}" d="M${lx} ${top} V${bot}"/>` : '';
     const ends = new Map(); gr.ps.forEach(p => { [[p.x1, p.y1, 'w'], [p.x2, p.y2, 'u']].forEach(([x, y, k]) => { const key = k + Math.round(y); if (!ends.has(key)) ends.set(key, { x, y, k, ids: [] }); ends.get(key).ids.push(p.id); }); });
     ends.forEach(e => {
       const toward = e.y <= gr.lo + 0.5 ? gr.hi : e.y >= gr.hi - 0.5 ? gr.lo : e.y;   // the outer ends curve into the trunk; middle ones meet it straight
@@ -1615,7 +1615,7 @@ function drawBlockLinks() {
     gr.ps.forEach((p, i) => {
       const r = Math.min(r0, Math.abs(p.y2 - p.y1) / 2), dir = p.y2 > p.y1 ? 1 : -1;
       const path = Math.abs(p.y2 - p.y1) < 1 ? `M${p.x1} ${p.y1} H${p.x2 + 3}` : `M${p.x1} ${p.y1} H${lx - r} Q${lx} ${p.y1} ${lx} ${p.y1 + dir * r} V${p.y2 - dir * r} Q${lx} ${p.y2} ${lx - r} ${p.y2} H${p.x2 + 3}`;
-      out += `<path class="flow${i ? ' xtra' : ''}" pathLength="100" data-bl="${esc(p.id)}" d="${path}"/>`;
+      out += `<path class="route" data-bl="${esc(p.id)}" d="${path}"/><path class="flow${i ? ' xtra' : ''}" pathLength="100" data-bl="${esc(p.id)}" d="${path}"/>`;   // route: this link's own path, shown only while hovered
     });
     return out;
   }).join('');
