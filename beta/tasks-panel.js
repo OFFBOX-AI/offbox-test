@@ -4211,8 +4211,23 @@ async function pushNotion(id) {
   } catch (e) { pendingPush(id, true); }
   DOC.pushing = false;
 }
-function pendingPush(id, on) { const s = new Set(LS.get('obx_doc_push', [])); if (on) s.add(id); else s.delete(id); LS.set('obx_doc_push', [...s]); }
-setInterval(() => { if (!st.user) return; LS.get('obx_doc_push', []).forEach(id => { const t = find(id); if (t && (t.notionId || !/^local_/.test(t.id))) pushNotion(id); }); }, 30000);
+// A page that failed to reach Notion is retried with a growing wait (30s, 1m, 2m ... up to 30m), from ONE open tab only.
+// (Retrying every 30s from every tab, forever, used up the studio account's daily Google quota and stopped the log.)
+function pendingPush(id, on) {
+  const s = new Set(LS.get('obx_doc_push', [])), m = LS.get('obx_doc_push_m', {});
+  if (on) { s.add(id); const n = ((m[id] && m[id].n) || 0) + 1; m[id] = { n, next: Date.now() + Math.min(30 * 60000, 30000 * Math.pow(2, n - 1)) }; }
+  else { s.delete(id); delete m[id]; }
+  LS.set('obx_doc_push', [...s]); LS.set('obx_doc_push_m', m);
+}
+const TAB_ID = Math.random().toString(36).slice(2);
+setInterval(() => {
+  if (!st.user) return;
+  const lk = LS.get('obx_push_lead', null); if (lk && lk.tab !== TAB_ID && Date.now() - lk.at < 70000) return;   // another tab is doing it
+  LS.set('obx_push_lead', { tab: TAB_ID, at: Date.now() });
+  const m = LS.get('obx_doc_push_m', {}), now = Date.now();
+  const due = LS.get('obx_doc_push', []).filter(id => !(m[id] && m[id].next > now)).slice(0, 2);   // at most two per round
+  due.forEach(id => { const t = find(id); if (!t) { pendingPush(id, false); return; } if (t.notionId || !/^local_/.test(t.id)) pushNotion(id); });
+}, 30000);
 function docState(txt, cls) { const el = byId('obx-ix-save'); if (!el) return; if (el.textContent === txt && el.className === 'obx-ix-save ' + (cls || '') && cls !== 'ok') return; el.textContent = txt; el.className = 'obx-ix-save ' + (cls || ''); clearTimeout(el._t); if (cls === 'ok') el._t = setTimeout(() => { el.textContent = ''; }, 1800); }
 
 // ---- drawing ---------------------------------------------------------------------------------------------
