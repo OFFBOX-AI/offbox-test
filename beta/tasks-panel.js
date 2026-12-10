@@ -6772,7 +6772,7 @@ function paintDay() {
     isSubmitting = true; try { lockSubmitButtons(); } catch (e) {}
     const now = new Date(), fd = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
     const params = { mode: 'note', name: (byId('name-input') || {}).value || '', notes: text, ts: String(Date.now()), submission_id: 'offbox_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10), for_day: fd, id_token: authState.token };
-    if (/[?&]test=1\b/.test(location.search)) params.dry_run = '1';
+    if (/[?&]dry=1\b/.test(location.search)) params.dry_run = '1';
     sendSubmission(params);
   };
   window.submit._obx = sub._obx;
