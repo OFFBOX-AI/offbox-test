@@ -208,7 +208,7 @@ function mount() {
     if (e.target.closest('.obx-pfold') || (e.target.closest('.who') && !e.target.closest('a, button, .obx-tag, .obx-st, .obx-av'))) { const f = new Set(LS.get('obx_pfold', [])); f.has(em) ? f.delete(em) : f.add(em); LS.set('obx_pfold', [...f]); byId('obx-people').dataset.html = ''; renderToday(); paintFoldAll(); return; }
     if (e.target.closest('[data-more]')) { st.expanded.has(em) ? st.expanded.delete(em) : st.expanded.add(em); LS.set('obx_expanded', [...st.expanded]); byId('obx-people').dataset.html = ''; renderToday(); return; }
     { const kl = e.target.closest('li.k-unblock .kl, li.k-blocked .kl'), li0 = kl && kl.closest('li'), tk = li0 && find(li0.dataset.ub || li0.dataset.id);
-      if (tk && hasBlock(tk) && bucket(tk.status) === 'blocked') { e.stopPropagation(); openSolveForm(tk, tk.block.prev && bucket(tk.block.prev) !== 'blocked' ? tk.block.prev : 'ACTIVE', kl); return; } }   // press the label to solve it: it goes back to how it was
+      if (tk && hasBlock(tk) && bucket(tk.status) === 'blocked') { e.stopPropagation(); openSolveForm(tk, tk.block.prev && bucket(tk.block.prev) !== 'blocked' ? tk.block.prev : 'ACTIVE', kl, (li0.dataset.ubs || '').split(' ').filter(x => x && x !== tk.id)); return; } }   // press the label to solve it: it goes back to how it was
     const li = e.target.closest('li[data-id]'); if (li) { selectTask(li.dataset.id); return; }
     const ubl = e.target.closest('li[data-ub]'); if (ubl) { selectTask(ubl.dataset.ub); return; }   // a task in someone's day: show its details
     // pick people: tap to add or remove (several at once); tapping empty space goes back to just you
@@ -1558,17 +1558,17 @@ function blockOrder(list) {
 function drawBlockLinks() {
   const box = byId('obx-people'); if (!box) return;
   if (!box._blRO) { box._blRO = new ResizeObserver(() => requestAnimationFrame(drawBlockLinks)); box._blRO.observe(box);
-    box.addEventListener('pointerover', e => { const li = e.target.closest && e.target.closest('li[data-ub], li.k-blocked[data-id], li.k-unblock[data-id]'); const id = li ? (li.dataset.ub || li.dataset.id) : ''; if (box._blHot !== id) { box._blHot = id; paintBlHot(box); } });
+    box.addEventListener('pointerover', e => { const li = e.target.closest && e.target.closest('li[data-ub], li.k-blocked[data-id], li.k-unblock[data-id]'); const id = li ? (li.dataset.ubs || li.dataset.ub || li.dataset.id) : ''; if (box._blHot !== id) { box._blHot = id; paintBlHot(box); } });
     box.addEventListener('pointerleave', () => { box._blHot = ''; box.classList.remove('obx-bl-focus'); box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot')); }); }
   let svg = box.querySelector(':scope > svg.obx-bl'); 
   const br = box.getBoundingClientRect(), pairs = [];
   // each end is the task's row, or, when that person is folded, their folded card (the coloured lines under the first task)
   const vis = x => x && x.offsetParent, q = sel => [...box.querySelectorAll(sel)].find(vis);
-  const ends = new Set(); box.querySelectorAll('li[data-ub], li.k-unblock[data-id]').forEach(u => ends.add(u.dataset.ub || u.dataset.id)); box.querySelectorAll('.obx-flines[data-ub]').forEach(f => f.dataset.ub.split(' ').filter(Boolean).forEach(i => ends.add(i)));
+  const ends = new Set(); box.querySelectorAll('li[data-ub], li.k-unblock[data-id]').forEach(u => (u.dataset.ubs || u.dataset.ub || u.dataset.id).split(' ').forEach(i => i && ends.add(i))); box.querySelectorAll('.obx-flines[data-ub]').forEach(f => f.dataset.ub.split(' ').filter(Boolean).forEach(i => ends.add(i)));
   const card = em => em && [...box.querySelectorAll(':scope > .obx-person')].find(c => canonical(c.dataset.email) === canonical(em));
   ends.forEach(id => {
     const E = CSS.escape(id);
-    const u = q(`li[data-ub="${E}"], li.k-unblock[data-id="${E}"]`) || q(`.obx-flines[data-ub~="${E}"]`);
+    const u = q(`li[data-ub="${E}"], li[data-ubs~="${E}"], li.k-unblock[data-id="${E}"]`) || q(`.obx-flines[data-ub~="${E}"]`);
     // the waiting end: their row for it, else their folded lines, else (not in their day, or past "+ more") their name line, so no blocker ever loses its line
     let w = q(`li.k-blocked[data-id="${E}"]`) || q(`.obx-flines[data-w~="${E}"]`), soft = false;
     if (!w) { const t = find(id), c = t && card(blockedWho(t)); const nm = c && c.querySelector('.who'); if (nm && vis(nm)) { w = nm; soft = true; } }
@@ -1615,7 +1615,7 @@ function drawBlockLinks() {
 function paintBlHot(box) {
   const id = box._blHot || '';
   box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot'));
-  if (id) { const E = CSS.escape(id); box.querySelectorAll(`[data-bl="${E}"], [data-blg~="${E}"], li[data-ub="${E}"], li.k-blocked[data-id="${E}"], li.k-unblock[data-id="${E}"]`).forEach(x => x.classList.add('obx-bl-hot')); }
+  if (id) id.split(' ').filter(Boolean).forEach(i => { const E = CSS.escape(i); box.querySelectorAll(`[data-bl="${E}"], [data-blg~="${E}"], li[data-ubs~="${E}"], li[data-ub="${E}"], li.k-blocked[data-id="${E}"], li.k-unblock[data-id="${E}"]`).forEach(x => x.classList.add('obx-bl-hot')); });
   box.classList.toggle('obx-bl-focus', !!id && !!box.querySelector('li.obx-bl-hot'));
 }
 // the fold-all buttons point up while anything is open (fold it all), down when everything is folded (open it all)
@@ -2162,7 +2162,9 @@ function renderToday() {
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = '';
     if (ub.length) {
-      const rows = ub.map(t => `<li class="k-unblock" data-ub="${esc(t.id)}" title="${esc(t.name)}"><i class="bar"></i><span class="tx">${esc(t.block.why || t.name)}<em> · blocking ${esc(String(nameOf(blockedWho(t))).split(/\s+/)[0])}</em></span><span class="kl">BLOCKER</span></li>`).join('');
+      // the same ask for the same person (one reason, several tasks) is ONE row with a count; solving it solves them all
+      const grp = []; ub.forEach(t => { const k = String(t.block.why || t.name).trim().toLowerCase() + '|' + canonical(blockedWho(t)); const g = grp.find(x => x.k === k); g ? g.ts.push(t) : grp.push({ k, ts: [t] }); });
+      const rows = grp.map(({ ts }) => { const t = ts[0]; return `<li class="k-unblock" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name).join('\n'))}"><i class="bar"></i><span class="tx">${esc(t.block.why || t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}<em> · blocking ${esc(String(nameOf(blockedWho(t))).split(/\s+/)[0])}</em></span><span class="kl">BLOCKER</span></li>`; }).join('');
       goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
     }
     const folded = new Set(LS.get('obx_pfold', [])).has(p.email);
@@ -5664,11 +5666,12 @@ function blkNote(t, k) {
   return '';
 }
 const blkSig = ts => ts.map(t => (t.block ? t.block.why : '') + '/' + (t.solved ? t.solved.text + t.solved.day : '')).join('|');
-function openSolveForm(t, status, anchor) {
+function openSolveForm(t, status, anchor, also) {
+  also = (also || []).filter(x => { const o = find(x); return o && hasBlock(o) && bucket(o.status) === 'blocked'; });
   closeBlockForm();
   const id = t.id, kindL = blockLabel(t), byN = nameOf(t.block.by);
   const m = document.createElement('div'); m.id = 'obx-bform'; m.className = 'solve';
-  m.innerHTML = `<div class="h"><i class="ti ti-circle-check"></i><span>Solve: ${esc(t.name)}</span></div>
+  m.innerHTML = `<div class="h"><i class="ti ti-circle-check"></i><span>Solve: ${esc(t.name)}${also.length ? ` <em>+${also.length} more with the same ask</em>` : ''}</span></div>
     <div class="was"><b>${esc(kindL)}</b> · ${esc(byN)}${t.block.why ? ' · ' + esc(t.block.why) : ''}</div>
     <div class="l">How was it solved? <em class="req">required</em> <em class="back">goes back to ${esc(LABEL[bucket(status)] || status)}</em></div><textarea class="why" rows="3" maxlength="1500" placeholder="e.g. Rakan sent the Q1 numbers, all checked"></textarea>
     <div class="f"><button type="button" class="x" data-a="cancel">Cancel</button><button type="button" class="go" data-a="save" disabled><i class="ti ti-check"></i>Solved</button></div>`;
@@ -5684,6 +5687,9 @@ function openSolveForm(t, status, anchor) {
     const why = (tt.block && tt.block.why) || '';
     st._solvedNote = { text: note.slice(0, 600), why, by: canonical(st.me), day: todayStr(), kind: kindL, on: byN };   // shown in Today for the rest of the day
     closeBlockForm(); setStatus(tt, status, el0(), true); st._solvedNote = null;
+    also.forEach(x => { const o = find(x); if (!o || !hasBlock(o) || bucket(o.status) !== 'blocked') return; addComment(x, note, 'unblock', { blocker: blockLabel(o), on: nameOf(o.block.by) });
+      st._solvedNote = { text: note.slice(0, 600), why: o.block.why || '', by: canonical(st.me), day: todayStr(), kind: blockLabel(o), on: nameOf(o.block.by) };
+      setStatus(o, o.block.prev && bucket(o.block.prev) !== 'blocked' ? o.block.prev : 'ACTIVE', null, true); st._solvedNote = null; });
     renderToday();
   };
   const el0 = () => (anchor && anchor.isConnected ? anchor : null);

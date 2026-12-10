@@ -3325,3 +3325,16 @@ body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-r::after { left: 13px; } body.o
 #obx-people > svg.obx-bl path.flow.xtra:not(.obx-bl-hot) { opacity: 0; animation: none; }
 #obx-people > svg.obx-bl path.stub.soft { opacity: 0.3; }
 #obx-people.obx-bl-focus > svg.obx-bl path.flow:not(.obx-bl-hot) { opacity: 0; }
+/* v239: the warning tape moves to the one who is BLOCKED (the stop sign). The blocker's row is clean: plain row, solid bar, plain label */
+#obx-people .obx-dlist li.k-unblock { background: color-mix(in srgb, #FFB800 6%, #222) !important; }
+#obx-people .obx-dlist li.k-unblock .bar { background: #FFB800 !important; animation: none !important; }
+#obx-people .obx-dlist li.k-unblock .kl, .obx-fold1 li.k-unblock .kl { background: #FFB800 !important; background-size: auto !important; animation: none !important; color: #0F0F0F !important; }
+#obx-people .obx-dlist li.k-blocked { background: repeating-linear-gradient(-45deg, rgba(255,184,0,0.10) 0 7px, rgba(255,184,0,0.04) 7px 14px), #222 !important; }
+#obx-people .obx-dlist li.k-blocked .bar { background: repeating-linear-gradient(180deg, #FFB800 0 4px, #141414 4px 7px) !important; }
+#obx-people .obx-dlist li.k-blocked .kl, .obx-fold1 li.k-blocked .kl { color: #0F0F0F !important; font-weight: 800; padding: 1px 5px;
+  background: repeating-linear-gradient(-45deg, #FFB800 0 6px, #E0A000 6px 8.5px) !important; background-size: 17px 100% !important; animation: obxTape 1.2s linear infinite !important; }
+#obx-people .obx-dlist li.k-blocked .kl .nob { color: inherit; }
+.obx-row.flk, .obx-row.flk .obx-chip { background-image: none !important; animation: none !important; }
+.obx-row.flk .obx-chip { background: #FFB800 !important; }
+.obx-dlist li .tx .obx-x { font-style: normal; font-weight: 800; color: #FFB800; margin-left: 5px; font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { #obx-people .obx-dlist li.k-blocked .kl { animation: none !important; } }
