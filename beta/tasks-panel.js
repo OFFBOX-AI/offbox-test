@@ -780,7 +780,9 @@ function initTree() {
     const id = r.dataset.node, isTask = r.classList.contains('task');
     if (e.target.closest('.obx-tn-add')) { st.treeAdd = id; _treeSig = ''; renderTree(); if (typeof haptic === 'function') haptic(8); return; }
     const onSq = !!e.target.closest('.obx-tn-tog, .obx-tn-b.tg');
-    if (!onSq && r.classList.contains('pil') && r.dataset.doc && find(r.dataset.doc)) { selectTask(r.dataset.doc); return; }   // a pillar's name: its page, like objectives
+    // a pillar: its name opens its page; anywhere else on the row (logo, count, space, arrow) folds or unfolds it
+    if (r.classList.contains('pil') && e.target.closest('.obx-tn-name') && r.dataset.doc && find(r.dataset.doc)) { selectTask(r.dataset.doc); return; }
+    if (r.classList.contains('pil')) { /* fall through to fold */ } else
     if (!onSq && !r.classList.contains('pil')) {   // the name: show its details (objectives too); only the square opens and closes
       if (!isTask) { if (r.dataset.id && find(r.dataset.id)) selectTask(r.dataset.id); return; }
       selectTask(r.dataset.id);
