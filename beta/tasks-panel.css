@@ -3321,3 +3321,7 @@ body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-c { width: 12px !important; hei
 body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-r::after { left: 13px; } body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-b::after { top: 13px; }
 .obx-trail.glyph.del { color: #FF518F !important; background: rgba(255,81,143,0.16) !important; animation: obxGlyphDel .44s ease-out forwards !important; }
 @keyframes obxGlyphDel { 0% { opacity: 1; } 100% { opacity: 0; } }
+/* v238 blocker lines: bundled trunks. Extra pulses in a bundle only run when you hover their row; a link that reaches a name (task not in their day) is fainter */
+#obx-people > svg.obx-bl path.flow.xtra:not(.obx-bl-hot) { opacity: 0; animation: none; }
+#obx-people > svg.obx-bl path.stub.soft { opacity: 0.3; }
+#obx-people.obx-bl-focus > svg.obx-bl path.flow:not(.obx-bl-hot) { opacity: 0; }

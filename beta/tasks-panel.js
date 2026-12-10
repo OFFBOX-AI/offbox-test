@@ -1565,23 +1565,48 @@ function drawBlockLinks() {
   // each end is the task's row, or, when that person is folded, their folded card (the coloured lines under the first task)
   const vis = x => x && x.offsetParent, q = sel => [...box.querySelectorAll(sel)].find(vis);
   const ends = new Set(); box.querySelectorAll('li[data-ub], li.k-unblock[data-id]').forEach(u => ends.add(u.dataset.ub || u.dataset.id)); box.querySelectorAll('.obx-flines[data-ub]').forEach(f => f.dataset.ub.split(' ').filter(Boolean).forEach(i => ends.add(i)));
+  const card = em => em && [...box.querySelectorAll(':scope > .obx-person')].find(c => canonical(c.dataset.email) === canonical(em));
   ends.forEach(id => {
     const E = CSS.escape(id);
     const u = q(`li[data-ub="${E}"], li.k-unblock[data-id="${E}"]`) || q(`.obx-flines[data-ub~="${E}"]`);
-    const w = q(`li.k-blocked[data-id="${E}"]`) || q(`.obx-flines[data-w~="${E}"]`);
+    // the waiting end: their row for it, else their folded lines, else (not in their day, or past "+ more") their name line, so no blocker ever loses its line
+    let w = q(`li.k-blocked[data-id="${E}"]`) || q(`.obx-flines[data-w~="${E}"]`), soft = false;
+    if (!w) { const t = find(id), c = t && card(blockedWho(t)); const nm = c && c.querySelector('.who'); if (nm && vis(nm)) { w = nm; soft = true; } }
     if (!u || !w || u === w) return;
     const a = w.getBoundingClientRect(), b = u.getBoundingClientRect(); if (!a.height || !b.height) return;
-    const rx = el => (el.classList.contains('obx-flines') ? el.parentElement.getBoundingClientRect().right : el.getBoundingClientRect().right) - br.left;
-    pairs.push({ id, y1: a.top + a.height / 2 - br.top, y2: b.top + b.height / 2 - br.top, x1: rx(w), x2: rx(u) });
+    const rx = el => (el.classList.contains('obx-flines') || el.classList.contains('who') ? el.parentElement.getBoundingClientRect().right : el.getBoundingClientRect().right) - br.left;
+    const pu = u.closest('.obx-person'), pw = w.closest('.obx-person');
+    pairs.push({ id, soft, g: (pu ? pu.dataset.email : '') + '>' + (pw ? pw.dataset.email : ''), y1: a.top + a.height / 2 - br.top, y2: b.top + b.height / 2 - br.top, x1: rx(w), x2: rx(u) });
   });
   if (!pairs.length) { if (svg) svg.remove(); return; }
   if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'obx-bl'); box.appendChild(svg); }
-  pairs.sort((p, q) => Math.abs(p.y2 - p.y1) - Math.abs(q.y2 - q.y1));   // short links on the inside lane, long ones outside
-  const edge = Math.max(...pairs.map(p => Math.max(p.x1, p.x2)));
-  const d = pairs.map((p, i) => {
-    const lx = edge + 5 + i * 4, r = Math.min(4, Math.abs(p.y2 - p.y1) / 2), dir = p.y2 > p.y1 ? 1 : -1;
-    const path = `M${p.x1} ${p.y1} H${lx - r} Q${lx} ${p.y1} ${lx} ${p.y1 + dir * r} V${p.y2 - dir * r} Q${lx} ${p.y2} ${lx - r} ${p.y2} H${p.x2 + 3}`;
-    return `<path data-bl="${esc(p.id)}" d="${path}"/><path class="flow" pathLength="100" data-bl="${esc(p.id)}" d="${path}"/><circle data-bl="${esc(p.id)}" cx="${p.x2 + 2}" cy="${p.y2}" r="2"/><circle data-bl="${esc(p.id)}" class="o" cx="${p.x1}" cy="${p.y1}" r="1.6"/>`;
+  // Bundle: every link between the same two people shares ONE vertical trunk, with short stubs to each row.
+  // Lanes are packed: trunks whose spans don't overlap reuse the same lane, so many blockers stay a few tidy lines.
+  const G = new Map(); pairs.forEach(p => { if (!G.has(p.g)) G.set(p.g, []); G.get(p.g).push(p); });
+  const groups = [...G.values()].map(ps => { const ys = ps.flatMap(p => [p.y1, p.y2]); return { ps, lo: Math.min(...ys), hi: Math.max(...ys) }; });
+  groups.sort((x, y) => (x.hi - x.lo) - (y.hi - y.lo));   // short bundles on the inside lane, long ones outside
+  const edge = Math.max(...pairs.map(p => Math.max(p.x1, p.x2))), lanes = [];
+  groups.forEach(gr => { let li = lanes.findIndex(L => L.every(([lo, hi]) => gr.hi + 7 < lo || gr.lo - 7 > hi)); if (li < 0) { lanes.push([]); li = lanes.length - 1; } lanes[li].push([gr.lo, gr.hi]); gr.lx = edge + 6 + li * 6; });
+  const r0 = 4, stub = (x, y, lx, ymid) => { const dir = ymid > y ? 1 : ymid < y ? -1 : 0, r = dir ? Math.min(r0, Math.abs(ymid - y)) : 0; return `M${x} ${y} H${lx - r}` + (dir ? ` Q${lx} ${y} ${lx} ${y + dir * r}` : ''); };
+  const d = groups.map(gr => {
+    const ids = gr.ps.map(p => p.id).join(' '), lx = gr.lx;
+    // trunk from the topmost to the bottommost end (corners are drawn by the stubs)
+    const top = gr.lo + (gr.hi - gr.lo > 2 * r0 ? r0 : 0), bot = gr.hi - (gr.hi - gr.lo > 2 * r0 ? r0 : 0);
+    let out = gr.hi - gr.lo > 1 ? `<path class="trunk" data-blg="${esc(ids)}" d="M${lx} ${top} V${bot}"/>` : '';
+    const ends = new Map(); gr.ps.forEach(p => { [[p.x1, p.y1, 'w'], [p.x2, p.y2, 'u']].forEach(([x, y, k]) => { const key = k + Math.round(y); if (!ends.has(key)) ends.set(key, { x, y, k, ids: [] }); ends.get(key).ids.push(p.id); }); });
+    ends.forEach(e => {
+      const toward = e.y <= gr.lo + 0.5 ? gr.hi : e.y >= gr.hi - 0.5 ? gr.lo : e.y;   // the outer ends curve into the trunk; middle ones meet it straight
+      const ids2 = esc(e.ids.join(' '));
+      if (e.k === 'u') out += `<path class="stub" data-blg="${ids2}" d="${stub(e.x + 3, e.y, lx, toward)}"/><circle data-blg="${ids2}" cx="${e.x + 2}" cy="${e.y}" r="2"/>`;
+      else out += `<path class="stub${gr.ps.some(p => p.soft && Math.abs(p.y1 - e.y) < 0.5) ? ' soft' : ''}" data-blg="${ids2}" d="${stub(e.x, e.y, lx, toward)}"/><circle data-blg="${ids2}" class="o" cx="${e.x}" cy="${e.y}" r="1.6"/>`;
+    });
+    // one bright pulse runs along each bundle; hovering a row runs its own pulse along its exact route
+    gr.ps.forEach((p, i) => {
+      const r = Math.min(r0, Math.abs(p.y2 - p.y1) / 2), dir = p.y2 > p.y1 ? 1 : -1;
+      const path = Math.abs(p.y2 - p.y1) < 1 ? `M${p.x1} ${p.y1} H${p.x2 + 3}` : `M${p.x1} ${p.y1} H${lx - r} Q${lx} ${p.y1} ${lx} ${p.y1 + dir * r} V${p.y2 - dir * r} Q${lx} ${p.y2} ${lx - r} ${p.y2} H${p.x2 + 3}`;
+      out += `<path class="flow${i ? ' xtra' : ''}" pathLength="100" data-bl="${esc(p.id)}" d="${path}"/>`;
+    });
+    return out;
   }).join('');
   if (svg._d !== d) { svg._d = d; svg.innerHTML = d; }
   paintBlHot(box);
@@ -1590,7 +1615,7 @@ function drawBlockLinks() {
 function paintBlHot(box) {
   const id = box._blHot || '';
   box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot'));
-  if (id) { const E = CSS.escape(id); box.querySelectorAll(`[data-bl="${E}"], li[data-ub="${E}"], li.k-blocked[data-id="${E}"], li.k-unblock[data-id="${E}"]`).forEach(x => x.classList.add('obx-bl-hot')); }
+  if (id) { const E = CSS.escape(id); box.querySelectorAll(`[data-bl="${E}"], [data-blg~="${E}"], li[data-ub="${E}"], li.k-blocked[data-id="${E}"], li.k-unblock[data-id="${E}"]`).forEach(x => x.classList.add('obx-bl-hot')); }
   box.classList.toggle('obx-bl-focus', !!id && !!box.querySelector('li.obx-bl-hot'));
 }
 // the fold-all buttons point up while anything is open (fold it all), down when everything is folded (open it all)
