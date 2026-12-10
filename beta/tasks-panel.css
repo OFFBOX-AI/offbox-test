@@ -3368,3 +3368,5 @@ body.obx-daygate #obx-daybar { display: flex; align-items: center; gap: 14px; ma
 #obx-daybar b { display: block; font-family: 'IBM Plex Mono', monospace; letter-spacing: 2px; text-transform: uppercase; font-size: 13px; }
 #obx-daybar span { font-size: 13px; opacity: 0.8; }
 body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logface #submit-btn-late { display: none !important; }
+/* v248: the waiting side's label is plain yellow text (no box, no tape); only BLOCKER keeps its box */
+#obx-people .obx-dlist li.k-blocked .kl, .obx-fold1 li.k-blocked .kl { background: none !important; animation: none !important; padding: 0 !important; color: #FFB800 !important; font-weight: 700; }
