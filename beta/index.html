@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="tasks-panel.css?v=244">
+<link rel="stylesheet" href="tasks-panel.css?v=246">
 <style>
   .auth-gate { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
     background: rgba(10,10,10,0.96); padding: 24px; }
@@ -4572,6 +4572,7 @@
     100% { opacity: 1; transform: scale(1); }
   }
 </style>
+<style>#card-blocker, #card-completed { display: none !important; } #card-goal, #card-completion { grid-column: 1 / -1; }</style>
 </head>
 <body class="mode-in">
 <div id="auth-gate" class="auth-gate" hidden>
@@ -5952,8 +5953,8 @@
   // Page reset: clears ONLY the questions on the mode you're currently in (Log In, Log Out, or Time
   // Off) plus that page's notes. It never touches saved data in the browser or the other modes.
   function pageQids() {
-    if (mode === 'in')  return ['goal', 'blocker', 'energyIn', 'expectedDiff'];
-    if (mode === 'out') return ['completion', 'completed', 'actualDiff', 'energyOut'];
+    if (mode === 'in')  return ['goal', 'energyIn', 'expectedDiff'];
+    if (mode === 'out') return ['completion', 'actualDiff', 'energyOut'];
     return [];  // 'off' is handled separately (timeOff + reasons)
   }
   function isPageEmpty() {
@@ -6291,7 +6292,7 @@
 
       <div class="question-card${state.energyIn > 0 ? ' done' : ''}" id="card-energy-in" style="--q-color:#39D98A">
         <div class="q-header-block" style="background:#39D98A">
-          <div class="num">3</div>
+          <div class="num">2</div>
           <i class="ti ti-sun q-icon" aria-hidden="true"></i>
           <div class="title">Morning Energy</div>
           <div class="q-actions"><button type="button" class="q-act q-reset-btn" onclick="resetQuestion(this,'energyIn')" title="Reset this answer (double-click)" aria-label="Reset this answer"><i class="ti ti-refresh"></i></button><button type="button" class="q-act q-info-btn" data-tip="Helps us build a healthier studio. We watch patterns over time, never single days. Honest answers help us support you." aria-label="What this is for"><i class="ti ti-info-circle"></i></button><button type="button" class="q-act q-copy-btn" onclick="copyQuestion(this,'energyIn')" title="Copy this answer" aria-label="Copy this answer"><i class="ti ti-copy"></i></button><button type="button" class="q-act q-paste-btn" onclick="pasteQuestion(this,'energyIn')" title="Paste a saved answer (double-click)" aria-label="Paste a saved answer"><i class="ti ti-clipboard-plus"></i></button></div>
@@ -6310,7 +6311,7 @@
 
       <div class="question-card${state.expectedDiff ? ' done' : ''}" id="card-difficulty" style="--q-color:#FFB800">
         <div class="q-header-block" style="background:#FFB800">
-          <div class="num">4</div>
+          <div class="num">3</div>
           <i class="ti ti-mountain q-icon" aria-hidden="true"></i>
           <div class="title">Expected Difficulty</div>
           <div class="q-actions"><button type="button" class="q-act q-reset-btn" onclick="resetQuestion(this,'expectedDiff')" title="Reset this answer (double-click)" aria-label="Reset this answer"><i class="ti ti-refresh"></i></button><button type="button" class="q-act q-info-btn" data-tip="Lets the founders check you're being given meaningful work. Not too easy, not too crushing. We want you doing work that matters." aria-label="What this is for"><i class="ti ti-info-circle"></i></button><button type="button" class="q-act q-copy-btn" onclick="copyQuestion(this,'expectedDiff')" title="Copy this answer" aria-label="Copy this answer"><i class="ti ti-copy"></i></button><button type="button" class="q-act q-paste-btn" onclick="pasteQuestion(this,'expectedDiff')" title="Paste a saved answer (double-click)" aria-label="Paste a saved answer"><i class="ti ti-clipboard-plus"></i></button></div>
@@ -6392,7 +6393,7 @@
 
       <div class="question-card${state.actualDiff > 0 ? ' done' : ''}" id="card-actual-diff" style="--q-color:#A78BFA">
         <div class="q-header-block" style="background:#A78BFA">
-          <div class="num">3</div>
+          <div class="num">2</div>
           <i class="ti ti-flame q-icon" aria-hidden="true"></i>
           <div class="title">Difficulty Today</div>
           <div class="q-actions"><button type="button" class="q-act q-reset-btn" onclick="resetQuestion(this,'actualDiff')" title="Reset this answer (double-click)" aria-label="Reset this answer"><i class="ti ti-refresh"></i></button><button type="button" class="q-act q-info-btn" data-tip="Be honest with yourself. Easy days are normal. Inflating difficulty helps no one and makes your own pattern unreadable." aria-label="What this is for"><i class="ti ti-info-circle"></i></button><button type="button" class="q-act q-copy-btn" onclick="copyQuestion(this,'actualDiff')" title="Copy this answer" aria-label="Copy this answer"><i class="ti ti-copy"></i></button><button type="button" class="q-act q-paste-btn" onclick="pasteQuestion(this,'actualDiff')" title="Paste a saved answer (double-click)" aria-label="Paste a saved answer"><i class="ti ti-clipboard-plus"></i></button></div>
@@ -6411,7 +6412,7 @@
 
       <div class="question-card${state.energyOut > 0 ? ' done' : ''}" id="card-energy-out" style="--q-color:#FF6B9D">
         <div class="q-header-block" style="background:#FF6B9D">
-          <div class="num">4</div>
+          <div class="num">3</div>
           <i class="ti ti-moon q-icon" aria-hidden="true"></i>
           <div class="title">Day's End Energy</div>
           <div class="q-actions"><button type="button" class="q-act q-reset-btn" onclick="resetQuestion(this,'energyOut')" title="Reset this answer (double-click)" aria-label="Reset this answer"><i class="ti ti-refresh"></i></button><button type="button" class="q-act q-info-btn" data-tip="Patterns tell us if work is fulfilling or draining you. We act before anyone burns out. This is how we protect you and the team." aria-label="What this is for"><i class="ti ti-info-circle"></i></button><button type="button" class="q-act q-copy-btn" onclick="copyQuestion(this,'energyOut')" title="Copy this answer" aria-label="Copy this answer"><i class="ti ti-copy"></i></button><button type="button" class="q-act q-paste-btn" onclick="pasteQuestion(this,'energyOut')" title="Paste a saved answer (double-click)" aria-label="Paste a saved answer"><i class="ti ti-clipboard-plus"></i></button></div>
@@ -9482,8 +9483,6 @@
     if (mode === 'in') {
       let n = 0;
       if (state.goal.trim()) n++;
-      if (state.blocker.has === false) n++;
-      else if (state.blocker.has === true && (state.blocker.what || '').trim() && (state.blocker.unblocker || '').trim()) n++;
       if (state.energyIn > 0) n++;
       if (state.expectedDiff) n++;
       return n;
@@ -9491,7 +9490,6 @@
       let n = 0;
       if (state.completion === 'fully') n++;
       else if (state.completion && (state.completionReason || '').trim()) n++;
-      if (allTasksComplete()) n++;
       if (state.actualDiff > 0) n++;
       if (state.energyOut > 0) n++;
       return n;
@@ -9505,7 +9503,7 @@
 
   // Total expected questions for the current mode (used for "X of Y done" hint)
   function getTotalQuestions() {
-    return mode === 'off' ? 2 : 4;
+    return mode === 'off' ? 2 : 3;
   }
 
   let wasAllDone = false;
@@ -9581,12 +9579,11 @@
 
     if (mode === 'in') {
       if (!state.goal.trim()) markMissing('goal');
-      if (state.blocker.has === null || (state.blocker.has === true && (!(state.blocker.what || '').trim() || !(state.blocker.unblocker || '').trim()))) markMissing('blocker');
       if (state.energyIn === 0) markMissing('energy-in');
       if (!state.expectedDiff) markMissing('difficulty');
     } else if (mode === 'out') {
       if (!state.completion || (state.completion !== 'fully' && !(state.completionReason || '').trim())) markMissing('completion');
-      if (state.completed.length === 0 || !allTasksComplete()) {
+      if (false) {
         markMissing('completed');
         // Red-pulse the specific missing wheel selectors
         const list = document.getElementById('completed-list');
@@ -9848,6 +9845,7 @@
       params.energy_in = String(state.energyIn);
       params.expected_diff = String(DIFF_MAP[state.expectedDiff] || 0);
     } else if (mode === 'out') {
+      state.completed = [];
       params.completion = String(COMPLETION_MAP[state.completion] !== undefined ? COMPLETION_MAP[state.completion] : '');
       params.completion_reason = state.completionReason || '';
       // Numbered task list sorted by time spent, HIGHEST hours first (most significant work at the
@@ -9869,6 +9867,8 @@
         var projStr = t.projectCostCenter ? ' [' + whereLabel(t.projectCostCenter) + ']' : '';
         return num + '. ' + text + timeStr + projStr;
       }).join('\n');
+      // the goal check's tasks are the day's list (What Got Done is gone): "1. Task: Done", "2. Task: Still active - why"
+      if (!params.tasks_list && state.completionReason) params.tasks_list = String(state.completionReason).split('\n').filter(function (l) { return l.trim(); }).map(function (l, i) { return (i + 1) + '. ' + l.trim(); }).join('\n');
       // Per-project hours
       function projHours(p) {
         return state.completed
@@ -10610,6 +10610,6 @@
   }
 </script>
 
-<script type="module" src="tasks-panel.js?v=244"></script>
+<script type="module" src="tasks-panel.js?v=246"></script>
 </body>
 </html>

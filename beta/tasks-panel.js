@@ -381,7 +381,7 @@ function listen() {
     if (prev && next && prev.people && next.people) Object.keys(next.people).forEach(e => {
       if (next.people[e].blocker && !(prev.people[e] || {}).blocker && !isMeEmail(e)) chime();
     });
-    st.today = next; renderToday(); scheduleRender();
+    st.today = next; renderToday(); scheduleRender(); try { paintDay(); } catch (e) {}
   }, () => {}));
   st.unsubs.push(onSnapshot(query(collection(db, 'meetings'), where('lastDay', '>=', (() => { const d = new Date(Date.now() - 7 * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })())), s => {
     st.meetings = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.firstDay + a.from).localeCompare(String(b.firstDay + b.from)));
@@ -2728,7 +2728,7 @@ function leafPlan() {
 function applyPlanToLog() {
   if (typeof state === 'undefined' || !st.user) return;
   const tasks = planTasks(), m = typeof mode !== 'undefined' ? mode : '';
-  if (m === 'in') {
+  if (m === 'in' && false) {
     const items = blkItems(), done = items.length ? items.every(x => x.who && x.why.trim()) : !!st.plan.clear;
     const nb = items.length
       ? (done ? { has: true, what: items.map(x => `${x.t.name}: ${x.why.trim()}`).join(' | ').slice(0, 480), unblocker: [...new Set(items.map(x => nameOf(x.who)))].join(', ') } : { has: null, what: '', unblocker: '' })
@@ -2770,7 +2770,7 @@ function zoneSortable(el) {
 function peopleListSortable(ul) { if (ul._obx) return; ul._obx = true; ddSortable(ul, 'mini', { draggable: 'li[data-id]' }); }
 function checkSortable(el) { if (el._obx) return; el._obx = true; ddSortable(el, 'plan', { draggable: '.obx-chk', filter: 'input, textarea, .seg button, .obx-tick' }); }
 function enhanceCards() {
-  const g = byId('content-goal');
+  const g = null;   // v245: Today's Goal is written text again (the day starter)
   if (g && !g.querySelector('.obx-plan')) {
     [...g.children].forEach(c => { c.style.display = 'none'; });
     const w = document.createElement('div'); w.className = 'obx-plan';
@@ -6719,3 +6719,71 @@ window.addEventListener('keydown', e => { if ((e.key === 'Backspace' || e.key ==
 window.addEventListener('paste', e => { if (e.target.closest && e.target.closest('#obx-doc')) selDelFx(); }, true);
 // a picture was selected but the caret is now in text (clicked, or moved by the keyboard elsewhere): let go of the picture
 document.addEventListener('selectionchange', () => { if (!DOC.mediaSel) return; const sel = getSelection(); if (!sel.rangeCount) return; const n = sel.focusNode, el = n && (n.nodeType === 1 ? n : n.parentElement), tx = el && el.closest && el.closest('#obx-doc .tx'); const mc = DOC.mediaCaret; if (mc && mc[0] === n && mc[1] === sel.focusOffset) return; if (tx && !tx.closest('.obx-pb.msel') && document.activeElement && document.activeElement.closest && document.activeElement.closest('#obx-doc')) clearMedia(); });
+
+
+// ---- the day starter: from 6 AM Riyadh, the first thing each day is Log In (goal, energy, difficulty) --------------
+// Until it's sent, the system stays locked. After that, the Log In tab is a simple log: a note, an update, an announcement.
+const DAY = {
+  key: () => FMT_DAY.format(new Date(Date.now() - 6 * 3600e3)),   // the day starts at 6:00 Riyadh
+  started() {
+    const k = DAY.key(); if (LS.get('obx_daystart', '') === k) return true;
+    const t = st.today; if (!t || !t.people) return false;
+    const mine = (st.myEmails || [st.me]).map(canonical);
+    return Object.keys(t.people).some(e => mine.includes(canonical(e)) && t.people[e].loginAt && (t.day === k || t.day === FMT_DAY.format(new Date())));
+  },
+  due() { const n = riyadhNow(); return !!st.user && n.min >= 6 * 60 && !DAY.started(); }
+};
+function paintDay() {
+  if (typeof mode === 'undefined' || typeof setMode !== 'function') return;
+  const gate = DAY.due(), wasGate = document.body.classList.contains('obx-daygate');
+  document.body.classList.toggle('obx-daygate', gate);
+  if (gate) document.body.classList.remove('obx-open', 'obx-closing');   // the form is the whole page until the day starts
+  else if (wasGate && LS.get('obx_open', false)) setOpen(true, true);
+  if (gate) {
+    if (mode !== 'in') setMode('in');
+    let b = byId('obx-daybar');
+    if (!b) { b = document.createElement('div'); b.id = 'obx-daybar'; b.innerHTML = '<i class="ti ti-sunrise"></i><div><b>Start your day</b><span>Write today\'s goal, your energy and how hard you expect it to be. The system opens right after.</span></div>'; const gEl = byId('questions-grid'); if (gEl) gEl.parentNode.insertBefore(b, gEl); }
+  }
+  const logface = !gate && mode === 'in';
+  document.body.classList.toggle('obx-logface', logface);
+  const nt = byId('notes-title'), ni = byId('notes-input'), ns = document.querySelector('#notes-section .notes-sub');
+  if (nt) { const want = logface ? 'Log' : (mode === 'in' ? 'Optional Log In Notes' : nt.textContent); if (nt.textContent !== want) nt.textContent = want; }
+  if (ns) ns.textContent = logface ? 'An update, an announcement, a meeting note' : 'Literally anything';
+  if (ni) { if (logface && !ni.dataset.ph0) { ni.dataset.ph0 = ni.placeholder; } ni.placeholder = logface ? 'Write a log for the team: what changed, a heads-up, a meeting, anything worth sharing.' : (ni.dataset.ph0 || ni.placeholder); }
+  const gs = byId('greeting-sub'); if (gs && mode === 'in') gs.textContent = gate ? 'Start your day: three quick answers.' : 'Post a log for the team.';
+  if (wasGate !== gate || logface !== DAY._lf) { DAY._lf = logface; try { window.updateSubmitState(); } catch (e) {} }
+}
+// the submit button: in the log view it posts the note; otherwise the usual flow
+(function hookDay() {
+  if (typeof window.updateSubmitState !== 'function' || window.updateSubmitState._day) { setTimeout(hookDay, 500); return; }
+  const usu = window.updateSubmitState;
+  window.updateSubmitState = function () {
+    if (!document.body.classList.contains('obx-logface')) return usu.apply(this, arguments);
+    const btn = byId('submit-btn'), has = !!String((typeof state !== 'undefined' && state.notes) || '').trim();
+    if (btn) btn.className = 'submit-btn' + (has ? ' ready mode-in-ready' : '');
+    if (typeof setSubmitLabel === 'function') setSubmitLabel(has ? 'Post log' : 'Write a log to post', has ? 'ti-send' : 'ti-pencil');
+  };
+  window.updateSubmitState._day = true;
+  const sub = window.submit;
+  window.submit = function (forYesterday) {
+    if (!document.body.classList.contains('obx-logface')) return sub.apply(this, arguments);
+    const text = String(state.notes || '').trim(); if (!text || isSubmitting) return;
+    if (typeof authState === 'undefined' || !authState || !authState.token) { try { showAuthGate('Sign in to post.'); } catch (e) {} return; }
+    isSubmitting = true; try { lockSubmitButtons(); } catch (e) {}
+    const now = new Date(), fd = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    const params = { mode: 'note', name: (byId('name-input') || {}).value || '', notes: text, ts: String(Date.now()), submission_id: 'offbox_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10), for_day: fd, id_token: authState.token };
+    if (/[?&]test=1\b/.test(location.search)) params.dry_run = '1';
+    sendSubmission(params);
+  };
+  window.submit._obx = sub._obx;
+  // Log In sent: the day has started
+  const ss = window.showSuccess;
+  window.showSuccess = function () {
+    try { if (typeof mode !== 'undefined' && mode === 'in' && document.body.classList.contains('obx-daygate')) { LS.set('obx_daystart', DAY.key()); setTimeout(paintDay, 50); } } catch (e) {}
+    return ss.apply(this, arguments);
+  };
+  const sm = window.setMode;
+  window.setMode = function (m) { if (document.body.classList.contains('obx-daygate') && m !== 'in') return; const r = sm.apply(this, arguments); setTimeout(paintDay, 0); return r; };
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'notes-input' && document.body.classList.contains('obx-logface')) setTimeout(() => window.updateSubmitState(), 0); }, true);
+  paintDay(); setInterval(paintDay, 20000);
+})();

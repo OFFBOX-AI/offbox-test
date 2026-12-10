@@ -3359,3 +3359,12 @@ body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-r::after { left: 13px; } body.o
 #obx-bmenu.subon .sub { display: block; }
 #obx-bmenu .sub button .ok { margin-left: auto; color: #6FE3FF; }
 @media (max-width: 559px) { #obx-bmenu .sub { position: static; width: auto; max-height: 260px; box-shadow: none; border: none; border-left: 2px solid rgba(67,217,255,0.35); border-radius: 0; margin: 2px 0 2px 8px; padding: 2px 4px; background: transparent; } }
+/* v245: the day starter locks the page to Log In's three questions; afterwards Log In is a simple log */
+body.obx-daygate #obx-col, body.obx-daygate #obx-tab, body.obx-daygate .mode-toggle, body.obx-daygate #notes-section, body.obx-daygate #submit-btn-late, body.obx-daygate #obx-toggle { display: none !important; }
+body.obx-daygate .bottom-row { grid-template-columns: 1fr !important; }
+#obx-daybar { display: none; }
+body.obx-daygate #obx-daybar { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 14px 18px; background: #43D9FF; color: #0F0F0F; }
+#obx-daybar > i { font-size: 26px; }
+#obx-daybar b { display: block; font-family: 'IBM Plex Mono', monospace; letter-spacing: 2px; text-transform: uppercase; font-size: 13px; }
+#obx-daybar span { font-size: 13px; opacity: 0.8; }
+body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logface #submit-btn-late { display: none !important; }
