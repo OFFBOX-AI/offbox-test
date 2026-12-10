@@ -5264,13 +5264,27 @@ function blockDragStart(e, grip) {
 function blockMenu(b, anchor) {
   if (!b) return; closeBlockMenu();
   const m = document.createElement('div'); m.id = 'obx-bmenu';
-  m.innerHTML = `<div class="h">Turn into</div>${SLASH.filter(s => s[0] !== 'divider' && s[0] !== 'table' && (DOC_TEXT.has(b.k) || b.k === 'code')).map(s => `<button type="button" data-k="${s[0]}"${s[0] === (b.k === 'toggle' && b.lv ? 'toggle_h' + b.lv : b.k) ? ' class="on"' : ''}><i class="ti ${s[2]}"></i>${esc(s[1])}</button>`).join('')}
+  // Notion-style: "Turn into" is the first row; it opens the list of line kinds beside the menu
+  const TURN = ['paragraph', 'heading_1', 'heading_2', 'heading_3', 'bulleted_list_item', 'numbered_list_item', 'to_do', 'toggle', 'toggle_h1', 'toggle_h2', 'toggle_h3', 'quote', 'callout', 'code'];
+  const curK = b.k === 'toggle' && b.lv ? 'toggle_h' + b.lv : b.k, canTurn = DOC_TEXT.has(b.k) || b.k === 'code';
+  const kinds = TURN.map(k => SLASH.find(x => x[0] === k)).filter(Boolean), curS = SLASH.find(x => x[0] === curK);
+  m.innerHTML = `${canTurn ? `<button type="button" class="turn" data-turn="1"><i class="ti ti-transform"></i>Turn into<em>${esc(curS ? curS[1] : '')}</em><i class="ti ti-chevron-right ch"></i></button>
+    <div class="sub">${kinds.map(x => `<button type="button" data-k="${x[0]}"${x[0] === curK ? ' class="on"' : ''}><i class="ti ${x[2]}"></i>${esc(x[1])}${x[0] === curK ? '<i class="ti ti-check ok"></i>' : ''}</button>`).join('')}</div><hr>` : ''}
     ${b.k === 'table' ? `<button type="button" data-a="addrow"><i class="ti ti-row-insert-bottom"></i>Add a row</button><button type="button" data-a="addcol"><i class="ti ti-column-insert-right"></i>Add a column</button><button type="button" data-a="hdr"><i class="ti ti-table-row"></i>${b.hdr ? 'No header row' : 'Header row'}</button><button type="button" data-a="delrow"><i class="ti ti-row-remove"></i>Remove last row</button><button type="button" data-a="delcol"><i class="ti ti-column-remove"></i>Remove last column</button>` : ''}
-    <hr><button type="button" data-a="dup"><i class="ti ti-copy"></i>Duplicate</button><button type="button" data-a="up"><i class="ti ti-arrow-up"></i>Move up</button><button type="button" data-a="down"><i class="ti ti-arrow-down"></i>Move down</button><button type="button" data-a="del" class="danger"><i class="ti ti-trash"></i>Delete</button>`;
+    ${b.k === 'table' ? '<hr>' : ''}<button type="button" data-a="dup"><i class="ti ti-copy"></i>Duplicate</button><button type="button" data-a="up"><i class="ti ti-arrow-up"></i>Move up</button><button type="button" data-a="down"><i class="ti ti-arrow-down"></i>Move down</button><button type="button" data-a="del" class="danger"><i class="ti ti-trash"></i>Delete</button>`;
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect(); m.style.left = Math.min(r.right + 4, innerWidth - 220) + 'px'; m.style.top = Math.max(8, Math.min(r.top, innerHeight - m.offsetHeight - 8)) + 'px';
+  const sub = m.querySelector('.sub'), turnB = m.querySelector('[data-turn]');
+  const openSub = on => { if (!sub) return; m.classList.toggle('subon', on); if (!on) return;
+    const mr = m.getBoundingClientRect(), tr = turnB.getBoundingClientRect(), narrow = innerWidth < 560;
+    if (narrow) { sub.style.left = ''; sub.style.top = ''; return; }   // phones: the list opens right under it
+    const w = 220, x = mr.right + 4 + w < innerWidth - 8 ? mr.right + 4 : mr.left - 4 - w; sub.style.left = (x - mr.left) + 'px';
+    sub.style.top = Math.max(8 - mr.top, Math.min(tr.top - mr.top - 6, innerHeight - 8 - mr.top - sub.offsetHeight)) + 'px'; };
+  if (turnB) { turnB.addEventListener('mouseenter', () => openSub(true)); m.querySelectorAll('button:not([data-turn])').forEach(x => { if (!x.closest('.sub')) x.addEventListener('mouseenter', () => openSub(false)); }); }
   m.addEventListener('click', ev => {
-    const bt = ev.target.closest('button'); if (!bt) return; closeBlockMenu();
+    const bt = ev.target.closest('button'); if (!bt) return;
+    if (bt.dataset.turn) { openSub(!m.classList.contains('subon')); return; }
+    closeBlockMenu();
     const i = idx(b.id);
     if (bt.dataset.k) { if (/^toggle_h/.test(bt.dataset.k)) { b.lv = +bt.dataset.k.slice(-1); setKind(b, 'toggle'); } else { if (bt.dataset.k === 'toggle') delete b.lv; setKind(b, bt.dataset.k); } focusBlock(b.id, 'end'); return; }
     const a = bt.dataset.a;
