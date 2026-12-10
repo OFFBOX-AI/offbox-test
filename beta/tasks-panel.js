@@ -6369,8 +6369,12 @@ function paintCur() {
   }
   c.style.width = '';
   const box = inDoc && sel && sel.isCollapsed ? caretBox() : null;
-  document.body.classList.toggle('obx-owncur', !!box);
-  if (!box) { c.classList.remove('on'); c.dataset.on = ''; if (CUR.tag) CUR.tag.className = ''; CUR.kind = ''; return; }
+  if (box) document.body.classList.add('obx-owncur');
+  if (!box) {   // lost the caret: wait a moment (a line being redrawn, focus hopping to the new line) before hiding, so it never blinks out
+    if (c.dataset.on === '1' && !CUR.hideT && inDoc !== false) { CUR.hideT = setTimeout(() => { CUR.hideT = 0; if (!caretBox() || !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#obx-doc'))) { c.classList.remove('on'); c.dataset.on = ''; document.body.classList.remove('obx-owncur'); if (CUR.tag) CUR.tag.className = ''; CUR.kind = ''; } else curSoon(); }, 220); document.body.classList.add('obx-owncur'); return; }
+    if (CUR.hideT) { document.body.classList.add('obx-owncur'); return; }
+    c.classList.remove('on'); c.dataset.on = ''; if (CUR.tag) CUR.tag.className = ''; CUR.kind = ''; return; }
+  clearTimeout(CUR.hideT); CUR.hideT = 0;
   const pb = box.ed.closest('.obx-pb'), b = pb && DOC.data && DOC.data.b[pb.dataset.b];
   let kind = b ? b.k : 'paragraph';
   const inA = box.el.closest('a'), inCode = box.el.closest('code') || kind === 'code';
@@ -6379,7 +6383,8 @@ function paintCur() {
   const nx = Math.round(box.x), ny = Math.round(box.y), was = CUR.pos, wasOn = c.dataset.on === '1';
   const dist = was ? Math.hypot(nx - was[0], ny - was[1]) : 0;
   // travel time grows with distance: a letter is a quick hop, a jump across the page is a visible flight
-  c.style.transitionDuration = '0ms, 120ms, 120ms';   // the cursor is always exactly where you are; the trail shows the move
+  const lineMove = was && wasOn && Math.abs(ny - was[1]) > 3 && dist < 600;
+  c.style.transitionDuration = (lineMove ? Math.round(Math.min(150, 70 + dist * 0.25)) : 0) + 'ms, 120ms, 120ms';   // along a line: instant; to another line: a short glide, trail behind it
   if (wasOn && was && dist > 36) {   // a fading ghost where it left from
     const g = document.createElement('div'); g.className = 'obx-curghost'; g.style.transform = `translate(${was[0]}px, ${was[1]}px)`; g.style.height = (CUR.h || box.h) + 'px';
     document.body.appendChild(g); setTimeout(() => g.remove(), 420);
@@ -6429,6 +6434,8 @@ window.addEventListener('resize', () => requestAnimationFrame(fitGrips));
 // one swept shape: the cursor's height, stretched from where it was to where it is, solid at the new end
 function curTrail(a, b, h, kind, color) {
   const dx = b[0] - a[0], dy = b[1] - a[1]; if (Math.hypot(dx, dy) < 2) return;
+  const now = performance.now(); if (!color && now - (CUR.trT || 0) < 14) return; if (!color) CUR.trT = now;
+  if (document.querySelectorAll('svg.obx-trail').length > 24) return;
   const col = color || (kind === 'del' ? '#FF518F' : '#43D9FF'), pad = 6;
   const L = Math.min(a[0], b[0]) - pad, T = Math.min(a[1], b[1]) - pad, W = Math.abs(dx) + pad * 2 + 3, H = Math.abs(dy) + h + pad * 2;
   const ax = a[0] - L, ay = a[1] - T, bx = b[0] - L, by = b[1] - T, id = 'g' + Math.random().toString(36).slice(2, 8);
@@ -6531,7 +6538,11 @@ document.addEventListener('keydown', e => {
   if (!/^Arrow(Up|Down|Left|Right)$/.test(k) || e.shiftKey) return;
   const ed = curEd(), b = ed && blkOf(ed); if (!b) return;
   const dir = k === 'ArrowDown' || k === 'ArrowRight' ? 1 : -1;
-  const ids = visibleIds(), nid = ids[ids.indexOf(b.id) + dir], nb = nid && DOC.data.b[nid]; if (!nb || !MEDIA_K.has(nb.k)) return;
+  const ids = visibleIds(), nid = ids[ids.indexOf(b.id) + dir], nb = nid && DOC.data.b[nid];
+  if (!nid && k === 'ArrowDown' && caretAtEdge(ed, 1)) {   // Down on the last line: a fresh line below (unless this one is already empty)
+    if (!ed.textContent.trim() && b.k === 'paragraph') return;
+    e.preventDefault(); e.stopPropagation(); flushDels(); const nn = newBlock('paragraph'); insertAfter(b.id, nn); renderDoc(); focusBlock(nn.id, 'start'); return; }
+  if (!nb || !MEDIA_K.has(nb.k)) return;
   const atEdge = (k === 'ArrowRight') ? caretOffset(ed) >= ed.textContent.length : (k === 'ArrowLeft') ? caretOffset(ed) <= 0 : caretAtEdge(ed, dir);
   if (!atEdge) return;
   e.preventDefault(); e.stopPropagation(); selectMedia(nid);
@@ -6614,9 +6625,10 @@ document.addEventListener('beforeinput', e => {
   sel.collapse(n, off - k);   // the cursor moves on at once
   // a letter being deleted is no longer 'new': drop its blue at once
   TXF.typed = TXF.typed.filter(x => { try { return !(x.r.compareBoundaryPoints(Range.END_TO_START, r) < 0 && x.r.compareBoundaryPoints(Range.START_TO_END, r) > 0); } catch (er) { return true; } });
+  TXF.typed = [];   // deleting cancels the writing glow
   const item = { r, t: Date.now() }; TXF.dels.push(item); txfSoon();
-  setTimeout(() => {   // then the letter really goes
-    item.done = true;
+  item.fin = () => {   // then the letter really goes (or right now, if you start typing again)
+    if (item.done) return; item.done = true; clearTimeout(item.tm);
     let tx = null;
     if (!r.collapsed && r.startContainer.isConnected && r.toString() === ch) { tx = r.startContainer.parentElement && r.startContainer.parentElement.closest('.tx'); r.deleteContents(); }
     else {   // redrawn: find the same letter by its surroundings; only if that spot is unique
@@ -6626,5 +6638,10 @@ document.addEventListener('beforeinput', e => {
     }
     if (tx) tx.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
     txfSoon();
-  }, 380);
+  };
+  item.tm = setTimeout(item.fin, 380);
 }, true);
+function flushDels() { const p = TXF.dels.filter(x => !x.done && x.fin); if (!p.length) return; const sel = getSelection(), n = sel.rangeCount && sel.focusNode, o = sel.focusOffset; p.forEach(x => x.fin()); try { if (n && n.isConnected) sel.collapse(n, Math.min(o, n.nodeType === 3 ? n.nodeValue.length : n.childNodes.length)); } catch (e) {} TXF.dels = TXF.dels.filter(x => !x.done); txfSoon(); }
+// runs before anything else: a new letter, space, Enter or arrow ends the red fade at once
+window.addEventListener('beforeinput', e => { if (!/^delete/.test(e.inputType || '') && e.target.closest && e.target.closest('#obx-doc')) flushDels(); }, true);
+window.addEventListener('keydown', e => { if (e.key !== 'Backspace' && e.key.length > 1 && !/^(Shift|Control|Alt|Meta|CapsLock)$/.test(e.key) && e.target.closest && e.target.closest('#obx-doc')) flushDels(); }, true);
