@@ -209,8 +209,8 @@ function mount() {
     if (e.target.closest('[data-more]')) { st.expanded.has(em) ? st.expanded.delete(em) : st.expanded.add(em); LS.set('obx_expanded', [...st.expanded]); byId('obx-people').dataset.html = ''; renderToday(); return; }
     { const kl = e.target.closest('li.k-unblock .kl, li.k-blocked .kl'), li0 = kl && kl.closest('li'), tk = li0 && find(li0.dataset.ub || li0.dataset.id);
       if (tk && hasBlock(tk) && bucket(tk.status) === 'blocked') { e.stopPropagation(); openSolveForm(tk, tk.block.prev && bucket(tk.block.prev) !== 'blocked' ? tk.block.prev : 'ACTIVE', kl, (li0.dataset.ubs || '').split(' ').filter(x => x && x !== tk.id)); return; } }   // press the label to solve it: it goes back to how it was
-    const li = e.target.closest('li[data-id]'); if (li) { selectTask(li.dataset.id); return; }
-    const ubl = e.target.closest('li[data-ub]'); if (ubl) { selectTask(ubl.dataset.ub); return; }   // a task in someone's day: show its details
+    const li = e.target.closest('li[data-id]'); if (li) { openFromToday(li.dataset.id); return; }
+    const ubl = e.target.closest('li[data-ub]'); if (ubl) { openFromToday(ubl.dataset.ub); return; }   // a task in someone's day: show its details
     // pick people: tap to add or remove (several at once); tapping empty space goes back to just you
     const cur = st.filter === 'all' ? [] : String(st.filter).split(',').filter(Boolean), me = canonical(st.me), e1 = canonical(em);
     let next = cur.includes(e1) ? cur.filter(x => x !== e1) : [...cur, e1];
@@ -1332,6 +1332,13 @@ function initUndo() {
 // ---- Task details (bottom half of the right column): name + the Notion page content ----------------------
 const AGENT_URL = 'https://script.google.com/macros/s/AKfycbx06v7atXw648aBkWbdZ35RTHWHpmLsCVyIP9zUHSVlcYz2X7eSjCQ5qjZQa7IhcvdtdQ/exec';
 const _content = new Map();   // notion id -> { at, blocks, error }
+// from Today: open that task's page, unfolding Task details if it was folded, and show it with a quick flash
+function openFromToday(id) {
+  selectTask(id);
+  const info = byId('obx-info'); if (!info) return;
+  if (info.classList.contains('min')) setInfoFold(false, true);
+  if (!sheetMode()) { info.classList.remove('obx-flash'); void info.offsetWidth; info.classList.add('obx-flash'); setTimeout(() => info.classList.remove('obx-flash'), 700); }
+}
 function selectTask(id) {
   if (st.sel === id) { paintInfo(); return; }
   st.sel = id; LS.set('obx_sel', id);
@@ -4837,7 +4844,7 @@ function onDocPaste(e) {
   if (selBlocks().length > 1) deleteSelection();
   const ed = curEd(); if (!ed) { e.preventDefault(); return; }
   const b = blkOf(ed); if (!b) return;
-  if (b.k === 'code' || ed.classList.contains('cell')) { e.preventDefault(); document.execCommand('insertText', false, ed.classList.contains('cell') ? text.replace(/\t/g, ' ') : text); return; }
+  if (b.k === 'code' || ed.classList.contains('cell')) { e.preventDefault(); const tx0 = ed.classList.contains('cell') ? text.replace(/\t/g, ' ') : text; TXF.pasteAt = Date.now(); document.execCommand('insertText', false, tx0); pasteFxAt(ed, caretOffset(ed) - tx0.length, caretOffset(ed)); return; }
   let rows = null;
   if (html && /<table/i.test(html)) { const d = document.createElement('div'); d.innerHTML = html; const tb = d.querySelector('table'); if (tb) rows = [...tb.rows].map(tr => [...tr.cells].map(td => cleanHtml(td.innerHTML).replace(/<br>/g, ' '))); }
   if (!rows && /\t/.test(text) && /\n/.test(text.trim())) rows = text.replace(/\r/g, '').trim().split('\n').map(l => l.split('\t').map(c => esc(c)));
@@ -4848,7 +4855,7 @@ function onDocPaste(e) {
     return;
   }
   const lines = text.replace(/\r/g, '').split('\n');
-  if (lines.length < 2) { document.execCommand('insertText', false, text); return; }
+  if (lines.length < 2) { TXF.pasteAt = Date.now(); document.execCommand('insertText', false, text); pasteFxAt(ed, caretOffset(ed) - text.length, caretOffset(ed)); return; }
   const [before, after] = splitAtCaret(ed);
   const parsed = lines.map(l => {
     let m;
@@ -4862,7 +4869,7 @@ function onDocPaste(e) {
     if ((m = l.match(/^>\s?(.*)/))) return newBlock('quote', mdToHtml(m[1]));
     return newBlock('paragraph', mdToHtml(l));
   }).filter((x, i, a) => !(x.k === 'paragraph' && !x.t && a[i - 1] && a[i - 1].k === 'paragraph' && !a[i - 1].t));
-  const first = parsed.shift();
+  const first = parsed.shift(), pFrom = plainOf(before).length, pIds = [b.id, ...parsed.map(x => x.id)];
   let last = b;
   if (first.k === 'paragraph' || first.k === b.k) b.t = before + first.t;
   else if (plainOf(before)) { b.t = before; insertAfter(b.id, first); last = first; }
@@ -4871,6 +4878,8 @@ function onDocPaste(e) {
   parsed.forEach(nb => { insertAfter(last.id, nb); last = nb; });
   const endLen = plainOf(last.t).length; last.t = (last.t || '') + after; touch(last.id);
   renderDoc(); focusBlock(last.id, endLen);
+  if (first.k !== 'paragraph' && first.k !== b.k && plainOf(before)) pIds.splice(1, 0, first.id);
+  requestAnimationFrame(() => pIds.forEach(id => { const ed1 = document.querySelector(`#obx-doc > .obx-pb[data-b="${CSS.escape(id)}"] .tx`); if (!ed1) return; pasteFxAt(ed1, id === b.id ? pFrom : 0, id === last.id ? endLen : ed1.textContent.length); }));
 }
 
 // ---- '/' menu ----------------------------------------------------------------------------------------------
@@ -6446,14 +6455,14 @@ function curTrail(a, b, h, kind, color) {
   const dx = b[0] - a[0], dy = b[1] - a[1]; if (Math.hypot(dx, dy) < 2) return;
   const now = performance.now(); if (!color && now - (CUR.trT || 0) < 14) return; if (!color) CUR.trT = now;
   if (document.querySelectorAll('svg.obx-trail').length > 24) return;
-  const col = color || (kind === 'del' ? '#FF518F' : '#43D9FF'), pad = 6;
+  const col = color || (kind === 'del' ? '#FF518F' : '#43D9FF'), pad = 8, wv = Math.abs(dx) < 6 ? 5 : 2;   // up/down: a wider band so the move reads
   const L = Math.min(a[0], b[0]) - pad, T = Math.min(a[1], b[1]) - pad, W = Math.abs(dx) + pad * 2 + 3, H = Math.abs(dy) + h + pad * 2;
   const ax = a[0] - L, ay = a[1] - T, bx = b[0] - L, by = b[1] - T, id = 'g' + Math.random().toString(36).slice(2, 8);
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'obx-trail sw'); svg.setAttribute('width', W); svg.setAttribute('height', H);
   svg.style.left = L + 'px'; svg.style.top = T + 'px';
-  svg.innerHTML = `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${ax}" y1="${ay + h / 2}" x2="${bx}" y2="${by + h / 2}"><stop offset="0" stop-color="${col}" stop-opacity="0"/><stop offset="1" stop-color="${col}" stop-opacity="0.7"/></linearGradient></defs>`
-    + `<polygon points="${ax},${ay} ${bx},${by} ${bx + 2},${by} ${bx + 2},${by + h} ${bx},${by + h} ${ax},${ay + h}" fill="url(#${id})"/>`;
+  svg.innerHTML = `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${ax}" y1="${ay + h / 2}" x2="${bx}" y2="${by + h / 2}"><stop offset="0" stop-color="${col}" stop-opacity="0"/><stop offset="1" stop-color="${col}" stop-opacity="0.85"/></linearGradient></defs>`
+    + `<polygon points="${ax - (wv > 2 ? 1 : 0)},${ay} ${bx - (wv > 2 ? 1.5 : 0)},${by} ${bx + wv},${by} ${bx + wv},${by + h} ${bx - (wv > 2 ? 1.5 : 0)},${by + h} ${ax - (wv > 2 ? 1 : 0)},${ay + h}" fill="url(#${id})"/>`;
   document.body.appendChild(svg); setTimeout(() => svg.remove(), 480);
 }
 // a letter just written: a flat box behind it and the letter itself in blue, both fading to nothing over a second
@@ -6512,7 +6521,7 @@ function paintRemoteCarets() {
 const MEDIA_K = new Set(['image', 'file', 'divider', 'pagebreak', 'raw', 'task']);
 function visibleIds() { return docList().filter(b => { const el = document.querySelector(`#obx-doc > .obx-pb[data-b="${CSS.escape(b.id)}"]`); return el && el.offsetParent; }).map(b => b.id); }
 function selectMedia(id) {
-  DOC.mediaSel = id; const pb = document.querySelector(`#obx-doc > .obx-pb[data-b="${CSS.escape(id)}"]`);
+  DOC.mediaSel = id; { const sl = getSelection(); DOC.mediaCaret = sl.rangeCount ? [sl.focusNode, sl.focusOffset] : null; } const pb = document.querySelector(`#obx-doc > .obx-pb[data-b="${CSS.escape(id)}"]`);
   document.querySelectorAll('#obx-doc .obx-pb.msel').forEach(x => x.classList.remove('msel'));
   if (pb) { pb.classList.add('msel'); pb.scrollIntoView({ block: 'nearest' }); if (DOC.data.b[id] && DOC.data.b[id].k === 'image') selectImg(pb); }
   curSoon();
@@ -6563,13 +6572,15 @@ document.addEventListener('pointerdown', e => { if (DOC.mediaSel && !(e.target.c
 // ---- letters change colour on the real text (CSS highlights: no layers, nothing saved) ----------------------
 // Typed letters start blue and turn white over a second. Backspace turns the letter red and fades it out, then
 // removes it; the cursor moves left at once, so typing and deleting stay instant.
-const TXF = { on: !!(window.CSS && CSS.highlights && window.Highlight), typed: [], dels: [], raf: 0, steps: 10, dsteps: 5 };
+const TXF = { on: !!(window.CSS && CSS.highlights && window.Highlight), typed: [], dels: [], pasted: [], raf: 0, steps: 10, dsteps: 5 };
 (function txfStyles() {
   if (!TXF.on) return;
   const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
   const blue = [67, 217, 255], white = [230, 230, 230], red = [255, 81, 143];
   let css = '';
   for (let i = 0; i < TXF.steps; i++) { const c = mix(blue, white, i / (TXF.steps - 1)); css += `#obx-doc ::highlight(obxT${i}) { color: rgb(${c}); }\n`; }
+  const violet = [183, 139, 255];
+  for (let i = 0; i < TXF.steps; i++) { const c = mix(violet, white, i / (TXF.steps - 1)), a = 0.18 * (1 - i / (TXF.steps - 1)); css += `#obx-doc ::highlight(obxP${i}) { color: rgb(${c}); background-color: rgba(${violet}, ${a.toFixed(3)}); }\n`; }
   for (let i = 0; i < TXF.dsteps; i++) { const a = 1 - i / TXF.dsteps; css += `#obx-doc ::highlight(obxD${i}) { color: rgba(${red}, ${a.toFixed(2)}); background-color: rgba(${red}, ${(0.16 * a).toFixed(2)}); }\n`; }
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 })();
@@ -6577,12 +6588,15 @@ function txfTick() {
   TXF.raf = 0; const now = Date.now();
   TXF.typed = TXF.typed.filter(x => now - x.t < 1000 && !x.r.collapsed && x.r.startContainer.isConnected);
   TXF.dels = TXF.dels.filter(x => !x.done);
+  TXF.pasted = TXF.pasted.filter(x => now - x.t < 1400 && !x.r.collapsed && x.r.startContainer.isConnected);
+  const pb2 = Array.from({ length: TXF.steps }, () => []); TXF.pasted.forEach(x => pb2[Math.min(TXF.steps - 1, Math.floor((now - x.t) / 1400 * TXF.steps))].push(x.r));
+  pb2.forEach((rs, i) => CSS.highlights.set('obxP' + i, new Highlight(...rs)));
   const buckets = Array.from({ length: TXF.steps }, () => []), db = Array.from({ length: TXF.dsteps }, () => []);
   TXF.typed.forEach(x => buckets[Math.min(TXF.steps - 1, Math.floor((now - x.t) / 1000 * TXF.steps))].push(x.r));
   TXF.dels.forEach(x => db[Math.min(TXF.dsteps - 1, Math.floor((now - x.t) / 400 * TXF.dsteps))].push(x.r));
   buckets.forEach((rs, i) => CSS.highlights.set('obxT' + i, new Highlight(...rs)));
   db.forEach((rs, i) => { const h = new Highlight(...rs); h.priority = 100; CSS.highlights.set('obxD' + i, h); });   // red always wins over blue
-  if (TXF.typed.length || TXF.dels.length) TXF.raf = requestAnimationFrame(txfTick);
+  if (TXF.typed.length || TXF.dels.length || TXF.pasted.length) TXF.raf = requestAnimationFrame(txfTick);
 }
 const txfSoon = () => { if (!TXF.raf) TXF.raf = requestAnimationFrame(txfTick); };
 // what counts as typed: the line really got longer (a phone keyboard re-sends its word when you delete: not typing)
@@ -6594,7 +6608,7 @@ document.addEventListener('input', e => {
   if (!TXF.on || !(e.target.closest && e.target.closest('#obx-doc'))) return;
   const edNow = curEd(); if (!edNow) return;
   const len = edNow.textContent.length, prev = TXLEN.has(edNow) ? TXLEN.get(edNow) : len; TXLEN.set(edNow, len);
-  const grew = len - prev; if (grew <= 0 || grew > 4 || /^delete/.test(e.inputType || '')) return;
+  const grew = len - prev; if (grew <= 0 || grew > 4 || /^delete/.test(e.inputType || '') || /Paste|Drop/.test(e.inputType || '') || Date.now() - (TXF.pasteAt || 0) < 60) return;
   const sel = getSelection(), n = sel.focusNode, off = sel.focusOffset; if (!n || n.nodeType !== 3 || off < 1) return;
   const k = Math.max(1, Math.min(grew, off));
   const r = document.createRange(); try { r.setStart(n, off - k); r.setEnd(n, off); } catch (x) { return; }
@@ -6655,3 +6669,24 @@ function flushDels() { const p = TXF.dels.filter(x => !x.done && x.fin); if (!p.
 // runs before anything else: a new letter, space, Enter or arrow ends the red fade at once
 window.addEventListener('beforeinput', e => { if (!/^delete/.test(e.inputType || '') && e.target.closest && e.target.closest('#obx-doc')) flushDels(); }, true);
 window.addEventListener('keydown', e => { if (e.key !== 'Backspace' && e.key.length > 1 && !/^(Shift|Control|Alt|Meta|CapsLock)$/.test(e.key) && e.target.closest && e.target.closest('#obx-doc')) flushDels(); }, true);
+// pasted text: violet, fading to white (a different colour from typing)
+function pasteFxAt(ed, from, to) {
+  if (!TXF.on || !ed || to <= from) return;
+  const a = rangeAt(ed, Math.max(0, from)), b = rangeAt(ed, to), r = document.createRange();
+  try { r.setStart(a.startContainer, a.startOffset); r.setEnd(b.startContainer, b.startOffset); } catch (e) { return; }
+  if (!r.toString().trim()) return; TXF.pasted.push({ r, t: Date.now() }); txfSoon();
+}
+// deleting (or typing over) a selection: each line of it flashes red and shrinks away
+function selDelFx() {
+  const sel = getSelection(); if (!sel.rangeCount || sel.isCollapsed) return;
+  const r = sel.getRangeAt(0), host = r.commonAncestorContainer; const el = host.nodeType === 1 ? host : host.parentElement; if (!(el && el.closest && el.closest('#obx-doc'))) return;
+  if (Date.now() - (TXF.selAt || 0) < 80) return; TXF.selAt = Date.now();
+  const lines = []; [...r.getClientRects()].forEach(q => { if (q.width < 1 || q.height < 4) return; const L = lines.find(l => Math.abs(l.top - q.top) < 3); if (L) { L.left = Math.min(L.left, q.left); L.right = Math.max(L.right, q.right); L.h = Math.max(L.h, q.height); } else lines.push({ top: q.top, left: q.left, right: q.right, h: q.height }); });
+  lines.slice(0, 60).forEach((l, i) => { const bx = document.createElement('div'); bx.className = 'obx-trail seldel'; bx.style.left = Math.round(l.left) + 'px'; bx.style.top = Math.round(l.top) + 'px'; bx.style.width = Math.max(3, Math.round(l.right - l.left)) + 'px'; bx.style.height = Math.round(l.h) + 'px'; bx.style.animationDelay = Math.min(i * 18, 180) + 'ms'; document.body.appendChild(bx); setTimeout(() => bx.remove(), 700); });
+  TXF.typed = [];
+}
+window.addEventListener('beforeinput', e => { if (/^delete|^insert/.test(e.inputType || '') && !/Paste/.test(e.inputType || '')) selDelFx(); }, true);
+window.addEventListener('keydown', e => { if ((e.key === 'Backspace' || e.key === 'Delete' || ((e.ctrlKey || e.metaKey) && /^[xX]$/.test(e.key))) && e.target.closest && e.target.closest('#obx-doc')) selDelFx(); }, true);
+window.addEventListener('paste', e => { if (e.target.closest && e.target.closest('#obx-doc')) selDelFx(); }, true);
+// a picture was selected but the caret is now in text (clicked, or moved by the keyboard elsewhere): let go of the picture
+document.addEventListener('selectionchange', () => { if (!DOC.mediaSel) return; const sel = getSelection(); if (!sel.rangeCount) return; const n = sel.focusNode, el = n && (n.nodeType === 1 ? n : n.parentElement), tx = el && el.closest && el.closest('#obx-doc .tx'); const mc = DOC.mediaCaret; if (mc && mc[0] === n && mc[1] === sel.focusOffset) return; if (tx && !tx.closest('.obx-pb.msel') && document.activeElement && document.activeElement.closest && document.activeElement.closest('#obx-doc')) clearMedia(); });
