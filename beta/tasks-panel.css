@@ -3338,3 +3338,6 @@ body.obx-sheet #obx-doc .obx-pb.imgsel .imgrs.ir-r::after { left: 13px; } body.o
 .obx-row.flk .obx-chip { background: #FFB800 !important; }
 .obx-dlist li .tx .obx-x { font-style: normal; font-weight: 800; color: #FFB800; margin-left: 5px; font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { #obx-people .obx-dlist li.k-blocked .kl { animation: none !important; } }
+/* v241: the blocker lanes get their own gutter on the right, sized to how many there are */
+#obx-people .obx-person { padding-right: var(--obx-blg, 14px) !important; }
+#obx-people > svg.obx-bl path:not(.flow) { stroke-width: 1.1; }

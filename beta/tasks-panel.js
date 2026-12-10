@@ -1571,14 +1571,13 @@ function drawBlockLinks() {
     const u = q(`li[data-ub="${E}"], li[data-ubs~="${E}"], li.k-unblock[data-id="${E}"]`) || q(`.obx-flines[data-ub~="${E}"]`);
     // the waiting end: their row for it, else their folded lines, else (not in their day, or past "+ more") their name line, so no blocker ever loses its line
     let w = q(`li.k-blocked[data-id="${E}"]`) || q(`.obx-flines[data-w~="${E}"]`), soft = false;
-    if (!w) { const t = find(id), c = t && card(blockedWho(t)); const nm = c && c.querySelector('.who'); if (nm && vis(nm)) { w = nm; soft = true; } }
     if (!u || !w || u === w) return;
     const a = w.getBoundingClientRect(), b = u.getBoundingClientRect(); if (!a.height || !b.height) return;
     const rx = el => (el.classList.contains('obx-flines') || el.classList.contains('who') ? el.parentElement.getBoundingClientRect().right : el.getBoundingClientRect().right) - br.left;
     const pu = u.closest('.obx-person'), pw = w.closest('.obx-person');
     pairs.push({ id, soft, g: (pu ? pu.dataset.email : '') + '>' + (pw ? pw.dataset.email : ''), y1: a.top + a.height / 2 - br.top, y2: b.top + b.height / 2 - br.top, x1: rx(w), x2: rx(u) });
   });
-  if (!pairs.length) { if (svg) svg.remove(); return; }
+  if (!pairs.length) { if (svg) svg.remove(); box.style.removeProperty('--obx-blg'); return; }
   if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'obx-bl'); box.appendChild(svg); }
   // Bundle: every link between the same two people shares ONE vertical trunk, with short stubs to each row.
   // Lanes are packed: trunks whose spans don't overlap reuse the same lane, so many blockers stay a few tidy lines.
@@ -1586,7 +1585,12 @@ function drawBlockLinks() {
   const groups = [...G.values()].map(ps => { const ys = ps.flatMap(p => [p.y1, p.y2]); return { ps, lo: Math.min(...ys), hi: Math.max(...ys) }; });
   groups.sort((x, y) => (x.hi - x.lo) - (y.hi - y.lo));   // short bundles on the inside lane, long ones outside
   const edge = Math.max(...pairs.map(p => Math.max(p.x1, p.x2))), lanes = [];
-  groups.forEach(gr => { let li = lanes.findIndex(L => L.every(([lo, hi]) => gr.hi + 7 < lo || gr.lo - 7 > hi)); if (li < 0) { lanes.push([]); li = lanes.length - 1; } lanes[li].push([gr.lo, gr.hi]); gr.lx = edge + 6 + li * 6; });
+  groups.forEach(gr => { let li = lanes.findIndex(L => L.every(([lo, hi]) => gr.hi + 7 < lo || gr.lo - 7 > hi)); if (li < 0) { lanes.push([]); li = lanes.length - 1; } lanes[li].push([gr.lo, gr.hi]); gr.li = li; });
+  // make room: the cards give up just enough space on the right for the lanes (a clean gutter, never off the edge)
+  const want = Math.min(44, Math.max(14, 10 + lanes.length * 5)), cur = parseFloat(box.style.getPropertyValue('--obx-blg')) || 14;
+  if (Math.abs(want - cur) > 0.5) { box.style.setProperty('--obx-blg', want + 'px'); requestAnimationFrame(drawBlockLinks); return; }
+  const room = Math.max(8, box.clientWidth - edge - 3), gap = Math.max(3, Math.min(5, (room - 5) / Math.max(1, lanes.length)));
+  groups.forEach(gr => { gr.lx = Math.round((edge + 5 + gr.li * gap) * 2) / 2; });
   const r0 = 4, stub = (x, y, lx, ymid) => { const dir = ymid > y ? 1 : ymid < y ? -1 : 0, r = dir ? Math.min(r0, Math.abs(ymid - y)) : 0; return `M${x} ${y} H${lx - r}` + (dir ? ` Q${lx} ${y} ${lx} ${y + dir * r}` : ''); };
   const d = groups.map(gr => {
     const ids = gr.ps.map(p => p.id).join(' '), lx = gr.lx;
@@ -2136,6 +2140,7 @@ function renderToday() {
     if (!active[by] || at > activeAt[by]) { active[by] = t.name; activeAt[by] = at; }
   });
   let missing = 0, withGoal = 0;
+  const shownIds = new Set(); if (workday) founders.forEach(p => dayItems(p, tday).forEach(i => { if (i.k === 'blocked') shownIds.add(i.t.id); }));   // waiting tasks someone shows in Today
   const html = founders.map(p => {
     const d = data[p.email] || {}, ub = unblockFor(p.email).filter(t => !(canonical(ownerOf(t)) === canonical(p.email) && !founders.some(q => canonical(q.email) !== canonical(p.email) && dayIdsOf(q.email, tday).includes(t.id))));   // blocked by yourself with nobody else on it: it shows as your waiting task instead
     const off = workday ? offState(p.email) : null;
@@ -2162,9 +2167,14 @@ function renderToday() {
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = '';
     if (ub.length) {
-      // the same ask for the same person (one reason, several tasks) is ONE row with a count; solving it solves them all
-      const grp = []; ub.forEach(t => { const k = String(t.block.why || t.name).trim().toLowerCase() + '|' + canonical(blockedWho(t)); const g = grp.find(x => x.k === k); g ? g.ts.push(t) : grp.push({ k, ts: [t] }); });
-      const rows = grp.map(({ ts }) => { const t = ts[0]; return `<li class="k-unblock" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name).join('\n'))}"><i class="bar"></i><span class="tx">${esc(t.block.why || t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}<em> · blocking ${esc(String(nameOf(blockedWho(t))).split(/\s+/)[0])}</em></span><span class="kl">BLOCKER</span></li>`; }).join('');
+      // one row per ask: the same reason on several tasks is ONE row with a count, naming everyone it holds up; solving it solves them all.
+      // A waiting task nobody has in Today is named on the row itself, so the blocker always says what it is for.
+      const grp = []; ub.forEach(t => { const k = String(t.block.why || t.name).trim().toLowerCase(); const g = grp.find(x => x.k === k); g ? g.ts.push(t) : grp.push({ k, ts: [t] }); });
+      const first = x => String(nameOf(x) || '').split(/\s+/)[0];
+      const rows = grp.map(({ ts }) => { const t = ts[0];
+        const who = [...new Set(ts.map(x => first(blockedWho(x))).filter(Boolean))], lost = ts.filter(x => !shownIds.has(x.id)).map(x => x.name);
+        const em = [who.length ? 'blocking ' + who.join(', ') : '', lost.length ? (lost.length > 1 ? lost.length + ' tasks' : lost[0]) : ''].filter(Boolean).join(' · ');
+        return `<li class="k-unblock" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name + (first(blockedWho(x)) ? ' (' + first(blockedWho(x)) + ')' : '')).join('\n'))}"><i class="bar"></i><span class="tx">${esc(t.block.why || t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}${em ? `<em> · ${esc(em)}</em>` : ''}</span><span class="kl">BLOCKER</span></li>`; }).join('');
       goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
     }
     const folded = new Set(LS.get('obx_pfold', [])).has(p.email);
