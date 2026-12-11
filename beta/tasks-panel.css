@@ -3421,3 +3421,53 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 .obx-row .obx-chip, .obx-chip { --cut: 10px; }
 .obx-chip.sm, .obx-chip-s, .obx-ix-pill, .obx-pb .tls, .obx-dlist li.k-unblock .kl, .obx-fold1 li.k-unblock .kl { --cut: 6px; }
 .obx-row:has(> .obx-chip) { clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+/* v255 PRIORITY — a small coloured square in the top-right corner of each task; hover it for the label */
+.obx-row, .obx-dlist li { position: relative; }
+.obx-prio { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; background: var(--p); opacity: 0.85; z-index: 2; cursor: help; }
+.obx-prio.ms { box-shadow: inset 0 0 0 1.5px #fff; }   /* milestone: the same square with a white rim */
+.obx-prio::before { content: ''; position: absolute; inset: -5px; }   /* a bigger target to hover */
+.obx-prio:hover { opacity: 1; box-shadow: 0 0 0 2px rgba(0,0,0,0.6), 0 0 8px var(--p); }
+.obx-prio::after { content: attr(data-l); position: absolute; right: 10px; top: -3px; white-space: nowrap; pointer-events: none;
+  font: 700 9.5px/14px 'JetBrains Mono', monospace; letter-spacing: 0.8px; text-transform: uppercase; color: #0F0F0F; background: var(--p); padding: 0 6px;
+  opacity: 0; transform: translateX(4px); transition: opacity .12s ease, transform .12s ease; top: -1px; }
+.obx-prio:hover::after { opacity: 1; transform: none; }
+.obx-dlist li .obx-prio { top: 3px; right: 3px; width: 5px; height: 5px; }
+/* priority motion follows the same rule: the higher it is, the more it moves. P4 (red, critical) flashes;
+   P3 glows slowly; P2 barely breathes; P1, P0 and Milestone stay still. */
+@keyframes obxPrioFlash { 0%, 55%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(255,92,92,0); } 62% { opacity: 0.25; } 70% { opacity: 1; box-shadow: 0 0 9px 2px rgba(255,92,92,0.85); } 78% { opacity: 0.35; } 86% { opacity: 1; } }
+@keyframes obxPrioGlow { 0%, 100% { box-shadow: 0 0 0 0 transparent; opacity: 0.8; } 50% { box-shadow: 0 0 6px 1px var(--p); opacity: 1; } }
+@keyframes obxPrioBreathe { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+.obx-prio.p4 { animation: obxPrioFlash 2.4s linear infinite; opacity: 1; }
+.obx-prio.p3 { animation: obxPrioGlow 3.6s ease-in-out infinite; }
+.obx-prio.p2 { animation: obxPrioBreathe 5s ease-in-out infinite; }
+.obx-prio:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .obx-prio { animation: none !important; } }
+
+/* v255 PERFORMANCE — same looks, cheaper motion. Every looping animation now changes only opacity or transform,
+   which the graphics card does on its own; nothing loops on shadows, filters or background positions any more
+   (those repaint the page every frame and were most of the idle work). */
+@keyframes obxBreathe { 0%, 100% { opacity: 0.86; } 50% { opacity: 1; } }
+@keyframes obxBreatheDot { 0%, 100% { opacity: 0.7; transform: scale(1); } 50% { opacity: 1; transform: scale(1.2); } }
+@keyframes obxBreatheBar { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+@keyframes obxBreatheText { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+@keyframes obxPrioFlash { 0%, 55%, 100% { opacity: 1; transform: scale(1); } 62% { opacity: 0.2; } 70% { opacity: 1; transform: scale(1.35); } 78% { opacity: 0.3; transform: scale(1); } 86% { opacity: 1; } }
+@keyframes obxPrioGlow { 0%, 100% { opacity: 0.75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.2); } }
+@keyframes obxSlideX { from { transform: translateX(-12px); } to { transform: translateX(0); } }
+@keyframes obxSlideY { from { transform: translateY(-24px); } to { transform: translateY(0); } }
+/* Active chip: the drifting 45° lines live on their own layer that slides (instead of repainting the chip) */
+.obx-row[style*="43D9FF"] .obx-chip, .obx-chip[style*="43D9FF"], .obx-chip-s[style*="43D9FF"], .obx-ix-pill[style*="43D9FF"], .obx-pb .tls.s-active, .obx-zchip[style*="43D9FF"] .obx-chip {
+  background-image: none !important; position: relative; isolation: isolate; animation: obxBreathe 4s ease-in-out infinite !important; }
+.obx-row[style*="43D9FF"] .obx-chip::before, .obx-chip[style*="43D9FF"]::before, .obx-chip-s[style*="43D9FF"]::before, .obx-ix-pill[style*="43D9FF"]::before, .obx-pb .tls.s-active::before, .obx-zchip[style*="43D9FF"] .obx-chip::before {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -12px; right: 0; z-index: -1; pointer-events: none;
+  background-image: repeating-linear-gradient(45deg, transparent 0 7.2px, rgba(255,255,255,0.22) 7.2px 8.485px); background-size: 12px 12px;
+  animation: obxSlideX 3.2s linear infinite; will-change: transform; }
+/* Active row edge and Today's active bar: the moving current is a sliding layer too */
+.obx-row[style*="43D9FF"]::after { content: none !important; animation: none !important; }   /* the row edge current is dropped: it sat under the chip and cost a repaint every frame */
+.obx-dlist li.k-active .bar { position: relative; overflow: hidden; background: #43D9FF !important; animation: obxBreatheBar 4s ease-in-out infinite !important; }
+.obx-dlist li.k-active .bar::before { content: ''; position: absolute; left: 0; right: 0; top: -20px; bottom: 0;
+  background: repeating-linear-gradient(180deg, transparent 0 5px, rgba(15,15,15,0.55) 5px 10px); background-size: 100% 20px;
+  animation: obxSlideY 1.6s linear infinite; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .obx-chip::before, .obx-chip-s::before, .obx-ix-pill::before, .obx-pb .tls::before, .obx-dlist li .bar::before { animation: none !important; } }
+/* header: the blurred blobs get their own graphics layers (no re-blur each frame); the dot grid drifts by sliding, not repainting */
+.obx-hdr .obx-isl-bg i { will-change: transform; }
+.obx-hdr .obx-isl-bg::after { animation: none !important; }

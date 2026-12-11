@@ -44,6 +44,14 @@ const bucket = s => {
   return 'todo';                                    // TODO, no status
 };
 const COLOR = { active: '#43D9FF', blocked: '#FFB800', todo: '#E6E6E6', done: '#39D98A', backlog: '#8A8F98' };
+// Priority, exactly as Notion has it (colours too): P4 red, P3 orange, P2 yellow, P1 green, P0 grey, Milestone red
+function prioOf(t) {
+  const v = String((t && t.priority) || '').trim(); if (!v) return null;
+  if (/milestone/i.test(v)) return { c: '#FF5C5C', l: 'Milestone', ms: true };
+  const m = v.match(/P\s*(\d)/i); if (!m) return { c: '#8A8F98', l: v };
+  return { c: ({ 4: '#FF5C5C', 3: '#FF9A3C', 2: '#FFD43B', 1: '#39D98A', 0: '#8A8F98' })[m[1]] || '#8A8F98', l: 'Priority P' + m[1], n: Number(m[1]) };
+}
+function prioHTML(t) { const p = prioOf(t); return p ? `<i class="obx-prio${p.ms ? ' ms' : ''}${p.n != null ? ' p' + p.n : ''}" style="--p:${p.c}" data-l="${esc(p.l)}"></i>` : ''; }
 const LABEL = { active: 'ACTIVE', blocked: 'BLOCKED', todo: 'TO DO', done: 'DONE', backlog: 'BACKLOG' };
 const ICON = { active: 'ti-player-play-filled', blocked: 'ti-lock', todo: 'ti-circle', done: 'ti-check' };
 const SECTIONS = [
@@ -1564,7 +1572,7 @@ function blockOrder(list) {
 }
 function drawBlockLinks() {
   const box = byId('obx-people'); if (!box) return;
-  if (!box._blRO) { box._blRO = new ResizeObserver(() => requestAnimationFrame(drawBlockLinks)); box._blRO.observe(box);
+  if (!box._blRO) { let r = 0; box._blRO = new ResizeObserver(() => { if (!r) r = requestAnimationFrame(() => { r = 0; drawBlockLinks(); }); }); box._blRO.observe(box);
     box.addEventListener('pointerover', e => { const li = e.target.closest && e.target.closest('li[data-ub], li.k-blocked[data-id], li.k-unblock[data-id]'); const id = li ? (li.dataset.ubs || li.dataset.ub || li.dataset.id) : ''; if (box._blHot !== id) { box._blHot = id; paintBlHot(box); } });
     box.addEventListener('pointerleave', () => { box._blHot = ''; box.classList.remove('obx-bl-focus'); box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot')); }); }
   let svg = box.querySelector(':scope > svg.obx-bl'); 
@@ -1810,7 +1818,7 @@ function openDescEditor(box) {
 function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
-const rowSig = t => [JSON.stringify(t.block || ''), t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0])), (meetBadgeFor(t.id) || {}).when].join('|');
+const rowSig = t => [t.priority, JSON.stringify(t.block || ''), t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0])), (meetBadgeFor(t.id) || {}).when].join('|');
 
 function nameOf(email) {
   const raw = String(email || '').toLowerCase(); email = canonical(raw);
@@ -1885,7 +1893,7 @@ function paintRow(el, t) {
   el.innerHTML = `<span class="obx-grip"></span>
     <button type="button" class="obx-chip"${ed ? ' title="Change status"' : ' tabindex="-1"'}>${lbl}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
     <div class="obx-text">${iconHTML(t.icon)}<div class="obx-tx"><span class="obx-name">${esc(t.name)}</span>${crumbHTML(t)}</div></div>
-    <div class="obx-meta">${meetBadgeHTML(t.id)}${due}${mark}<span class="obx-viewers"></span></div>
+    <div class="obx-meta">${meetBadgeHTML(t.id)}${due}${mark}<span class="obx-viewers"></span></div>${prioHTML(t)}
     <div class="obx-who" title="${esc(['Owner: ' + nameOf(ownerOf(t)), ...(t.assigneeEmails || []).slice(1).map(e => 'Helper: ' + nameOf(e))].join('\n'))}">${avatarHTML(ownerOf(t), 'owner')}${(t.assigneeEmails || []).slice(1, 4).map(e => avatarHTML(e, 'help')).join('')}</div>`;
 }
 function bindRow(el) {
@@ -2158,7 +2166,7 @@ function renderToday() {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
       const showAll = st.expanded.has(p.email), cut = showAll ? items.length : 5;
-      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}"><i class="bar"></i><span class="tx">${esc(t.name)}${blkNote(t, k)}</span><span class="kl">${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
+      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}${blkNote(t, k)}</span><span class="kl">${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
@@ -4355,7 +4363,7 @@ function stickFrame(sc) {
   f.classList.toggle('stuck', t > t0);
 }
 function gridScroll(sc, box) {
-  sc.addEventListener('scroll', () => requestAnimationFrame(() => stickFrame(sc)), { passive: true });
+  { let r = 0; sc.addEventListener('scroll', () => { if (!r) r = requestAnimationFrame(() => { r = 0; stickFrame(sc); }); }, { passive: true }); }
   const offY = () => { const b = docBox(); if (!b) return 0; const v = (b.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop) % GRID; return (v + GRID) % GRID; };
   const snapY = v => { const o = offY(), max = sc.scrollHeight - sc.clientHeight; return Math.max(0, Math.min(max, Math.round((v - o) / GRID) * GRID + o)); };
   let acc = 0, tgt = null, ttl = 0, hacc = 0, raf = 0;
@@ -5075,7 +5083,12 @@ function syncAnims() {
   _syncT = 0;
   try { document.getAnimations().forEach(a => { if (a.animationName && SYNC_ANIMS.has(a.animationName) && a.startTime !== 0) a.startTime = 0; }); } catch (e) {}
 }
-new MutationObserver(() => { if (!_syncT) _syncT = setTimeout(() => requestAnimationFrame(syncAnims), 60); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+// only when new elements appear (not on every class/style change: the clock, cursor and island change those many times a second)
+new MutationObserver(recs => {
+  if (_syncT || document.hidden) return;
+  if (!recs.some(r => r.addedNodes.length && [...r.addedNodes].some(n => n.nodeType === 1 && n.id !== 'obx-cur' && !(n.classList && n.classList.contains('obx-trail'))))) return;
+  _syncT = setTimeout(() => requestAnimationFrame(syncAnims), 250);
+}).observe(document.documentElement, { childList: true, subtree: true });
 // Everyone runs the same version: when a newer one is published, a tab in the background reloads itself,
 // and a tab you're using shows a small "Update" button.
 const MY_V = (() => { try { const s = [...document.scripts].find(x => /tasks-panel\.js\?v=\d+/.test(x.src)); return s ? +s.src.match(/v=(\d+)/)[1] : 0; } catch (e) { return 0; } })();
@@ -5391,7 +5404,7 @@ function initDocEditor() {
   body.addEventListener('click', e => { if (inDoc(e)) onDocClick(e); });
   body.addEventListener('pointerdown', e => { if (e.target.closest && (e.target.closest('#obx-doc') || e.target.id === 'obx-docscroll')) onDocPointerDown(e); });
   body.addEventListener('focusout', e => { if (inDoc(e)) setTimeout(() => { const ae = document.activeElement; if (ae !== docBox() && !(ae && ae.closest && ae.closest('#obx-fmt'))) { const was = DOC.cur; if (was) setTimeout(() => leftLine(was), 0); DOC.cur = ''; setEdit(DOC.id, ''); paintCaret(); flushDoc(); closeFmt(); } }, 0); });
-  body.addEventListener('scroll', () => paintDecor(), true);
+  { let r = 0; body.addEventListener('scroll', () => { if (!r) r = requestAnimationFrame(() => { r = 0; paintDecor(); }); }, { capture: true, passive: true }); }   // at most once a frame
   window.addEventListener('resize', () => paintDecor());
   body.addEventListener('scroll', () => moveCaretSoon(), true);
   document.addEventListener('selectionchange', () => {
@@ -5643,7 +5656,7 @@ function initSide() {
   placeInfo();
   if (initSide._on) return; initSide._on = 1;
   window.addEventListener('resize', () => { if (!infoHome()) document.body.classList.remove('obx-side-on'); placeInfo(); });
-  document.addEventListener('scroll', () => { if (document.body.classList.contains('obx-side-on')) requestAnimationFrame(fitSide); }, { passive: true, capture: true });
+  { let r = 0; document.addEventListener('scroll', () => { if (!r && document.body.classList.contains('obx-side-on')) r = requestAnimationFrame(() => { r = 0; fitSide(); }); }, { passive: true, capture: true }); }
   initFixedPage();
   document.addEventListener('pointerdown', e => {
     if (!document.body.classList.contains('obx-side-on') || e.button !== 0) return;
