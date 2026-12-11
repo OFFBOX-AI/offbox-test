@@ -6731,7 +6731,7 @@ const DAY = {
     const mine = (st.myEmails || [st.me]).map(canonical);
     return Object.keys(t.people).some(e => mine.includes(canonical(e)) && t.people[e].loginAt && (t.day === k || t.day === FMT_DAY.format(new Date())));
   },
-  due() { const n = riyadhNow(); return !!st.user && n.min >= 6 * 60 && !DAY.started(); }
+  due() { const n = riyadhNow(); return !!st.user && WORK.days.includes(n.day) && n.min >= 6 * 60 && !DAY.started(); }   // workdays only (Sun-Thu); Fri and Sat never ask
 };
 function paintDay() {
   if (typeof mode === 'undefined' || typeof setMode !== 'function') return;
