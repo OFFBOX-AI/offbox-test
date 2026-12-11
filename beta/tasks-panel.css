@@ -3375,3 +3375,32 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 #obx-people > svg.obx-bl path.route.obx-bl-hot { opacity: 1 !important; }
 #obx-people.obx-bl-focus > svg.obx-bl path.trunk { opacity: 0.08 !important; }
 #obx-people.obx-bl-focus > svg.obx-bl path.flow:not(.obx-bl-hot) { animation: none !important; opacity: 0 !important; }
+
+/* v251 STATUS LANGUAGE — the more a status moves, the more it asks for attention.
+   Backlog: still and faint (parked). To do: still, with a clean texture (ready). Active: alive (the one moving thing).
+   Blocked keeps its own warning tape and flicker. */
+
+/* BACKLOG — parked: hollow dashed chip, a faint dot texture on the row, no motion */
+.obx-row[style*="8A8F98"] .obx-chip, .obx-chip[style*="8A8F98"], .obx-chip-s[style*="8A8F98"], .obx-ix-pill[style*="8A8F98"], .obx-pb .tls.s-backlog {
+  background: transparent !important; color: #8A8F98 !important; box-shadow: inset 0 0 0 1px rgba(138,143,152,0.55) !important;
+  background-image: radial-gradient(rgba(138,143,152,0.35) 0.6px, transparent 0.9px) !important; background-size: 4px 4px !important; animation: none !important; }
+.obx-row[style*="8A8F98"] { background-image: radial-gradient(rgba(255,255,255,0.045) 0.7px, transparent 1px); background-size: 6px 6px; }
+.obx-tn.task[style*="--sc:#8A8F98"] .obx-tn-b, .obx-tn.task[style*="--sc:#8A8F98"] .obx-tn-dot { background: transparent !important; box-shadow: inset 0 0 0 1px #8A8F98 !important; animation: none !important; }
+
+/* TO DO — ready: solid chip with fine pinstripes (like ruled paper), no motion */
+.obx-row[style*="E6E6E6"] .obx-chip, .obx-chip[style*="E6E6E6"], .obx-chip-s[style*="E6E6E6"], .obx-ix-pill[style*="E6E6E6"], .obx-pb .tls.s-todo {
+  background-color: #E6E6E6 !important; background-image: repeating-linear-gradient(0deg, rgba(15,15,15,0.07) 0 1px, transparent 1px 5px) !important; background-size: auto !important; animation: none !important; }
+.obx-tn.task[style*="--sc:#E6E6E6"] .obx-tn-b, .obx-tn.task[style*="--sc:#E6E6E6"] .obx-tn-dot { animation: none !important; }
+
+/* ACTIVE — alive: the chip carries slow diagonal light lines that drift (on top of its soft breathing),
+   and the row's left edge carries a thin moving current. Slow, so it reads as "in progress", never as an alarm. */
+@keyframes obxActiveDrift { from { background-position: 0 0; } to { background-position: 24px 0; } }
+@keyframes obxActiveCurrent { from { background-position: 0 0; } to { background-position: 0 24px; } }
+.obx-row[style*="43D9FF"] .obx-chip, .obx-chip[style*="43D9FF"], .obx-chip-s[style*="43D9FF"], .obx-ix-pill[style*="43D9FF"], .obx-pb .tls.s-active, .obx-zchip[style*="43D9FF"] .obx-chip {
+  background-color: #43D9FF !important; background-image: repeating-linear-gradient(115deg, rgba(255,255,255,0) 0 10px, rgba(255,255,255,0.2) 10px 11.5px, rgba(255,255,255,0) 11.5px 12px) !important;
+  background-size: 24px 100% !important; animation: obxActiveDrift 2.6s linear infinite, obxBreathe 4s ease-in-out infinite !important; }
+.obx-row[style*="43D9FF"] { box-shadow: inset 2px 0 0 0 rgba(67,217,255,0.0); position: relative; }
+.obx-row[style*="43D9FF"]::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(67,217,255,0.95) 0 6px, rgba(67,217,255,0.25) 6px 12px); background-size: 100% 24px; animation: obxActiveCurrent 1.8s linear infinite; }
+.obx-dlist li.k-active .bar { background: repeating-linear-gradient(180deg, #43D9FF 0 5px, rgba(67,217,255,0.3) 5px 10px) !important; background-size: 100% 20px !important; animation: obxActiveCurrent 1.6s linear infinite, obxBreatheBar 4s ease-in-out infinite !important; }
+@media (prefers-reduced-motion: reduce) { .obx-row[style*="43D9FF"] .obx-chip, .obx-chip[style*="43D9FF"], .obx-row[style*="43D9FF"]::after, .obx-dlist li.k-active .bar { animation: none !important; } }
