@@ -3548,3 +3548,5 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
   #weekend-banner.wg-on .weekend-banner-content span.wg-tk { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 3em; line-height: 1.5; font-size: 12px; }
   #weekend-banner .wg-cta { display: inline; margin-left: 4px; }
 }
+#weekend-banner .wg-tk i, #weekend-banner .wg-cta { white-space: nowrap; }
+@media (max-width: 640px) { #weekend-banner .wg-tk i { margin-left: 6px; font-size: 11px; } }
