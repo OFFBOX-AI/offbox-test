@@ -6829,3 +6829,143 @@ function paintDay() {
   document.addEventListener('input', e => { if (e.target && e.target.id === 'notes-input' && document.body.classList.contains('obx-logface')) setTimeout(() => window.updateSubmitState(), 0); }, true);
   paintDay(); setInterval(paintDay, 20000);
 })();
+
+// ================== WEEKEND ARCADE ==================
+// From Thursday 5 PM to the end of Saturday, the "Enjoy your weekend" panel carries a small game. A different game each
+// weekend (Fling Up, Stack, Tap Rush), with the whole team's best scores side by side. Never on work days.
+// Games only draw while someone is playing (no loop at rest), so the page stays light.
+const WG = {
+  GAMES: [
+    { id: 'fling', name: 'FLING UP', hint: 'Tap or Space to fling the box through the gaps', unit: 'gaps' },
+    { id: 'stack', name: 'STACK', hint: 'Tap or Space to drop. Only what overlaps stays', unit: 'floors' },
+    { id: 'rush', name: 'TAP RUSH', hint: 'Hit every box before it shrinks away. 20 seconds', unit: 'hits' }
+  ],
+  scores: [], built: false, unsub: null, game: null, raf: 0
+};
+if (/[?&]test=1/.test(location.search)) window.__wg = WG;
+function wgWeekKey() {   // the Friday of this weekend, in Riyadh
+  const n = riyadhNow(), d = new Date(Date.now() + 3 * 3600e3);   // Riyadh clock
+  const back = n.day === 'Sat' ? 1 : n.day === 'Thu' ? -1 : 0;
+  d.setUTCDate(d.getUTCDate() - back); return d.toISOString().slice(0, 10);
+}
+function wgPick(wk) { const f = new URLSearchParams(location.search).get('arcade'), fg = f && WG.GAMES.find(x => x.id === f); if (fg) return fg; const days = Math.floor(Date.parse(wk + 'T00:00:00Z') / 864e5); return WG.GAMES[Math.floor(days / 7) % WG.GAMES.length]; }
+function wgBuild(banner) {
+  const wk = wgWeekKey(), g = wgPick(wk); WG.wk = wk; WG.g = g; WG.built = true;
+  banner.classList.add('wg-on');
+  const box = document.createElement('div'); box.className = 'wg'; box.id = 'wg';
+  box.innerHTML = `<div class="wg-stage"><div class="wg-top"><b>WEEKEND ARCADE</b><span>${esc(g.name)}</span></div><canvas id="wg-c" tabindex="0" aria-label="${esc(g.name)}"></canvas><div class="wg-hint">${esc(g.hint)}</div></div>
+    <div class="wg-board"><div class="wg-top"><b>LEADERBOARD</b><span>THIS WEEKEND</span></div><ol id="wg-list"></ol><div class="wg-me" id="wg-me"></div></div>`;
+  banner.appendChild(box);
+  const c = byId('wg-c'); WG.c = c; WG.ctx = c.getContext('2d');
+  const fit = () => { const r = c.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1); if (!r.width) return; c.width = Math.round(r.width * k); c.height = Math.round(r.height * k); WG.k = k; WG.W = r.width; WG.H = r.height; if (!WG.raf) wgDraw(); };
+  wgReset(); new ResizeObserver(fit).observe(c); fit();
+  const act = e => { e.preventDefault(); c.focus({ preventScroll: true }); wgInput(e); };
+  c.addEventListener('pointerdown', act);
+  c.addEventListener('keydown', e => { if (e.code === 'Space' || e.key === 'Enter') act(e); });
+  wgDraw();
+  if (WG.unsub) WG.unsub();
+  WG.unsub = onSnapshot(query(collection(db, 'games'), where('wk', '==', wk)), snap => { WG.scores = snap.docs.map(d => d.data()).filter(x => x.game === g.id); wgBoard(); }, () => {});
+  wgBoard();
+}
+function wgBoard() {
+  const L = byId('wg-list'); if (!L) return;
+  const me = canonical(st.me || ''), rows = [...WG.scores].sort((a, b) => b.best - a.best || (a.at || 0) - (b.at || 0));
+  L.innerHTML = rows.length ? rows.slice(0, 6).map((r, i) => `<li class="${canonical(r.email) === me ? 'me' : ''}${i === 0 ? ' top' : ''}"><i>${i + 1}</i><span>${esc(String(nameOf(r.email) || r.name || '').split(/\s+/)[0])}</span><b>${r.best}</b></li>`).join('')
+    : '<li class="nil">No scores yet. Be the first!</li>';
+  const mine = rows.find(r => canonical(r.email) === me), pos = mine ? rows.indexOf(mine) + 1 : 0;
+  const M = byId('wg-me'); if (M) M.textContent = mine ? `YOU · #${pos} · BEST ${mine.best} ${WG.g.unit}` : `YOU · NOT PLAYED YET`;
+}
+async function wgSave(score) {
+  if (!st.user || !(score > 0)) return;
+  const me = canonical(st.me), id = WG.wk + '_' + me, cur = WG.scores.find(r => canonical(r.email) === me);
+  if (cur && cur.best >= score) return;
+  try { await setDoc(doc(db, 'games', id), { wk: WG.wk, game: WG.g.id, email: me, name: nameOf(me) || '', best: score, at: Date.now() }); } catch (e) { console.warn('[arcade] score not saved', e); }
+}
+// ---- the games ----
+const WGC = { bg: '#141414', grid: 'rgba(255,255,255,0.05)', ink: '#E6E6E6', cyan: '#43D9FF', yel: '#FFB800', pink: '#FF6B9D', grn: '#39D98A', vio: '#A78BFA' };
+function wgReset() { const g = WG.g.id; WG.s = { state: 'ready', score: 0, t: 0 }; if (g === 'fling') Object.assign(WG.s, { y: 60, vy: 0, pipes: [], next: 0 }); if (g === 'stack') Object.assign(WG.s, { blocks: [], cur: null, cam: 0 }); if (g === 'rush') Object.assign(WG.s, { targets: [], left: 20000, spawn: 0 }); }
+function wgStart() { WG.s.state = 'play'; WG.last = performance.now(); const g = WG.g.id;
+  if (g === 'stack') { const w = Math.min(140, WG.W * 0.42); WG.s.blocks = [{ x: (WG.W - w) / 2, w, c: WGC.cyan }]; wgNextBlock(); }
+  if (!WG.raf) WG.raf = requestAnimationFrame(wgLoop); }
+function wgNextBlock() { const S = WG.s, top = S.blocks[S.blocks.length - 1], pal = [WGC.cyan, WGC.yel, WGC.pink, WGC.grn, WGC.vio]; const L = S.blocks.length % 2 === 0; S.cur = { x: L ? 0 : WG.W - top.w, w: top.w, dir: L ? 1 : -1, sp: 2.2 + S.blocks.length * 0.14, c: pal[S.blocks.length % pal.length] }; }
+function wgOver() { WG.s.state = 'over'; wgSave(WG.s.score); }
+function wgInput(e) {
+  const S = WG.s, g = WG.g.id;
+  if (S.state === 'over') { if (performance.now() - (S.overAt || 0) < 450) return; wgReset(); wgStart(); if (g !== 'rush') return; }
+  if (S.state === 'ready') { wgStart(); if (g !== 'rush') return; }
+  if (g === 'fling') S.vy = -4.6;
+  if (g === 'stack' && S.cur) {
+    const top = S.blocks[S.blocks.length - 1], l = Math.max(top.x, S.cur.x), r = Math.min(top.x + top.w, S.cur.x + S.cur.w);
+    if (r - l < 2) { wgOver(); S.overAt = performance.now(); return; }
+    S.blocks.push({ x: l, w: r - l, c: S.cur.c }); S.score++; wgNextBlock();
+  }
+  if (g === 'rush' && e && e.clientX != null) {
+    const rr = WG.c.getBoundingClientRect(), x = e.clientX - rr.left, y = e.clientY - rr.top;
+    const hit = S.targets.find(t => Math.abs(x - t.x) < t.r + 4 && Math.abs(y - t.y) < t.r + 4);
+    if (hit) { S.targets = S.targets.filter(t => t !== hit); S.score++; S.pop = { x: hit.x, y: hit.y, t: 0 }; }
+  }
+  if (!WG.raf) WG.raf = requestAnimationFrame(wgLoop);
+}
+function wgLoop(now) {
+  WG.raf = 0; const S = WG.s; if (!WG.c || !WG.c.isConnected) return;
+  const dt = Math.min(2.5, (now - (WG.last || now)) / 16.67); WG.last = now;
+  if (S.state === 'play') {
+    const W = WG.W, H = WG.H, g = WG.g.id;
+    if (g === 'fling') {
+      S.vy += 0.24 * dt; S.y += S.vy * dt; S.next -= dt;
+      if (S.next <= 0) { const gap = Math.max(58, 78 - S.score * 1.2); S.pipes.push({ x: W + 20, gy: 26 + Math.random() * (H - 52 - gap), gap, passed: false }); S.next = 88; }
+      const sp = 2.3 + Math.min(1.6, S.score * 0.05);
+      S.pipes.forEach(p => { p.x -= sp * dt; if (!p.passed && p.x + 26 < 60) { p.passed = true; S.score++; } });
+      S.pipes = S.pipes.filter(p => p.x > -40);
+      const hit = S.y < 0 || S.y + 14 > H || S.pipes.some(p => 60 + 14 > p.x && 60 < p.x + 26 && (S.y < p.gy || S.y + 14 > p.gy + p.gap));
+      if (hit) { wgOver(); S.overAt = now; }
+    }
+    if (g === 'stack' && S.cur) { S.cur.x += S.cur.dir * S.cur.sp * dt; if (S.cur.x + S.cur.w > W) S.cur.dir = -1; if (S.cur.x < 0) S.cur.dir = 1; S.cam += ((Math.max(0, S.blocks.length * 14 - (H - 50))) - S.cam) * 0.15; }
+    if (g === 'rush') {
+      S.left -= dt * 16.67; S.spawn -= dt;
+      if (S.spawn <= 0) { S.targets.push({ x: 20 + Math.random() * (W - 40), y: 22 + Math.random() * (H - 40), r: 14, life: 0, c: [WGC.cyan, WGC.yel, WGC.pink, WGC.grn, WGC.vio][Math.floor(Math.random() * 5)] }); S.spawn = Math.max(14, 38 - S.score * 0.6); }
+      S.targets.forEach(t => { t.life += dt / 70; t.r = 14 * (1 - t.life); }); S.targets = S.targets.filter(t => t.life < 1);
+      if (S.pop) S.pop.t += dt / 18;
+      if (S.left <= 0) { S.left = 0; wgOver(); S.overAt = now; }
+    }
+  }
+  wgDraw();
+  if (S.state === 'play' && !document.hidden) WG.raf = requestAnimationFrame(wgLoop);
+}
+function wgDraw() {
+  const x = WG.ctx, S = WG.s; if (!x || !WG.W) return;
+  const W = WG.W, H = WG.H, g = WG.g.id; x.setTransform(WG.k, 0, 0, WG.k, 0, 0);
+  x.fillStyle = WGC.bg; x.fillRect(0, 0, W, H);
+  x.fillStyle = WGC.grid; for (let i = 12; i < W; i += 12) for (let j = 12; j < H; j += 12) x.fillRect(i, j, 1, 1);
+  const cut = (px, py, w, h, c, k = 5) => { x.fillStyle = c; x.beginPath(); x.moveTo(px, py); x.lineTo(px + w, py); x.lineTo(px + w, py + h); x.lineTo(px + k, py + h); x.lineTo(px, py + h - k); x.closePath(); x.fill(); };
+  if (g === 'fling') {
+    S.pipes.forEach(p => { cut(p.x, 0, 26, p.gy, '#2a2a2a', 0); cut(p.x, p.gy + p.gap, 26, H - p.gy - p.gap, '#2a2a2a', 0); x.fillStyle = WGC.pink; x.fillRect(p.x, p.gy - 3, 26, 3); x.fillRect(p.x, p.gy + p.gap, 26, 3); });
+    cut(60, S.y, 14, 14, WGC.cyan, 5);
+  }
+  if (g === 'stack') {
+    const base = H - 10 + S.cam;
+    S.blocks.forEach((b, i) => cut(b.x, base - (i + 1) * 14, b.w, 12, b.c, 4));
+    if (S.cur && S.state === 'play') cut(S.cur.x, base - (S.blocks.length + 1) * 14, S.cur.w, 12, S.cur.c, 4);
+  }
+  if (g === 'rush') {
+    S.targets.forEach(t => cut(t.x - t.r, t.y - t.r, t.r * 2, t.r * 2, t.c, Math.max(2, t.r * 0.45)));
+    if (S.pop && S.pop.t < 1) { x.strokeStyle = 'rgba(255,255,255,' + (1 - S.pop.t) + ')'; x.lineWidth = 2; const r = 10 + S.pop.t * 16; x.strokeRect(S.pop.x - r, S.pop.y - r, r * 2, r * 2); }
+    x.fillStyle = 'rgba(230,230,230,0.5)'; x.font = '700 10px "JetBrains Mono", monospace'; x.textAlign = 'right'; x.fillText((S.left / 1000).toFixed(1) + 's', W - 8, 14);
+  }
+  x.textAlign = 'left'; x.fillStyle = WGC.ink; x.font = '800 18px "JetBrains Mono", monospace'; x.fillText(String(S.score), 10, 22);
+  if (S.state !== 'play') {
+    x.fillStyle = 'rgba(15,15,15,0.62)'; x.fillRect(0, 0, W, H); x.textAlign = 'center';
+    x.fillStyle = S.state === 'over' ? WGC.pink : WGC.cyan; x.font = '800 15px "JetBrains Mono", monospace';
+    x.fillText(S.state === 'over' ? 'GAME OVER · ' + S.score : 'TAP TO PLAY', W / 2, H / 2 - 4);
+    x.fillStyle = 'rgba(230,230,230,0.6)'; x.font = '600 10px "JetBrains Mono", monospace';
+    x.fillText(S.state === 'over' ? 'TAP TO TRY AGAIN' : WG.g.name, W / 2, H / 2 + 14);
+  }
+}
+// show it only while the weekend banner is up
+setInterval(() => {
+  const b = byId('weekend-banner'); if (!b) return;
+  const on = b.classList.contains('show') && !!st.user;
+  if (on && !WG.built) wgBuild(b);
+  if (!on && WG.built) { const w = byId('wg'); if (w) w.remove(); b.classList.remove('wg-on'); WG.built = false; if (WG.unsub) { WG.unsub(); WG.unsub = null; } }
+  if (on && WG.built && WG.wk !== wgWeekKey()) { const w = byId('wg'); if (w) w.remove(); WG.built = false; }
+}, 2000);
