@@ -3404,3 +3404,16 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
   background: repeating-linear-gradient(180deg, rgba(67,217,255,0.95) 0 6px, rgba(67,217,255,0.25) 6px 12px); background-size: 100% 24px; animation: obxActiveCurrent 1.8s linear infinite; }
 .obx-dlist li.k-active .bar { background: repeating-linear-gradient(180deg, #43D9FF 0 5px, rgba(67,217,255,0.3) 5px 10px) !important; background-size: 100% 20px !important; animation: obxActiveCurrent 1.6s linear infinite, obxBreatheBar 4s ease-in-out infinite !important; }
 @media (prefers-reduced-motion: reduce) { .obx-row[style*="43D9FF"] .obx-chip, .obx-chip[style*="43D9FF"], .obx-row[style*="43D9FF"]::after, .obx-dlist li.k-active .bar { animation: none !important; } }
+
+/* v253 THE STATUS SHAPE — every status block is a box with its bottom-left corner cut at 45°.
+   One simple, distinct shape that reads as "status" anywhere in the system. */
+.obx-row .obx-chip, .obx-chip, .obx-chip-s, .obx-ix-pill, .obx-pb .tls, .obx-dlist li.k-unblock .kl, .obx-fold1 li.k-unblock .kl {
+  --cut: 6px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+}
+.obx-chip.sm, .obx-chip-s, .obx-ix-pill, .obx-pb .tls, .obx-dlist li.k-unblock .kl, .obx-fold1 li.k-unblock .kl { --cut: 4px; }
+/* Backlog is an outline, so its cut edge gets its own thin line */
+.obx-row[style*="8A8F98"] .obx-chip, .obx-chip[style*="8A8F98"], .obx-chip-s[style*="8A8F98"], .obx-ix-pill[style*="8A8F98"], .obx-pb .tls.s-backlog {
+  background-image: linear-gradient(45deg, transparent calc(50% - 0.6px), rgba(138,143,152,0.75) calc(50% - 0.6px), rgba(138,143,152,0.75) calc(50% + 0.6px), transparent calc(50% + 0.6px)),
+                    radial-gradient(rgba(138,143,152,0.35) 0.6px, transparent 0.9px) !important;
+  background-size: calc(var(--cut) * 2) calc(var(--cut) * 2), 4px 4px !important; background-position: calc(var(--cut) * -1) calc(100% + var(--cut)), 0 0 !important; background-repeat: no-repeat, repeat !important; }
