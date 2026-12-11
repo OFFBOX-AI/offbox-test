@@ -49,7 +49,7 @@ function prioOf(t) {
   const v = String((t && t.priority) || '').trim(); if (!v) return null;
   if (/milestone/i.test(v)) return { c: '#FF5C5C', l: 'Milestone', ms: true };
   const m = v.match(/P\s*(\d)/i); if (!m) return { c: '#8A8F98', l: v };
-  return { c: ({ 4: '#FF5C5C', 3: '#FF9A3C', 2: '#FFD43B', 1: '#39D98A', 0: '#8A8F98' })[m[1]] || '#8A8F98', l: 'Priority P' + m[1], n: Number(m[1]) };
+  return { c: ({ 4: '#FF5C5C', 3: '#FF9A3C', 2: '#FFD43B', 1: '#39D98A', 0: '#8A8F98' })[m[1]] || '#8A8F98', l: ({ 4: 'Critical', 3: 'High', 2: 'Medium', 1: 'Low', 0: 'Lowest' })[m[1]] || v, n: Number(m[1]) };
 }
 function prioHTML(t) { const p = prioOf(t); return p ? `<i class="obx-prio${p.ms ? ' ms' : ''}${p.n != null ? ' p' + p.n : ''}" style="--p:${p.c}" data-l="${esc(p.l)}"></i>` : ''; }
 const LABEL = { active: 'ACTIVE', blocked: 'BLOCKED', todo: 'TO DO', done: 'DONE', backlog: 'BACKLOG' };
