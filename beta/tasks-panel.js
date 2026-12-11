@@ -504,7 +504,7 @@ function render() {
     if (pill) { const v = `${dn}/${wk.length}`; if (pill.textContent !== v) pill.textContent = v; } }   // like Today's goals: a small done / total pill
   SECTIONS.forEach(s => {
     // Backlog is a pool: highest priority first, then the closest deadline.
-    const pr = t => { const m = String(t.priority || '').match(/P(\d)/); return m ? Number(m[1]) : /milestone/i.test(t.priority || '') ? -1 : 9; };
+    const pr = t => { const m = String(t.priority || '').match(/P(\d)/); return m ? 4 - Number(m[1]) : /milestone/i.test(t.priority || '') ? -1 : 9; };   // Notion: P4 (red) is the highest, P0 the lowest
     const bkey = t => [String(pr(t) + 1).padStart(2, '0'), t.deadline || '9999-99-99', t.name || ''].join('|');
     const rows = tasks.filter(t => bucket(t.status) === s.key && !isParent(t)).sort((a, b) => { const ka = s.key === 'backlog' ? bkey(a) : key(a), kb = s.key === 'backlog' ? bkey(b) : key(b); return ka < kb ? -1 : 1; });
     const box = st.sections[s.key];
