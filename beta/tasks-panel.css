@@ -3485,3 +3485,12 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 #obx-prio-menu button i { width: 8px; height: 8px; background: var(--p); flex: none; }
 #obx-prio-menu button i.ms { box-shadow: inset 0 0 0 1.5px #fff; }
 #obx-prio-menu button i.nil { background: none; box-shadow: inset 0 0 0 1px rgba(138,143,152,0.8); }
+/* v260: priority squares sit exactly in the top-right corner, never grow; Critical blinks harder */
+.obx-prio, .obx-dlist li .obx-prio { top: 0; right: 0; }
+.obx-prio:hover { box-shadow: none; }
+.obx-prio.ms:hover { box-shadow: inset 0 0 0 1.5px #fff; }
+.obx-prio::after { transform: none !important; right: 8px; top: 0; transition: opacity .12s ease; }
+@keyframes obxPrioFlash { 0%, 40%, 100% { opacity: 1; background: #FF5C5C; } 48% { opacity: 0.08; } 56% { opacity: 1; background: #FFC2C2; } 64% { opacity: 0.08; } 72% { opacity: 1; background: #FF5C5C; } }
+@keyframes obxPrioGlow { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+.obx-prio.p4 { animation: obxPrioFlash 1.4s linear infinite; }
+.obx-prio.p4::after { background: #FF5C5C; }
