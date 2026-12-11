@@ -6831,134 +6831,284 @@ function paintDay() {
 })();
 
 // ================== WEEKEND ARCADE ==================
-// From Thursday 5 PM to the end of Saturday, the "Enjoy your weekend" panel carries a small game. A different game each
-// weekend (Fling Up, Stack, Tap Rush), with the whole team's best scores side by side. Never on work days.
-// Games only draw while someone is playing (no loop at rest), so the page stays light.
+// The "Enjoy your weekend" banner keeps its exact size. Tap it (or Space) and the banner itself becomes the game:
+// the text dims, the game plays across the whole strip, then the banner comes back. The subtitle line ticks between
+// the original message and the team leaderboard. One game per weekend, rotating: Fling Up, Stack, Tap Rush.
+// Shown only while the weekend banner is up (Thu 5 PM to Sat). Nothing draws unless someone is playing.
 const WG = {
   GAMES: [
-    { id: 'fling', name: 'FLING UP', hint: 'Tap or Space to fling the box through the gaps', unit: 'gaps' },
-    { id: 'stack', name: 'STACK', hint: 'Tap or Space to drop. Only what overlaps stays', unit: 'floors' },
-    { id: 'rush', name: 'TAP RUSH', hint: 'Hit every box before it shrinks away. 20 seconds', unit: 'hits' }
+    { id: 'fling', name: 'FLING UP', unit: 'gaps' },
+    { id: 'stack', name: 'STACK', unit: 'floors' },
+    { id: 'rush', name: 'TAP RUSH', unit: 'hits' }
   ],
-  scores: [], built: false, unsub: null, game: null, raf: 0
+  scores: [], built: false, unsub: null, raf: 0, mode: 'idle', fx: { parts: [], pops: [], shake: 0, flash: 0, stop: 0, bump: 0 }
 };
 if (/[?&]test=1/.test(location.search)) window.__wg = WG;
-function wgWeekKey() {   // the Friday of this weekend, in Riyadh
-  const n = riyadhNow(), d = new Date(Date.now() + 3 * 3600e3);   // Riyadh clock
+const WGC = { bg: 'rgba(15,15,15,0.9)', ink: '#F2F2F2', dim: 'rgba(230,230,230,0.55)', cyan: '#43D9FF', yel: '#FFB800', pink: '#FF6B9D', grn: '#39D98A', vio: '#A78BFA', red: '#FF5C5C' };
+const WG_PAL = [WGC.cyan, WGC.yel, WGC.pink, WGC.grn, WGC.vio];
+function wgWeekKey() {
+  const n = riyadhNow(), d = new Date(Date.now() + 3 * 3600e3);
   const back = n.day === 'Sat' ? 1 : n.day === 'Thu' ? -1 : 0;
   d.setUTCDate(d.getUTCDate() - back); return d.toISOString().slice(0, 10);
 }
-function wgPick(wk) { const f = new URLSearchParams(location.search).get('arcade'), fg = f && WG.GAMES.find(x => x.id === f); if (fg) return fg; const days = Math.floor(Date.parse(wk + 'T00:00:00Z') / 864e5); return WG.GAMES[Math.floor(days / 7) % WG.GAMES.length]; }
-function wgBuild(banner) {
-  const wk = wgWeekKey(), g = wgPick(wk); WG.wk = wk; WG.g = g; WG.built = true;
-  banner.classList.add('wg-on');
-  const box = document.createElement('div'); box.className = 'wg'; box.id = 'wg';
-  box.innerHTML = `<div class="wg-stage"><div class="wg-top"><b>WEEKEND ARCADE</b><span>${esc(g.name)}</span></div><canvas id="wg-c" tabindex="0" aria-label="${esc(g.name)}"></canvas><div class="wg-hint">${esc(g.hint)}</div></div>
-    <div class="wg-board"><div class="wg-top"><b>LEADERBOARD</b><span>THIS WEEKEND</span></div><ol id="wg-list"></ol><div class="wg-me" id="wg-me"></div></div>`;
-  banner.appendChild(box);
-  const c = byId('wg-c'); WG.c = c; WG.ctx = c.getContext('2d');
-  const fit = () => { const r = c.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1); if (!r.width) return; c.width = Math.round(r.width * k); c.height = Math.round(r.height * k); WG.k = k; WG.W = r.width; WG.H = r.height; if (!WG.raf) wgDraw(); };
-  wgReset(); new ResizeObserver(fit).observe(c); fit();
-  const act = e => { e.preventDefault(); c.focus({ preventScroll: true }); wgInput(e); };
-  c.addEventListener('pointerdown', act);
-  c.addEventListener('keydown', e => { if (e.code === 'Space' || e.key === 'Enter') act(e); });
-  wgDraw();
-  if (WG.unsub) WG.unsub();
-  WG.unsub = onSnapshot(query(collection(db, 'games'), where('wk', '==', wk)), snap => { WG.scores = snap.docs.map(d => d.data()).filter(x => x.game === g.id); wgBoard(); }, () => {});
-  wgBoard();
+function wgPick(wk) {
+  const f = new URLSearchParams(location.search).get('arcade'), fg = f && WG.GAMES.find(x => x.id === f); if (fg) return fg;
+  return WG.GAMES[Math.floor(Math.floor(Date.parse(wk + 'T00:00:00Z') / 864e5) / 7) % WG.GAMES.length];
 }
-function wgBoard() {
-  const L = byId('wg-list'); if (!L) return;
-  const me = canonical(st.me || ''), rows = [...WG.scores].sort((a, b) => b.best - a.best || (a.at || 0) - (b.at || 0));
-  L.innerHTML = rows.length ? rows.slice(0, 6).map((r, i) => `<li class="${canonical(r.email) === me ? 'me' : ''}${i === 0 ? ' top' : ''}"><i>${i + 1}</i><span>${esc(String(nameOf(r.email) || r.name || '').split(/\s+/)[0])}</span><b>${r.best}</b></li>`).join('')
-    : '<li class="nil">No scores yet. Be the first!</li>';
-  const mine = rows.find(r => canonical(r.email) === me), pos = mine ? rows.indexOf(mine) + 1 : 0;
-  const M = byId('wg-me'); if (M) M.textContent = mine ? `YOU · #${pos} · BEST ${mine.best} ${WG.g.unit}` : `YOU · NOT PLAYED YET`;
+// ---- sound: tiny synth blips, off with the speaker in the corner ----
+const WGS = {
+  on: LS.get('obx_wg_sound', true) !== false, ctx: null,
+  beep(f, d = 0.07, type = 'square', vol = 0.05, slide = 0) {
+    if (!this.on) return;
+    try {
+      const a = this.ctx || (this.ctx = new (window.AudioContext || window.webkitAudioContext)()), t = a.currentTime;
+      const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+    } catch (e) {}
+  }
+};
+function wgBuild(b) {
+  const wk = wgWeekKey(); WG.wk = wk; WG.g = wgPick(wk); WG.built = true; WG.b = b;
+  b.classList.add('wg-on'); b.tabIndex = 0; b.setAttribute('aria-label', 'Weekend arcade: ' + WG.g.name + '. Press Space to play');
+  const c = document.createElement('canvas'); c.className = 'wg-cv'; c.id = 'wg-c'; b.prepend(c); WG.c = c; WG.ctx = c.getContext('2d');
+  const sp = b.querySelector('.weekend-banner-content span'); WG.sp = sp; WG.orig = sp ? sp.textContent : '';
+  const fit = () => { const r = b.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1); if (!r.width) return; c.width = Math.round(r.width * k); c.height = Math.round(r.height * k); WG.k = k; WG.W = r.width; WG.H = r.height; if (WG.mode !== 'idle' && !WG.raf) wgDraw(); };
+  WG.ro = new ResizeObserver(fit); WG.ro.observe(b); fit();
+  WG.onDown = e => {
+    if (e.button > 0) return;
+    const r = b.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    if (WG.mode !== 'idle' && x > WG.W - 30 && y < 26) { WGS.on = !WGS.on; LS.set('obx_wg_sound', WGS.on); if (!WG.raf) wgDraw(); return; }
+    e.preventDefault(); wgInput(x, y);
+  };
+  WG.onKey = e => {
+    if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); wgInput(null, null); }
+    else if (e.key === 'Escape' && WG.mode !== 'idle') wgExit();
+  };
+  b.addEventListener('pointerdown', WG.onDown); b.addEventListener('keydown', WG.onKey);
+  if (WG.unsub) WG.unsub();
+  WG.unsub = onSnapshot(query(collection(db, 'games'), where('wk', '==', wk)), snap => { WG.scores = snap.docs.map(d => d.data()).filter(x => x.game === WG.g.id); wgTick(true); }, () => {});
+  WG.tickN = 0; wgTick(true); WG.tickT = setInterval(() => wgTick(false), 4500);
+}
+function wgTeardown() {
+  const b = WG.b; if (!b) return;
+  if (WG.c) WG.c.remove(); if (WG.ro) WG.ro.disconnect(); clearInterval(WG.tickT); cancelAnimationFrame(WG.raf); WG.raf = 0;
+  b.removeEventListener('pointerdown', WG.onDown); b.removeEventListener('keydown', WG.onKey);
+  b.classList.remove('wg-on', 'wg-play'); b.removeAttribute('tabindex');
+  if (WG.sp) { WG.sp.textContent = WG.orig; WG.sp.classList.remove('wg-tk'); }
+  if (WG.unsub) { WG.unsub(); WG.unsub = null; } WG.built = false; WG.mode = 'idle';
+}
+function wgRanked() { return [...WG.scores].sort((a, b) => b.best - a.best || (a.at || 0) - (b.at || 0)); }
+const wgFirst = r => esc(String(nameOf(r.email) || r.name || '').split(/\s+/)[0] || '?');
+// The subtitle line alternates: the original message, then the leaderboard
+function wgTick(now) {
+  const sp = WG.sp; if (!sp || WG.mode !== 'idle') return;
+  if (!now) WG.tickN++;
+  const rows = wgRanked(), me = canonical(st.me || ''), mine = rows.findIndex(r => canonical(r.email) === me);
+  let html;
+  if (WG.tickN % 2 === 0) html = esc(WG.orig) + ' <b class="wg-cta">▶ TAP TO PLAY ' + esc(WG.g.name) + '</b>';
+  else if (!rows.length) html = '<b class="wg-cta">' + esc(WG.g.name) + '</b> · No scores yet. Tap the banner and take #1';
+  else html = '<b class="wg-cta">' + esc(WG.g.name) + '</b> ' + rows.slice(0, 3).map((r, i) => `<i class="wg-r${i}">${['🥇', '🥈', '🥉'][i]} ${wgFirst(r)} ${r.best}</i>`).join(' ')
+    + (mine >= 3 ? ` <i class="wg-you">YOU #${mine + 1} · ${rows[mine].best}</i>` : mine < 0 ? ' <i class="wg-you">YOU · not played</i>' : '');
+  sp.classList.add('wg-tk'); sp.classList.remove('wg-in'); void sp.offsetWidth; sp.innerHTML = html; sp.classList.add('wg-in');
 }
 async function wgSave(score) {
   if (!st.user || !(score > 0)) return;
-  const me = canonical(st.me), id = WG.wk + '_' + me, cur = WG.scores.find(r => canonical(r.email) === me);
+  const me = canonical(st.me), cur = WG.scores.find(r => canonical(r.email) === me);
   if (cur && cur.best >= score) return;
-  try { await setDoc(doc(db, 'games', id), { wk: WG.wk, game: WG.g.id, email: me, name: nameOf(me) || '', best: score, at: Date.now() }); } catch (e) { console.warn('[arcade] score not saved', e); }
+  const row = { wk: WG.wk, game: WG.g.id, email: me, name: nameOf(me) || '', best: score, at: Date.now() };
+  WG.scores = WG.scores.filter(r => canonical(r.email) !== me).concat(row);
+  try { await setDoc(doc(db, 'games', WG.wk + '_' + me), row); } catch (e) { console.warn('[arcade] score not saved', e); }
 }
-// ---- the games ----
-const WGC = { bg: '#141414', grid: 'rgba(255,255,255,0.05)', ink: '#E6E6E6', cyan: '#43D9FF', yel: '#FFB800', pink: '#FF6B9D', grn: '#39D98A', vio: '#A78BFA' };
-function wgReset() { const g = WG.g.id; WG.s = { state: 'ready', score: 0, t: 0 }; if (g === 'fling') Object.assign(WG.s, { y: 60, vy: 0, pipes: [], next: 0 }); if (g === 'stack') Object.assign(WG.s, { blocks: [], cur: null, cam: 0 }); if (g === 'rush') Object.assign(WG.s, { targets: [], left: 20000, spawn: 0 }); }
-function wgStart() { WG.s.state = 'play'; WG.last = performance.now(); const g = WG.g.id;
-  if (g === 'stack') { const w = Math.min(140, WG.W * 0.42); WG.s.blocks = [{ x: (WG.W - w) / 2, w, c: WGC.cyan }]; wgNextBlock(); }
-  if (!WG.raf) WG.raf = requestAnimationFrame(wgLoop); }
-function wgNextBlock() { const S = WG.s, top = S.blocks[S.blocks.length - 1], pal = [WGC.cyan, WGC.yel, WGC.pink, WGC.grn, WGC.vio]; const L = S.blocks.length % 2 === 0; S.cur = { x: L ? 0 : WG.W - top.w, w: top.w, dir: L ? 1 : -1, sp: 2.2 + S.blocks.length * 0.14, c: pal[S.blocks.length % pal.length] }; }
-function wgOver() { WG.s.state = 'over'; wgSave(WG.s.score); }
-function wgInput(e) {
+// ---- juice helpers ----
+function wgBurst(x, y, c, n = 14, sp = 3.2, life = 34) {
+  const P = WG.fx.parts; for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = sp * (0.35 + Math.random()); P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.6, g: 0.12, s: 2 + Math.random() * 3, c, l: life * (0.6 + Math.random() * 0.6), t: 0 }); }
+  if (P.length > 260) P.splice(0, P.length - 260);
+}
+function wgPop(x, y, txt, c, big) { WG.fx.pops.push({ x, y, txt, c, t: 0, big: !!big }); }
+function wgShake(n) { WG.fx.shake = Math.max(WG.fx.shake, n); }
+// ---- game flow ----
+function wgReset() {
+  const g = WG.g.id, H = WG.H || 80; WG.fx.parts = []; WG.fx.pops = []; WG.fx.shake = 0; WG.fx.flash = 0; WG.fx.stop = 0;
+  WG.s = { score: 0, t: 0, newBest: false };
+  if (g === 'fling') Object.assign(WG.s, { y: H * 0.45, vy: 0, rot: 0, sq: 1, pipes: [], next: 30, trail: [] });
+  if (g === 'stack') { const w = Math.min(150, WG.W * 0.3); Object.assign(WG.s, { blocks: [{ x: (WG.W - w) / 2, w, c: WG_PAL[0], sq: 0 }], cur: null, cam: 0, chips: [], perfect: 0 }); }
+  if (g === 'rush') Object.assign(WG.s, { targets: [], left: 20000, spawn: 0, combo: 0, lastHit: 0, misses: [] });
+}
+function wgStart() {
+  wgReset(); WG.mode = 'play'; WG.b.classList.add('wg-play'); WG.last = performance.now();
+  if (WG.g.id === 'stack') wgNextBlock();
+  WGS.beep(520, 0.06, 'square', 0.04, 260);
+  wgKick();
+}
+function wgKick() { if (!WG.raf) WG.raf = requestAnimationFrame(wgLoop); }
+function wgNextBlock() {
+  const S = WG.s, top = S.blocks[S.blocks.length - 1], L = S.blocks.length % 2 === 0;
+  S.cur = { x: L ? -top.w * 0.5 : WG.W - top.w * 0.5, w: top.w, dir: L ? 1 : -1, sp: Math.min(9, 2.6 + S.blocks.length * 0.16) * Math.max(0.8, WG.W / 760), c: WG_PAL[S.blocks.length % WG_PAL.length] };
+}
+function wgOver() {
+  const S = WG.s; if (WG.mode !== 'play') return;
+  WG.mode = 'over'; S.overAt = performance.now(); WG.fx.stop = 7; wgShake(9); WG.fx.flash = 1;
+  const me = canonical(st.me || ''), prev = (WG.scores.find(r => canonical(r.email) === me) || {}).best || 0;
+  S.newBest = S.score > prev && S.score > 0;
+  WGS.beep(220, 0.32, 'sawtooth', 0.05, -160);
+  wgSave(S.score).then(() => { const rows = wgRanked(); S.rank = rows.findIndex(r => canonical(r.email) === me) + 1; S.of = rows.length; });
+  if (S.newBest) setTimeout(() => { for (let i = 0; i < 5; i++) wgBurst(WG.W * (0.2 + i * 0.15), WG.H * 0.5, WG_PAL[i], 12, 3.5, 44); WGS.beep(660, 0.09); setTimeout(() => WGS.beep(990, 0.14), 90); wgKick(); }, 260);
+  clearTimeout(WG.exitT); WG.exitT = setTimeout(() => { if (WG.mode === 'over') wgExit(); }, 4200);
+}
+function wgExit() {
+  WG.mode = 'idle'; WG.b.classList.remove('wg-play'); clearTimeout(WG.exitT);
+  setTimeout(() => { if (WG.mode === 'idle' && WG.ctx) WG.ctx.clearRect(0, 0, WG.c.width, WG.c.height); }, 300);
+  WG.tickN = 1; wgTick(true);
+}
+function wgInput(x, y) {
   const S = WG.s, g = WG.g.id;
-  if (S.state === 'over') { if (performance.now() - (S.overAt || 0) < 450) return; wgReset(); wgStart(); if (g !== 'rush') return; }
-  if (S.state === 'ready') { wgStart(); if (g !== 'rush') return; }
-  if (g === 'fling') S.vy = -4.6;
-  if (g === 'stack' && S.cur) {
-    const top = S.blocks[S.blocks.length - 1], l = Math.max(top.x, S.cur.x), r = Math.min(top.x + top.w, S.cur.x + S.cur.w);
-    if (r - l < 2) { wgOver(); S.overAt = performance.now(); return; }
-    S.blocks.push({ x: l, w: r - l, c: S.cur.c }); S.score++; wgNextBlock();
+  if (WG.mode === 'idle') { wgStart(); return; }
+  if (WG.mode === 'over') { if (performance.now() - S.overAt < 500) return; wgStart(); return; }
+  if (WG.fx.stop > 0) return;
+  if (g === 'fling') {
+    S.vy = -Math.max(2.8, WG.H * 0.036); S.sq = 0.55; WGS.beep(380 + Math.min(300, S.score * 12), 0.05, 'square', 0.035, 140);
+    wgBurst(WG.W * 0.14 - 4, S.y + 6, 'rgba(67,217,255,0.7)', 4, 1.4, 16);
   }
-  if (g === 'rush' && e && e.clientX != null) {
-    const rr = WG.c.getBoundingClientRect(), x = e.clientX - rr.left, y = e.clientY - rr.top;
-    const hit = S.targets.find(t => Math.abs(x - t.x) < t.r + 4 && Math.abs(y - t.y) < t.r + 4);
-    if (hit) { S.targets = S.targets.filter(t => t !== hit); S.score++; S.pop = { x: hit.x, y: hit.y, t: 0 }; }
+  if (g === 'stack' && S.cur) wgDrop();
+  if (g === 'rush') {
+    if (x == null) return;   // Rush needs aiming
+    const hit = S.targets.slice().reverse().find(t => Math.abs(x - t.x) < t.r + 7 && Math.abs(y - t.y) < t.r + 7);
+    const now = performance.now();
+    if (hit) {
+      S.targets = S.targets.filter(t => t !== hit);
+      S.combo = now - S.lastHit < 900 ? S.combo + 1 : 1; S.lastHit = now;
+      const pts = 1 + Math.floor(S.combo / 5); S.score += pts; WG.fx.bump = 1;
+      wgBurst(hit.x, hit.y, hit.c, 16, 3.6); wgPop(hit.x, hit.y - 10, pts > 1 ? '+' + pts + ' x' + S.combo : '+1', hit.c, pts > 1);
+      wgShake(2); WGS.beep(600 + Math.min(700, S.combo * 45), 0.06, 'triangle', 0.06);
+    } else { S.combo = 0; S.misses.push({ x, y, t: 0 }); wgShake(3); WGS.beep(140, 0.08, 'square', 0.03); }
   }
-  if (!WG.raf) WG.raf = requestAnimationFrame(wgLoop);
+  wgKick();
 }
+function wgDrop() {
+  const S = WG.s, top = S.blocks[S.blocks.length - 1], c = S.cur, by = wgStackY(S.blocks.length);
+  const l = Math.max(top.x, c.x), r = Math.min(top.x + top.w, c.x + c.w);
+  if (r - l < 2) { S.chips.push({ x: c.x, y: by, w: c.w, vy: 0, vx: c.dir * 1.5, rot: 0, c: c.c }); S.cur = null; wgOver(); return; }
+  const off = Math.abs(c.x - top.x);
+  if (off < 3) {   // perfect: no trim, the stack can grow back
+    S.perfect++; const w = Math.min(top.w + (S.perfect >= 3 ? 6 : 0), WG.W * 0.4);
+    S.blocks.push({ x: top.x - (w - top.w) / 2, w, c: c.c, sq: 1 }); S.score += 1 + (S.perfect >= 2 ? 1 : 0);
+    wgPop(top.x + top.w / 2, by - 6, S.perfect >= 2 ? 'PERFECT x' + S.perfect : 'PERFECT', WGC.yel, true);
+    wgBurst(top.x + top.w / 2, by, WGC.yel, 18, 3); WG.fx.ring = { x: top.x + top.w / 2, y: by + 3, w: w, t: 0 };
+    WGS.beep(700 + S.perfect * 90, 0.1, 'triangle', 0.06); wgShake(2);
+  } else {
+    S.perfect = 0;
+    const cutL = c.x < l ? { x: c.x, w: l - c.x } : null, cutR = c.x + c.w > r ? { x: r, w: c.x + c.w - r } : null;
+    [cutL, cutR].forEach(k => k && S.chips.push({ x: k.x, y: by, w: k.w, vy: -0.6, vx: (k === cutL ? -1 : 1) * 1.2, rot: 0, c: c.c }));
+    S.blocks.push({ x: l, w: r - l, c: c.c, sq: 1 }); S.score++;
+    wgPop(l + (r - l) / 2, by - 6, '+1', c.c); wgBurst(l + (r - l) / 2, by + 3, c.c, 6, 1.6, 20);
+    WGS.beep(300 + Math.min(500, S.score * 18), 0.06, 'square', 0.04); wgShake(1.5);
+  }
+  WG.fx.bump = 1; wgNextBlock();
+}
+const WG_ROW = 8;
+function wgStackY(i) { return WG.H - 6 - (i + 1) * WG_ROW + WG.s.cam; }
 function wgLoop(now) {
-  WG.raf = 0; const S = WG.s; if (!WG.c || !WG.c.isConnected) return;
+  WG.raf = 0; if (!WG.c || !WG.c.isConnected || WG.mode === 'idle') return;
   const dt = Math.min(2.5, (now - (WG.last || now)) / 16.67); WG.last = now;
-  if (S.state === 'play') {
-    const W = WG.W, H = WG.H, g = WG.g.id;
+  const S = WG.s, W = WG.W, H = WG.H, g = WG.g.id, F = WG.fx;
+  if (F.stop > 0) F.stop -= dt;
+  else if (WG.mode === 'play') {
+    S.t += dt;
     if (g === 'fling') {
-      S.vy += 0.24 * dt; S.y += S.vy * dt; S.next -= dt;
-      if (S.next <= 0) { const gap = Math.max(58, 78 - S.score * 1.2); S.pipes.push({ x: W + 20, gy: 26 + Math.random() * (H - 52 - gap), gap, passed: false }); S.next = 88; }
-      const sp = 2.3 + Math.min(1.6, S.score * 0.05);
-      S.pipes.forEach(p => { p.x -= sp * dt; if (!p.passed && p.x + 26 < 60) { p.passed = true; S.score++; } });
-      S.pipes = S.pipes.filter(p => p.x > -40);
-      const hit = S.y < 0 || S.y + 14 > H || S.pipes.some(p => 60 + 14 > p.x && 60 < p.x + 26 && (S.y < p.gy || S.y + 14 > p.gy + p.gap));
-      if (hit) { wgOver(); S.overAt = now; }
+      const px = W * 0.14;
+      S.vy += Math.max(0.16, H * 0.0021) * dt; S.y += S.vy * dt; S.rot = Math.max(-0.5, Math.min(0.9, S.vy * 0.12)); S.sq += (1 - S.sq) * 0.2 * dt;
+      S.trail.push({ x: px + 5, y: S.y + 5 }); if (S.trail.length > 10) S.trail.shift();
+      const sp = (2.4 + Math.min(2.4, S.score * 0.08)) * Math.max(0.85, W / 760); S.next -= sp * dt;
+      if (S.next <= 0) { const gap = Math.max(H * 0.36, H * 0.5 - S.score * 0.6); S.pipes.push({ x: W + 10, gy: 6 + Math.random() * (H - 12 - gap), gap, passed: false, c: WG_PAL[S.pipes.length % 5] }); S.next = Math.max(120, 190 - S.score * 2); }
+      S.pipes.forEach(p => { p.x -= sp * dt; if (!p.passed && p.x + 14 < px) { p.passed = true; S.score++; F.bump = 1; p.flash = 1; wgPop(px + 4, S.y - 6, '+1', p.c); WGS.beep(760, 0.05, 'triangle', 0.05); } if (p.flash) p.flash = Math.max(0, p.flash - 0.06 * dt); });
+      S.pipes = S.pipes.filter(p => p.x > -30);
+      const hit = S.y < -2 || S.y + 10 > H + 2 || S.pipes.some(p => px + 9 > p.x && px + 1 < p.x + 14 && (S.y + 1 < p.gy || S.y + 9 > p.gy + p.gap));
+      if (hit) { wgBurst(px + 5, S.y + 5, WGC.cyan, 26, 4); wgOver(); }
     }
-    if (g === 'stack' && S.cur) { S.cur.x += S.cur.dir * S.cur.sp * dt; if (S.cur.x + S.cur.w > W) S.cur.dir = -1; if (S.cur.x < 0) S.cur.dir = 1; S.cam += ((Math.max(0, S.blocks.length * 14 - (H - 50))) - S.cam) * 0.15; }
+    if (g === 'stack') {
+      if (S.cur) { S.cur.x += S.cur.dir * S.cur.sp * dt; const mx = W - S.cur.w * 0.5; if (S.cur.x > mx) { S.cur.x = mx; S.cur.dir = -1; } if (S.cur.x < -S.cur.w * 0.5) { S.cur.x = -S.cur.w * 0.5; S.cur.dir = 1; } }
+      const want = Math.max(0, (S.blocks.length + 1) * WG_ROW - H * 0.55); S.cam += (want - S.cam) * 0.12 * dt;
+      S.blocks.forEach(b => { if (b.sq) b.sq = Math.max(0, b.sq - 0.08 * dt); });
+    }
     if (g === 'rush') {
       S.left -= dt * 16.67; S.spawn -= dt;
-      if (S.spawn <= 0) { S.targets.push({ x: 20 + Math.random() * (W - 40), y: 22 + Math.random() * (H - 40), r: 14, life: 0, c: [WGC.cyan, WGC.yel, WGC.pink, WGC.grn, WGC.vio][Math.floor(Math.random() * 5)] }); S.spawn = Math.max(14, 38 - S.score * 0.6); }
-      S.targets.forEach(t => { t.life += dt / 70; t.r = 14 * (1 - t.life); }); S.targets = S.targets.filter(t => t.life < 1);
-      if (S.pop) S.pop.t += dt / 18;
-      if (S.left <= 0) { S.left = 0; wgOver(); S.overAt = now; }
+      if (S.spawn <= 0) { const r = Math.min(14, H * 0.17); S.targets.push({ x: 22 + Math.random() * (W - 70), y: r + 4 + Math.random() * (H - r * 2 - 10), r, r0: r, life: 0, c: WG_PAL[Math.floor(Math.random() * 5)], born: 0 }); S.spawn = Math.max(12, 34 - S.score * 0.45); }
+      const span = Math.max(48, 80 - S.score * 0.6);
+      S.targets.forEach(t => { t.life += dt / span; t.born = Math.min(1, t.born + 0.15 * dt); t.r = t.r0 * (1 - t.life * 0.85); });
+      const gone = S.targets.filter(t => t.life >= 1); if (gone.length) { S.combo = 0; gone.forEach(t => wgBurst(t.x, t.y, 'rgba(255,92,92,0.6)', 4, 1, 14)); }
+      S.targets = S.targets.filter(t => t.life < 1);
+      S.misses.forEach(m => m.t += dt / 20); S.misses = S.misses.filter(m => m.t < 1);
+      if (S.left <= 0) { S.left = 0; wgOver(); }
+      else if (S.left < 5000 && Math.floor(S.left / 1000) !== Math.floor((S.left + dt * 16.67) / 1000)) WGS.beep(880, 0.04, 'square', 0.03);
     }
   }
+  if (g === 'stack') S.chips.forEach(k => { k.vy += 0.25 * dt; k.y += k.vy * dt; k.x += k.vx * dt; k.rot += k.vx * 0.03 * dt; });
+  if (g === 'stack') S.chips = S.chips.filter(k => k.y < H + 40);
+  F.parts.forEach(p => { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.985; p.t += dt; }); F.parts = F.parts.filter(p => p.t < p.l);
+  F.pops.forEach(p => p.t += dt / 40); F.pops = F.pops.filter(p => p.t < 1);
+  F.shake = Math.max(0, F.shake - 0.6 * dt); F.flash = Math.max(0, F.flash - 0.08 * dt); F.bump = Math.max(0, F.bump - 0.09 * dt);
+  if (F.ring) { F.ring.t += dt / 22; if (F.ring.t >= 1) F.ring = null; }
   wgDraw();
-  if (S.state === 'play' && !document.hidden) WG.raf = requestAnimationFrame(wgLoop);
+  const busy = WG.mode === 'play' || F.parts.length || F.pops.length || F.shake > 0 || F.flash > 0 || (S.chips && S.chips.length) || F.stop > 0;
+  if (busy && !document.hidden) WG.raf = requestAnimationFrame(wgLoop);
 }
+function wgCut(x, px, py, w, h, c, k) { k = Math.min(k, h, w); x.fillStyle = c; x.beginPath(); x.moveTo(px, py); x.lineTo(px + w, py); x.lineTo(px + w, py + h); x.lineTo(px + k, py + h); x.lineTo(px, py + h - k); x.closePath(); x.fill(); }
 function wgDraw() {
-  const x = WG.ctx, S = WG.s; if (!x || !WG.W) return;
-  const W = WG.W, H = WG.H, g = WG.g.id; x.setTransform(WG.k, 0, 0, WG.k, 0, 0);
+  const x = WG.ctx, S = WG.s, F = WG.fx; if (!x || !WG.W || !S) return;
+  const W = WG.W, H = WG.H, g = WG.g.id;
+  x.setTransform(WG.k, 0, 0, WG.k, 0, 0); x.clearRect(0, 0, W, H);
   x.fillStyle = WGC.bg; x.fillRect(0, 0, W, H);
-  x.fillStyle = WGC.grid; for (let i = 12; i < W; i += 12) for (let j = 12; j < H; j += 12) x.fillRect(i, j, 1, 1);
-  const cut = (px, py, w, h, c, k = 5) => { x.fillStyle = c; x.beginPath(); x.moveTo(px, py); x.lineTo(px + w, py); x.lineTo(px + w, py + h); x.lineTo(px + k, py + h); x.lineTo(px, py + h - k); x.closePath(); x.fill(); };
+  x.fillStyle = 'rgba(255,255,255,0.045)'; for (let i = 10; i < W; i += 14) for (let j = 8; j < H; j += 14) x.fillRect(i, j, 1, 1);
+  x.save();
+  if (F.shake > 0) x.translate((Math.random() - 0.5) * F.shake, (Math.random() - 0.5) * F.shake);
   if (g === 'fling') {
-    S.pipes.forEach(p => { cut(p.x, 0, 26, p.gy, '#2a2a2a', 0); cut(p.x, p.gy + p.gap, 26, H - p.gy - p.gap, '#2a2a2a', 0); x.fillStyle = WGC.pink; x.fillRect(p.x, p.gy - 3, 26, 3); x.fillRect(p.x, p.gy + p.gap, 26, 3); });
-    cut(60, S.y, 14, 14, WGC.cyan, 5);
+    const px = W * 0.14;
+    S.pipes.forEach(p => {
+      x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(p.x, 0, 14, p.gy); x.fillRect(p.x, p.gy + p.gap, 14, H - p.gy - p.gap);
+      x.fillStyle = p.c; x.globalAlpha = 0.85 + (p.flash || 0) * 0.15; x.fillRect(p.x - 2, p.gy - 3, 18, 3); x.fillRect(p.x - 2, p.gy + p.gap, 18, 3); x.globalAlpha = 1;
+      if (p.flash) { x.fillStyle = 'rgba(255,255,255,' + p.flash * 0.25 + ')'; x.fillRect(p.x, p.gy, 14, p.gap); }
+    });
+    S.trail.forEach((t, i) => { x.fillStyle = 'rgba(67,217,255,' + (i / S.trail.length) * 0.35 + ')'; const s = 2 + i * 0.5; x.fillRect(t.x - s / 2 - (S.trail.length - i) * 2.4, t.y - s / 2, s, s); });
+    if (WG.mode === 'play' || F.stop > 0) {
+      x.save(); x.translate(px + 5, S.y + 5); x.rotate(S.rot); x.scale(1 / Math.sqrt(S.sq), S.sq);
+      wgCut(x, -5, -5, 10, 10, WGC.cyan, 4); x.fillStyle = '#0F0F0F'; x.fillRect(1, -2, 2, 2); x.restore();
+    }
   }
   if (g === 'stack') {
-    const base = H - 10 + S.cam;
-    S.blocks.forEach((b, i) => cut(b.x, base - (i + 1) * 14, b.w, 12, b.c, 4));
-    if (S.cur && S.state === 'play') cut(S.cur.x, base - (S.blocks.length + 1) * 14, S.cur.w, 12, S.cur.c, 4);
+    S.blocks.forEach((b, i) => { const y = wgStackY(i); if (y > H + 10) return; const e = (b.sq || 0) * 2; wgCut(x, b.x - e, y - e * 0.3, b.w + e * 2, WG_ROW - 1, b.c, 3); });
+    if (S.cur && WG.mode === 'play') { const y = wgStackY(S.blocks.length); wgCut(x, S.cur.x, y, S.cur.w, WG_ROW - 1, S.cur.c, 3); x.fillStyle = 'rgba(255,255,255,0.1)'; x.fillRect(S.cur.x, y + WG_ROW - 1, S.cur.w, 1); }
+    S.chips.forEach(k => { x.save(); x.translate(k.x + k.w / 2, k.y + 3); x.rotate(k.rot); x.globalAlpha = 0.85; wgCut(x, -k.w / 2, -3, k.w, WG_ROW - 1, k.c, 2); x.restore(); });
+    if (F.ring) { x.strokeStyle = 'rgba(255,184,0,' + (1 - F.ring.t) + ')'; x.lineWidth = 2; const e = F.ring.t * 14; x.strokeRect(F.ring.x - F.ring.w / 2 - e, F.ring.y - 4 - e * 0.4, F.ring.w + e * 2, WG_ROW + e * 0.8); }
   }
   if (g === 'rush') {
-    S.targets.forEach(t => cut(t.x - t.r, t.y - t.r, t.r * 2, t.r * 2, t.c, Math.max(2, t.r * 0.45)));
-    if (S.pop && S.pop.t < 1) { x.strokeStyle = 'rgba(255,255,255,' + (1 - S.pop.t) + ')'; x.lineWidth = 2; const r = 10 + S.pop.t * 16; x.strokeRect(S.pop.x - r, S.pop.y - r, r * 2, r * 2); }
-    x.fillStyle = 'rgba(230,230,230,0.5)'; x.font = '700 10px "JetBrains Mono", monospace'; x.textAlign = 'right'; x.fillText((S.left / 1000).toFixed(1) + 's', W - 8, 14);
+    S.targets.forEach(t => {
+      const r = t.r * (0.6 + 0.4 * t.born); x.fillStyle = t.c; x.globalAlpha = 0.25; x.fillRect(t.x - t.r0, t.y - t.r0, t.r0 * 2, t.r0 * 2 * 0.02 + 1); x.globalAlpha = 1;
+      wgCut(x, t.x - r, t.y - r, r * 2, r * 2, t.c, Math.max(2, r * 0.45));
+      x.strokeStyle = 'rgba(255,255,255,' + (0.5 * (1 - t.life)) + ')'; x.lineWidth = 1; x.strokeRect(t.x - t.r0 - 2, t.y - t.r0 - 2, t.r0 * 2 + 4, t.r0 * 2 + 4);
+    });
+    S.misses.forEach(m => { x.strokeStyle = 'rgba(255,92,92,' + (1 - m.t) + ')'; x.lineWidth = 2; const s = 4 + m.t * 3; x.beginPath(); x.moveTo(m.x - s, m.y - s); x.lineTo(m.x + s, m.y + s); x.moveTo(m.x + s, m.y - s); x.lineTo(m.x - s, m.y + s); x.stroke(); });
+    const f = S.left / 20000; x.fillStyle = S.left < 5000 ? (Math.floor(S.left / 250) % 2 ? WGC.red : '#FFC2C2') : WGC.cyan; x.fillRect(0, H - 3, W * f, 3);
+    if (S.combo >= 3 && WG.mode === 'play') { x.fillStyle = WGC.yel; x.font = '800 11px "JetBrains Mono", monospace'; x.textAlign = 'left'; x.fillText('COMBO x' + S.combo, 46, 19); }
   }
-  x.textAlign = 'left'; x.fillStyle = WGC.ink; x.font = '800 18px "JetBrains Mono", monospace'; x.fillText(String(S.score), 10, 22);
-  if (S.state !== 'play') {
-    x.fillStyle = 'rgba(15,15,15,0.62)'; x.fillRect(0, 0, W, H); x.textAlign = 'center';
-    x.fillStyle = S.state === 'over' ? WGC.pink : WGC.cyan; x.font = '800 15px "JetBrains Mono", monospace';
-    x.fillText(S.state === 'over' ? 'GAME OVER · ' + S.score : 'TAP TO PLAY', W / 2, H / 2 - 4);
-    x.fillStyle = 'rgba(230,230,230,0.6)'; x.font = '600 10px "JetBrains Mono", monospace';
-    x.fillText(S.state === 'over' ? 'TAP TO TRY AGAIN' : WG.g.name, W / 2, H / 2 + 14);
+  F.parts.forEach(p => { x.globalAlpha = Math.max(0, 1 - p.t / p.l); x.fillStyle = p.c; x.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }); x.globalAlpha = 1;
+  F.pops.forEach(p => { x.globalAlpha = 1 - p.t; x.fillStyle = p.c; x.font = `800 ${p.big ? 12 : 11}px "JetBrains Mono", monospace`; x.textAlign = 'center'; x.fillText(p.txt, p.x, p.y - p.t * 16); }); x.globalAlpha = 1;
+  x.restore();
+  // HUD: score with a pop, the game name, the speaker
+  const sc = 1 + F.bump * 0.35; x.save(); x.translate(14, 21); x.scale(sc, sc); x.fillStyle = F.bump > 0.3 ? WGC.yel : WGC.ink; x.font = '800 17px "JetBrains Mono", monospace'; x.textAlign = 'left'; x.fillText(String(S.score), 0, 0); x.restore();
+  x.fillStyle = WGC.dim; x.font = '700 9px "JetBrains Mono", monospace'; x.textAlign = 'right';
+  x.fillText(WG.g.name + (g === 'rush' ? ' · ' + (S.left / 1000).toFixed(1) + 's' : ''), W - 32, 15);
+  x.fillStyle = WGS.on ? 'rgba(230,230,230,0.7)' : 'rgba(230,230,230,0.3)'; x.fillRect(W - 23, 8, 3, 6); x.beginPath(); x.moveTo(W - 20, 8); x.lineTo(W - 15, 4); x.lineTo(W - 15, 18); x.lineTo(W - 20, 14); x.fill();
+  if (WGS.on) { x.fillRect(W - 12, 8, 1.5, 6); } else { x.strokeStyle = WGC.red; x.lineWidth = 1.5; x.beginPath(); x.moveTo(W - 25, 4); x.lineTo(W - 11, 18); x.stroke(); }
+  if (F.flash > 0) { x.fillStyle = 'rgba(255,255,255,' + F.flash * 0.35 + ')'; x.fillRect(0, 0, W, H); }
+  if (WG.mode === 'over' && F.stop <= 0) {
+    const t = Math.min(1, (performance.now() - S.overAt) / 260); x.fillStyle = 'rgba(15,15,15,' + 0.55 * t + ')'; x.fillRect(0, 0, W, H);
+    x.textAlign = 'center'; x.globalAlpha = t;
+    x.fillStyle = S.newBest ? WGC.yel : WGC.pink; x.font = '800 15px "JetBrains Mono", monospace';
+    x.fillText(S.newBest ? 'NEW BEST! ' + S.score + ' ' + WG.g.unit.toUpperCase() : 'GAME OVER · ' + S.score + ' ' + WG.g.unit.toUpperCase(), W / 2, H / 2 - 2);
+    x.fillStyle = WGC.dim; x.font = '700 10px "JetBrains Mono", monospace';
+    x.fillText((S.rank ? '#' + S.rank + ' OF ' + S.of + ' THIS WEEKEND · ' : '') + 'TAP TO PLAY AGAIN', W / 2, H / 2 + 15); x.globalAlpha = 1;
   }
 }
 // show it only while the weekend banner is up
@@ -6966,6 +7116,6 @@ setInterval(() => {
   const b = byId('weekend-banner'); if (!b) return;
   const on = b.classList.contains('show') && !!st.user;
   if (on && !WG.built) wgBuild(b);
-  if (!on && WG.built) { const w = byId('wg'); if (w) w.remove(); b.classList.remove('wg-on'); WG.built = false; if (WG.unsub) { WG.unsub(); WG.unsub = null; } }
-  if (on && WG.built && WG.wk !== wgWeekKey()) { const w = byId('wg'); if (w) w.remove(); WG.built = false; }
+  else if (!on && WG.built) wgTeardown();
+  else if (on && WG.built && WG.wk !== wgWeekKey() && WG.mode === 'idle') { wgTeardown(); }
 }, 2000);

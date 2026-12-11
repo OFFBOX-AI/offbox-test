@@ -3494,26 +3494,47 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 @keyframes obxPrioGlow { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
 .obx-prio.p4 { animation: obxPrioFlash 1.4s linear infinite; }
 .obx-prio.p4::after { background: #FF5C5C; }
-
-/* WEEKEND ARCADE — inside the "Enjoy your weekend" panel (Thu 5 PM to Sat night only) */
-#weekend-banner.wg-on { flex-wrap: wrap; row-gap: 14px; }
-#weekend-banner.wg-on .weekend-banner-content { flex: 1; min-width: 0; }
-.wg { flex: 1 0 100%; display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 12px; position: relative; z-index: 1; }
-.wg-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; margin-bottom: 6px; font-family: 'JetBrains Mono', monospace; }
-.wg-top b { font-size: 10.5px; letter-spacing: 2.5px; color: #FFB800; }
-.wg-top span { font-size: 10px; letter-spacing: 2px; color: rgba(230,230,230,0.55); }
-.wg-stage canvas { display: block; width: 100%; height: 170px; background: #141414; outline: none; cursor: pointer; touch-action: manipulation;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
-.wg-stage canvas:focus-visible { box-shadow: inset 0 0 0 1px #43D9FF; }
-.wg-hint { margin-top: 5px; font: 600 10px/14px 'JetBrains Mono', monospace; letter-spacing: 1px; color: rgba(230,230,230,0.5); }
-.wg-board { background: rgba(15,15,15,0.55); padding: 10px 12px; clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px)); display: flex; flex-direction: column; }
-.wg-board ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; flex: 1; }
-.wg-board li { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 8px; padding: 4px 6px; font: 600 12px/16px 'JetBrains Mono', monospace; color: #E6E6E6; background: rgba(255,255,255,0.03); }
-.wg-board li i { font-style: normal; color: rgba(230,230,230,0.45); font-size: 10px; }
-.wg-board li b { color: #43D9FF; }
-.wg-board li.top { background: rgba(255,184,0,0.12); }
-.wg-board li.top i, .wg-board li.top b { color: #FFB800; }
-.wg-board li.me span { text-decoration: underline; text-underline-offset: 3px; }
-.wg-board li.nil { display: block; color: rgba(230,230,230,0.5); font-size: 11px; background: none; }
-.wg-me { margin-top: 8px; font: 700 10px/14px 'JetBrains Mono', monospace; letter-spacing: 1.5px; color: rgba(230,230,230,0.7); }
-@media (max-width: 640px) { .wg { grid-template-columns: 1fr; } .wg-stage canvas { height: 190px; } }
+/* WEEKEND ARCADE: the banner keeps its original size; tapping it turns the whole strip into the game */
+#weekend-banner.wg-on { cursor: pointer; outline: none; }
+#weekend-banner.wg-on:focus-visible { box-shadow: inset 0 0 0 1px #43D9FF; }
+#weekend-banner .wg-cv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .25s ease; }
+#weekend-banner.wg-play .wg-cv { opacity: 1; }
+#weekend-banner.wg-play .weekend-banner-content, #weekend-banner.wg-play .weekend-banner-emoji { opacity: 0; transition: opacity .2s ease; }
+#weekend-banner .weekend-banner-content, #weekend-banner .weekend-banner-emoji { transition: opacity .3s ease; }
+#weekend-banner.wg-on .weekend-banner-content span.wg-tk { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#weekend-banner .weekend-banner-content span.wg-in { animation: wgIn .35s ease both; }
+@keyframes wgIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+#weekend-banner .wg-cta { font: 800 11px/1 'JetBrains Mono', monospace; letter-spacing: 1.5px; color: #43D9FF; margin-left: 6px; }
+#weekend-banner.wg-on:hover .wg-cta { color: #FFB800; }
+#weekend-banner .wg-tk i { font-style: normal; margin-left: 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+#weekend-banner .wg-tk i.wg-r0 { color: #FFB800; font-weight: 800; }
+#weekend-banner .wg-tk i.wg-you { color: #43D9FF; }
+@media (prefers-reduced-motion: reduce) { #weekend-banner .weekend-banner-content span.wg-in { animation: none; } }
+/* Weekend banner restyle: brand dark panel, 45° cut corner, 45° hatch, block icons instead of emojis */
+#weekend-banner.weekend-banner {
+  background: #121212 repeating-linear-gradient(45deg, transparent 0 7.07px, rgba(255,255,255,0.028) 7.07px 8.49px);
+  border: 0; animation: fadeInUp .6s ease both;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  box-shadow: inset 0 2px 0 #FFB800;
+}
+#weekend-banner.weekend-banner::before {
+  background: linear-gradient(90deg, rgba(255,184,0,0.10), transparent 30%, transparent 70%, rgba(67,217,255,0.10));
+  animation: obxWkGlow 6s ease-in-out infinite alternate;
+}
+@keyframes obxWkGlow { from { opacity: .55; } to { opacity: 1; } }
+#weekend-banner .weekend-banner-content strong {
+  background: none; -webkit-text-fill-color: currentColor; color: #F2F2F2; animation: none;
+  font-family: 'JetBrains Mono', 'IBM Plex Mono', monospace; font-weight: 800;
+}
+#weekend-banner .weekend-banner-content strong::first-line { color: #F2F2F2; }
+#weekend-banner .weekend-banner-content span { color: rgba(230,230,230,0.72); }
+#weekend-banner .weekend-banner-emoji { font-size: 0; width: 30px; height: 30px; position: relative; flex: none; animation: obxWkFloat 3.2s ease-in-out infinite; }
+#weekend-banner .weekend-banner-emoji::before, #weekend-banner .weekend-banner-emoji::after { content: ''; position: absolute; clip-path: polygon(0 0, 100% 0, 100% 100%, 35% 100%, 0 65%); }
+#weekend-banner .weekend-banner-emoji::before { left: 0; top: 8px; width: 20px; height: 20px; background: #FFB800; }
+#weekend-banner .weekend-banner-emoji::after { left: 16px; top: 0; width: 12px; height: 12px; background: #43D9FF; animation: obxWkBlink 3.2s ease-in-out infinite; }
+#weekend-banner .weekend-banner-emoji-right { animation-delay: -1.6s; transform: scaleX(-1); }
+#weekend-banner .weekend-banner-emoji-right::before { background: #FF6B9D; }
+#weekend-banner .weekend-banner-emoji-right::after { background: #A78BFA; animation-delay: -1.6s; }
+@keyframes obxWkFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+@keyframes obxWkBlink { 0%, 70%, 100% { opacity: 1; } 80% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { #weekend-banner .weekend-banner-emoji, #weekend-banner .weekend-banner-emoji::after, #weekend-banner.weekend-banner::before { animation: none; } }
