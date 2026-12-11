@@ -55,7 +55,7 @@ function fsFetch(method, url, body) {
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': CFG.PROJECT_ID }
   };
   if (body) opts.payload = JSON.stringify(body);
-  var res = UrlFetchApp.fetch(url, opts);
+  var res = UF.fetch(url, opts);
   var code = res.getResponseCode();
   var txt = res.getContentText();
   if (code === 404) return null;
@@ -140,7 +140,7 @@ function notion(method, path, body) {
   };
   if (body) opts.payload = JSON.stringify(body);
   for (var attempt = 0; attempt < 3; attempt++) {
-    var res = UrlFetchApp.fetch('https://api.notion.com/v1/' + path, opts);
+    var res = UF.fetch('https://api.notion.com/v1/' + path, opts);
     var code = res.getResponseCode();
     if (code === 429 || code >= 500) { Utilities.sleep(1000 * (attempt + 1)); continue; }
     var json = JSON.parse(res.getContentText() || '{}');
@@ -212,6 +212,9 @@ function queryNotion(filter) {
 // Every minute. A lock stops two runs overlapping.
 function syncTick() {
   if (quotaOut()) return;
+  var used = ufUsed(), minute = new Date().getMinutes();
+  if (used > SYNC_STOP) return;
+  if (used > SYNC_SLOW && minute % 5) return;
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return;
   try {
@@ -219,12 +222,12 @@ function syncTick() {
     try { pushComments(); } catch (eC) { console.error('pushComments', eC); }
     var pulled = pullChanged();
     try { pushToday(); } catch (eT) { console.error('pushToday', eT); }
-    setMeta({ lastTick: new Date().toISOString(), lastPushed: pushed, lastPulled: pulled, lastError: '' });
+    if (pushed || pulled || minute % 5 === 0) setMeta({ lastTick: new Date().toISOString(), lastPushed: pushed, lastPulled: pulled, lastError: '' });
   } catch (e) {
     console.error(e); noteQuota(e);
     try { setMeta({ lastTick: new Date().toISOString(), lastError: String(e.message || e).slice(0, 300) }); } catch (e2) {}
   } finally {
-    lock.releaseLock();
+    lock.releaseLock(); ufSave();
   }
 }
 
@@ -405,7 +408,7 @@ function pushDirty(onlyDocId) {
 function sheetRows(name) {
   var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + CFG.LOG_SHEET_ID + '/values/' + encodeURIComponent(name) +
             '?valueRenderOption=FORMATTED_VALUE';
-  var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true,
+  var res = UF.fetch(url, { muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': CFG.PROJECT_ID } });
   if (res.getResponseCode() >= 300) throw new Error('Sheets ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200));
   var v = JSON.parse(res.getContentText()).values || [];
@@ -476,10 +479,33 @@ function pushToday() {
 function doGet(e) { return api(e, 'GET'); }
 function doPost(e) { return api(e, 'POST'); }
 
+
+// ============================================================================
+// DAILY BUDGET. This account also runs the team log (WRITE_LOG), which posts to Telegram.
+// Google allows about 20,000 web calls a day per account. The sync counts its own calls and
+// stays far below that, so the log and Telegram ALWAYS have room:
+//   over SYNC_SLOW calls today: the sync runs every 5 minutes instead of every minute
+//   over SYNC_STOP calls today: the sync stops until tomorrow (the log keeps working)
+// ============================================================================
+var SYNC_SLOW = 9000, SYNC_STOP = 12000;
+var UF_COUNT = 0;
+var UF = {
+  fetch: function (u, o) { UF_COUNT++; return UrlFetchApp.fetch(u, o); },
+  fetchAll: function (reqs) { UF_COUNT += reqs.length; return UrlFetchApp.fetchAll(reqs); }
+};
+function ufKey() { return 'uf_' + Utilities.formatDate(new Date(), 'America/Los_Angeles', 'yyyy-MM-dd'); }   // Google's day
+function ufUsed() { return Number(CacheService.getScriptCache().get(ufKey()) || 0); }
+function ufSave() {
+  if (!UF_COUNT) return;
+  try { var c = CacheService.getScriptCache(), k = ufKey(); c.put(k, String(Number(c.get(k) || 0) + UF_COUNT), 93600); } catch (e) {}
+  UF_COUNT = 0;
+}
+
 function quotaOut() { return CacheService.getScriptCache().get('quota_out') === '1'; }
 function noteQuota(err) { if (/too many times/i.test(String(err && err.message || err))) CacheService.getScriptCache().put('quota_out', '1', 1200); }
-function api(e, method) {
-  if (quotaOut()) return json({ ok: false, error: 'Google daily limit reached for the sync account. Trying again later.' });
+function api(e, method) { try { return api_(e, method); } finally { ufSave(); } }
+function api_(e, method) {
+  if (quotaOut() || ufUsed() > SYNC_STOP) return json({ ok: false, error: 'Sync paused for today to keep the team log and Telegram working. Your work is saved and goes to Notion tomorrow.' });
   var p = (e && e.parameter) || {};
   var body = {};
   if (method === 'POST' && e.postData && e.postData.contents) {
@@ -667,7 +693,7 @@ function teamEmailFromToken(idToken) {
   if (!idToken) return null;
   var c = CacheService.getScriptCache(), ck = 'tok_' + sha256(String(idToken)).slice(0, 32), hit = c.get(ck);
   if (hit) return hit;
-  var res = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_WEB_KEY,
+  var res = UF.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_WEB_KEY,
     { method: 'post', contentType: 'application/json', payload: JSON.stringify({ idToken: idToken }), muteHttpExceptions: true });
   if (res.getResponseCode() !== 200) return null;
   var u = (JSON.parse(res.getContentText()).users || [])[0];
@@ -782,7 +808,7 @@ function setPageContent(args) {
   }
   var tok = prop('NOTION_TOKEN'), hdr = { Authorization: 'Bearer ' + tok, 'Notion-Version': CFG.NOTION_VERSION };
   for (var j = 0; j < drop.length; j += 20) {
-    UrlFetchApp.fetchAll(drop.slice(j, j + 20).map(function (bid) { return { url: 'https://api.notion.com/v1/blocks/' + bid, method: 'delete', headers: hdr, muteHttpExceptions: true }; }));
+    UF.fetchAll(drop.slice(j, j + 20).map(function (bid) { return { url: 'https://api.notion.com/v1/blocks/' + bid, method: 'delete', headers: hdr, muteHttpExceptions: true }; }));
   }
   var blocks = mdToBlocks(args.md);
   for (var k = 0; k < blocks.length; k += 90) notion('patch', 'blocks/' + id + '/children', { children: blocks.slice(k, k + 90) });
@@ -873,7 +899,7 @@ function setPageDoc(args) {
     }
     var tok = prop('NOTION_TOKEN'), hdr = { Authorization: 'Bearer ' + tok, 'Notion-Version': CFG.NOTION_VERSION };
     for (var j = 0; j < drop.length; j += 20) {
-      UrlFetchApp.fetchAll(drop.slice(j, j + 20).map(function (bid) { return { url: 'https://api.notion.com/v1/blocks/' + bid, method: 'delete', headers: hdr, muteHttpExceptions: true }; }));
+      UF.fetchAll(drop.slice(j, j + 20).map(function (bid) { return { url: 'https://api.notion.com/v1/blocks/' + bid, method: 'delete', headers: hdr, muteHttpExceptions: true }; }));
     }
     // Build groups between kept blocks; nest by depth (Notion allows two levels in one request).
     var prev = anchor, group = [];
@@ -983,7 +1009,7 @@ function imageUploadBlock(img) {
   var mime = m[1], ext = (mime.split('/')[1] || 'png').replace('jpeg', 'jpg');
   var fu = notion('post', 'file_uploads', { filename: 'image.' + ext, content_type: mime });
   if (!fu || !fu.id) return null;
-  var res = UrlFetchApp.fetch('https://api.notion.com/v1/file_uploads/' + fu.id + '/send', {
+  var res = UF.fetch('https://api.notion.com/v1/file_uploads/' + fu.id + '/send', {
     method: 'post', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + prop('NOTION_TOKEN'), 'Notion-Version': CFG.NOTION_VERSION },
     payload: { file: Utilities.newBlob(Utilities.base64Decode(m[2]), mime, 'image.' + ext) }
@@ -1010,7 +1036,7 @@ function driveStart(args) {
   if (!email) return { ok: false, error: 'Not signed in' };
   var name = String(args.name || 'file').slice(0, 250), mime = String(args.mime || 'application/octet-stream'), size = Math.max(0, Number(args.size) || 0);
   var meta = { name: name, parents: [attachFolderId()], description: 'Attached in OFF BOX Ops by ' + email + (args.title ? ' to: ' + String(args.title).slice(0, 300) : '') };
-  var res = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,size,mimeType,webViewLink,iconLink', {
+  var res = UF.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,size,mimeType,webViewLink,iconLink', {
     method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true, payload: JSON.stringify(meta),
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(size), Origin: String(args.origin || 'https://offbox-ai.github.io') }
   });
