@@ -2184,13 +2184,13 @@ function renderToday() {
     if (!active[by] || at > activeAt[by]) { active[by] = t.name; activeAt[by] = at; }
   });
   let missing = 0, withGoal = 0;
-  const shownIds = new Set(); if (workday) founders.forEach(p => dayItems(p, tday).forEach(i => { if (i.k === 'blocked') shownIds.add(i.t.id); }));   // waiting tasks someone shows in Today
+  const shownIds = new Set(); founders.forEach(p => dayItems(p, tday).forEach(i => { if (i.k === 'blocked') shownIds.add(i.t.id); }));   // waiting tasks someone shows in Today
   const html = founders.map(p => {
     const d = data[p.email] || {}, ub = unblockFor(p.email).filter(t => !(canonical(ownerOf(t)) === canonical(p.email) && !founders.some(q => canonical(q.email) !== canonical(p.email) && dayIdsOf(q.email, tday).includes(t.id))));   // blocked by yourself with nobody else on it: it shows as your waiting task instead
     const off = workday ? offState(p.email) : null;
     let goal;
     // Time off shows once, in the status pill at the top right; their tasks for the day stay where they are.
-    if (!workday) goal = '<div class="goal muted">Weekend</div>';
+    if (!workday && !dayItems(p, tday).length) goal = '';   // weekend: no label, just their blockers or any task they planned
     else if (dayItems(p, tday).length) {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
@@ -2222,7 +2222,7 @@ function renderToday() {
       goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
     }
     const folded = new Set(LS.get('obx_pfold', [])).has(p.email);
-    if (folded && workday) {   // folded: their first task, plus one coloured line per task so you see how many and where they stand
+    if (folded) {   // folded: their first task, plus one coloured line per task so you see how many and where they stand
       const all = [...ub.map(t => ({ t, k: 'unblock' })), ...dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id))];
       const first = all[0];
       goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.k === 'unblock' ? (first.t.block.why || first.t.name) : first.t.name)}${first.k === 'unblock' ? '' : blkNote(first.t, first.k)}</span><span class="kl">${first.k === 'unblock' ? 'BLOCKER' : first.k === 'blocked' ? (hasBlock(first.t) ? esc(blockLabel(first.t)) : '<span class="nob">NO BLOCKER</span>') : (HEAD_LBL[first.k] || '')}</span></li></ul><div class="obx-flines" data-ub="${esc(all.filter(i => i.k === 'unblock').map(i => i.t.id).join(' '))}" data-w="${esc(all.filter(i => i.k === 'blocked').map(i => i.t.id).join(' '))}" title="${all.length} task${all.length === 1 ? '' : 's'} today">${all.map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}<b>${all.length}</b></div>` : goal;
