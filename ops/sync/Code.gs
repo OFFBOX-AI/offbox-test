@@ -362,7 +362,7 @@ function pushDirty(onlyDocId) {
       if (creating || fields.indexOf('name') >= 0) props['Task Name'] = { title: [{ text: { content: d.name } }] };
       if (creating || fields.indexOf('status') >= 0) if (d.status && d.status !== 'ㅤ') props['Status'] = { status: { name: d.status } };
       if (creating || fields.indexOf('deadline') >= 0) props['Deadline'] = d.deadline ? { date: { start: d.deadline } } : { date: null };
-      if (fields.indexOf('priority') >= 0 && d.priority) props['Priority'] = { select: { name: d.priority } };
+      if (fields.indexOf('priority') >= 0) props['Priority'] = d.priority ? { select: { name: d.priority } } : { select: null };   // cleared in the panel = cleared in Notion
       if (!creating && fields.indexOf('parent') >= 0) {   // moved in All tasks: new parent in Notion
         var mp = notionIdOf(d.parentId); if (!mp) throw new Error('Waiting for the new parent to reach Notion');
         props['Parent item'] = { relation: [{ id: mp }] };

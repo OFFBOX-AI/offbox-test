@@ -51,7 +51,36 @@ function prioOf(t) {
   const m = v.match(/P\s*(\d)/i); if (!m) return { c: '#8A8F98', l: v };
   return { c: ({ 4: '#FF5C5C', 3: '#FF9A3C', 2: '#FFD43B', 1: '#39D98A', 0: '#8A8F98' })[m[1]] || '#8A8F98', l: ({ 4: 'Critical', 3: 'High', 2: 'Medium', 1: 'Low', 0: 'Lowest' })[m[1]] || v, n: Number(m[1]) };
 }
-function prioHTML(t) { const p = prioOf(t); return p ? `<i class="obx-prio${p.ms ? ' ms' : ''}${p.n != null ? ' p' + p.n : ''}" style="--p:${p.c}" data-l="${esc(p.l)}"></i>` : ''; }
+function prioHTML(t) {
+  const p = prioOf(t);
+  if (!p) return canEdit(t) ? `<i class="obx-prio none" style="--p:#8A8F98" data-l="Set priority" data-pid="${esc(t.id)}"></i>` : '';
+  return `<i class="obx-prio${p.ms ? ' ms' : ''}${p.n != null ? ' p' + p.n : ''}" style="--p:${p.c}" data-l="${esc(p.l)}" data-pid="${esc(t.id)}"></i>`;
+}
+// click a priority square to change it, like status: Critical, High, Medium, Low, Lowest, Milestone, or none
+const PRIOS = [['P4', 'Critical', '#FF5C5C'], ['P3', 'High', '#FF9A3C'], ['P2', 'Medium', '#FFD43B'], ['P1', 'Low', '#39D98A'], ['P0', 'Lowest', '#8A8F98'], ['⬜ Milestone', 'Milestone', '#FF5C5C'], ['', 'No priority', 'transparent']];
+function closePrioMenu() { const m = byId('obx-prio-menu'); if (m) m.remove(); document.removeEventListener('pointerdown', prioAway, true); }
+function prioAway(e) { if (!e.target.closest('#obx-prio-menu')) closePrioMenu(); }
+function openPrioMenu(sq) {
+  closePrioMenu();
+  const t = find(sq.dataset.pid); if (!t || !canEdit(t)) return;
+  const m = document.createElement('div'); m.id = 'obx-prio-menu';
+  m.innerHTML = PRIOS.map(([v, l, c]) => `<button type="button" data-v="${esc(v)}" class="${String(t.priority || '') === v ? 'on' : ''}"><i style="--p:${c}"${v === '⬜ Milestone' ? ' class="ms"' : ''}${!v ? ' class="nil"' : ''}></i>${l}</button>`).join('');
+  document.body.appendChild(m);
+  const r = sq.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+  m.style.top = (r.bottom + 6 + h > innerHeight - 8 ? r.top - h - 6 : r.bottom + 6) + 'px';
+  m.addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-v]'); if (!b) return;
+    closePrioMenu();
+    if (String(t.priority || '') !== b.dataset.v) write(t.id, { priority: b.dataset.v }, ['priority']);
+  });
+  setTimeout(() => document.addEventListener('pointerdown', prioAway, true), 0);
+}
+document.addEventListener('click', e => {
+  const sq = e.target.closest && e.target.closest('.obx-prio[data-pid]'); if (!sq) return;
+  e.preventDefault(); e.stopPropagation(); openPrioMenu(sq);
+}, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePrioMenu(); });
 const LABEL = { active: 'ACTIVE', blocked: 'BLOCKED', todo: 'TO DO', done: 'DONE', backlog: 'BACKLOG' };
 const ICON = { active: 'ti-player-play-filled', blocked: 'ti-lock', todo: 'ti-circle', done: 'ti-check' };
 const SECTIONS = [

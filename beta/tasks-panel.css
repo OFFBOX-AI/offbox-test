@@ -3471,3 +3471,17 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 /* header: the blurred blobs get their own graphics layers (no re-blur each frame); the dot grid drifts by sliding, not repainting */
 .obx-hdr .obx-isl-bg i { will-change: transform; }
 .obx-hdr .obx-isl-bg::after { animation: none !important; }
+/* v259: change priority from the square */
+.obx-prio[data-pid] { cursor: pointer; }
+.obx-prio.none { background: transparent; box-shadow: inset 0 0 0 1px rgba(138,143,152,0.7); opacity: 0; transition: opacity .15s ease; }
+.obx-row:hover .obx-prio.none, .obx-dlist li:hover .obx-prio.none { opacity: 0.8; }
+.obx-prio.none::after { background: #2a2a2a; color: rgba(230,230,230,0.8); }
+#obx-prio-menu { position: fixed; z-index: 9700; min-width: 150px; padding: 5px; background: #1C1C1C; border: 1px solid rgba(230,230,230,0.12); box-shadow: 0 14px 40px rgba(0,0,0,0.6);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px)); animation: obxInfoIn .14s ease-out; }
+#obx-prio-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; background: none; border: 0; color: #E6E6E6; text-align: left; cursor: pointer;
+  font: 700 10.5px/16px 'JetBrains Mono', monospace; letter-spacing: 1px; text-transform: uppercase; }
+#obx-prio-menu button:hover { background: rgba(255,255,255,0.07); }
+#obx-prio-menu button.on { background: rgba(67,217,255,0.10); }
+#obx-prio-menu button i { width: 8px; height: 8px; background: var(--p); flex: none; }
+#obx-prio-menu button i.ms { box-shadow: inset 0 0 0 1.5px #fff; }
+#obx-prio-menu button i.nil { background: none; box-shadow: inset 0 0 0 1px rgba(138,143,152,0.8); }
