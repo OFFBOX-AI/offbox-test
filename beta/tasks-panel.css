@@ -3550,3 +3550,9 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 }
 #weekend-banner .wg-tk i, #weekend-banner .wg-cta { white-space: nowrap; }
 @media (max-width: 640px) { #weekend-banner .wg-tk i { margin-left: 6px; font-size: 11px; } }
+/* v266 Today's active bar: a solid cyan line with one soft light gliding down it, looping seamlessly (was choppy dashes that jumped every loop) */
+.obx-dlist li.k-active .bar { background: #43D9FF !important; animation: none !important; }
+.obx-dlist li.k-active .bar::before { top: -100%; bottom: auto; height: 200%;
+  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0) 25%, rgba(255,255,255,0.85) 45%, rgba(255,255,255,0) 65%, rgba(255,255,255,0) 100%) 0 0 / 100% 50% repeat-y;
+  animation: obxBarGlide 1.8s linear infinite; }
+@keyframes obxBarGlide { from { transform: translateY(0); } to { transform: translateY(50%); } }
