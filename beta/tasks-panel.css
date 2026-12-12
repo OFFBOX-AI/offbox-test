@@ -3604,3 +3604,48 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 #obx-shift .obx-sh-cell.selected { opacity: 0.9; }
 #obx-shift .obx-sh-run { position: absolute; top: 0; bottom: 0; box-shadow: inset 0 2px 0 #FFFFFF, inset 0 -2px 0 #FFFFFF, inset 2px 0 0 #FFFFFF, inset -2px 0 0 #FFFFFF; }
 #obx-shift .obx-sh-now { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: rgba(57,217,138,0.95); box-shadow: 0 0 10px rgba(57,217,138,0.8); pointer-events: none; z-index: 6; animation: nowLinePulse 2.6s ease-in-out infinite; }
+/* v274 Goal Check: two columns, tidy aligned cards (status edge, tick, name up to 2 lines, status chip top-right, note under) */
+#content-completion .obx-check { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+#content-completion .obx-zone[data-zone="more"] { padding: 8px; }
+#content-completion .obx-chk { display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 12px 10px; min-height: 104px; background: #171717;
+  border: 1px solid rgba(230,230,230,0.08); border-left: 3px solid #FFB800; clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  transition: border-color .2s ease, background .2s ease; }
+#content-completion .obx-chk:hover { background: #1B1B1B; }
+#content-completion .obx-chk.rated { border-left-color: #43D9FF; }
+#content-completion .obx-chk.done-row { border-left-color: #39D98A; min-height: 0; justify-content: center; }
+#content-completion .obx-chk .top { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: start; column-gap: 10px; height: auto; margin: 0; position: relative; }
+#content-completion .obx-chk .cgrip { position: absolute; left: -10px; top: 0; bottom: 0; width: 12px; height: auto; opacity: 0; transition: opacity .15s ease; }
+#content-completion .obx-chk:hover .cgrip { opacity: 1; }
+#content-completion .obx-chk .obx-tick { width: 22px; height: 22px; margin: 0; font-size: 13px; }
+#content-completion .obx-chk .nm { padding: 2px 0 0; font-size: 14px; line-height: 1.35; color: #EDEDED; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#content-completion .obx-chk .obx-chip.sm { height: 24px; min-width: 0; padding: 0 8px; align-self: start; }
+#content-completion .obx-chk .dn { align-self: center; padding: 0 2px; }
+#content-completion .obx-chk .prog { padding: 0; margin-top: auto; }
+#content-completion .obx-chk .obx-reason { width: 100%; height: 34px; min-height: 34px; padding: 0 10px; font-size: 12.5px; background: #111; border: 1px solid rgba(230,230,230,0.1); }
+#content-completion .obx-chk .obx-reason:focus { border-color: #43D9FF; background: #0F0F0F; }
+#content-completion .obx-chk.rated .obx-reason { border-color: rgba(67,217,255,0.25); }
+@media (max-width: 640px) { #content-completion .obx-check { grid-template-columns: 1fr; } #content-completion .obx-chk { min-height: 0; } }
+
+/* v274 time off you logged today sits in the hours bar, locked: white, the site's time off colour */
+#obx-shift .obx-sh-cell.is-off { opacity: 0.5; background: repeating-linear-gradient(45deg, rgba(255,255,255,0.22) 0 4px, rgba(255,255,255,0.06) 4px 5.66px) !important; filter: none; cursor: not-allowed; }
+#obx-shift .obx-sh-offbox { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.5); pointer-events: none; }
+#obx-shift .obx-sh-offbox span { font: 800 10px/1 'JetBrains Mono', monospace; letter-spacing: 1.5px; color: #FFFFFF; background: #0F0F0F; padding: 3px 5px; }
+
+/* v274 overtime toggle */
+#obx-shift .obx-sh-bar .obx-sh-cell { min-width: 0; }
+
+/* v274 the small tab at the end of the bar stretches the day to 12 AM (overtime) and back */
+#obx-shift .obx-sh-wrap { padding-right: 34px; }
+#obx-shift .obx-sh-wrap .timeoff-shift-hour-labels { margin-right: 0; }
+#obx-shift .obx-sh-ext { position: absolute; right: 0; top: 0; width: 28px; height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: #161616; border: 1px dashed rgba(167,139,250,0.55); color: #A78BFA; cursor: pointer; padding: 0; transition: background .18s ease, border-color .18s ease, color .18s ease, transform .12s ease; }
+#obx-shift .obx-sh-ext i { font-size: 15px; transition: transform .25s ease; }
+#obx-shift .obx-sh-ext span { font: 800 8px/1 'JetBrains Mono', monospace; letter-spacing: 1px; }
+#obx-shift .obx-sh-ext:hover { background: rgba(167,139,250,0.14); border-style: solid; }
+#obx-shift .obx-sh-ext:hover i { transform: translateX(2px); }
+#obx-shift .obx-sh-ext:active { transform: scale(0.94); }
+#obx-shift .obx-sh-wrap.ot .obx-sh-ext { background: #A78BFA; border: 1px solid #A78BFA; color: #0F0F0F; }
+#obx-shift .obx-sh-wrap.ot .obx-sh-ext:hover i { transform: translateX(-2px); }
+#obx-shift .obx-sh-wrap.ot .obx-sh-bar { animation: obxShStretch .35s cubic-bezier(.16,1,.3,1); }
+@keyframes obxShStretch { from { opacity: .4; } to { opacity: 1; } }
+@media (max-width: 640px) { #obx-shift .obx-sh-ext { height: 50px; } }
