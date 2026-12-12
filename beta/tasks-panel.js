@@ -7182,23 +7182,24 @@ function shPaint() {
   if (!box) { box = document.createElement('div'); box.id = 'obx-shift'; host.appendChild(box); shHook(box); }
   box.hidden = false;
   // the Goal Check rows wear their task's colour, so the list and the bar read as one
-  document.querySelectorAll('#obx-check .obx-chk[data-id]').forEach(el => { el.style.setProperty('--shc', SH.ids.includes(el.dataset.id) ? shCol(el.dataset.id) : 'transparent'); el.classList.add('shc'); });
   const sig = JSON.stringify([SH.cells, SH.brush, SH.ids, SH.total, riyadhNow().min >> 2]); if (sig === SH.sig && box.firstChild) return; SH.sig = sig;
   if (!SH.ids.length) { box.innerHTML = ''; return; }
   const f = SH.from, n = SH.n, keys = [...SH.ids, '_other'], W = shSched(), span = n * SH.STEP, now = riyadhNow().min;
   const segCol = q => { const h = (f + q * SH.STEP + SH.STEP / 2) / 60, g = (W.segments || []).find(x => h >= x.start && h < x.end); return g ? g.color : 'rgba(255,255,255,0.06)'; };
   // the same cells as the Time Off bar: your tasks light up in their colour, the rest stays the dim shift backdrop
+  // exactly the Time Off bar: cells keep their shift colour (cyan morning, yellow afternoon). The task you are marking is lit,
+  // other tasks sit half-lit, breaks stay as the dim backdrop. Each stretch gets a white box with its number and name.
+  const num = k => SH.ids.indexOf(k) + 1;
   const cells = SH.cells.map((k, q) => { const cls = ['timeoff-shift-cell'];
     if (q % (60 / SH.STEP) === 0) cls.push('is-hour-start'); if (SH.isBreak(q) && k === '_other') cls.push('is-break');
-    if (!SH.live(q)) cls.push('is-past'); else if (k !== '_other') cls.push('selected');
-    return `<div class="${cls.join(' ')}" data-q="${q}" style="background:${k !== '_other' && SH.live(q) ? shCol(k) : segCol(q)}"></div>`; }).join('');
-  // a white box around each stretch of a task, like the Time Off selection
+    if (!SH.live(q)) cls.push('is-past'); else if (k !== '_other') cls.push(k === SH.brush ? 'selected' : 'obx-as');
+    return `<div class="${cls.join(' ')}" data-q="${q}" style="background:${segCol(q)}"></div>`; }).join('');
   const runs = []; SH.cells.forEach((k, q) => { const on = k !== '_other' && SH.live(q), r = runs[runs.length - 1]; if (!on) return; if (r && r.k === k && r.e === q) r.e++; else runs.push({ k, s: q, e: q + 1 }); });
-  const boxes = runs.map(r => `<div class="timeoff-sel-seg has-left has-right obx-sh-run" style="left:${r.s / n * 100}%;width:${(r.e - r.s) / n * 100}%;--c:${shCol(r.k)}">${r.e - r.s >= 4 ? `<span>${esc(shName(r.k))}</span>` : ''}</div>`).join('');
+  const boxes = runs.map(r => `<div class="timeoff-sel-seg has-left has-right obx-sh-run${r.k === SH.brush ? ' on' : ''}" style="left:${r.s / n * 100}%;width:${(r.e - r.s) / n * 100}%"><span><b>${num(r.k)}</b>${r.e - r.s >= 5 ? esc(shName(r.k)) : ''}</span></div>`).join('');
   const nowL = now > f && now < f + span ? `<div class="shift-now-line" style="left:${(now - f) / span * 100}%"></div>` : '';
   const hours = []; for (let i = 0; i <= W.workEnd - W.workStart; i++) { const h = W.workStart + i; hours.push(`<span style="left:${i / (W.workEnd - W.workStart) * 100}%">${h % 12 || 12}</span>`); }
   box.innerHTML = `<div class="q-prompt">Where did your hours go?</div>
-    <div class="reason-grid obx-sh-tiles">${keys.map(k => `<button type="button" class="reason-tile${k === SH.brush ? ' selected' : ''}" data-k="${esc(k)}" style="--reason-color:${shCol(k)}"><span class="reason-tile-icon"><i class="ti ti-${k === '_other' ? 'coffee' : 'checkbox'}"></i></span><span class="reason-tile-label">${esc(shName(k))}</span><span class="reason-tile-repeat">${shHM(SH.min[k] || 0)}</span></button>`).join('')}</div>
+    <div class="reason-grid obx-sh-tiles">${keys.map(k => `<button type="button" class="reason-tile${k === SH.brush ? ' selected' : ''}" data-k="${esc(k)}" style="--reason-color:${k === '_other' ? '#8A8F98' : '#43D9FF'}"><span class="reason-tile-icon">${k === '_other' ? '<i class="ti ti-coffee"></i>' : `<b class="obx-sh-n">${SH.ids.indexOf(k) + 1}</b>`}</span><span class="reason-tile-label">${esc(shName(k))}</span><span class="reason-tile-repeat">${shHM(SH.min[k] || 0)}</span></button>`).join('')}</div>
     <div class="timeoff-shift-bar-wrap"><div class="timeoff-shift-bar obx-sh-bar">${cells}${boxes}${nowL}</div><div class="timeoff-shift-hour-labels">${hours.join('')}</div></div>
     <div class="obx-zone-hint">Pick a task, then drag across the bar to mark when you worked on it. <b>${shHM(SH.total - (SH.min._other || 0))}</b> on tasks today.</div>`;
 }

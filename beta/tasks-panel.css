@@ -3565,5 +3565,9 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 #obx-shift .obx-sh-bar { cursor: crosshair; }
 #obx-shift .obx-sh-bar .timeoff-shift-cell { cursor: crosshair; }
 #obx-shift .obx-sh-run { display: flex; align-items: center; overflow: hidden; }
-#obx-shift .obx-sh-run span { padding: 0 8px; font: 700 11px/1 'IBM Plex Mono', monospace; color: #0F0F0F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#obx-check .obx-chk.shc { box-shadow: inset 3px 0 0 var(--shc); }
+#obx-shift .obx-sh-run span { display: flex; align-items: center; gap: 6px; padding: 0 6px; min-width: 0; font: 600 11px/1 'IBM Plex Mono', monospace; color: rgba(255,255,255,0.9); text-shadow: 0 1px 2px rgba(0,0,0,0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#obx-shift .obx-sh-run span b { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; background: rgba(15,15,15,0.85); color: #F2F2F2; font: 800 10px/1 'JetBrains Mono', monospace; text-shadow: none; }
+#obx-shift .obx-sh-run.on span b { background: #F2F2F2; color: #0F0F0F; }
+#obx-shift .obx-sh-run:not(.on) { box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -1px 0 rgba(255,255,255,0.45), inset 1px 0 0 rgba(255,255,255,0.45), inset -1px 0 0 rgba(255,255,255,0.45); }
+#obx-shift .timeoff-shift-cell.obx-as { opacity: 0.6; }
+#obx-shift .obx-sh-n { font: 800 13px/1 'JetBrains Mono', monospace; }
