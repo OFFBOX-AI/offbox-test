@@ -7166,17 +7166,18 @@ function shSync() {
   const meD = Object.entries((st.today && st.today.day === todayStr() && st.today.people) || {}).find(([e]) => isMeEmail(e) || canonical(e) === canonical(st.me));
   const wins = ((meD && meD[1].off) || []).map(w => w.full ? [0, 1440] : [toMin(w.from) ?? 0, toMin(w.to) ?? 1440]);
   const isOff = q => { const m = f + q * SH.STEP; return wins.some(([a, b]) => m + SH.STEP > a && m < b); };
-  const wall = q => isOff(q);   // no block may cover time off; a block may run across the break, but the break never counts
+  const wall = q => false;   // blocks may run across the break or time off; those minutes never count
   const counts = q => live(q) && !isBreak(q) && !isOff(q);
   Object.assign(SH, { from: f, n, ids, live, isBreak, isOff, wall, counts });
   const saved = LS.get('obx_shift6', null);
   if (!SH.blocks && saved && saved.day === todayStr()) { SH.blocks = saved.blocks; SH.touched = true; }
   const idSig = ids.join() + '|' + n;
-  if (!SH.blocks || (!SH.touched && SH.idSig !== idSig)) {   // first look: tasks one after another by what you worked on, split at the break
+  if (!SH.blocks || (!SH.touched && SH.idSig !== idSig)) {   // first look: one block per task, one after another, sized by what you worked on (the break inside a block doesn't count)
     SH.idSig = idSig; const work = []; for (let q = 0; q < n; q++) if (counts(q)) work.push(q);
     const sp = shSplit(ids, work.length * SH.STEP); SH.blocks = []; let w = 0;
-    ids.forEach((id, k) => { let c = sp[k] / SH.STEP; while (c > 0 && w < work.length) { const s0 = work[w]; let e0 = s0; while (c > 0 && w < work.length) { let k = e0; while (k < work[w] && isBreak(k)) k++; if (work[w] !== k) break; e0 = k + 1; w++; c--; } SH.blocks.push({ id, s: s0, e: e0 }); } });
+    ids.forEach((id, k) => { const c = sp[k] / SH.STEP; if (!c || w >= work.length) return; const s0 = work[w], e0 = work[Math.min(work.length, w + c) - 1] + 1; w += c; SH.blocks.push({ id, s: s0, e: e0 }); });
   }
+  { const seen = new Set(); SH.blocks = (SH.blocks || []).filter(b => !seen.has(b.id) && seen.add(b.id)); }   // never more than one block per task
   SH.blocks = SH.blocks.filter(b => ids.includes(b.id) && b.s < n).map(b => ({ id: b.id, s: Math.max(0, b.s), e: Math.max(b.s + 1, Math.min(n, b.e)) }));
   shCount();
 }
@@ -7215,17 +7216,17 @@ function shTags(box) {   // each Goal Check card carries its number and hours; t
 }
 function shLayout(box) {   // place the blocks and update the numbers without rebuilding the bar (smooth while dragging)
   const n = SH.n, el = box.querySelector('.obx-sh-runs'); if (!el) return; shCount();
+  { const bw = box.querySelector('.obx-sh-bar').clientWidth; box.style.setProperty('--cw', (bw / n) + 'px'); }
   const ds = [...el.querySelectorAll('.obx-sh-blk')];
-  SH.blocks.forEach((b, j) => { let d = ds[j];
+  SH.blocks.forEach((b, j) => { let d = ds.find(x => x.dataset.id === b.id);
     if (!d) { d = document.createElement('div'); d.className = 'obx-sh-blk'; d.innerHTML = `<i class="eg l" data-edge="l"></i><span class="tx"><b class="no"></b><span class="nm"></span></span><b class="hrs"></b><button type="button" class="rm" title="Remove" aria-label="Remove"><i class="ti ti-x"></i></button><i class="eg r" data-edge="r"></i>`; el.appendChild(d); }
     const tk = find(b.id); d.style.setProperty('--bc', COLOR[bucket(tk && tk.status)] || '#43D9FF'); d.classList.toggle('first', j === 0 || SH.blocks[j - 1].id !== b.id);
     d.dataset.j = j; d.dataset.id = b.id; d.style.left = b.s / n * 100 + '%'; d.style.width = (b.e - b.s) / n * 100 + '%';
     let m = 0; for (let q = b.s; q < b.e; q++) if (SH.counts(q)) m += SH.STEP;
     d.querySelector('.no').textContent = SH.ids.indexOf(b.id) + 1; d.querySelector('.nm').textContent = shName(b.id); d.querySelector('.hrs').textContent = shHM(m);
     d.classList.toggle('narrow', b.e - b.s < 6); d.classList.toggle('tiny', b.e - b.s < 3);
-    d.querySelectorAll('.bk').forEach(x => x.remove()); let k0 = -1;   // the break inside a block: shown, not counted
-    for (let q = b.s; q <= b.e; q++) { const br = q < b.e && SH.isBreak(q); if (br && k0 < 0) k0 = q; if (!br && k0 >= 0) { const x = document.createElement('i'); x.className = 'bk'; x.style.left = (k0 - b.s) / (b.e - b.s) * 100 + '%'; x.style.width = (q - k0) / (b.e - b.s) * 100 + '%'; d.prepend(x); k0 = -1; } } });
-  ds.slice(SH.blocks.length).forEach(d => d.remove());
+    d.style.setProperty('--ox', -((b.s % 4) * 100 / Math.max(1, b.e - b.s) * 0) + 'px'); d.style.setProperty('--hs', b.s % 4); });
+  ds.forEach(d => { if (!SH.blocks.some(b => b.id === d.dataset.id)) d.remove(); });
   // free stretches: time you were in, not on the break or time off, with no task on it
   el.querySelectorAll('.obx-sh-gap').forEach(g => g.remove());
   const cov = q => SH.blocks.some(b => q >= b.s && q < b.e); let g0 = -1;
@@ -7243,24 +7244,38 @@ function shHook(box) {
   };
   box.addEventListener('click', e => {
     if (e.target.closest('.obx-sh-ext')) { LS.set('obx_shift_ot', shOT() ? '' : todayStr()); SH.sig = ''; shPaint(); return; }
-    const rm = e.target.closest('.obx-sh-blk .rm'); if (rm) { SH.blocks.splice(Number(rm.closest('.obx-sh-blk').dataset.j), 1); save(); shLayout(box); }
+    const rm = e.target.closest('.obx-sh-blk .rm'); if (rm) { const id = rm.closest('.obx-sh-blk').dataset.id; SH.blocks = SH.blocks.filter(b => b.id !== id); save(); shLayout(box); }
   });
-  document.addEventListener('click', e => { const t = e.target.closest('#obx-check .obx-sh-tag'); if (!t) return; e.preventDefault(); e.stopPropagation(); addBlock(t.dataset.k, t); }, true);
+  document.addEventListener('click', e => { const t = e.target.closest('#obx-check .obx-sh-tag'); if (!t) return; e.preventDefault(); e.stopPropagation();
+    const j = SH.blocks.findIndex(b => b.id === t.dataset.k); if (j < 0) { addBlock(t.dataset.k, t); return; }
+    const d = box.querySelector(`.obx-sh-blk[data-id="${CSS.escape(t.dataset.k)}"]`); if (d) { d.classList.remove('flash'); void d.offsetWidth; d.classList.add('flash'); } }, true);
   box.addEventListener('pointerdown', e => {
     const d = e.target.closest('.obx-sh-blk'); if (!d || e.button > 0 || e.target.closest('.rm')) return; e.preventDefault();
-    const bar = box.querySelector('.obx-sh-bar'), r = bar.getBoundingClientRect(), j = Number(d.dataset.j), b = SH.blocks[j], b0 = { ...b };
-    const edge = e.target.closest('.eg') ? e.target.closest('.eg').dataset.edge : null, x0 = e.clientX, cw = r.width / SH.n;
-    let lo = b0.s, hi = b0.e; while (lo > 0 && !taken(j, lo - 1)) lo--; while (hi < SH.n && !taken(j, hi)) hi++;   // free room around it: up to the break, time off or the next block
+    const bar = box.querySelector('.obx-sh-bar'), r = bar.getBoundingClientRect(), id = d.dataset.id, x0 = e.clientX, cw = r.width / SH.n;
+    const edge = e.target.closest('.eg') ? e.target.closest('.eg').dataset.edge : null;
+    SH.blocks.sort((a, b) => a.s - b.s); const base = SH.blocks.map(b => ({ ...b })), j = base.findIndex(b => b.id === id), b0 = base[j];
     SH.drag = true; box.classList.add('dragging'); d.classList.add('on', edge ? 'rs' : 'mv');
     const tip = document.createElement('b'); tip.className = 'obx-sh-tip'; bar.appendChild(tip);
-    const go = ev => { const dq = Math.round((ev.clientX - x0) / cw);
-      if (edge === 'l') b.s = Math.max(lo, Math.min(b0.e - 1, b0.s + dq)); else if (edge === 'r') b.e = Math.min(hi, Math.max(b0.s + 1, b0.e + dq));
-      else { const len = b0.e - b0.s; b.s = Math.max(lo, Math.min(hi - len, b0.s + dq)); b.e = b.s + len; }
-      shLayout(box); tip.style.left = ((b.s + b.e) / 2) / SH.n * 100 + '%';
-      tip.textContent = `${shClock(SH.from + b.s * SH.STEP)} – ${shClock(SH.from + b.e * SH.STEP)}`; };
+    // the blocks next to it get pushed along as you drag (and shrink if they hit the end of the day), then settle
+    const pushed = (want) => {
+      const out = base.map(b => ({ ...b })); out[j] = want;
+      for (let k = j + 1; k < out.length; k++) { const p = out[k - 1], c = out[k]; if (c.s < p.e) { const len = c.e - c.s; c.s = p.e; c.e = Math.min(SH.n, c.s + len); } }
+      for (let k = j - 1; k >= 0; k--) { const p = out[k + 1], c = out[k]; if (c.e > p.s) { const len = c.e - c.s; c.e = p.s; c.s = Math.max(0, c.e - len); } }
+      return out.every(b => b.e - b.s >= 1) ? out : null;
+    };
+    const go = ev => { const dq = Math.round((ev.clientX - x0) / cw); let want;
+      if (edge === 'l') want = { ...b0, s: Math.max(0, Math.min(b0.e - 1, b0.s + dq)) };
+      else if (edge === 'r') want = { ...b0, e: Math.min(SH.n, Math.max(b0.s + 1, b0.e + dq)) };
+      else { const len = b0.e - b0.s, s1 = Math.max(0, Math.min(SH.n - len, b0.s + dq)); want = { ...b0, s: s1, e: s1 + len }; }
+      let res = pushed(want);
+      if (!res) { for (let t = Math.abs(dq) - 1; t >= 0 && !res; t--) { const q = Math.sign(dq) * t;   // no room left: stop at the furthest spot that fits
+          const w2 = edge === 'l' ? { ...b0, s: Math.max(0, Math.min(b0.e - 1, b0.s + q)) } : edge === 'r' ? { ...b0, e: Math.min(SH.n, Math.max(b0.s + 1, b0.e + q)) } : { ...b0, s: b0.s + q, e: b0.e + q }; res = pushed(w2); } }
+      if (res) { SH.blocks = res; shLayout(box); }
+      const b = SH.blocks.find(x => x.id === id); tip.style.left = ((b.s + b.e) / 2) / SH.n * 100 + '%';
+      tip.textContent = `${shName(id).slice(0, 28)} · ${shClock(SH.from + b.s * SH.STEP)} – ${shClock(SH.from + b.e * SH.STEP)}`; };
     go(e);
     const up = () => { removeEventListener('pointermove', go); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); tip.remove();
-      box.classList.remove('dragging'); d.classList.remove('on', 'rs', 'mv'); SH.drag = false; save(); shLayout(box); SH.sig = JSON.stringify([SH.blocks, SH.ids, shOT(), riyadhNow().min >> 2]); };
+      box.querySelectorAll('.obx-sh-blk.on').forEach(x => x.classList.remove('on', 'rs', 'mv')); box.classList.remove('dragging'); SH.drag = false; save(); shLayout(box); };
     addEventListener('pointermove', go); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   });
 }

@@ -3791,3 +3791,21 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 #obx-shift .obx-sh-blk:hover:not(.narrow) .hrs { margin-right: 0; }
 #obx-shift .obx-sh-runs .obx-sh-gap { top: 3px; bottom: 3px; }
 #obx-shift .obx-sh-tip { top: -30px; }
+
+/* v283 blocks sit exactly on the bar's cells: full height, edges on the cell lines, no inset */
+#obx-shift .obx-sh-blk { top: 0; bottom: 0; box-shadow: inset 0 3px 0 var(--bc), inset 1px 0 0 var(--bc), inset -1px 0 0 var(--bc); }
+#obx-shift .obx-sh-blk.on { box-shadow: inset 0 3px 0 var(--bc), inset 0 0 0 2px var(--bc); }
+#obx-shift .obx-sh-runs .obx-sh-gap { top: 0; bottom: 0; }
+#obx-shift .obx-sh-blk .no { display: none; }
+
+/* v283 each block is drawn on the same 15 minute squares as the bar behind it: see-through tint, the cell lines and
+   hour lines continue through it, the edges sit on the lines. No split look: one block per task, the break shows through. */
+#obx-shift .obx-sh-cell { opacity: 0.22; }
+#obx-shift .obx-sh-blk { background-color: color-mix(in srgb, var(--bc) 30%, transparent);
+  background-image: repeating-linear-gradient(90deg, transparent 0 calc(var(--cw) * 4 - 2px), rgba(0,0,0,0.55) calc(var(--cw) * 4 - 2px) calc(var(--cw) * 4)),
+                    repeating-linear-gradient(90deg, transparent 0 calc(var(--cw) - 1px), rgba(0,0,0,0.25) calc(var(--cw) - 1px) var(--cw));
+  background-position: calc(var(--cw) * var(--hs) * -1 - 0px) 0, 0 0; }
+#obx-shift .obx-sh-blk:hover { background-color: color-mix(in srgb, var(--bc) 40%, transparent); }
+#obx-shift .obx-sh-blk.on { background-color: color-mix(in srgb, var(--bc) 48%, transparent); }
+#obx-shift .obx-sh-blk .eg.r { z-index: 4; } #obx-shift .obx-sh-blk .eg.l { z-index: 3; }
+#obx-shift .obx-sh-blk .bk { display: none; }
