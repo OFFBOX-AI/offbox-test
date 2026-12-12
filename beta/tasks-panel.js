@@ -7176,7 +7176,7 @@ function shSync() {
     const sp = shSplit(ids, work.length * SH.STEP); SH.blocks = {}; let w = 0;
     ids.forEach((id, k) => { const c = sp[k] / SH.STEP; if (!c) return; const s0 = work[w], e0 = work[Math.min(work.length - 1, w + c - 1)] + 1; w += c; if (s0 != null) SH.blocks[id] = { s: s0, e: e0 }; });
   }
-  Object.keys(SH.blocks).forEach(id => { if (!ids.includes(id)) delete SH.blocks[id]; else { const b = SH.blocks[id]; b.s = Math.max(0, Math.min(n - 1, b.s)); b.e = Math.max(b.s + 1, Math.min(n, b.e)); } });
+  Object.keys(SH.blocks).forEach(id => { if (!ids.includes(id) || SH.blocks[id].s >= n) delete SH.blocks[id]; else { const b = SH.blocks[id]; b.s = Math.max(0, Math.min(n - 1, b.s)); b.e = Math.max(b.s + 1, Math.min(n, b.e)); } });
   shCount();
 }
 function shCount() { SH.min = {}; let tot = 0; SH.ids.forEach(id => { const b = SH.blocks[id]; let m = 0; if (b) for (let q = b.s; q < b.e; q++) if (SH.counts(q)) m += SH.STEP; SH.min[id] = m; tot += m; }); SH.total = tot; }
@@ -7226,7 +7226,7 @@ function shHook(box) {
   const save = () => { SH.touched = true; LS.set('obx_shift5', { day: todayStr(), blocks: SH.blocks }); SH.sig = ''; };
   const free = (id, q) => !SH.ids.some(o => o !== id && SH.blocks[o] && q >= SH.blocks[o].s && q < SH.blocks[o].e);
   box.addEventListener('click', e => {
-    if (e.target.closest('.obx-sh-ext')) { LS.set('obx_shift_ot', shOT() ? '' : todayStr()); SH.blocks = null; SH.touched = false; LS.set('obx_shift5', null); SH.sig = ''; shPaint(); return; }
+    if (e.target.closest('.obx-sh-ext')) { LS.set('obx_shift_ot', shOT() ? '' : todayStr()); SH.sig = ''; shPaint(); return; }   // blocks stay where you put them (same start hour, so same cells)
     const rm = e.target.closest('.obx-sh-blk .rm'); if (rm) { delete SH.blocks[rm.closest('.obx-sh-blk').dataset.id]; save(); shLayout(box); return; }
     const t = e.target.closest('.obx-sh-tile'); if (!t) return; const id = t.dataset.k;
     if (SH.blocks[id]) { const d = box.querySelector(`.obx-sh-blk[data-id="${CSS.escape(id)}"]`); if (d) { d.classList.remove('flash'); void d.offsetWidth; d.classList.add('flash'); } return; }
