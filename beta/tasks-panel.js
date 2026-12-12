@@ -7198,7 +7198,8 @@ function shPaint() {
   const W = shSched(), n = SH.n, span = n * SH.STEP, now = riyadhNow().min;
   const cells = Array.from({ length: n }, (_, q) => { const cls = ['obx-sh-cell'];
     if (q % (60 / SH.STEP) === 0) cls.push('is-hour-start'); if (SH.isBreak(q)) cls.push('is-break'); if (SH.isOff(q)) cls.push('is-off'); if (!SH.live(q)) cls.push('is-past');
-    return `<div class="${cls.join(' ')}" style="background:${shSegCol(q)}"></div>`; }).join('');
+    { const h = (SH.from + q * SH.STEP) / 60, g = (W.segments || []).find(x => h >= x.start && h < x.end); cls.push(!g ? 'sg0' : /break/i.test(g.name) ? 'sgb' : /over/i.test(g.name) ? 'sgo' : (W.segments || []).indexOf(g) === 0 ? 'sg1' : 'sg2'); }
+    return `<div class="${cls.join(' ')}"></div>`; }).join('');
   const hours = []; for (let i = 0; i <= W.workEnd - W.workStart; i++) { const h = W.workStart + i; hours.push(`<span style="left:${i / (W.workEnd - W.workStart) * 100}%">${h % 12 || 12}</span>`); }
   const nowL = now > SH.from && now < SH.from + span ? `<div class="obx-sh-now" style="left:${(now - SH.from) / span * 100}%"></div>` : '';
   const offRuns = []; for (let q = 0; q < n; q++) if (SH.isOff(q)) { const r = offRuns[offRuns.length - 1]; if (r && r.e === q) r.e++; else offRuns.push({ s: q, e: q + 1 }); }
@@ -7206,7 +7207,7 @@ function shPaint() {
   const ticks = Array.from({ length: n + 1 }, (_, q) => `<i class="${q % 4 === 0 ? 'h' : ''}" style="left:${q / n * 100}%"></i>`).join('');
   box.innerHTML = `<div class="obx-sh-segs">${segs}</div><div class="timeoff-shift-bar-wrap obx-sh-wrap${shOT() ? ' ot' : ''}"><button type="button" class="obx-sh-ext" title="${shOT() ? 'Back to the normal day' : 'Worked late? Stretch the day to 12 AM'}"><i class="ti ti-chevrons-${shOT() ? 'left' : 'right'}"></i><span>${shOT() ? '' : 'OT'}</span></button>
       <div class="timeoff-shift-bar obx-sh-bar">${cells}${offRuns.map(r => `<div class="obx-sh-offbox" style="left:${r.s / n * 100}%;width:${(r.e - r.s) / n * 100}%"><span>${r.e - r.s >= 3 ? 'TIME OFF' : 'OFF'}</span></div>`).join('')}<div class="obx-sh-runs"></div>${nowL}</div>
-      <div class="obx-sh-ticks">${ticks}</div><div class="timeoff-shift-hour-labels">${hours.join('')}<b class="obx-sh-tot"></b></div></div>`;
+      <div class="obx-sh-ticks">${ticks}</div><div class="timeoff-shift-hour-labels">${hours.join('')}<b class="obx-sh-tot"></b></div></div><div class="obx-sh-help">Drag on an empty part of the bar to add a task · drag a block to move it · drag its edge to resize</div>`;
   shLayout(box);
 }
 function shTags(box) {   // each Goal Check card carries its number and hours; tap it to add another block for that task
@@ -7243,12 +7244,46 @@ function shHook(box) {
     SH.blocks.push({ id, s: best.s, e: Math.min(best.e, best.s + 4) }); save(); shLayout(box);
   };
   box.addEventListener('click', e => {
-    if (e.target.closest('.obx-sh-ext')) { LS.set('obx_shift_ot', shOT() ? '' : todayStr()); SH.sig = ''; shPaint(); return; }
-    const rm = e.target.closest('.obx-sh-blk .rm'); if (rm) { const id = rm.closest('.obx-sh-blk').dataset.id; SH.blocks = SH.blocks.filter(b => b.id !== id); save(); shLayout(box); }
+    if (e.target.closest('.obx-sh-ext')) {   // stretch or shrink the day: blocks glide to their new place, the new hours unfold
+      const bar0 = box.querySelector('.obx-sh-bar'), w0 = bar0 ? bar0.clientWidth : 1, was = {};
+      box.querySelectorAll('.obx-sh-blk').forEach(d => { was[d.dataset.id] = [d.offsetLeft / w0 * 100, d.offsetWidth / w0 * 100]; });
+      const growing = !shOT(); LS.set('obx_shift_ot', growing ? todayStr() : ''); SH.sig = ''; shPaint();
+      box.classList.add(growing ? 'ot-in' : 'ot-out'); setTimeout(() => box.classList.remove('ot-in', 'ot-out'), 700);
+      box.querySelectorAll('.obx-sh-blk').forEach(d => { const o = was[d.dataset.id]; if (!o) return; const L = d.style.left, Wd = d.style.width;
+        d.style.transition = 'none'; d.style.left = o[0] + '%'; d.style.width = o[1] + '%'; void d.offsetWidth;
+        d.style.transition = 'left .5s cubic-bezier(.16,1,.3,1), width .5s cubic-bezier(.16,1,.3,1)'; d.style.left = L; d.style.width = Wd;
+        setTimeout(() => { d.style.transition = ''; }, 520); });
+      if (growing) box.querySelectorAll('.obx-sh-cell').forEach((c, q) => { if (q >= 32) { c.style.animationDelay = (q - 32) * 12 + 'ms'; c.classList.add('grow'); } });
+      return; }
+    const rm = e.target.closest('.obx-sh-blk .rm'); if (rm) { const dEl = rm.closest('.obx-sh-blk'), id = dEl.dataset.id; dEl.classList.add('dying'); setTimeout(() => { SH.blocks = SH.blocks.filter(b => b.id !== id); save(); shLayout(box); }, 180); }
   });
   document.addEventListener('click', e => { const t = e.target.closest('#obx-check .obx-sh-tag'); if (!t) return; e.preventDefault(); e.stopPropagation();
     const j = SH.blocks.findIndex(b => b.id === t.dataset.k); if (j < 0) { addBlock(t.dataset.k, t); return; }
     const d = box.querySelector(`.obx-sh-blk[data-id="${CSS.escape(t.dataset.k)}"]`); if (d) { d.classList.remove('flash'); void d.offsetWidth; d.classList.add('flash'); } }, true);
+  box.addEventListener('pointerdown', e => {   // drag on an empty part of the bar to draw a block, then pick its task
+    if (e.button > 0 || e.target.closest('.obx-sh-blk') || e.target.closest('.obx-sh-pick') || !e.target.closest('.obx-sh-bar')) return; e.preventDefault();
+    box.querySelector('.obx-sh-pick')?.remove();
+    const bar = box.querySelector('.obx-sh-bar'), r = bar.getBoundingClientRect(), cw = r.width / SH.n, at = x => Math.max(0, Math.min(SH.n - 1, Math.floor((x - r.left) / cw)));
+    const taken = q => SH.blocks.some(b => q >= b.s && q < b.e), a = at(e.clientX); if (taken(a)) return;
+    let lo = a, hi = a + 1; while (lo > 0 && !taken(lo - 1)) lo--; while (hi < SH.n && !taken(hi)) hi++;
+    box.classList.add('drawing'); const ghost = document.createElement('div'); ghost.className = 'obx-sh-ghost'; bar.querySelector('.obx-sh-runs').appendChild(ghost);
+    let s0 = a, e0 = a + 1;
+    const go = ev => { const b = Math.max(lo, Math.min(hi - 1, at(ev.clientX))); s0 = Math.min(a, b); e0 = Math.max(a, b) + 1;
+      ghost.style.left = s0 / SH.n * 100 + '%'; ghost.style.width = (e0 - s0) / SH.n * 100 + '%'; ghost.textContent = shHM((e0 - s0) * SH.STEP); };
+    go(e);
+    const up = () => { removeEventListener('pointermove', go); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); box.classList.remove('drawing');
+      const free = SH.ids.filter(id => !SH.blocks.some(b => b.id === id)), place = id => { SH.blocks = SH.blocks.filter(b => b.id !== id); SH.blocks.push({ id, s: s0, e: e0 }); ghost.remove(); box.querySelector('.obx-sh-pick')?.remove(); save(); shLayout(box);
+        const d = box.querySelector(`.obx-sh-blk[data-id="${CSS.escape(id)}"]`); if (d) { d.classList.remove('born'); void d.offsetWidth; d.classList.add('born'); } };
+      if (SH.ids.length === 1) { place(SH.ids[0]); return; }
+      if (free.length === 1) { place(free[0]); return; }
+      const pk = document.createElement('div'); pk.className = 'obx-sh-pick'; pk.style.left = Math.min(80, Math.max(0, s0 / SH.n * 100)) + '%';
+      pk.innerHTML = `<div class="ph">${shHM((e0 - s0) * SH.STEP)} on…</div>` + SH.ids.map((id, i) => `<button type="button" data-id="${esc(id)}"><i style="background:${COLOR[bucket((find(id) || {}).status)] || '#43D9FF'}"></i><span>${esc(shName(id))}</span>${SH.blocks.some(b => b.id === id) ? '<em>move here</em>' : ''}</button>`).join('');
+      box.querySelector('.obx-sh-wrap').appendChild(pk);
+      pk.addEventListener('click', ev => { const btn = ev.target.closest('button[data-id]'); if (btn) place(btn.dataset.id); });
+      setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (ev.target.closest('.obx-sh-pick')) return; pk.remove(); ghost.remove(); document.removeEventListener('pointerdown', off, true); }, true), 0);
+    };
+    addEventListener('pointermove', go); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
   box.addEventListener('pointerdown', e => {
     const d = e.target.closest('.obx-sh-blk'); if (!d || e.button > 0 || e.target.closest('.rm')) return; e.preventDefault();
     const bar = box.querySelector('.obx-sh-bar'), r = bar.getBoundingClientRect(), id = d.dataset.id, x0 = e.clientX, cw = r.width / SH.n;

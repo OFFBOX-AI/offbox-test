@@ -3809,3 +3809,52 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 #obx-shift .obx-sh-blk.on { background-color: color-mix(in srgb, var(--bc) 48%, transparent); }
 #obx-shift .obx-sh-blk .eg.r { z-index: 4; } #obx-shift .obx-sh-blk .eg.l { z-index: 3; }
 #obx-shift .obx-sh-blk .bk { display: none; }
+
+/* v284 animations: blocks glide when pushed, grow in when added, fade when removed; overtime unfolds */
+#obx-shift .obx-sh-blk { transition: left .14s cubic-bezier(.2,.8,.2,1), width .14s cubic-bezier(.2,.8,.2,1), background-color .15s ease, box-shadow .15s ease, opacity .18s ease; }
+#obx-shift .obx-sh-blk.on { transition: background-color .15s ease, box-shadow .15s ease; }
+#obx-shift .obx-sh-blk.born { animation: obxShBorn .35s cubic-bezier(.16,1,.3,1) both !important; transform-origin: left center; }
+@keyframes obxShBorn { from { opacity: 0; transform: scaleX(0.3); } to { opacity: 1; transform: none; } }
+#obx-shift .obx-sh-blk.dying { opacity: 0; transform: scaleY(0.6); transition: opacity .18s ease, transform .18s ease; }
+#obx-shift .obx-sh-cell.grow { animation: obxShCellIn .35s cubic-bezier(.16,1,.3,1) both; transform-origin: left center; }
+@keyframes obxShCellIn { from { opacity: 0; transform: scaleX(0); } }
+#obx-shift.ot-in .timeoff-shift-hour-labels span, #obx-shift.ot-in .obx-sh-segs span { animation: obxShFade .45s ease both; }
+#obx-shift.ot-out .obx-sh-bar { animation: obxShFade .35s ease both; }
+@keyframes obxShFade { from { opacity: 0; } }
+#obx-shift .obx-sh-ext i { transition: transform .35s cubic-bezier(.16,1,.3,1); }
+#obx-shift.ot-in .obx-sh-ext { animation: obxShPulse .6s ease; }
+@keyframes obxShPulse { 40% { box-shadow: 0 0 0 4px rgba(167,139,250,0.35); } }
+/* drawing a new block */
+#obx-shift .obx-sh-bar { cursor: crosshair; }
+#obx-shift .obx-sh-ghost { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; border: 2px dashed #FFFFFF; background: rgba(255,255,255,0.08); font: 800 12px/1 'JetBrains Mono', monospace; color: #FFFFFF; pointer-events: none; z-index: 5; }
+#obx-shift .obx-sh-pick { position: absolute; top: 56px; z-index: 20; min-width: 240px; max-width: 320px; background: #161616; border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 10px 30px rgba(0,0,0,0.6); padding: 4px; animation: obxShPick .18s ease both; }
+@keyframes obxShPick { from { opacity: 0; transform: translateY(-4px); } }
+#obx-shift .obx-sh-pick .ph { padding: 6px 8px; font: 800 10px/1 'JetBrains Mono', monospace; letter-spacing: 1.5px; color: rgba(230,230,230,0.5); text-transform: uppercase; }
+#obx-shift .obx-sh-pick button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px; background: none; border: none; color: #E6E6E6; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+#obx-shift .obx-sh-pick button:hover { background: rgba(255,255,255,0.06); }
+#obx-shift .obx-sh-pick button i { width: 8px; height: 8px; flex: none; }
+#obx-shift .obx-sh-pick button span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#obx-shift .obx-sh-pick button em { font-style: normal; font: 700 9px/1 'JetBrains Mono', monospace; letter-spacing: 1px; color: rgba(230,230,230,0.45); text-transform: uppercase; }
+#obx-shift .obx-sh-help { margin-top: 6px; font: 600 10px/1.4 'JetBrains Mono', monospace; letter-spacing: 0.6px; color: rgba(230,230,230,0.4); }
+@media (prefers-reduced-motion: reduce) { #obx-shift .obx-sh-blk, #obx-shift .obx-sh-cell.grow, #obx-shift .obx-sh-blk.born { animation: none !important; transition: none !important; } }
+
+/* v284 calm, even backdrop: one dark track, a faint tint per shift, thin 15 minute lines, stronger hour lines,
+   the break hatched, hours you weren't in simply darker. Blocks get one clean outline in their colour. */
+#obx-shift .obx-sh-bar { background: #111; border: 1px solid rgba(255,255,255,0.10); }
+#obx-shift .obx-sh-cell { opacity: 1 !important; filter: none !important; background: #151515; box-shadow: inset 1px 0 0 rgba(255,255,255,0.035) !important; }
+#obx-shift .obx-sh-cell.is-hour-start { box-shadow: inset 1px 0 0 rgba(255,255,255,0.12) !important; }
+#obx-shift .obx-sh-cell:first-child { box-shadow: none !important; }
+#obx-shift .obx-sh-cell.sg1 { background: #14191B; }
+#obx-shift .obx-sh-cell.sg2 { background: #1A1814; }
+#obx-shift .obx-sh-cell.sgo { background: #17151C; }
+#obx-shift .obx-sh-cell.sgb, #obx-shift .obx-sh-cell.is-break { background: repeating-linear-gradient(135deg, #161616 0 5px, #1D1D1D 5px 7.07px) !important; }
+#obx-shift .obx-sh-cell.is-off { background: repeating-linear-gradient(45deg, rgba(255,255,255,0.10) 0 4px, rgba(255,255,255,0.03) 4px 5.66px) !important; }
+#obx-shift .obx-sh-cell.is-past { background: #0E0E0E !important; }
+#obx-shift .obx-sh-blk { background-color: color-mix(in srgb, var(--bc) 24%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bc) 75%, transparent), inset 0 3px 0 var(--bc) !important; }
+#obx-shift .obx-sh-blk:hover { background-color: color-mix(in srgb, var(--bc) 32%, transparent); box-shadow: inset 0 0 0 1px var(--bc), inset 0 3px 0 var(--bc) !important; }
+#obx-shift .obx-sh-blk.on { background-color: color-mix(in srgb, var(--bc) 40%, transparent); box-shadow: inset 0 0 0 2px var(--bc), 0 0 0 1px rgba(0,0,0,0.6), 0 0 18px color-mix(in srgb, var(--bc) 40%, transparent) !important; }
+#obx-shift .obx-sh-blk { background-image: repeating-linear-gradient(90deg, transparent 0 calc(var(--cw) * 4 - 1px), rgba(0,0,0,0.35) calc(var(--cw) * 4 - 1px) calc(var(--cw) * 4)); background-position: calc(var(--cw) * var(--hs) * -1) 0; }
+
+#obx-shift.drawing .obx-sh-gap { opacity: 0; }
+#obx-shift .obx-sh-gap { transition: opacity .15s ease; }
