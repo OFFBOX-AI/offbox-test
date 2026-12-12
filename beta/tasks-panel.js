@@ -7119,3 +7119,121 @@ setInterval(() => {
   else if (!on && WG.built) wgTeardown();
   else if (on && WG.built && WG.wk !== wgWeekKey() && WG.mode === 'idle') { wgTeardown(); }
 }, 2000);
+
+// ================== SHIFT BAR (hours, inside Goal Check) ==================
+// Goal Check shows your shift as one timeline, Log In to now, split into today's Goal Check tasks in order.
+// It comes pre-split by what you actually worked on (time a task was open while you were active, plus edits).
+// To fix it, drag the lines between tasks: it snaps to 15 minutes and shows the clock time while you drag.
+// The grey end block is breaks and meetings. Log Out saves the hours per task (and Notion "Hours Logged");
+// logging out again the same day corrects the numbers, never doubles them.
+const SH = { STEP: 15, last: Date.now(), min: null, ids: [], from: null, total: 0, touched: false, sig: '' };
+const SH_PAL = ['#43D9FF', '#FFB800', '#FF6B9D', '#39D98A', '#A78BFA', '#FF9A3C', '#5CE1E6', '#F472B6'];
+function shAct() { const d = todayStr(), a = LS.get('obx_hrs_act', null); return a && a.day === d ? a : { day: d, sec: {}, first: 0 }; }
+function shBump(id, sec) { if (!id || String(id).startsWith('tree') || !st.user) return; const a = shAct(); a.sec[id] = (a.sec[id] || 0) + sec; if (!a.first) a.first = Date.now(); LS.set('obx_hrs_act', a); }
+['pointerdown', 'keydown', 'wheel'].forEach(ev => addEventListener(ev, () => { SH.last = Date.now(); }, { passive: true, capture: true }));
+setInterval(() => {
+  if (document.visibilityState !== 'visible' || Date.now() - SH.last > 120000 || !st.sel) return;
+  const t = find(st.sel); if (t && (t.assigneeEmails || []).some(e => isMeEmail(e) || canonical(e) === canonical(st.me))) shBump(t.id, 15);
+}, 15000);
+{ const w0 = write; write = function (id, fields) { if (!('hours' in (fields || {}))) shBump(id, 60); return w0.apply(this, arguments); }; }
+const shHM = m => { m = Math.max(0, Math.round(m)); const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r}m`; };
+const shClock = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; let h = Math.floor(m / 60); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${h}:${String(m % 60).padStart(2, '0')} ${ap}`; };
+function shDay() {
+  const me = Object.entries((st.today && st.today.day === todayStr() && st.today.people) || {}).find(([e]) => isMeEmail(e) || canonical(e) === canonical(st.me));
+  const mm = me && String(me[1].loginAt || '').match(/(\d{1,2}):(\d{2})/);
+  let from = mm ? Number(mm[1]) * 60 + Number(mm[2]) : null; const a = shAct();
+  if (from == null && a.first) { const d = new Date(a.first + 3 * 3600e3); from = d.getUTCHours() * 60 + d.getUTCMinutes(); }
+  const now = riyadhNow().min; return { from, total: from == null ? 0 : Math.max(0, Math.round((now - from) / 15) * 15) };
+}
+function shSplit(ids, total) {   // minutes per task by what you worked on, in 15 minute pieces; nothing left over
+  const a = shAct(), U = SH.STEP, w = ids.map(id => (a.sec[id] || 0) + 300), W = w.reduce((x, y) => x + y, 0) || 1, n = total / U;
+  const al = w.map(x => Math.floor(n * x / W)); let left = n - al.reduce((x, y) => x + y, 0);
+  w.map((x, i) => [i, n * x / W - al[i]]).sort((p, q) => q[1] - p[1]).forEach(([i]) => { if (left > 0) { al[i]++; left--; } });
+  return al.map(x => x * U);
+}
+function shSync() {   // one cell per 15 minutes of your shift, each owned by a task (or breaks); new minutes join as breaks
+  const ids = planTasks().map(t => t.id), day = shDay(), n = day.total / SH.STEP, saved = LS.get('obx_shift2', null);
+  if (!SH.cells && saved && saved.day === todayStr() && saved.from === day.from) { SH.cells = saved.cells; SH.touched = true; }
+  SH.from = day.from; SH.ids = ids; SH.total = day.total;
+  if (!SH.touched) {
+    const sp = shSplit(ids, day.total); SH.cells = []; ids.forEach((id, k) => { for (let q = 0; q < sp[k] / SH.STEP; q++) SH.cells.push(id); });
+  } else {
+    SH.cells = (SH.cells || []).slice(0, n).map(k => k === '_other' || ids.includes(k) ? k : '_other');
+    while (SH.cells.length < n) SH.cells.push('_other');
+  }
+  while (SH.cells.length < n) SH.cells.push('_other');
+  SH.min = { _other: 0 }; ids.forEach(id => { SH.min[id] = 0; }); SH.cells.forEach(k => { SH.min[k] = (SH.min[k] || 0) + SH.STEP; });
+  if (!SH.brush || !(SH.brush === '_other' || ids.includes(SH.brush))) SH.brush = ids[0] || '_other';
+}
+const shCol = k => k === '_other' ? '#5A5F66' : SH_PAL[Math.max(0, SH.ids.indexOf(k)) % SH_PAL.length];
+const shName = k => k === '_other' ? 'Breaks & meetings' : ((find(k) || {}).name || 'Task');
+function shPaint() {
+  const host = document.querySelector('#content-completion .obx-plan'); if (!host) return;
+  let box = host.querySelector('#obx-shift');
+  if (!st.user || !(typeof mode !== 'undefined' && mode === 'out')) { if (box) box.hidden = true; return; }
+  if (SH.drag) return;
+  shSync();
+  if (!box) { box = document.createElement('div'); box.id = 'obx-shift'; host.appendChild(box); shHook(box); }
+  box.hidden = false;
+  // the Goal Check rows wear their task's colour, so the list and the bar read as one
+  document.querySelectorAll('#obx-check .obx-chk[data-id]').forEach(el => { el.style.setProperty('--shc', SH.ids.includes(el.dataset.id) ? shCol(el.dataset.id) : 'transparent'); el.classList.add('shc'); });
+  const sig = JSON.stringify([SH.cells, SH.from, SH.brush, SH.ids]); if (sig === SH.sig && box.firstChild) return; SH.sig = sig;
+  const T = SH.total;
+  if (!SH.ids.length || !T) { box.innerHTML = `<div class="shh"><b>YOUR SHIFT</b><span>${SH.ids.length ? 'Starts counting from your Log In' : 'Add tasks above to split your shift'}</span></div>`; return; }
+  const f = SH.from, keys = [...SH.ids, '_other'];
+  const cells = SH.cells.map((k, q) => { const m = f + q * SH.STEP; return `<i class="c${m % 60 === 0 ? ' hr' : ''}" data-q="${q}" style="--c:${shCol(k)}"></i>`; }).join('');
+  const runs = []; SH.cells.forEach((k, q) => { const r = runs[runs.length - 1]; if (r && r.k === k) r.n++; else runs.push({ k, q, n: 1 }); });
+  const labels = runs.filter(r => r.k !== '_other' && r.n >= 3).map(r => `<span class="rl" style="left:${r.q / SH.cells.length * 100}%;width:${r.n / SH.cells.length * 100}%;--c:${shCol(r.k)}">${esc(shName(r.k))}</span>`).join('');
+  const ticks = []; for (let m = Math.ceil(f / 60) * 60; m <= f + T; m += 60) ticks.push(`<span style="left:${(m - f) / T * 100}%">${shClock(m).replace(':00', '').replace(/ (AM|PM)/, '')}</span>`);
+  box.innerHTML = `<div class="shh"><b>YOUR SHIFT</b><span>${shClock(f)} → ${shClock(f + T)} · <em>${shHM(T)}</em></span></div>
+    <div class="brs">${keys.map(k => `<button type="button" class="br${k === SH.brush ? ' on' : ''}${k === '_other' ? ' oth' : ''}" data-k="${esc(k)}" style="--c:${shCol(k)}"><i></i><span class="n">${esc(shName(k))}</span><b>${shHM(SH.min[k] || 0)}</b></button>`).join('')}</div>
+    <div class="trk">${cells}<div class="rls">${labels}</div></div><div class="tks">${ticks.join('')}</div>
+    <div class="shf">Pick a task, then drag across the bar to paint when you worked on it.</div>`;
+}
+function shHook(box) {
+  const cellAt = (trk, x) => { const r = trk.getBoundingClientRect(); return Math.max(0, Math.min(SH.cells.length - 1, Math.floor((x - r.left) / r.width * SH.cells.length))); };
+  const paintRange = (a, b) => { const lo = Math.min(a, b), hi = Math.max(a, b); for (let q = 0; q < SH.cells.length; q++) { const want = q >= lo && q <= hi ? SH.brush : SH.base[q]; if (SH.cells[q] !== want) { SH.cells[q] = want; const el = box.querySelector(`.c[data-q="${q}"]`); if (el) { el.style.setProperty('--c', shCol(want)); el.classList.toggle('pt', q >= lo && q <= hi); } } } };
+  const totals = () => { const m = {}; SH.cells.forEach(k => { m[k] = (m[k] || 0) + SH.STEP; }); box.querySelectorAll('.br').forEach(b => { b.querySelector('b').textContent = shHM(m[b.dataset.k] || 0); }); };
+  box.addEventListener('click', e => { const b = e.target.closest('.br'); if (!b) return; SH.brush = b.dataset.k; box.querySelectorAll('.br').forEach(x => x.classList.toggle('on', x === b)); SH.sig = ''; });
+  box.addEventListener('pointerdown', e => {
+    const trk = e.target.closest('.trk'); if (!trk || e.button > 0) return; e.preventDefault(); trk.setPointerCapture(e.pointerId);
+    SH.drag = true; SH.base = SH.cells.slice(); box.classList.add('dragging');
+    const a = cellAt(trk, e.clientX), tip = document.createElement('b'); tip.className = 'tip'; trk.appendChild(tip);
+    const go = ev => { const b = cellAt(trk, ev.clientX), lo = Math.min(a, b), hi = Math.max(a, b); paintRange(a, b); totals();
+      tip.textContent = `${shClock(SH.from + lo * SH.STEP)} – ${shClock(SH.from + (hi + 1) * SH.STEP)}`; tip.style.left = ((lo + hi + 1) / 2) / SH.cells.length * 100 + '%'; tip.style.setProperty('--c', shCol(SH.brush)); };
+    go(e);
+    const up = () => { trk.removeEventListener('pointermove', go); trk.removeEventListener('pointerup', up); trk.removeEventListener('pointercancel', up); tip.remove(); box.classList.remove('dragging');
+      SH.drag = false; SH.touched = true; LS.set('obx_shift2', { day: todayStr(), from: SH.from, cells: SH.cells }); SH.sig = ''; shPaint(); };
+    trk.addEventListener('pointermove', go); trk.addEventListener('pointerup', up); trk.addEventListener('pointercancel', up);
+  });
+}
+async function shSave() {
+  if (!SH.min || !st.user || !SH.ids.length) return;
+  const day = todayStr(), me = canonical(st.me), saved = LS.get('obx_hrs_saved', null), prev = saved && saved.day === day ? saved.min : {};
+  const items = SH.ids.filter(id => (SH.min[id] || 0) > 0 || prev[id]).map(id => ({ id, name: String((find(id) || {}).name || '').slice(0, 200), min: SH.min[id] || 0 }));
+  try { await setDoc(doc(db, 'hours', day + '_' + me), { day, email: me, total: SH.total, other: SH.min._other || 0, items, at: serverTimestamp() }); } catch (e) { console.warn('[shift] day not saved', e.code || e); }
+  const now = {};
+  for (const i of items) {
+    now[i.id] = i.min; const delta = i.min - (prev[i.id] || 0); if (!delta) continue;
+    const t = find(i.id); if (!t) continue;
+    const hours = Math.max(0, Math.round(((Number(t.hours) || 0) + delta / 60) * 100) / 100); t.hours = hours;
+    try { await updateDoc(doc(db, 'tasks', i.id), { hours, updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: arrayUnion('hours') }); } catch (e) { console.warn('[shift] task not saved', i.id, e.code || e); }
+  }
+  LS.set('obx_hrs_saved', { day, min: now });
+}
+if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave(), paint: () => shPaint() };
+(function hookShift() {
+  const go = () => {
+    if (typeof window.submit !== 'function' || typeof window.setMode !== 'function') return setTimeout(go, 500);
+    const sub = window.submit;
+    window.submit = function () {
+      const wasOut = typeof mode !== 'undefined' && mode === 'out', before = typeof isSubmitting !== 'undefined' && isSubmitting;
+      const r = sub.apply(this, arguments);
+      try { if (wasOut && !before && typeof isSubmitting !== 'undefined' && isSubmitting && !/[?&]dry=1/.test(location.search)) shSave(); } catch (e) { console.warn('[shift]', e); }
+      return r;
+    };
+    Object.assign(window.submit, sub);
+    shPaint(); setInterval(shPaint, 1000);
+  };
+  go();
+})();
