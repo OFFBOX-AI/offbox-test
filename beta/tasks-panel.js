@@ -7156,34 +7156,31 @@ function shOT() { const o = LS.get('obx_shift_ot', null); return !!o && o === to
 function shSched() { const b = shSchedBase(); if (!shOT()) return b; return { workStart: b.workStart, workEnd: 24, segments: [...(b.segments || []), { name: 'OVERTIME', start: b.workEnd, end: 24, color: 'rgba(167,139,250,0.9)' }] }; }
 function shSchedBase() { try { return WORK_SCHEDULE; } catch (e) { return { workStart: 9, workEnd: 17, segments: [{ name: '1ST SHIFT', start: 9, end: 13 }, { name: 'BREAK', start: 13, end: 14 }, { name: '2ND SHIFT', start: 14, end: 17 }] }; } }
 function shSync() {
-  // The bar is your scheduled day (9 to 5, quarter hours, like Time Off). Work time (not before Log In, not the break, not
-  // after now) is filled by your Goal Check tasks one after another, then "Breaks & meetings". You change it by dragging
-  // the lines between them. Minutes per task live in SH.min; the cells are drawn from that.
+  // The bar is your day (two shifts by default, stretch to 12 AM with the OT tab). Each Goal Check task is its own block:
+  // move it, stretch either edge, leave gaps between them. Gaps, the break and time off don't count as task time.
   const W = shSched(), f = W.workStart * 60, n = (W.workEnd - W.workStart) * 60 / SH.STEP, ids = planTasks().map(t => t.id), now = riyadhNow().min;
   const lg = shLogin(), inAt = lg == null ? f : Math.max(f, Math.floor(lg / 15) * 15), endAt = lg == null ? W.workEnd * 60 : Math.min(W.workEnd * 60, Math.ceil(now / 15) * 15);
   const isBreak = q => { const m = f + q * SH.STEP; return (W.segments || []).some(g => /break/i.test(g.name) && m >= g.start * 60 && m < g.end * 60); };
   const live = q => { const m = f + q * SH.STEP; return m >= inAt && m < endAt; };
-  // time off you logged today is locked: no task can take it, and it doesn't count as work
   const meD = Object.entries((st.today && st.today.day === todayStr() && st.today.people) || {}).find(([e]) => isMeEmail(e) || canonical(e) === canonical(st.me));
   const wins = ((meD && meD[1].off) || []).map(w => w.full ? [0, 1440] : [toMin(w.from) ?? 0, toMin(w.to) ?? 1440]);
   const isOff = q => { const m = f + q * SH.STEP; return wins.some(([a, b]) => m + SH.STEP > a && m < b); };
-  SH.isOff = isOff;
-  const work = []; for (let q = 0; q < n; q++) if (live(q) && !isBreak(q) && !isOff(q)) work.push(q);
-  const total = work.length * SH.STEP, keys = [...ids, '_other'], saved = LS.get('obx_shift4', null);
-  if (!SH.touched && saved && saved.day === todayStr()) { SH.min = saved.min; SH.touched = true; }
-  if (!SH.touched || !SH.min) { const sp = shSplit(ids, total); SH.min = { _other: 0 }; ids.forEach((id, k) => { SH.min[id] = sp[k]; }); }
-  else {   // tasks added or removed, or the day grew: keep what you set, the difference goes to breaks & meetings
-    const m = { _other: SH.min._other || 0 }; ids.forEach(id => { m[id] = SH.min[id] || 0; });
-    let used = keys.reduce((x, k) => x + m[k], 0);
-    if (used < total) m._other += total - used;
-    else for (const k of [...keys].reverse()) { if (used <= total) break; const cut = Math.min(used - total, m[k]); m[k] -= cut; used -= cut; }
-    SH.min = m;
+  const counts = q => live(q) && !isBreak(q) && !isOff(q);
+  Object.assign(SH, { from: f, n, ids, live, isBreak, isOff, counts });
+  const saved = LS.get('obx_shift5', null);
+  if (!SH.blocks && saved && saved.day === todayStr()) { SH.blocks = saved.blocks; SH.touched = true; }
+  const idSig = ids.join() + '|' + n;
+  if (!SH.blocks || (!SH.touched && SH.idSig !== idSig)) {   // until you change something, it follows the Goal Check list
+    SH.idSig = idSig;   // first look: tasks one after another, sized by what you worked on
+    const work = []; for (let q = 0; q < n; q++) if (counts(q)) work.push(q);
+    const sp = shSplit(ids, work.length * SH.STEP); SH.blocks = {}; let w = 0;
+    ids.forEach((id, k) => { const c = sp[k] / SH.STEP; if (!c) return; const s0 = work[w], e0 = work[Math.min(work.length - 1, w + c - 1)] + 1; w += c; if (s0 != null) SH.blocks[id] = { s: s0, e: e0 }; });
   }
-  SH.from = f; SH.ids = ids; SH.keys = keys; SH.n = n; SH.live = live; SH.isBreak = isBreak; SH.work = work; SH.total = total;
-  SH.cells = Array(n).fill(null); let w = 0; keys.forEach(k => { for (let c = 0; c < (SH.min[k] || 0) / SH.STEP; c++) if (w < work.length) SH.cells[work[w++]] = k; });
+  Object.keys(SH.blocks).forEach(id => { if (!ids.includes(id)) delete SH.blocks[id]; else { const b = SH.blocks[id]; b.s = Math.max(0, Math.min(n - 1, b.s)); b.e = Math.max(b.s + 1, Math.min(n, b.e)); } });
+  shCount();
 }
-const shCol = k => k === '_other' ? '#5A5F66' : '#43D9FF';
-const shName = k => k === '_other' ? 'Breaks & meetings' : ((find(k) || {}).name || 'Task');
+function shCount() { SH.min = {}; let tot = 0; SH.ids.forEach(id => { const b = SH.blocks[id]; let m = 0; if (b) for (let q = b.s; q < b.e; q++) if (SH.counts(q)) m += SH.STEP; SH.min[id] = m; tot += m; }); SH.total = tot; }
+const shName = k => (find(k) || {}).name || 'Task';
 function shSegCol(q) { const W = shSched(), h = (SH.from + q * SH.STEP + SH.STEP / 2) / 60, g = (W.segments || []).find(x => h >= x.start && h < x.end); return g ? g.color : 'rgba(255,255,255,0.06)'; }
 function shPaint() {
   const host = document.querySelector('#content-completion .obx-plan'); if (!host) return;
@@ -7193,63 +7190,75 @@ function shPaint() {
   shSync();
   if (!box) { box = document.createElement('div'); box.id = 'obx-shift'; host.appendChild(box); shHook(box); }
   box.hidden = false;
-  const sig = JSON.stringify([SH.min, SH.ids, SH.total, riyadhNow().min >> 2]); if (sig === SH.sig && box.firstChild) return; SH.sig = sig;
+  const sig = JSON.stringify([SH.blocks, SH.ids, shOT(), riyadhNow().min >> 2]); if (sig === SH.sig && box.firstChild) return; SH.sig = sig;
   if (!SH.ids.length) { box.innerHTML = ''; return; }
   const W = shSched(), n = SH.n, span = n * SH.STEP, now = riyadhNow().min;
-  const cells = Array.from({ length: n }, (_, q) => { const k = SH.cells[q], cls = ['obx-sh-cell'];
-    if (q % (60 / SH.STEP) === 0) cls.push('is-hour-start'); if (SH.isBreak(q)) cls.push('is-break'); if (SH.isOff(q)) cls.push('is-off');
-    if (!SH.live(q)) cls.push('is-past'); else if (k && k !== '_other') cls.push('selected');
+  const cells = Array.from({ length: n }, (_, q) => { const cls = ['obx-sh-cell'];
+    if (q % (60 / SH.STEP) === 0) cls.push('is-hour-start'); if (SH.isBreak(q)) cls.push('is-break'); if (SH.isOff(q)) cls.push('is-off'); if (!SH.live(q)) cls.push('is-past');
     return `<div class="${cls.join(' ')}" style="background:${shSegCol(q)}"></div>`; }).join('');
   const hours = []; for (let i = 0; i <= W.workEnd - W.workStart; i++) { const h = W.workStart + i; hours.push(`<span style="left:${i / (W.workEnd - W.workStart) * 100}%">${h % 12 || 12}</span>`); }
   const nowL = now > SH.from && now < SH.from + span ? `<div class="obx-sh-now" style="left:${(now - SH.from) / span * 100}%"></div>` : '';
-  box.innerHTML = `<div class="q-prompt">Where did your hours go? <span class="obx-sh-sub">Drag the white lines</span></div>
-    <div class="reason-grid obx-sh-tiles">${SH.keys.map((k, i) => `<div class="reason-tile obx-sh-tile" data-k="${esc(k)}" style="--reason-color:${shCol(k)}"><span class="reason-tile-icon">${k === '_other' ? '<i class="ti ti-coffee"></i>' : `<b class="obx-sh-n">${i + 1}</b>`}</span><span class="reason-tile-label">${esc(shName(k))}</span><span class="reason-tile-repeat"></span></div>`).join('')}</div>
-    <div class="timeoff-shift-bar-wrap obx-sh-wrap${shOT() ? ' ot' : ''}"><button type="button" class="obx-sh-ext" title="${shOT() ? 'Back to the normal day' : 'Worked late? Stretch the day to 12 AM'}" aria-label="${shOT() ? 'Shrink to the normal day' : 'Stretch the day to 12 AM'}"><i class="ti ti-chevrons-${shOT() ? 'left' : 'right'}"></i><span>${shOT() ? '' : 'OT'}</span></button><div class="timeoff-shift-bar obx-sh-bar">${cells}<div class="obx-sh-runs"></div>${nowL}</div><div class="timeoff-shift-hour-labels">${hours.join('')}</div></div>`;
+  const offRuns = []; for (let q = 0; q < n; q++) if (SH.isOff(q)) { const r = offRuns[offRuns.length - 1]; if (r && r.e === q) r.e++; else offRuns.push({ s: q, e: q + 1 }); }
+  box.innerHTML = `<div class="q-prompt">Where did your hours go? <span class="obx-sh-sub">Drag a block to move it, its edges to resize</span></div>
+    <div class="reason-grid obx-sh-tiles">${SH.ids.map((k, i) => `<button type="button" class="reason-tile obx-sh-tile" data-k="${esc(k)}" style="--reason-color:#43D9FF"><span class="reason-tile-icon"><b class="obx-sh-n">${i + 1}</b></span><span class="reason-tile-label">${esc(shName(k))}</span><span class="reason-tile-repeat"></span></button>`).join('')}</div>
+    <div class="timeoff-shift-bar-wrap obx-sh-wrap${shOT() ? ' ot' : ''}"><button type="button" class="obx-sh-ext" title="${shOT() ? 'Back to the normal day' : 'Worked late? Stretch the day to 12 AM'}"><i class="ti ti-chevrons-${shOT() ? 'left' : 'right'}"></i><span>${shOT() ? '' : 'OT'}</span></button>
+      <div class="timeoff-shift-bar obx-sh-bar">${cells}${offRuns.map(r => `<div class="obx-sh-offbox" style="left:${r.s / n * 100}%;width:${(r.e - r.s) / n * 100}%"><span>${r.e - r.s >= 3 ? 'TIME OFF' : 'OFF'}</span></div>`).join('')}<div class="obx-sh-runs"></div>${nowL}</div>
+      <div class="timeoff-shift-hour-labels">${hours.join('')}</div></div>
+    <div class="obx-zone-hint obx-sh-foot"></div>`;
   shLayout(box);
 }
-// boxes and handles are placed from SH.min without rebuilding anything, so dragging stays smooth
-function shLayout(box) {
-  const n = SH.n, runsEl = box.querySelector('.obx-sh-runs'); if (!runsEl) return;
-  SH.cells = Array(n).fill(null); let w = 0; SH.keys.forEach(k => { for (let c = 0; c < (SH.min[k] || 0) / SH.STEP; c++) if (w < SH.work.length) SH.cells[SH.work[w++]] = k; });
-  const cellEls = box.querySelectorAll('.obx-sh-bar .obx-sh-cell');
-  cellEls.forEach((el, q) => el.classList.toggle('selected', SH.live(q) && !!SH.cells[q] && SH.cells[q] !== '_other'));
-  const runs = []; SH.cells.forEach((k, q) => { if (!k) return; const r = runs[runs.length - 1]; if (r && r.k === k && r.e === q) r.e++; else if (r && r.k === k && SH.isBreak(r.e)) { runs.push({ k, s: q, e: q + 1, cont: true }); } else runs.push({ k, s: q, e: q + 1 }); });
-  const offRuns = []; for (let q = 0; q < n; q++) if (SH.isOff(q)) { const r = offRuns[offRuns.length - 1]; if (r && r.e === q) r.e++; else offRuns.push({ s: q, e: q + 1 }); }
-  let html = offRuns.map(r => `<div class="obx-sh-offbox" style="left:${r.s / n * 100}%;width:${(r.e - r.s) / n * 100}%"><span>${r.e - r.s >= 3 ? 'TIME OFF' : 'OFF'}</span></div>`).join('') + runs.filter(r => r.k !== '_other').map(r => `<div class="obx-sh-run" style="left:${r.s / n * 100}%;width:${(r.e - r.s) / n * 100}%"><span><b>${SH.ids.indexOf(r.k) + 1}</b>${r.e - r.s >= 5 && !r.cont ? esc(shName(r.k)) : ''}</span></div>`).join('');
-  // one handle at the end of every task (the line between it and the next): drag it left or right
-  let acc = 0; SH.keys.slice(0, -1).forEach((k, i) => { acc += (SH.min[k] || 0) / SH.STEP; const q = acc >= SH.work.length ? (SH.work[SH.work.length - 1] + 1) : SH.work[acc]; if (q == null) return;
-    html += `<i class="obx-sh-hd" data-i="${i}" style="left:${q / n * 100}%" role="slider" tabindex="0" aria-label="End of ${esc(shName(k))}"></i>`; });
-  runsEl.innerHTML = html;
-  box.querySelectorAll('.obx-sh-tile').forEach(t => { t.querySelector('.reason-tile-repeat').textContent = shHM(SH.min[t.dataset.k] || 0); });
+function shLayout(box) {   // place the blocks and update every number, without rebuilding the bar (smooth while dragging)
+  const n = SH.n, el = box.querySelector('.obx-sh-runs'); if (!el) return; shCount();
+  const have = new Set();
+  SH.ids.forEach((id, i) => { const b = SH.blocks[id]; if (!b) return; have.add(id);
+    let d = el.querySelector(`.obx-sh-blk[data-id="${CSS.escape(id)}"]`);
+    if (!d) { d = document.createElement('div'); d.className = 'obx-sh-blk'; d.dataset.id = id;
+      d.innerHTML = `<i class="eg l" data-edge="l"></i><span class="tx"><b class="no">${i + 1}</b><span class="nm"></span></span><b class="hrs"></b><button type="button" class="rm" title="Remove from the bar" aria-label="Remove"><i class="ti ti-x"></i></button><i class="eg r" data-edge="r"></i>`; el.appendChild(d); }
+    d.style.left = b.s / n * 100 + '%'; d.style.width = (b.e - b.s) / n * 100 + '%';
+    d.querySelector('.nm').textContent = shName(id); d.querySelector('.hrs').textContent = shHM(SH.min[id] || 0);
+    d.classList.toggle('narrow', b.e - b.s < 5); d.classList.toggle('tiny', b.e - b.s < 3); });
+  el.querySelectorAll('.obx-sh-blk').forEach(d => { if (!have.has(d.dataset.id)) d.remove(); });
+  box.querySelectorAll('.obx-sh-bar .obx-sh-cell').forEach((c, q) => c.classList.toggle('selected', SH.ids.some(id => { const b = SH.blocks[id]; return b && q >= b.s && q < b.e && SH.counts(q); })));
+  box.querySelectorAll('.obx-sh-tile').forEach(t => { const m = SH.min[t.dataset.k] || 0; t.querySelector('.reason-tile-repeat').textContent = SH.blocks[t.dataset.k] ? shHM(m) : '+ Add'; t.classList.toggle('none', !SH.blocks[t.dataset.k]); });
+  const foot = box.querySelector('.obx-sh-foot'); if (foot) foot.innerHTML = `<b>${shHM(SH.total)}</b> on tasks today. Tap a task above to add it to the bar.`;
 }
 function shHook(box) {
-  const set = (i, workCells) => {   // the end of task i sits after workCells quarter hours of work time
-    const a = SH.keys[i], b = SH.keys[i + 1]; let before = 0; for (let j = 0; j < i; j++) before += (SH.min[SH.keys[j]] || 0) / SH.STEP;
-    const both = ((SH.min[a] || 0) + (SH.min[b] || 0)) / SH.STEP, na = Math.max(0, Math.min(both, workCells - before));
-    if (na * SH.STEP === SH.min[a]) return false; SH.min[a] = na * SH.STEP; SH.min[b] = (both - na) * SH.STEP; return true;
-  };
-  const toWork = (bar, x) => { const r = bar.getBoundingClientRect(), q = Math.round((x - r.left) / r.width * SH.n); let c = 0; for (const wq of SH.work) if (wq < q) c++; return c; };
-  box.addEventListener('click', e => { if (!e.target.closest('.obx-sh-ext')) return; LS.set('obx_shift_ot', shOT() ? '' : todayStr()); SH.sig = ''; shPaint(); });
-  const commit = () => { SH.touched = true; LS.set('obx_shift4', { day: todayStr(), min: SH.min }); SH.sig = ''; };
-  box.addEventListener('pointerdown', e => {
-    const h = e.target.closest('.obx-sh-hd'); if (!h || e.button > 0) return; e.preventDefault();
-    const bar = box.querySelector('.obx-sh-bar'), i = Number(h.dataset.i); SH.drag = true; box.classList.add('dragging'); [SH.keys[i], SH.keys[i + 1]].forEach(k => box.querySelector(`.obx-sh-tile[data-k="${CSS.escape(k)}"]`)?.classList.add('hot'));
-    const tip = document.createElement('b'); tip.className = 'obx-sh-tip'; bar.appendChild(tip);
-    const go = ev => { if (set(i, toWork(bar, ev.clientX))) shLayout(box); const hh = box.querySelector(`.obx-sh-hd[data-i="${i}"]`); if (hh) { hh.classList.add('on'); tip.style.left = hh.style.left; }
-      const k = SH.keys[i]; tip.textContent = `${shName(k).slice(0, 22)} · ${shHM(SH.min[k] || 0)}`; };
-    go(e);
-    const up = () => { removeEventListener('pointermove', go); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); tip.remove(); box.classList.remove('dragging'); box.querySelectorAll('.obx-sh-tile.hot').forEach(t => t.classList.remove('hot')); SH.drag = false; commit(); shPaint(); };
-    addEventListener('pointermove', go); addEventListener('pointerup', up); addEventListener('pointercancel', up);   // on the window: the handle is redrawn while you drag
+  const save = () => { SH.touched = true; LS.set('obx_shift5', { day: todayStr(), blocks: SH.blocks }); SH.sig = ''; };
+  const free = (id, q) => !SH.ids.some(o => o !== id && SH.blocks[o] && q >= SH.blocks[o].s && q < SH.blocks[o].e);
+  box.addEventListener('click', e => {
+    if (e.target.closest('.obx-sh-ext')) { LS.set('obx_shift_ot', shOT() ? '' : todayStr()); SH.blocks = null; SH.touched = false; LS.set('obx_shift5', null); SH.sig = ''; shPaint(); return; }
+    const rm = e.target.closest('.obx-sh-blk .rm'); if (rm) { delete SH.blocks[rm.closest('.obx-sh-blk').dataset.id]; save(); shLayout(box); return; }
+    const t = e.target.closest('.obx-sh-tile'); if (!t) return; const id = t.dataset.k;
+    if (SH.blocks[id]) { const d = box.querySelector(`.obx-sh-blk[data-id="${CSS.escape(id)}"]`); if (d) { d.classList.remove('flash'); void d.offsetWidth; d.classList.add('flash'); } return; }
+    // add it to the biggest empty stretch, an hour long (or what fits)
+    let best = null; for (let q = 0; q < SH.n;) { if (!SH.counts(q) || !free(id, q)) { q++; continue; } let e2 = q; while (e2 < SH.n && free(id, e2) && !SH.isOff(e2)) e2++; if (!best || e2 - q > best.e - best.s) best = { s: q, e: e2 }; q = e2; }
+    if (!best) { t.classList.remove('nope'); void t.offsetWidth; t.classList.add('nope'); return; }
+    SH.blocks[id] = { s: best.s, e: Math.min(best.e, best.s + 4) }; save(); shLayout(box);
   });
-  box.addEventListener('keydown', e => { const h = e.target.closest('.obx-sh-hd'); if (!h || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return; e.preventDefault();
-    const i = Number(h.dataset.i); let before = 0; for (let j = 0; j <= i; j++) before += (SH.min[SH.keys[j]] || 0) / SH.STEP;
-    if (set(i, before + (e.key === 'ArrowRight' ? 1 : -1))) { commit(); shLayout(box); box.querySelector(`.obx-sh-hd[data-i="${i}"]`)?.focus(); } });
+  box.addEventListener('pointerdown', e => {
+    const d = e.target.closest('.obx-sh-blk'); if (!d || e.button > 0 || e.target.closest('.rm')) return; e.preventDefault();
+    const bar = box.querySelector('.obx-sh-bar'), r = bar.getBoundingClientRect(), id = d.dataset.id, b = SH.blocks[id], b0 = { ...b };
+    const edge = e.target.closest('.eg') ? e.target.closest('.eg').dataset.edge : null, x0 = e.clientX, cw = r.width / SH.n;
+    let lo = 0, hi = SH.n; SH.ids.forEach(o => { const c = SH.blocks[o]; if (o === id || !c) return; if (c.e <= b0.s) lo = Math.max(lo, c.e); if (c.s >= b0.e) hi = Math.min(hi, c.s); });   // neighbours: blocks never overlap
+    SH.drag = true; box.classList.add('dragging'); d.classList.add('on', edge ? 'rs' : 'mv');
+    box.querySelector(`.obx-sh-tile[data-k="${CSS.escape(id)}"]`)?.classList.add('hot');
+    const tip = document.createElement('b'); tip.className = 'obx-sh-tip'; bar.appendChild(tip);
+    const go = ev => { const dq = Math.round((ev.clientX - x0) / cw);
+      if (edge === 'l') b.s = Math.max(lo, Math.min(b0.e - 1, b0.s + dq)); else if (edge === 'r') b.e = Math.min(hi, Math.max(b0.s + 1, b0.e + dq));
+      else { const len = b0.e - b0.s; b.s = Math.max(lo, Math.min(hi - len, b0.s + dq)); b.e = b.s + len; }
+      shLayout(box); tip.style.left = ((b.s + b.e) / 2) / SH.n * 100 + '%';
+      tip.textContent = `${shClock(SH.from + b.s * SH.STEP)} – ${shClock(SH.from + b.e * SH.STEP)} · ${shHM(SH.min[id] || 0)}`; };
+    go(e);
+    const up = () => { removeEventListener('pointermove', go); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); tip.remove();
+      box.classList.remove('dragging'); d.classList.remove('on', 'rs', 'mv'); box.querySelectorAll('.obx-sh-tile.hot').forEach(t => t.classList.remove('hot')); SH.drag = false; save(); shPaint(); };
+    addEventListener('pointermove', go); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
 }
 async function shSave() {
-  if (!SH.min || !st.user || !SH.ids.length) return;
+  if (!SH.blocks || !st.user || !SH.ids.length) return; shCount();
   const day = todayStr(), me = canonical(st.me), saved = LS.get('obx_hrs_saved', null), prev = saved && saved.day === day ? saved.min : {};
   const items = SH.ids.filter(id => (SH.min[id] || 0) > 0 || prev[id]).map(id => ({ id, name: String((find(id) || {}).name || '').slice(0, 200), min: SH.min[id] || 0 }));
-  try { await setDoc(doc(db, 'hours', day + '_' + me), { day, email: me, total: SH.total, other: SH.min._other || 0, items, at: serverTimestamp() }); } catch (e) { console.warn('[shift] day not saved', e.code || e); }
+  try { await setDoc(doc(db, 'hours', day + '_' + me), { day, email: me, total: SH.total, other: 0, items, at: serverTimestamp() }); } catch (e) { console.warn('[shift] day not saved', e.code || e); }
   const now = {};
   for (const i of items) {
     now[i.id] = i.min; const delta = i.min - (prev[i.id] || 0); if (!delta) continue;
