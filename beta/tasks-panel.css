@@ -3688,3 +3688,6 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 @keyframes obxHrsNo { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 #obx-shift .obx-sh-foot b { color: #F2F2F2; }
 @media (max-width: 640px) { #obx-shift .obx-sh-blk .eg { width: 16px; } #obx-shift .obx-sh-blk .nm { display: none; } }
+#content-completion .obx-chk .prog { padding: 0 !important; margin: 0; }
+#content-completion .obx-chk .obx-reason { flex: 1; width: 100%; }
+#content-completion .obx-chk { min-height: 0; }
