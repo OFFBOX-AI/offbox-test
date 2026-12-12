@@ -7151,18 +7151,23 @@ function shSplit(ids, total) {   // minutes per task by what you worked on, in 1
   w.map((x, i) => [i, n * x / W - al[i]]).sort((p, q) => q[1] - p[1]).forEach(([i]) => { if (left > 0) { al[i]++; left--; } });
   return al.map(x => x * U);
 }
-function shSync() {   // one cell per 15 minutes of your shift, each owned by a task (or breaks); new minutes join as breaks
-  const ids = planTasks().map(t => t.id), day = shDay(), n = day.total / SH.STEP, saved = LS.get('obx_shift2', null);
-  if (!SH.cells && saved && saved.day === todayStr() && saved.from === day.from) { SH.cells = saved.cells; SH.touched = true; }
-  SH.from = day.from; SH.ids = ids; SH.total = day.total;
-  if (!SH.touched) {
-    const sp = shSplit(ids, day.total); SH.cells = []; ids.forEach((id, k) => { for (let q = 0; q < sp[k] / SH.STEP; q++) SH.cells.push(id); });
-  } else {
-    SH.cells = (SH.cells || []).slice(0, n).map(k => k === '_other' || ids.includes(k) ? k : '_other');
-    while (SH.cells.length < n) SH.cells.push('_other');
-  }
-  while (SH.cells.length < n) SH.cells.push('_other');
-  SH.min = { _other: 0 }; ids.forEach(id => { SH.min[id] = 0; }); SH.cells.forEach(k => { SH.min[k] = (SH.min[k] || 0) + SH.STEP; });
+function shSched() { try { return WORK_SCHEDULE; } catch (e) { return { workStart: 9, workEnd: 17, segments: [{ name: '1ST SHIFT', start: 9, end: 13 }, { name: 'BREAK', start: 13, end: 14 }, { name: '2ND SHIFT', start: 14, end: 17 }] }; } }
+function shSync() {   // the bar is your scheduled day (9 AM to 5 PM, quarter hours, like Time Off): break pre-marked, before Log In / after now greyed out
+  const W = shSched(), f = W.workStart * 60, n = (W.workEnd - W.workStart) * 60 / SH.STEP, ids = planTasks().map(t => t.id), day = shDay(), now = riyadhNow().min;
+  const inAt = day.from == null ? f : Math.max(f, Math.floor(day.from / 15) * 15), endAt = Math.min(W.workEnd * 60, Math.ceil(now / 15) * 15);
+  const isBreak = q => { const m = f + q * SH.STEP; return (W.segments || []).some(g => /break/i.test(g.name) && m >= g.start * 60 && m < g.end * 60); };
+  const live = q => { const m = f + q * SH.STEP; return m >= inAt && m < endAt; };
+  const saved = LS.get('obx_shift3', null);
+  if (!SH.cells && saved && saved.day === todayStr() && saved.cells.length === n) { SH.cells = saved.cells; SH.touched = true; }
+  SH.from = f; SH.ids = ids; SH.n = n; SH.live = live; SH.isBreak = isBreak;
+  if (!SH.touched || !SH.cells) {
+    const work = []; for (let q = 0; q < n; q++) if (live(q) && !isBreak(q)) work.push(q);
+    const sp = shSplit(ids, work.length * SH.STEP); SH.cells = Array(n).fill('_other'); let w = 0;
+    ids.forEach((id, k) => { for (let c = 0; c < sp[k] / SH.STEP; c++) SH.cells[work[w++]] = id; });
+  } else SH.cells = SH.cells.map(k => k === '_other' || ids.includes(k) ? k : '_other');
+  SH.min = { _other: 0 }; ids.forEach(id => { SH.min[id] = 0; }); let tot = 0;
+  SH.cells.forEach((k, q) => { if (!live(q)) return; SH.min[k] = (SH.min[k] || 0) + SH.STEP; tot += SH.STEP; });
+  SH.total = tot;
   if (!SH.brush || !(SH.brush === '_other' || ids.includes(SH.brush))) SH.brush = ids[0] || '_other';
 }
 const shCol = k => k === '_other' ? '#5A5F66' : SH_PAL[Math.max(0, SH.ids.indexOf(k)) % SH_PAL.length];
@@ -7177,34 +7182,38 @@ function shPaint() {
   box.hidden = false;
   // the Goal Check rows wear their task's colour, so the list and the bar read as one
   document.querySelectorAll('#obx-check .obx-chk[data-id]').forEach(el => { el.style.setProperty('--shc', SH.ids.includes(el.dataset.id) ? shCol(el.dataset.id) : 'transparent'); el.classList.add('shc'); });
-  const sig = JSON.stringify([SH.cells, SH.from, SH.brush, SH.ids]); if (sig === SH.sig && box.firstChild) return; SH.sig = sig;
-  const T = SH.total;
-  if (!SH.ids.length || !T) { box.innerHTML = `<div class="shh"><b>YOUR SHIFT</b><span>${SH.ids.length ? 'Starts counting from your Log In' : 'Add tasks above to split your shift'}</span></div>`; return; }
-  const f = SH.from, keys = [...SH.ids, '_other'];
-  const cells = SH.cells.map((k, q) => { const m = f + q * SH.STEP; return `<i class="c${m % 60 === 0 ? ' hr' : ''}" data-q="${q}" style="--c:${shCol(k)}"></i>`; }).join('');
-  const runs = []; SH.cells.forEach((k, q) => { const r = runs[runs.length - 1]; if (r && r.k === k) r.n++; else runs.push({ k, q, n: 1 }); });
-  const labels = runs.filter(r => r.k !== '_other' && r.n >= 3).map(r => `<span class="rl" style="left:${r.q / SH.cells.length * 100}%;width:${r.n / SH.cells.length * 100}%;--c:${shCol(r.k)}">${esc(shName(r.k))}</span>`).join('');
-  const ticks = []; for (let m = Math.ceil(f / 60) * 60; m <= f + T; m += 60) ticks.push(`<span style="left:${(m - f) / T * 100}%">${shClock(m).replace(':00', '').replace(/ (AM|PM)/, '')}</span>`);
-  box.innerHTML = `<div class="shh"><b>YOUR SHIFT</b><span>${shClock(f)} → ${shClock(f + T)} · <em>${shHM(T)}</em></span></div>
-    <div class="brs">${keys.map(k => `<button type="button" class="br${k === SH.brush ? ' on' : ''}${k === '_other' ? ' oth' : ''}" data-k="${esc(k)}" style="--c:${shCol(k)}"><i></i><span class="n">${esc(shName(k))}</span><b>${shHM(SH.min[k] || 0)}</b></button>`).join('')}</div>
-    <div class="trk">${cells}<div class="rls">${labels}</div></div><div class="tks">${ticks.join('')}</div>
-    <div class="shf">Pick a task, then drag across the bar to paint when you worked on it.</div>`;
+  const sig = JSON.stringify([SH.cells, SH.brush, SH.ids, SH.total, riyadhNow().min >> 2]); if (sig === SH.sig && box.firstChild) return; SH.sig = sig;
+  if (!SH.ids.length) { box.innerHTML = ''; return; }
+  const f = SH.from, n = SH.n, keys = [...SH.ids, '_other'], W = shSched(), span = n * SH.STEP, now = riyadhNow().min;
+  const segCol = q => { const h = (f + q * SH.STEP + SH.STEP / 2) / 60, g = (W.segments || []).find(x => h >= x.start && h < x.end); return g ? g.color : 'rgba(255,255,255,0.06)'; };
+  // the same cells as the Time Off bar: your tasks light up in their colour, the rest stays the dim shift backdrop
+  const cells = SH.cells.map((k, q) => { const cls = ['timeoff-shift-cell'];
+    if (q % (60 / SH.STEP) === 0) cls.push('is-hour-start'); if (SH.isBreak(q) && k === '_other') cls.push('is-break');
+    if (!SH.live(q)) cls.push('is-past'); else if (k !== '_other') cls.push('selected');
+    return `<div class="${cls.join(' ')}" data-q="${q}" style="background:${k !== '_other' && SH.live(q) ? shCol(k) : segCol(q)}"></div>`; }).join('');
+  // a white box around each stretch of a task, like the Time Off selection
+  const runs = []; SH.cells.forEach((k, q) => { const on = k !== '_other' && SH.live(q), r = runs[runs.length - 1]; if (!on) return; if (r && r.k === k && r.e === q) r.e++; else runs.push({ k, s: q, e: q + 1 }); });
+  const boxes = runs.map(r => `<div class="timeoff-sel-seg has-left has-right obx-sh-run" style="left:${r.s / n * 100}%;width:${(r.e - r.s) / n * 100}%;--c:${shCol(r.k)}">${r.e - r.s >= 4 ? `<span>${esc(shName(r.k))}</span>` : ''}</div>`).join('');
+  const nowL = now > f && now < f + span ? `<div class="shift-now-line" style="left:${(now - f) / span * 100}%"></div>` : '';
+  const hours = []; for (let i = 0; i <= W.workEnd - W.workStart; i++) { const h = W.workStart + i; hours.push(`<span style="left:${i / (W.workEnd - W.workStart) * 100}%">${h % 12 || 12}</span>`); }
+  box.innerHTML = `<div class="q-prompt">Where did your hours go?</div>
+    <div class="reason-grid obx-sh-tiles">${keys.map(k => `<button type="button" class="reason-tile${k === SH.brush ? ' selected' : ''}" data-k="${esc(k)}" style="--reason-color:${shCol(k)}"><span class="reason-tile-icon"><i class="ti ti-${k === '_other' ? 'coffee' : 'checkbox'}"></i></span><span class="reason-tile-label">${esc(shName(k))}</span><span class="reason-tile-repeat">${shHM(SH.min[k] || 0)}</span></button>`).join('')}</div>
+    <div class="timeoff-shift-bar-wrap"><div class="timeoff-shift-bar obx-sh-bar">${cells}${boxes}${nowL}</div><div class="timeoff-shift-hour-labels">${hours.join('')}</div></div>
+    <div class="obx-zone-hint">Pick a task, then drag across the bar to mark when you worked on it. <b>${shHM(SH.total - (SH.min._other || 0))}</b> on tasks today.</div>`;
 }
 function shHook(box) {
-  const cellAt = (trk, x) => { const r = trk.getBoundingClientRect(); return Math.max(0, Math.min(SH.cells.length - 1, Math.floor((x - r.left) / r.width * SH.cells.length))); };
-  const paintRange = (a, b) => { const lo = Math.min(a, b), hi = Math.max(a, b); for (let q = 0; q < SH.cells.length; q++) { const want = q >= lo && q <= hi ? SH.brush : SH.base[q]; if (SH.cells[q] !== want) { SH.cells[q] = want; const el = box.querySelector(`.c[data-q="${q}"]`); if (el) { el.style.setProperty('--c', shCol(want)); el.classList.toggle('pt', q >= lo && q <= hi); } } } };
-  const totals = () => { const m = {}; SH.cells.forEach(k => { m[k] = (m[k] || 0) + SH.STEP; }); box.querySelectorAll('.br').forEach(b => { b.querySelector('b').textContent = shHM(m[b.dataset.k] || 0); }); };
-  box.addEventListener('click', e => { const b = e.target.closest('.br'); if (!b) return; SH.brush = b.dataset.k; box.querySelectorAll('.br').forEach(x => x.classList.toggle('on', x === b)); SH.sig = ''; });
+  const cellAt = (bar, x) => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(SH.cells.length - 1, Math.floor((x - r.left) / r.width * SH.cells.length))); };
+  box.addEventListener('click', e => { const b = e.target.closest('.reason-tile[data-k]'); if (!b) return; SH.brush = b.dataset.k; SH.sig = ''; shPaint(); });
   box.addEventListener('pointerdown', e => {
-    const trk = e.target.closest('.trk'); if (!trk || e.button > 0) return; e.preventDefault(); trk.setPointerCapture(e.pointerId);
-    SH.drag = true; SH.base = SH.cells.slice(); box.classList.add('dragging');
-    const a = cellAt(trk, e.clientX), tip = document.createElement('b'); tip.className = 'tip'; trk.appendChild(tip);
-    const go = ev => { const b = cellAt(trk, ev.clientX), lo = Math.min(a, b), hi = Math.max(a, b); paintRange(a, b); totals();
-      tip.textContent = `${shClock(SH.from + lo * SH.STEP)} – ${shClock(SH.from + (hi + 1) * SH.STEP)}`; tip.style.left = ((lo + hi + 1) / 2) / SH.cells.length * 100 + '%'; tip.style.setProperty('--c', shCol(SH.brush)); };
+    const bar = e.target.closest('.obx-sh-bar'); if (!bar || e.button > 0) return; e.preventDefault(); bar.setPointerCapture(e.pointerId);
+    SH.drag = true; SH.touched = true; const base = SH.cells.slice(), a = cellAt(bar, e.clientX);
+    const go = ev => { const b = cellAt(bar, ev.clientX), lo = Math.min(a, b), hi = Math.max(a, b);
+      for (let q = 0; q < SH.cells.length; q++) SH.cells[q] = q >= lo && q <= hi && SH.live(q) ? SH.brush : base[q];
+      SH.drag = false; SH.sig = ''; shPaint(); SH.drag = true; };
     go(e);
-    const up = () => { trk.removeEventListener('pointermove', go); trk.removeEventListener('pointerup', up); trk.removeEventListener('pointercancel', up); tip.remove(); box.classList.remove('dragging');
-      SH.drag = false; SH.touched = true; LS.set('obx_shift2', { day: todayStr(), from: SH.from, cells: SH.cells }); SH.sig = ''; shPaint(); };
-    trk.addEventListener('pointermove', go); trk.addEventListener('pointerup', up); trk.addEventListener('pointercancel', up);
+    const up = () => { bar.removeEventListener('pointermove', go); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up);
+      SH.drag = false; SH.touched = true; LS.set('obx_shift3', { day: todayStr(), cells: SH.cells }); SH.sig = ''; shPaint(); };
+    bar.addEventListener('pointermove', go); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
   });
 }
 async function shSave() {
