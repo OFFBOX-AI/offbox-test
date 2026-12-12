@@ -3758,3 +3758,6 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 #obx-shift .obx-sh-ext { width: 40px; }
 #obx-shift .obx-sh-segs { margin-right: 46px; } #obx-shift .obx-sh-ticks { margin-right: 0; }
 #obx-shift .obx-sh-tot { right: -46px; width: 46px; text-align: center; font-size: 10px; }
+/* v281 no cut corners on the Goal Check cards or the hours blocks (kept only on status chips) */
+#content-completion .obx-chk { clip-path: none; }
+#obx-shift .obx-sh-blk { clip-path: none; }
