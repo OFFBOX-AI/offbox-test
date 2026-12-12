@@ -7234,7 +7234,7 @@ function shLayout(box) {   // place the blocks and update the numbers without re
   shTags(box);
 }
 function shHook(box) {
-  const save = () => { SH.touched = true; LS.set('obx_shift6', { day: todayStr(), blocks: SH.blocks }); SH.sig = ''; };
+  const save = () => { SH.touched = true; LS.set('obx_shift6', { day: todayStr(), blocks: SH.blocks }); SH.sig = JSON.stringify([SH.blocks, SH.ids, shOT(), riyadhNow().min >> 2]); };
   const taken = (j, q) => SH.wall(q) || SH.blocks.some((b, k) => k !== j && q >= b.s && q < b.e);
   const addBlock = (id, el) => {   // an hour in the biggest free stretch
     let best = null; for (let q = 0; q < SH.n;) { if (!SH.live(q) || taken(-1, q)) { q++; continue; } let e2 = q; while (e2 < SH.n && SH.live(e2) && !taken(-1, e2)) e2++; if (!best || e2 - q > best.e - best.s) best = { s: q, e: e2 }; q = e2; }
@@ -7260,7 +7260,7 @@ function shHook(box) {
       tip.textContent = `${shClock(SH.from + b.s * SH.STEP)} – ${shClock(SH.from + b.e * SH.STEP)}`; };
     go(e);
     const up = () => { removeEventListener('pointermove', go); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); tip.remove();
-      box.classList.remove('dragging'); d.classList.remove('on', 'rs', 'mv'); SH.drag = false; save(); shPaint(); };
+      box.classList.remove('dragging'); d.classList.remove('on', 'rs', 'mv'); SH.drag = false; save(); shLayout(box); SH.sig = JSON.stringify([SH.blocks, SH.ids, shOT(), riyadhNow().min >> 2]); };
     addEventListener('pointermove', go); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   });
 }
