@@ -3556,38 +3556,3 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
   background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0) 25%, rgba(255,255,255,0.85) 45%, rgba(255,255,255,0) 65%, rgba(255,255,255,0) 100%) 0 0 / 100% 50% repeat-y;
   animation: obxBarGlide 1.8s linear infinite; }
 @keyframes obxBarGlide { from { transform: translateY(0); } to { transform: translateY(50%); } }
-/* HOURS AT LOG OUT */
-#obx-hours { margin: 14px 0 4px; padding: 18px 20px 16px; background: #161616; border: 1px solid rgba(255,255,255,0.07); border-top: 2px solid #43D9FF;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 14px 100%, 0 calc(100% - 14px)); font-family: inherit; }
-#obx-hours[hidden] { display: none; }
-#obx-hours .hh { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-#obx-hours .lb { font: 800 12px/1 'JetBrains Mono', monospace; letter-spacing: 2px; color: #43D9FF; display: flex; align-items: center; gap: 8px; }
-#obx-hours .lb .ti { font-size: 17px; }
-#obx-hours .tot { display: flex; align-items: center; gap: 6px; }
-#obx-hours .tot b { font: 800 20px/1 'JetBrains Mono', monospace; color: #F2F2F2; min-width: 74px; text-align: center; }
-#obx-hours .sub { margin: 8px 0 12px; font-size: 13px; color: rgba(230,230,230,0.6); }
-#obx-hours .bar { display: flex; height: 12px; gap: 2px; margin-bottom: 12px; }
-#obx-hours .bar i { background: var(--c); transition: flex .25s ease; min-width: 3px; }
-#obx-hours .bar i.oth { background: repeating-linear-gradient(45deg, #2A2A2A 0 4px, #333 4px 5.6px); }
-#obx-hours ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-#obx-hours li { display: grid; grid-template-columns: 10px minmax(0, 1fr) 40px 30px 74px 30px; align-items: center; gap: 10px; padding: 6px 8px; background: rgba(255,255,255,0.03); }
-#obx-hours li .dot { width: 10px; height: 10px; background: var(--c); clip-path: polygon(0 0, 100% 0, 100% 100%, 35% 100%, 0 65%); }
-#obx-hours li .nm { font-size: 14px; color: #E6E6E6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#obx-hours li.oth .nm { color: rgba(230,230,230,0.55); }
-#obx-hours li .pct { font: 600 11px 'JetBrains Mono', monospace; color: rgba(230,230,230,0.45); text-align: right; }
-#obx-hours li .v { font: 800 14px 'JetBrains Mono', monospace; color: #F2F2F2; text-align: center; }
-#obx-hours li .v.pop { animation: obxHrsPop .25s ease; }
-@keyframes obxHrsPop { 50% { opacity: .55; } }
-#obx-hours .stp { width: 30px; height: 30px; border: 1px solid rgba(255,255,255,0.14); background: #1E1E1E; color: #E6E6E6; font: 700 17px/1 'JetBrains Mono', monospace; cursor: pointer; padding: 0; touch-action: manipulation; }
-#obx-hours .stp:hover { border-color: #43D9FF; color: #43D9FF; }
-#obx-hours .stp:active { background: #43D9FF; color: #0F0F0F; }
-#obx-hours .stp.no { animation: obxHrsNo .3s ease; }
-@keyframes obxHrsNo { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
-#obx-hours .add { margin-top: 8px; }
-#obx-hours .add select { width: 100%; height: 36px; background: #1A1A1A; color: rgba(230,230,230,0.75); border: 1px dashed rgba(255,255,255,0.18); padding: 0 10px; font: 600 13px inherit; cursor: pointer; }
-@media (max-width: 640px) {
-  #obx-hours { padding: 14px 12px; }
-  #obx-hours li { grid-template-columns: 10px minmax(0, 1fr) 28px 62px 28px; gap: 6px; }
-  #obx-hours li .pct { display: none; }
-  #obx-hours .stp { width: 28px; height: 28px; }
-}
