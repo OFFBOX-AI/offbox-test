@@ -3691,3 +3691,27 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 #content-completion .obx-chk .prog { padding: 0 !important; margin: 0; }
 #content-completion .obx-chk .obx-reason { flex: 1; width: 100%; }
 #content-completion .obx-chk { min-height: 0; }
+
+/* v278 compact Goal Check: one tight card per task, no helper text, hours tag on each card, the bar right under */
+#content-completion .obx-plan > .q-prompt { margin-bottom: 8px; }
+#content-completion .obx-plan > .obx-zone-hint, #content-completion .more-hint { display: none !important; }
+#content-completion .obx-zone[data-zone="more"] { padding: 6px; min-height: 0; }
+#content-completion .obx-check { gap: 6px; }
+#content-completion .obx-chk { padding: 8px 10px 8px 8px; gap: 6px; }
+#content-completion .obx-chk .top { grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: center; column-gap: 8px; }
+#content-completion .obx-chk .obx-tick { width: 20px; height: 20px; font-size: 12px; }
+#content-completion .obx-chk .nm { font-size: 13.5px; padding: 0; -webkit-line-clamp: 1; }
+#content-completion .obx-chk .obx-chip.sm { height: 22px; align-self: center; }
+#content-completion .obx-chk .obx-reason { height: 28px; min-height: 28px; font-size: 12px; }
+#content-completion .obx-chk.done-row { padding: 8px 10px 8px 8px; }
+#content-completion .obx-sh-tag { display: inline-flex; align-items: stretch; height: 22px; padding: 0; border: 1px solid rgba(67,217,255,0.35); background: transparent; cursor: pointer; font: 700 11px/1 'JetBrains Mono', monospace; color: #E6E6E6; transition: border-color .15s, background .15s; }
+#content-completion .obx-sh-tag b { display: flex; align-items: center; padding: 0 6px; background: rgba(67,217,255,0.18); color: #43D9FF; }
+#content-completion .obx-sh-tag span { display: flex; align-items: center; padding: 0 7px; white-space: nowrap; }
+#content-completion .obx-sh-tag:hover { border-color: #43D9FF; background: rgba(67,217,255,0.08); }
+#content-completion .obx-sh-tag.none { border-style: dashed; color: #43D9FF; }
+#content-completion .obx-sh-tag.nope { animation: obxHrsNo .3s ease; }
+#obx-shift { margin-top: 10px; }
+#obx-shift .obx-sh-bar, #obx-shift .obx-sh-ext { height: 48px; }
+#obx-shift .timeoff-shift-hour-labels { position: relative; }
+#obx-shift .obx-sh-tot { position: absolute; right: -34px; top: 0; width: 30px; text-align: center; font: 800 10px/16px 'JetBrains Mono', monospace; color: #F2F2F2; }
+@media (max-width: 640px) { #content-completion .obx-chk .top { grid-template-columns: 20px minmax(0, 1fr) auto; row-gap: 6px; } #content-completion .obx-chk .top .obx-tick { grid-column: 1; grid-row: 1; } #content-completion .obx-chk .top .nm { grid-column: 2; grid-row: 1; } #content-completion .obx-chk .top .obx-chip, #content-completion .obx-chk .top .dn { grid-column: 3; grid-row: 1; } #content-completion .obx-sh-tag { grid-column: 2 / -1; grid-row: 2; justify-self: start; } }
