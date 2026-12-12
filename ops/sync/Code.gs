@@ -177,6 +177,7 @@ function pageToTask(p) {
     status: status || 'ㅤ',
     open: !isClosed(status),
     priority: pr['Priority'] && pr['Priority'].select ? pr['Priority'].select.name : '',
+    hours: pr['Hours Logged'] && typeof pr['Hours Logged'].number === 'number' ? pr['Hours Logged'].number : 0,
     deadline: dl ? (dl.end || dl.start || '').slice(0, 10) : '',
     assigneeEmails: emails,
     assigneeNames: names,
@@ -362,6 +363,7 @@ function pushDirty(onlyDocId) {
       if (creating || fields.indexOf('name') >= 0) props['Task Name'] = { title: [{ text: { content: d.name } }] };
       if (creating || fields.indexOf('status') >= 0) if (d.status && d.status !== 'ㅤ') props['Status'] = { status: { name: d.status } };
       if (creating || fields.indexOf('deadline') >= 0) props['Deadline'] = d.deadline ? { date: { start: d.deadline } } : { date: null };
+      if (fields.indexOf('hours') >= 0) props['Hours Logged'] = { number: Math.round((Number(d.hours) || 0) * 100) / 100 };   // logged at Log Out
       if (fields.indexOf('priority') >= 0) props['Priority'] = d.priority ? { select: { name: d.priority } } : { select: null };   // cleared in the panel = cleared in Notion
       if (!creating && fields.indexOf('parent') >= 0) {   // moved in All tasks: new parent in Notion
         var mp = notionIdOf(d.parentId); if (!mp) throw new Error('Waiting for the new parent to reach Notion');
