@@ -7151,10 +7151,11 @@ function shSplit(ids, total) {   // minutes per task by what you worked on, in 1
   w.map((x, i) => [i, n * x / W - al[i]]).sort((p, q) => q[1] - p[1]).forEach(([i]) => { if (left > 0) { al[i]++; left--; } });
   return al.map(x => x * U);
 }
+function shLogin() { const me = Object.entries((st.today && st.today.day === todayStr() && st.today.people) || {}).find(([e]) => isMeEmail(e) || canonical(e) === canonical(st.me)); const mm = me && String(me[1].loginAt || '').match(/(\d{1,2}):(\d{2})/); return mm ? Number(mm[1]) * 60 + Number(mm[2]) : null; }
 function shSched() { try { return WORK_SCHEDULE; } catch (e) { return { workStart: 9, workEnd: 17, segments: [{ name: '1ST SHIFT', start: 9, end: 13 }, { name: 'BREAK', start: 13, end: 14 }, { name: '2ND SHIFT', start: 14, end: 17 }] }; } }
 function shSync() {   // the bar is your scheduled day (9 AM to 5 PM, quarter hours, like Time Off): break pre-marked, before Log In / after now greyed out
   const W = shSched(), f = W.workStart * 60, n = (W.workEnd - W.workStart) * 60 / SH.STEP, ids = planTasks().map(t => t.id), day = shDay(), now = riyadhNow().min;
-  const inAt = day.from == null ? f : Math.max(f, Math.floor(day.from / 15) * 15), endAt = Math.min(W.workEnd * 60, Math.ceil(now / 15) * 15);
+  const lg = shLogin(), inAt = lg == null ? f : Math.max(f, Math.floor(lg / 15) * 15), endAt = lg == null ? W.workEnd * 60 : Math.min(W.workEnd * 60, Math.ceil(now / 15) * 15);   // no Log In today (weekend, testing): the whole scheduled day
   const isBreak = q => { const m = f + q * SH.STEP; return (W.segments || []).some(g => /break/i.test(g.name) && m >= g.start * 60 && m < g.end * 60); };
   const live = q => { const m = f + q * SH.STEP; return m >= inAt && m < endAt; };
   const saved = LS.get('obx_shift3', null);
