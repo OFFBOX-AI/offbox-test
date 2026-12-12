@@ -3556,18 +3556,51 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
   background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0) 25%, rgba(255,255,255,0.85) 45%, rgba(255,255,255,0) 65%, rgba(255,255,255,0) 100%) 0 0 / 100% 50% repeat-y;
   animation: obxBarGlide 1.8s linear infinite; }
 @keyframes obxBarGlide { from { transform: translateY(0); } to { transform: translateY(50%); } }
-/* SHIFT BAR inside Goal Check: built from the Time Off bar and reason tiles themselves, only small additions here */
+/* SHIFT BAR inside Goal Check: the Time Off bar and reason tiles themselves, plus the drag handles */
 #obx-shift { margin-top: 18px; }
 #obx-shift[hidden] { display: none; }
-#obx-shift .obx-sh-tiles { margin: 8px 0 10px; }
+#obx-shift .obx-sh-sub { font: 700 10px/1 'IBM Plex Mono', monospace; letter-spacing: 1.3px; text-transform: uppercase; color: rgba(230,230,230,0.45); margin-left: 8px; }
+#obx-shift .obx-sh-tiles { margin: 8px 0 12px; }
+#obx-shift .obx-sh-tile { cursor: default; }
+#obx-shift .obx-sh-tile:active { transform: none; }
 #obx-shift .reason-tile-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
-#obx-shift .reason-tile-repeat { font-family: 'JetBrains Mono', monospace; }
-#obx-shift .obx-sh-bar { cursor: crosshair; }
-#obx-shift .obx-sh-bar .timeoff-shift-cell { cursor: crosshair; }
-#obx-shift .obx-sh-run { display: flex; align-items: center; overflow: hidden; }
-#obx-shift .obx-sh-run span { display: flex; align-items: center; gap: 6px; padding: 0 6px; min-width: 0; font: 600 11px/1 'IBM Plex Mono', monospace; color: rgba(255,255,255,0.9); text-shadow: 0 1px 2px rgba(0,0,0,0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#obx-shift .obx-sh-run span b { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; background: rgba(15,15,15,0.85); color: #F2F2F2; font: 800 10px/1 'JetBrains Mono', monospace; text-shadow: none; }
-#obx-shift .obx-sh-run.on span b { background: #F2F2F2; color: #0F0F0F; }
-#obx-shift .obx-sh-run:not(.on) { box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -1px 0 rgba(255,255,255,0.45), inset 1px 0 0 rgba(255,255,255,0.45), inset -1px 0 0 rgba(255,255,255,0.45); }
-#obx-shift .timeoff-shift-cell.obx-as { opacity: 0.6; }
+#obx-shift .reason-tile-repeat { font-family: 'JetBrains Mono', monospace; transition: background .2s ease, color .2s ease; }
+#obx-shift .obx-sh-tile.hot { background: color-mix(in srgb, var(--reason-color) 12%, rgba(255,255,255,0.03)); border-color: var(--reason-color); }
+#obx-shift .obx-sh-tile.hot .reason-tile-repeat { background: var(--reason-color); color: #0F0F0F; }
 #obx-shift .obx-sh-n { font: 800 13px/1 'JetBrains Mono', monospace; }
+#obx-shift .obx-sh-bar { overflow: visible; }
+#obx-shift .obx-sh-bar .timeoff-shift-cell { cursor: default; }
+#obx-shift .obx-sh-runs { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+#obx-shift .obx-sh-run { display: flex; align-items: center; overflow: hidden; transition: left .16s cubic-bezier(.2,.8,.2,1), width .16s cubic-bezier(.2,.8,.2,1); animation: obxShIn .5s cubic-bezier(.16,1,.3,1) both; transform-origin: left center; }
+#obx-shift .obx-sh-run:nth-child(2) { animation-delay: .06s; } #obx-shift .obx-sh-run:nth-child(3) { animation-delay: .12s; } #obx-shift .obx-sh-run:nth-child(4) { animation-delay: .18s; } #obx-shift .obx-sh-run:nth-child(5) { animation-delay: .24s; }
+@keyframes obxShIn { from { opacity: 0; transform: scaleX(0.6); } to { opacity: 1; transform: none; } }
+#obx-shift.dragging .obx-sh-run, #obx-shift.dragging .obx-sh-hd { animation: none; }
+#obx-shift .obx-sh-run span { display: flex; align-items: center; gap: 6px; padding: 0 6px; min-width: 0; font: 600 11px/1 'IBM Plex Mono', monospace; color: #FFFFFF; text-shadow: 0 1px 2px rgba(0,0,0,0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#obx-shift .obx-sh-run span b { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; background: #F2F2F2; color: #0F0F0F; font: 800 10px/1 'JetBrains Mono', monospace; text-shadow: none; }
+/* the handle: a white line you grab, wider invisible hit area, glows yellow while held */
+#obx-shift .obx-sh-hd { position: absolute; top: -8px; bottom: -8px; width: 28px; margin-left: -14px; z-index: 5; pointer-events: auto; cursor: ew-resize; touch-action: none; outline: none;
+  transition: left .16s cubic-bezier(.2,.8,.2,1); animation: obxShHd .4s .3s ease both; }
+@keyframes obxShHd { from { opacity: 0; } to { opacity: 1; } }
+#obx-shift.dragging .obx-sh-hd { transition: none; }
+#obx-shift .obx-sh-hd::before { content: ''; position: absolute; left: 12px; top: 8px; bottom: 8px; width: 4px; background: #FFFFFF; box-shadow: 0 0 0 1px rgba(0,0,0,0.6); transition: background .15s, box-shadow .15s, transform .15s; }
+#obx-shift .obx-sh-hd::after { content: ''; position: absolute; left: 7px; top: 50%; width: 14px; height: 22px; margin-top: -11px; background: #FFFFFF; box-shadow: 0 0 0 1px rgba(0,0,0,0.6);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 5px 100%, 0 calc(100% - 5px)); transition: background .15s, transform .15s; }
+#obx-shift .obx-sh-hd:hover::before, #obx-shift .obx-sh-hd:hover::after, #obx-shift .obx-sh-hd:focus-visible::before, #obx-shift .obx-sh-hd:focus-visible::after { background: #FFB800; }
+#obx-shift .obx-sh-hd:hover::after { transform: scale(1.12); }
+#obx-shift .obx-sh-hd.on::before, #obx-shift .obx-sh-hd.on::after { background: #FFB800; box-shadow: 0 0 0 1px #0F0F0F, 0 0 12px rgba(255,184,0,0.7); }
+#obx-shift .obx-sh-tip { position: absolute; top: -34px; transform: translateX(-50%); z-index: 6; background: #FFB800; color: #0F0F0F; font: 800 11px/1 'JetBrains Mono', monospace; padding: 7px 9px; white-space: nowrap; pointer-events: none; animation: obxShTip .15s ease both; }
+@keyframes obxShTip { from { opacity: 0; transform: translate(-50%, 4px); } to { opacity: 1; transform: translateX(-50%); } }
+#obx-shift .timeoff-shift-cell { transition: opacity .22s ease, filter .22s ease; }
+@media (max-width: 640px) { #obx-shift .obx-sh-tiles { grid-template-columns: 1fr; } #obx-shift .obx-sh-sub { display: block; margin: 4px 0 0; } #obx-shift .obx-sh-hd { width: 36px; margin-left: -18px; } #obx-shift .obx-sh-hd::before { left: 16px; } #obx-shift .obx-sh-hd::after { left: 11px; } }
+@media (prefers-reduced-motion: reduce) { #obx-shift .obx-sh-run, #obx-shift .obx-sh-hd, #obx-shift .obx-sh-tip { animation: none; transition: none; } }
+
+/* v273 own copies of the Time Off cell styles (the Time Off script restyles every .timeoff-shift-cell on the page) */
+#obx-shift .obx-sh-cell { flex: 1; position: relative; opacity: 0.35; transition: opacity .22s ease, filter .22s ease; }
+#obx-shift .obx-sh-cell + .obx-sh-cell { box-shadow: inset 1px 0 0 rgba(0,0,0,0.22); }
+#obx-shift .obx-sh-cell.is-hour-start { box-shadow: inset 2px 0 0 rgba(0,0,0,0.55); }
+#obx-shift .obx-sh-cell:first-child { box-shadow: none; }
+#obx-shift .obx-sh-cell.is-past { opacity: 0.15; filter: grayscale(0.8) brightness(0.7); }
+#obx-shift .obx-sh-cell.is-break { background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0,0,0,0.32) 4px 6px) !important; opacity: 0.38; }
+#obx-shift .obx-sh-cell.selected { opacity: 0.9; }
+#obx-shift .obx-sh-run { position: absolute; top: 0; bottom: 0; box-shadow: inset 0 2px 0 #FFFFFF, inset 0 -2px 0 #FFFFFF, inset 2px 0 0 #FFFFFF, inset -2px 0 0 #FFFFFF; }
+#obx-shift .obx-sh-now { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: rgba(57,217,138,0.95); box-shadow: 0 0 10px rgba(57,217,138,0.8); pointer-events: none; z-index: 6; animation: nowLinePulse 2.6s ease-in-out infinite; }
