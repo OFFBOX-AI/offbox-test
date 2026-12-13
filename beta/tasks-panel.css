@@ -3032,6 +3032,13 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 /* solved today: one small badge at the end of the row, same height as the row's other labels; the note shows on hover */
 .obx-solved { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 16px; margin-left: 6px; padding: 0 6px 0 4px; font-weight: 800; font-size: 9px; line-height: 1; letter-spacing: 0.06em; color: #39D98A; background: rgba(57,217,138,0.13); border-radius: 3px; cursor: default; }
 .obx-solved .ti { font-size: 11px; }
+.obx-solved { cursor: pointer; transition: background .15s ease, color .15s ease; }
+.obx-solved:hover, .obx-solved.on { background: #39D98A; color: #0b2016; }
+/* the note on how it was solved, opened from the badge: a quiet line tucked under its task */
+#obx-people .obx-dlist li.obx-solnote { height: auto !important; min-height: 0; margin-top: -2px; padding: 5px 10px 6px 14px; display: flex; align-items: flex-start; gap: 8px; background: rgba(57,217,138,0.06); font-size: 11.5px; line-height: 1.4; color: rgba(255,255,255,0.82); cursor: default; animation: obxSolIn .18s ease; }
+#obx-people .obx-dlist li.obx-solnote .tx { white-space: normal; flex: 1; }
+#obx-people .obx-dlist li.obx-solnote em { flex: none; font-style: normal; font-size: 10px; color: rgba(255,255,255,0.45); }
+@keyframes obxSolIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 #obx-bform .l em.req { font-style: normal; font-size: 9px; letter-spacing: 0.06em; color: #FFD43B; margin-left: 6px; text-transform: uppercase; }
 #obx-people .obx-dlist li:has(.obx-how) { height: auto !important; min-height: 26px; align-items: flex-start; padding-top: 5px; padding-bottom: 6px; }
 #obx-people .obx-dlist li:has(.obx-how) .tx { white-space: normal; }

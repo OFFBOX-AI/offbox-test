@@ -2233,7 +2233,7 @@ function renderToday() {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
       const showAll = st.expanded.has(p.email), cut = showAll ? items.length : 5;
-      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}<span class="kl">${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : HEAD_LBL[k]}</span></li>`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
+      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}<span class="kl">${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : HEAD_LBL[k]}</span></li>${solNote(t, k)}`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
@@ -5868,9 +5868,22 @@ function openBlockForm(t, status, anchor, kindKey) {
 function _bfOutside(e) { if (!e.target.closest('#obx-bform')) { closeBlockForm(); scheduleRender(); } }
 // Solving a blocker: a short note on what fixed it. It goes into the task's comments (and on to Notion), then the task moves on.
 // Today: the note under a blocker (how to unblock it) and under a task solved today (how it was solved)
+// a solved badge opens the note on how it was solved, under the row; closed by default
+const SOLOPEN = new Set();
+function solNote(t, k) {
+  if (!SOLOPEN.has(t.id) || k === 'unblock' || k === 'blocked' || !(t.solved && t.solved.text && t.solved.day === todayStr())) return '';
+  return `<li class="obx-solnote" data-sol="${esc(t.id)}"><span class="tx">${esc(t.solved.text)}</span><em>${esc(String(nameOf(t.solved.by)).split(/\s+/)[0])}</em></li>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#obx-people .obx-solved'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const li = b.closest('li[data-id]'), id = li && li.dataset.id; if (!id) return;
+  if (SOLOPEN.has(id)) SOLOPEN.delete(id); else SOLOPEN.add(id);
+  renderToday();
+}, true);
 function blkNote(t, k) {
   if (k === 'unblock' || k === 'blocked') return '';
-  if (t.solved && t.solved.text && t.solved.day === todayStr() && bucket(t.status) !== 'blocked') return `<span class="obx-solved" title="${esc('Solved by ' + String(nameOf(t.solved.by)).split(/\s+/)[0] + ': ' + t.solved.text)}"><i class="ti ti-check"></i>SOLVED</span>`;   // just the badge; the note is on hover and in the task's comments
+  if (t.solved && t.solved.text && t.solved.day === todayStr() && bucket(t.status) !== 'blocked') return `<span class="obx-solved${SOLOPEN.has(t.id) ? ' on' : ''}" title="How it was solved"><i class="ti ti-check"></i>SOLVED</span>`;   // just the badge; press it to open the note under the row
   return '';
 }
 const blkSig = ts => ts.map(t => (t.block ? t.block.why : '') + '/' + (t.solved ? t.solved.text + t.solved.day : '')).join('|');
