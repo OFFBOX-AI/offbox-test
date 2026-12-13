@@ -2779,11 +2779,18 @@ function applyPlanToLog() {
   }
   if (m === 'out') {
     let ok = tasks.length > 0, nDone = 0; const lines = [];
-    tasks.forEach(t => {
-      const b = bucket(t.status), done = b === 'done', why = done ? '' : String((st.plan.check[t.id] || {}).reason || '').trim();
+    const minOf = id => (typeof SH !== 'undefined' && SH.min && SH.min[id]) || 0, fmtMin = m => m < 60 ? Math.round(m) + 'm' : (m / 60).toFixed(1) + 'h';
+    tasks.slice().sort((x, y) => minOf(y.id) - minOf(x.id)).forEach(t => {   // highest hours first, like the old form
+      const b = bucket(t.status), done = b === 'done', why = done ? '' : String((st.plan.check[t.id] || {}).reason || '').trim(), m = minOf(t.id);
       if (done) nDone++; else if (!why) ok = false;   // done rows need nothing; anything else needs a reason
-      lines.push(`${t.name}: ${done ? 'Done' : (b === 'blocked' ? 'Blocked (' + (t.status === 'BLOCKED' ? 'other' : t.status) + ')' : ({ todo: 'Still to do', active: 'Still active' })[b] || LABEL[b]) + (why ? ' - ' + why : '')}`);
+      lines.push(`${t.name}: ${done ? 'Done' : (b === 'blocked' ? 'Blocked (' + (t.status === 'BLOCKED' ? 'other' : t.status) + ')' : ({ todo: 'Still to do', active: 'Still active' })[b] || LABEL[b]) + (why ? ' - ' + why : '')}${m ? ' [' + fmtMin(m) + ']' : ''}`);
     });
+    // today's time off goes in the log too
+    { const me = Object.entries((st.today && st.today.day === todayStr() && st.today.people) || {}).find(([e]) => isMeEmail(e) || canonical(e) === canonical(st.me));
+      const c12 = m => { let h = Math.floor(m / 60) % 24; const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + String(m % 60).padStart(2, '0') + ' ' + ap; };
+      ((me && me[1].off) || []).forEach(w => { const f = w.full ? null : toMin(w.from), to = w.full ? null : toMin(w.to);
+        lines.push(`Time off: ${w.full ? 'whole day' : c12(f) + ' - ' + c12(to)}${w.reason ? ' (' + w.reason + ')' : ''}${f != null && to != null ? ' [' + fmtMin(to - f) + ']' : ''}`); }); }
+    window.__obxTotalHours = typeof SH !== 'undefined' && SH.total ? Math.round(SH.total / 60 * 100) / 100 : 0;
     const ratio = tasks.length ? nDone / tasks.length : 0;
     const comp = ok ? (ratio === 1 ? 'fully' : ratio >= 0.5 ? 'mostly' : ratio > 0 ? 'partially' : 'not') : '', reason = ok ? lines.join('\n').slice(0, 1500) : '';
     if (state.completion !== comp || state.completionReason !== reason) {
@@ -7175,9 +7182,10 @@ function shSync() {
   const saved = LS.get('obx_shift6', null);
   if (!SH.blocks && saved && saved.day === todayStr()) { SH.blocks = saved.blocks; SH.touched = true; }
   const idSig = ids.join() + '|' + n;
-  if (!SH.blocks || (!SH.touched && SH.idSig !== idSig)) {   // first look: one block per task, one after another, sized by what you worked on (the break inside a block doesn't count)
+  if (!SH.hdLoaded && st.user) { SH.hdLoaded = true; getDoc(doc(db, 'hours', todayStr() + '_' + canonical(st.me))).then(d => { const x = d.exists() ? d.data() : null; if (x && (x.items || []).length && !SH.touched) { SH.logged = {}; x.items.forEach(i => { SH.logged[i.id] = i.min; }); SH.idSig = ''; SH.sig = ''; shPaint(); } }).catch(() => {}); }
+  if (!SH.blocks || (!SH.touched && SH.idSig !== idSig)) {   // first look: one block per task, one after another, sized by hours already logged today, else by what you worked on (the break inside a block doesn't count)
     SH.idSig = idSig; const work = []; for (let q = 0; q < n; q++) if (counts(q)) work.push(q);
-    const sp = shSplit(ids, work.length * SH.STEP); SH.blocks = []; let w = 0;
+    const sp = SH.logged ? ids.map(id => Math.round((SH.logged[id] || 0) / SH.STEP) * SH.STEP) : shSplit(ids, work.length * SH.STEP); SH.blocks = []; let w = 0;
     ids.forEach((id, k) => { const c = sp[k] / SH.STEP; if (!c || w >= work.length) return; const s0 = work[w], e0 = work[Math.min(work.length, w + c) - 1] + 1; w += c; SH.blocks.push({ id, s: s0, e: e0 }); });
   }
   { const seen = new Set(); SH.blocks = (SH.blocks || []).filter(b => !seen.has(b.id) && seen.add(b.id)); }   // never more than one block per task
@@ -7236,6 +7244,7 @@ function shLayout(box) {   // place the blocks and update the numbers without re
   const cov = q => SH.blocks.some(b => q >= b.s && q < b.e); let g0 = -1;
   for (let q = 0; q <= n; q++) { const freeQ = q < n && SH.counts(q) && !cov(q); if (freeQ && g0 < 0) g0 = q; if (!freeQ && g0 >= 0) { if (q - g0 >= 2) { const g = document.createElement('div'); g.className = 'obx-sh-gap'; g.style.left = g0 / n * 100 + '%'; g.style.width = (q - g0) / n * 100 + '%'; g.innerHTML = `<span>${shHM((q - g0) * SH.STEP)}${q - g0 >= 4 ? ' free' : ''}</span>`; el.prepend(g); } g0 = -1; } }
   const tot = box.querySelector('.obx-sh-tot'); if (tot) tot.textContent = shHM(SH.total);
+  try { applyPlanToLog(); } catch (e) {}
   shTags(box);
 }
 function shHook(box) {
