@@ -2058,7 +2058,7 @@ const toMin = x => { const m = String(x || '').match(/(\d{1,2}):(\d{2})/); retur
 function offState(email) {
   const d = (st.today && st.today.day === todayStr() && st.today.people && st.today.people[canonical(email)]) || null;
   if (!d) return null;
-  const wins = d.off || [], now = riyadhNow().min;
+  const wins = (d.off || []).filter(w => w.full || !w.from || !w.to || toMin(w.to) > toMin(w.from)), now = riyadhNow().min;   // a cancelled time off is an empty window
   for (const w of wins) {
     if (w.full) return { kind: 'off', full: true, reason: w.reason };
     const f = toMin(w.from) ?? 0, t = toMin(w.to) ?? 1440;
@@ -5712,12 +5712,13 @@ function initFixedPage() {
   const on = () => mq.matches && LS.get('obx_fixed_page', true) !== false;
   const pin = () => {
     document.documentElement.classList.toggle('obx-fixedpage', on());
-    if (!on() || !document.body.classList.contains('obx-open')) { col.style.left = col.style.right = col.style.top = col.style.height = ''; return; }
+    if (!on() || !document.body.classList.contains('obx-open') || document.body.classList.contains('obx-logs-off')) { col.style.left = col.style.right = col.style.top = col.style.height = ''; return; }   // log hidden: the panel places itself
     const r = c.getBoundingClientRect(), hr = c.querySelector('.header-row'), top = Math.round(hr ? hr.getBoundingClientRect().top : r.top + 20);   // where the clock sits on screen (it is pinned, so scrolling never moves this)   // top edge level with the clock
     col.style.top = top + 'px'; col.style.height = Math.max(300, innerHeight - top - 20) + 'px';
     if (document.body.classList.contains('obx-right')) { col.style.right = 'auto'; col.style.left = Math.round(r.right + 24) + 'px'; }
     else { col.style.left = 'auto'; col.style.right = Math.round(innerWidth - r.left + 24) + 'px'; }
   };
+  window.__obxPin = pin;
   let t = 0; const follow = () => { const end = performance.now() + 600; cancelAnimationFrame(t); const step = () => { pin(); if (performance.now() < end) t = requestAnimationFrame(step); }; step(); };   // rides along while the log card slides over
   // everything under the clock scrolls in its own box; the clock row sits above it and never moves
   let ls = byId('obx-logscroll'), hr = c.querySelector(':scope > .header-row');
@@ -7425,3 +7426,48 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
 
 // every rename goes through write(): keep the first letter capital
 { const w1 = write; write = function (id, fields) { if (fields && typeof fields.name === 'string') fields.name = capName(fields.name); return w1.apply(this, arguments); }; }
+
+// ---- Hide the log side: a LOG tab on the other screen edge folds the log away and the tasks panel fills the screen ----
+(() => {
+  const wideOK = () => window.matchMedia('(min-width: 1220px)').matches;
+  const col = () => byId('obx-col');
+  function tab() {
+    let t = byId('obx-logtab'); if (t) return t;
+    t = document.createElement('button'); t.type = 'button'; t.id = 'obx-logtab'; t.title = 'Hide or show the log side';
+    t.innerHTML = '<i class="ti ti-chevron-right obx-logtab-chev"></i><span>LOG</span>';
+    t.onclick = () => setLogs(!document.body.classList.contains('obx-logs-off'));
+    document.body.appendChild(t); return t;
+  }
+  // the panel's box when it fills the screen: 46px from each edge (room for both tabs), measured against whatever it's positioned in
+  function fit() {
+    const c = col(); if (!c) return;
+    const was = document.body.classList.contains('obx-logs-off'); if (!was) return;
+    const z = c.getBoundingClientRect(), cs = getComputedStyle(c), vh = window.innerHeight;
+    const bx = z.left - (parseFloat(cs.left) || 0), by = z.top - (parseFloat(cs.top) || 0);   // where its containing box sits on screen
+    c.style.setProperty('--lx', (46 - bx) + 'px'); c.style.setProperty('--ly', (20 - by) + 'px');
+    c.style.setProperty('--lw', (window.innerWidth - 92) + 'px'); c.style.setProperty('--lh', (vh - 40) + 'px');
+  }
+  window.addEventListener('resize', () => fit());
+  function setLogs(off, silent) {
+    const b = document.body, c = col(); LS.set('obx_logs_off', !!off);
+    if (silent || !c || !b.classList.contains('obx-open') || !wideOK() || matchMedia('(prefers-reduced-motion: reduce)').matches) { b.classList.toggle('obx-logs-off', !!off); fit(); return; }
+    if (b.classList.contains('obx-logs-off') === !!off) return;
+    if (typeof haptic === 'function') haptic(8);
+    const from = c.getBoundingClientRect();
+    let to;
+    if (off) { b.classList.add('obx-logs-off'); fit(); to = c.getBoundingClientRect(); }
+    else { b.classList.remove('obx-logs-off'); try { window.__obxPin && window.__obxPin(); } catch (e) {} to = c.getBoundingClientRect(); b.classList.add('obx-logs-off', 'obx-logs-back'); }
+    // animate in the panel's own coordinates (its offset from where --lx/--ly put it is the screen offset)
+    const z = c.getBoundingClientRect(), ox = parseFloat(c.style.getPropertyValue('--lx')) || 0, oy = parseFloat(c.style.getPropertyValue('--ly')) || 0;
+    const kf = r => ({ left: (ox + r.left - z.left) + 'px', top: (oy + r.top - z.top) + 'px', width: r.width + 'px', height: r.height + 'px', right: 'auto', bottom: 'auto' });
+    const a = c.animate([kf(from), kf(to)], { duration: 420, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' });
+    a.onfinish = a.oncancel = () => { if (!off) b.classList.remove('obx-logs-off', 'obx-logs-back'); };
+  }
+  function boot() {
+    if (!byId('obx-col')) return setTimeout(boot, 400);
+    tab(); setLogs(!!LS.get('obx_logs_off', false), true);
+    new MutationObserver(() => requestAnimationFrame(fit)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    setTimeout(fit, 800);
+  }
+  boot();
+})();
