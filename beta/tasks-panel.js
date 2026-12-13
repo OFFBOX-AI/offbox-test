@@ -367,7 +367,7 @@ function joinPresence() {
       const stt = PRES_OLD[c.state] || c.state || 'active';
       // one person, several tabs or devices: the liveliest one wins, and their last input is the latest from any of them
       const r1 = PRES_RANK[stt] || 0, r0 = PRES_RANK[cur.state] || 0;
-      if (!cur.state || r1 > r0 || (r1 === r0 && (Number(c.idle) || 0) > (cur.idleOf || 0))) { cur.state = stt; cur.act = c.act || ''; cur.since = c.at || 0; cur.idleOf = Number(c.idle) || 0; }
+      if (!cur.state || r1 > r0 || (r1 === r0 && (Number(c.idle) || 0) > (cur.idleOf || 0))) { cur.state = stt; cur.act = c.act || ''; cur.tid = c.tid || ''; cur.since = c.at || 0; cur.idleOf = Number(c.idle) || 0; }
       cur.idle = Math.max(cur.idle || 0, Number(c.idle) || 0);
       cur.ping = (cur.ping || 0) + (Number(c.ping) || 0);
       if (c.ev && c.ev.id && (!cur.ev || (Number(c.ev.at) || 0) > (Number(cur.ev.at) || 0))) cur.ev = c.ev;
@@ -1741,11 +1741,12 @@ function presTick(force) {
   const act = ['drag', 'type', 'active'].includes(s) ? (doing || s !== 'active' ? '!' : '') + PRES.act : '';
   PRES.state = s; PRES.sentAct = act;
   if (!st.myConn) return;
-  const key = s + '|' + act, now = Date.now();
+  const tid = ['type', 'active'].includes(s) && act ? (PRES.tid || '') : '';
+  const key = s + '|' + act + '|' + tid, now = Date.now();
   const pingDue = force === 'ping' && now - PRES.sentAt > 1200;
   if (key === PRES.sent && !pingDue) return;
   PRES.sent = key; PRES.sentAt = now;
-  update(st.myConn, { state: s, act, at: rtNow(), idle: PRES.lastInput, ping: PRES.ping }).catch(() => { PRES.sent = ''; });
+  update(st.myConn, { state: s, act, tid, at: rtNow(), idle: PRES.lastInput, ping: PRES.ping }).catch(() => { PRES.sent = ''; });
 }
 function markAction(label) { PRES.lastInput = PRES.lastDo = Date.now(); PRES.act = String(label || '').slice(0, 80); if (/^Moving/.test(PRES.act)) PRES.lastDrag = Date.now(); PRES.ping++; presTick('ping'); }
 // What did a click land on? A few words for the hover card.
@@ -1775,7 +1776,10 @@ function initPresence() {
   window.addEventListener('wheel', () => touch(''), { capture: true, passive: true });
   window.addEventListener('keydown', e => {
     const a = document.activeElement;
-    const where = a && a.closest && (a.closest('#obx-info') ? 'Editing task details' : a.closest('#obx-col') ? 'Typing in the task panel' : 'Writing the daily log');
+    const row = a && a.closest && a.closest('[data-id]'), inInfo = a && a.closest && a.closest('#obx-info');
+    const tid = inInfo ? (st.sel || '') : row && find(row.dataset.id) ? row.dataset.id : '', tn = tid ? (find(tid) || {}).name || '' : '';
+    PRES.tid = tid;   // which task they're writing in, so others can jump there
+    const where = a && a.closest && (tn ? 'Writing in "' + tn.slice(0, 50) + '"' : inInfo ? 'Editing task details' : a.closest('#obx-col') ? 'Typing in the task panel' : 'Writing the daily log');
     PRES.lastDo = Date.now(); touch(where, true);
   }, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => presTick());
@@ -1785,6 +1789,7 @@ function initPresence() {
   if (ob) {
     ob.addEventListener('mouseover', e => { const el = e.target.closest('.obx-pres'); _presHover = el ? el.dataset.email : ''; paintPresCard(); });
     ob.addEventListener('mouseleave', () => { _presHover = ''; paintPresCard(); });
+    ob.addEventListener('click', e => { const el = e.target.closest('.obx-pres[data-tid]'); if (!el) return; const id = el.dataset.tid; if (!find(id)) return; e.preventDefault(); _presHover = ''; paintPresCard(); openFromToday(id); toast(nameOf(el.dataset.email) + ' is writing here'); });
   }
 }
 function presAgo(at) {   // under an hour: 12m ago; today: at 9:14 AM; yesterday 9:14 PM; older: Mon 9:14 PM
@@ -1976,10 +1981,10 @@ function presInfo(email) {
   const quiet = idle >= 60e3 ? `no input for ${presDur(idle)}` : '';
   const live = ['drag', 'type', 'active'].includes(stt), raw = live ? String(p.act || '') : '';
   const doing = raw.startsWith('!'), act = raw.replace(/^!/, '');
-  return { state: stt, line: PRES_TXT[stt] + (quiet && !live ? ' · ' + quiet : ''), act, doing: doing && !!act, ping: p.ping || 0 };
+  return { state: stt, line: PRES_TXT[stt] + (quiet && !live ? ' · ' + quiet : ''), act, doing: doing && !!act, ping: p.ping || 0, tid: (() => { const id = p.tid || (p.edit && p.edit.t) || ''; return live && id && find(id) ? id : ''; })() };
 }
 // "Moving TP1", "Set active: CRM", "Renaming Batch 3": a few words, never a sentence.
-function shortAct(a) { a = String(a || '').replace(/^Set (\w+): /, '→ $1 · ').replace(/^Planning today: /, 'Planning · ').replace(/^Writing the description of /, 'Writing · ').replace(/"/g, ''); return a.length > 22 ? a.slice(0, 21) + '…' : a; }
+function shortAct(a) { a = String(a || '').replace(/^Set (\w+): /, '→ $1 · ').replace(/^Planning today: /, 'Planning · ').replace(/^Writing the description of /, 'Writing · ').replace(/^Writing in /, 'Writing · ').replace(/"/g, ''); return a.length > 22 ? a.slice(0, 21) + '…' : a; }
 function offDur(mins) { const m = Math.max(1, Math.round(mins || 0)); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : ''); }
 function presDur(ms) { const m = Math.round(ms / 60e3); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60 ? (m % 60) + 'm' : ''); }
 const _pings = {};
@@ -2002,7 +2007,9 @@ function renderOnline(tick) {
     { let tm = el.querySelector('.obx-pres-tm'); if (!tm) { tm = document.createElement('span'); tm.className = 'obx-pres-tm'; el.appendChild(tm); }
       const t = isOff ? (off.full ? 'day' : offDur(off.mins)) : ''; if (tm.textContent !== t) tm.textContent = t;
       el.title = ''; }
-    if (el.className !== cls) el.className = cls;
+    const jump = !isOff && p.tid && !isMeEmail(p.email) ? p.tid : '';
+    if ((el.dataset.tid || '') !== jump) { if (jump) el.dataset.tid = jump; else delete el.dataset.tid; }
+    if (el.className !== cls + (jump ? ' jump' : '')) el.className = cls + (jump ? ' jump' : '');
     const pr = st.profiles[key] || {}, phSig = (pr.custom || pr.photo || '').slice(-32) + '|' + nameOf(p.email);
     if (el.dataset.ph !== phSig) { el.dataset.ph = phSig; el.querySelector('.obx-pres-av').innerHTML = avatarHTML(p.email); }
     const bi = el.querySelector('.obx-pres-b'), bc = 'obx-pres-b ti ' + (isOff ? 'ti-beach' : (PRES_ICON[p.state] || ''));
@@ -2032,7 +2039,7 @@ function paintPresCard() {
   const off = offState(_presHover);
   const html = off && off.kind === 'off'
     ? `<b>${esc(nameOf(_presHover))}</b><span class="st s-timeoff"><i class="ti ti-beach"></i>Time off</span><span class="why">${esc(off.reason || off.legacy || 'No reason given')}</span>${off.full ? '<em>Off for the rest of today</em>' : `<em>Back at ${esc(t12(off.to))} · in ${esc(cdText(off.to))}</em>`}`
-    : `<b>${esc(nameOf(_presHover))}</b><span class="st s-${i.state}"><i class="ti ${PRES_ICON[i.state] || 'ti-circle-off'}"></i>${esc(i.line)}</span>${off && off.kind === 'later' ? `<em>Time off later: ${esc(t12(off.from))} to ${esc(t12(off.to))}${off.reason ? ' · ' + esc(off.reason) : ''}</em>` : ''}${i.act ? `<em>${esc(i.act)}</em>` : ''}`;
+    : `<b>${esc(nameOf(_presHover))}</b><span class="st s-${i.state}"><i class="ti ${PRES_ICON[i.state] || 'ti-circle-off'}"></i>${esc(i.line)}</span>${off && off.kind === 'later' ? `<em>Time off later: ${esc(t12(off.from))} to ${esc(t12(off.to))}${off.reason ? ' · ' + esc(off.reason) : ''}</em>` : ''}${i.act ? `<em>${esc(i.act)}</em>` : ''}${i.tid && !isMeEmail(_presHover) ? `<span class="go"><i class="ti ti-arrow-right"></i>Click their photo to jump there</span>` : ''}`;
   if (c.innerHTML !== html) c.innerHTML = html;
   const r = el.getBoundingClientRect(); c.style.left = Math.min(r.left, window.innerWidth - 260) + 'px'; c.style.top = (r.bottom + 8) + 'px'; c.classList.add('on');
 }
@@ -2241,7 +2248,8 @@ function renderToday() {
     }
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
-    return `<div class="obx-person${open ? ' open' : ''}${off && off.kind === 'off' ? ' isoff' : ''}" data-email="${esc(p.email)}" data-sig="${esc([folded, st.expanded.has(p.email), d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id)), ub.map(t => t.id).join(), blkSig([...ub, ...dayItems(p, tday).map(i => i.t)])].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
+    const nolog = workday && !d.loginAt && !(off && off.kind === 'off') && riyadhNow().min >= WORK.start;   // a workday, past 9 AM, and no Log In yet
+    return `<div class="obx-person${open ? ' open' : ''}${off && off.kind === 'off' ? ' isoff' : ''}${nolog ? ' nolog' : ''}" data-email="${esc(p.email)}" data-sig="${esc([folded, st.expanded.has(p.email), d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, nolog, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id)), ub.map(t => t.id).join(), blkSig([...ub, ...dayItems(p, tday).map(i => i.t)])].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
       ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><button type="button" class="obx-pfold${folded ? ' on' : ''}" title="${folded ? 'Show all their tasks' : 'Fold'}"><i class="ti ti-chevron-down"></i></button><span class="nm">${esc(p.name)}</span>${tags}${pillS}</div>${off && off.kind === 'off' ? `<div class="obx-offwhy"><i class="ti ti-beach"></i><span title="${esc(off.reason || off.legacy || 'Time off')}">${esc(off.reason || off.legacy || 'Time off')}</span>${off.full ? '' : `<em>back ${esc(t12(off.to))}</em>`}</div>` : ''}${meetChipsHTML(p.email)}${goal}${doing}</div></div>`;
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
@@ -3384,7 +3392,7 @@ async function createActionTask(a, parent, meetingTitle) {
   const rnd = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
   const id = 'local_' + rnd;
   await setDoc(doc(db, 'tasks', id), {
-    name: String(a.what).slice(0, 200), status: 'TODO', open: true, parentId: pid, parentName: parent.name || '',
+    name: capName(String(a.what)).slice(0, 200), status: 'TODO', open: true, parentId: pid, parentName: parent.name || '',
     pillarName: plevel === 0 ? parent.name : (parent.pillarName || parent.pillar || ''),
     objectiveId: plevel === 1 ? pid : (parent.objectiveId || ''), level: plevel + 1, assigneeEmails: [me ? me.email : st.me], assigneeNames: [me ? me.name : (st.user.displayName || '')],
     deadline: a.due || todayStr(), priority: '', source: 'meeting', createdBy: st.me, createdAt: serverTimestamp(),
