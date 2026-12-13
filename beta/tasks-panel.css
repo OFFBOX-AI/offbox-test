@@ -3961,3 +3961,11 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 .colorbar.obx-days i.wk { box-shadow: inset 1px 0 0 #222; }
 .colorbar.obx-days i.we { background: repeating-linear-gradient(45deg, rgba(255,255,255,0.035) 0 4px, transparent 4px 5.66px); }
 .colorbar.obx-days i.now { background: #39D98A; color: #0E0E0E; }
+
+/* the TASKS and LOG edge tabs: half as wide, flush to the screen edge; resting the mouse on one for a second opens it back to full width, and only then does a click work */
+@media (min-width: 1220px) {
+  #obx-tab, #obx-logtab { width: 17px !important; overflow: hidden; transition: width 0.18s cubic-bezier(0.22, 0.61, 0.36, 1), filter 0.15s ease, opacity 0.2s ease; }
+  #obx-tab > *, #obx-logtab > * { opacity: 0; transition: opacity 0.12s ease; }
+  #obx-tab.obx-wide, #obx-logtab.obx-wide { width: 34px !important; }
+  #obx-tab.obx-wide > *, #obx-logtab.obx-wide > * { opacity: 1; transition-delay: 0.06s; }
+}

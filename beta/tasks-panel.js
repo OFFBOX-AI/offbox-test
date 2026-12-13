@@ -3006,6 +3006,11 @@ function dayStrip() {
   }
   bar.classList.add('obx-days'); bar.innerHTML = h;
 }
+// the edge tabs are slim: rest the mouse on one for a second and it opens to full width; only an open tab takes a click
+document.addEventListener('pointerover', e => { const t = e.target.closest && e.target.closest('#obx-tab, #obx-logtab'); if (!t || t._wideT || t.classList.contains('obx-wide')) return;
+  t._wideT = setTimeout(() => { t._wideT = 0; t.classList.add('obx-wide'); }, 1000);
+  const out = ev => { if (t.contains(ev.relatedTarget)) return; clearTimeout(t._wideT); t._wideT = 0; t.classList.remove('obx-wide'); t.removeEventListener('pointerout', out); }; t.addEventListener('pointerout', out); });
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#obx-tab, #obx-logtab'); if (t && !t.classList.contains('obx-wide') && window.innerWidth >= 1220 && e.isTrusted) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 dayStrip(); setInterval(dayStrip, 60e3); window.addEventListener('resize', () => dayStrip());
 
 mount();
