@@ -3891,7 +3891,7 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 /* v290 LOG tab: on the screen edge opposite the TASKS tab. It folds the log side away so the tasks panel fills the screen. */
 #obx-logtab { display: none; }
 @media (min-width: 1220px) {
-  #obx-logtab { position: fixed; z-index: 980; top: 50%; translate: 0 -50%; width: 34px; padding: 14px 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+  #obx-logtab { position: fixed; z-index: 980; top: 50%; translate: 0 -50%; width: 34px; padding: 14px 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px;
     writing-mode: vertical-rl; cursor: pointer; background: #A78BFA; color: #0F0F0F; border: none; font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 11px; letter-spacing: 2px;
     box-shadow: 0 8px 24px rgba(0,0,0,0.5); transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease, filter 0.15s ease; opacity: 0; pointer-events: none; transform: scale(0.8); }
   #obx-logtab i { writing-mode: horizontal-tb; font-size: 15px; transition: transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1); }

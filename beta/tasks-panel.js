@@ -7530,7 +7530,12 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
     t = document.createElement('button'); t.type = 'button'; t.id = 'obx-logtab'; t.title = 'Hide or show the log side';
     t.innerHTML = '<i class="ti ti-chevron-right obx-logtab-chev"></i><span>LOG</span>';
     t.onclick = () => setLogs(!document.body.classList.contains('obx-logs-off'));
-    document.body.appendChild(t); return t;
+    document.body.appendChild(t);
+    // same size as the TASKS tab on the other edge
+    const twin = byId('obx-tab'), match = () => { if (twin && twin.offsetHeight) { t.style.height = twin.offsetHeight + 'px'; t.style.width = twin.offsetWidth + 'px'; } };
+    if (twin && window.ResizeObserver) new ResizeObserver(match).observe(twin);
+    match(); setTimeout(match, 600);
+    return t;
   }
   // the panel's box when it fills the screen: 46px from each edge (room for both tabs), measured against whatever it's positioned in
   function fit() {
