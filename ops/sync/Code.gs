@@ -360,7 +360,7 @@ function pushDirty(onlyDocId) {
       var props = {};
       var fields = d.dirtyFields && d.dirtyFields.length ? d.dirtyFields : ['name', 'status'];
       var creating = !d.notionId;
-      if (creating || fields.indexOf('name') >= 0) props['Task Name'] = { title: [{ text: { content: d.name } }] };
+      if (creating || fields.indexOf('name') >= 0) props['Task Name'] = { title: [{ text: { content: String(d.name || '').replace(/^(\s*(?:OBJ:\s*)?)([a-z\u00e0-\u00ff])/, function (m, p1, ch) { return p1 + ch.toUpperCase(); }) } }] };   // first letter always capital
       if (creating || fields.indexOf('status') >= 0) if (d.status && d.status !== 'ㅤ') props['Status'] = { status: { name: d.status } };
       if (creating || fields.indexOf('deadline') >= 0) props['Deadline'] = d.deadline ? { date: { start: d.deadline } } : { date: null };
       if (fields.indexOf('hours') >= 0) props['Hours Logged'] = { number: Math.round((Number(d.hours) || 0) * 100) / 100 };   // logged at Log Out

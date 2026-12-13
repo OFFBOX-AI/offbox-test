@@ -2438,7 +2438,10 @@ async function addTask() {
   if (!(await createTask({ name, parent, status: 'TODO' }))) inp.value = name;
 }
 // Creates a task (or an objective, when the parent is a pillar) under any parent. The sync pushes it to Notion.
+// Task names always start with a capital letter (after an "OBJ: " prefix too)
+function capName(v) { return String(v == null ? '' : v).replace(/^(\s*(?:OBJ:\s*)?)(\p{Ll})/u, (m, a, c) => a + c.toUpperCase()); }
 async function createTask({ name, parent, status }) {
+  name = capName(name);
   if (!st.user || !parent) return false;
   emit({ tk: 1, i: 'ti-square-plus', c: '#48FFA2', v: 'added', o: name, to: parent.name ? 'under ' + String(parent.name).replace(/^\s*OBJ\s*[:\-]\s*/i, '') : '' });
   const pid = parent.id || parent.notionId;   // the live layer's id; the sync finds the Notion page itself
@@ -7344,3 +7347,6 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
   };
   go();
 })();
+
+// every rename goes through write(): keep the first letter capital
+{ const w1 = write; write = function (id, fields) { if (fields && typeof fields.name === 'string') fields.name = capName(fields.name); return w1.apply(this, arguments); }; }
