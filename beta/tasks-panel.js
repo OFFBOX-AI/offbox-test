@@ -442,6 +442,8 @@ function allTasks() {
 }
 // Editable only when the task is yours alone. Shared (team) tasks are view-only here; change them in Notion.
 // In Notion the first person assigned is the owner (responsible); everyone after is a helper.
+// A task's start: the date set on it, else the day it was created (a new task starts the day it's made), else its end date.
+const startOf = t => (t && t.start) || (t && t.createdAt ? (c => isNaN(c) ? '' : FMT_DAY.format(new Date(c)))(t.createdAt.seconds ? t.createdAt.seconds * 1000 : Date.parse(t.createdAt)) : '') || (t && t.notionCreatedAt ? FMT_DAY.format(new Date(t.notionCreatedAt)) : '') || (t && t.deadline) || '';
 const ownerOf = t => (t.assigneeEmails || [])[0] || '';
 const isOwner = t => !!ownerOf(t) && st.myEmails.includes(ownerOf(t));
 const canEdit = t => !!st.user;   // for now every founder can change every task (Abdullah's call while testing)
@@ -2501,7 +2503,7 @@ async function createTask({ name, parent, status }) {
       name: name.slice(0, 200), status: status || 'TODO', open: !closed, parentId: pid, parentName: parent.name,
       pillarName: plevel === 0 ? parent.name : (parent.pillarName || parent.pillar || ''),
       objectiveId: plevel === 1 ? pid : (parent.objectiveId || ''), level, assigneeEmails: [me ? me.email : st.me], assigneeNames: [me ? me.name : (st.user.displayName || '')],
-      deadline: todayStr(), priority: '', source: 'panel', createdBy: st.me, createdAt: serverTimestamp(),
+      deadline: todayStr(), priority: '', source: 'panel', start: todayStr(), createdBy: st.me, createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: ['name', 'status', 'deadline'], notionId: null, closedDay: closed ? todayStr() : ''
     });
     w.catch(e => { toast('Not added: ' + (e.code || e.message)); console.warn(e); });
@@ -3434,7 +3436,7 @@ async function createActionTask(a, parent, meetingTitle) {
     name: capName(String(a.what)).slice(0, 200), status: 'TODO', open: true, parentId: pid, parentName: parent.name || '',
     pillarName: plevel === 0 ? parent.name : (parent.pillarName || parent.pillar || ''),
     objectiveId: plevel === 1 ? pid : (parent.objectiveId || ''), level: plevel + 1, assigneeEmails: [me ? me.email : st.me], assigneeNames: [me ? me.name : (st.user.displayName || '')],
-    deadline: a.due || todayStr(), priority: '', source: 'meeting', createdBy: st.me, createdAt: serverTimestamp(),
+    deadline: a.due || todayStr(), priority: '', source: 'meeting', start: todayStr(), createdBy: st.me, createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: ['name', 'status', 'deadline'], notionId: null, closedDay: ''
   });
   const who = canonical(a.who || '');
