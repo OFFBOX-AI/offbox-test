@@ -2075,6 +2075,22 @@ function offState(email) {
   if (d.offNow) return { kind: 'off', full: /today/i.test(d.offNow), reason: '', legacy: d.offNow };
   return null;
 }
+// "I'm back": ends my running time off now. The log server cuts the sheet row and tells the team; the page shows it at once.
+function markBackLocal() {
+  const n = riyadhNow().min, hm = String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+  const ppl = (st.today && st.today.people) || {};
+  Object.keys(ppl).filter(isMeEmail).forEach(e => { const d = ppl[e]; d.offNow = '';
+    (d.off || []).forEach(w => { const f = toMin(w.from) ?? 0, t = toMin(w.to) ?? 1440; if (w.full || (n >= f && n < t)) { if (w.full) { w.full = false; w.from = '09:00'; } w.to = hm; } }); });
+  const pb = byId('obx-people'); if (pb) pb.dataset.html = ''; renderToday(); scheduleRender();
+}
+document.addEventListener('click', async e => {
+  const b = e.target && e.target.closest && e.target.closest('.obx-backbtn'); if (!b) return;
+  e.preventDefault(); e.stopPropagation(); if (b.disabled) return;
+  b.disabled = true; const was = b.innerHTML; b.textContent = 'Sending...';
+  const r = typeof window.OBXImBack === 'function' ? await window.OBXImBack() : { status: 'error', message: 'Reload the page and try again.' };
+  if (r && r.status === 'ok') { markBackLocal(); toast('Welcome back. Your time off ended at ' + t12(r.back_at || '') + '.'); }
+  else { b.disabled = false; b.innerHTML = was; toast((r && r.message) || 'Could not end your time off.'); }
+}, true);
 // seconds left until a Riyadh clock time like '17:20', and the live countdown text: 44m 12s, 1h 05m 12s, 12s
 // how long ago a Riyadh clock time was: just now, 1m ago, 4m ago
 function agoText(hhmm) { const t = toMin(hhmm); if (t == null) return ''; const n = new Date(), now = ((n.getUTCHours() + 3) % 24) * 3600 + n.getUTCMinutes() * 60 + n.getUTCSeconds(), m = Math.floor(Math.max(0, now - t * 60) / 60); return m < 1 ? 'just now' : `${m}m ago`; }
@@ -2250,7 +2266,7 @@ function renderToday() {
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
     const nolog = workday && !d.loginAt && !(off && off.kind === 'off') && riyadhNow().min >= WORK.start;   // a workday, past 9 AM, and no Log In yet
     return `<div class="obx-person${open ? ' open' : ''}${off && off.kind === 'off' ? ' isoff' : ''}${nolog ? ' nolog' : ''}" data-email="${esc(p.email)}" data-sig="${esc([folded, st.expanded.has(p.email), d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, nolog, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id)), ub.map(t => t.id).join(), blkSig([...ub, ...dayItems(p, tday).map(i => i.t)])].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
-      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><button type="button" class="obx-pfold${folded ? ' on' : ''}" title="${folded ? 'Show all their tasks' : 'Fold'}"><i class="ti ti-chevron-down"></i></button><span class="nm">${esc(p.name)}</span>${tags}${pillS}</div>${off && off.kind === 'off' ? `<div class="obx-offwhy"><i class="ti ti-beach"></i><span title="${esc(off.reason || off.legacy || 'Time off')}">${esc(off.reason || off.legacy || 'Time off')}</span>${off.full ? '' : `<em>back ${esc(t12(off.to))}</em>`}</div>` : ''}${meetChipsHTML(p.email)}${goal}${doing}</div></div>`;
+      ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who"><button type="button" class="obx-pfold${folded ? ' on' : ''}" title="${folded ? 'Show all their tasks' : 'Fold'}"><i class="ti ti-chevron-down"></i></button><span class="nm">${esc(p.name)}</span>${tags}${pillS}</div>${off && off.kind === 'off' ? `<div class="obx-offwhy"><i class="ti ti-beach"></i><span title="${esc(off.reason || off.legacy || 'Time off')}">${esc(off.reason || off.legacy || 'Time off')}</span>${off.full ? '' : `<em>back ${esc(t12(off.to))}</em>`}${isMeEmail(p.email) ? '<button type="button" class="obx-backbtn" title="End your time off now"><i class="ti ti-arrow-back-up"></i>I\'m back</button>' : ''}</div>` : ''}${meetChipsHTML(p.email)}${goal}${doing}</div></div>`;
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
   if (box.dataset.html !== html) {

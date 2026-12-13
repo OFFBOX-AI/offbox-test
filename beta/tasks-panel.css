@@ -3882,3 +3882,9 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 #obx-online .obx-pres.jump .obx-pres-av { box-shadow: 0 0 0 2px #A78BFA; }
 #obx-online .obx-pres.jump:hover .obx-pres-av { box-shadow: 0 0 0 2px #FFFFFF; }
 #obx-pres-card .go { display: flex; align-items: center; gap: 5px; margin-top: 6px; font: 700 10px/1.2 'JetBrains Mono', monospace; letter-spacing: 0.5px; color: #A78BFA; }
+
+/* "I'm back" on your own time-off line in Today */
+.obx-offwhy .obx-backbtn { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(67,217,140,.55); background: rgba(67,217,140,.14); color: #43D98C; font-family: inherit; font-weight: 600; font-size: 11px; line-height: 1.4; cursor: pointer; white-space: nowrap; flex: 0 0 auto; }
+.obx-offwhy .obx-backbtn:hover { background: rgba(67,217,140,.26); color: #fff; }
+.obx-offwhy .obx-backbtn:disabled { opacity: .6; cursor: default; }
+.obx-offwhy .obx-backbtn i { font-size: 12px; color: inherit; }

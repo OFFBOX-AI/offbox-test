@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="tasks-panel.css?v=290">
+<link rel="stylesheet" href="tasks-panel.css?v=291">
 <style>
   .auth-gate { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
     background: rgba(10,10,10,0.96); padding: 24px; }
@@ -4890,6 +4890,16 @@
       }
     }).catch(function() { _officialBusy = false; setTimeout(fetchOfficialName, 30000); });
   }
+  // "I'm back": ends the time off running right now (Today panel button). Resolves to the log server's answer.
+  window.OBXImBack = function () {
+    if (!authState || !authState.token) return Promise.resolve({ status: 'unauthorized', message: 'Sign in first.' });
+    return (tokenFresh(60) ? Promise.resolve(true) : freshToken()).then(function () {
+      const p = { mode: 'back', name: authState.official || '', notes: '', ts: String(Date.now()), submission_id: 'offbox_back_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+        for_day: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }), id_token: authState.token };
+      const fd = new FormData(); Object.keys(p).forEach(function (k) { fd.append(k, p[k]); });
+      return fetch(SCRIPT_URL, { method: 'POST', body: fd }).then(function (r) { return r.json(); });
+    }).catch(function () { return { status: 'error', message: 'Could not reach the log server. Try again.' }; });
+  };
   function onGoogleCredential(resp) {
     try {
       const c = decodeJwtPayload(resp.credential);
@@ -10610,6 +10620,6 @@
   }
 </script>
 
-<script type="module" src="tasks-panel.js?v=290"></script>
+<script type="module" src="tasks-panel.js?v=291"></script>
 </body>
 </html>

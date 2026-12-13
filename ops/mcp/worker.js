@@ -265,6 +265,9 @@ const TOOLS = [
   { name: 'time_off', description: 'Log time off like the site. days: dates YYYY-MM-DD (default today). from/to as HH:MM 24h Riyadh time; leave both out for the whole day. reasons from: Medical / Doctor visit, Family commitment, School / Childcare, Coffee break, Bathroom, Religious observance, Work Meeting, Government appointment, Home emergency, Other (then other_reason). Posts to Telegram and the sheet. dry_run=true checks only.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, days: { type: 'array', items: { type: 'string' } }, from: { type: 'string' }, to: { type: 'string' }, reasons: { type: 'array', items: { type: 'string' } }, other_reason: { type: 'string' }, dry_run: { type: 'boolean' } }, required: ['reasons'] } },
   { name: 'today', description: 'Today\'s goals (the Today list on the site). action: list | add | remove. add puts a task in today (a To do task becomes Active); remove takes it out. person: whose day (default you; you can add to a teammate\'s day like on the site).', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, action: { type: 'string', enum: ['list', 'add', 'remove'] }, id: { type: 'string' }, person: { type: 'string' } }, required: ['action'] } },
   { name: 'comment', description: 'Add a comment to a task (shows in the task\'s comments on the site and goes to Notion). Read comments with get_task.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' }, text: { type: 'string' } }, required: ['id', 'text'] } },
+  { name: 'back', description: 'End your time off now ("I\'m back"). Cuts the time off that is running right now so it ends at this minute, updates the sheet and the site, and tells the team on Telegram. Only works while you are on time off.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' } } } },
+  { name: 'edit_comment', description: 'Edit one of your own comments (cid from get_task). Shows as edited on the site.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, cid: { type: 'string' }, text: { type: 'string' } }, required: ['cid', 'text'] } },
+  { name: 'delete_comment', description: 'Delete one of your own comments (cid from get_task). It disappears from the site. The copy already sent to Notion stays there.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, cid: { type: 'string' } }, required: ['cid'] } },
   { name: 'team', description: 'The team right now: who logged in and when, their goal, who logged out, who is on time off (and until when), each founder\'s Active and blocked tasks and today list. Use for "who is doing what" or before assigning work.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' } } } }
 ];
 
@@ -281,7 +284,7 @@ const INSTRUCTIONS = `This is the OFF BOX Studios live task system (the founders
 - Names are short: 1 to 4 words. The place in the tree carries the meaning, so go as deep as the tree goes (map with depth 3-4) and put the task under the most specific parent. Example: Infrastructure › Operations › Live Operating System › "Connector", never "Founder connector for the ops system" under a broad objective. Never repeat a parent's words in the name.
 - Every new task gets a short context (what it is, why, what done looks like). Ask before creating a new objective (a parent directly under a pillar: Funding, Infrastructure, Brand, Experiences).
 - Live tracking: whenever the conversation moves to different work, set that task Active (create it first if missing, with context); that starts its timer and stops the previous one, booking the time. End each such reply with one line: "Switched: <task> is now Active." When work finishes, set it done. Pause the timer for breaks when told.
-- Log In, Log Out and time off can be sent by voice, but the personal answers are always the founder's own: today's goal text, energy / how ready they feel, and difficulty. Ask for them; never fill, guess or suggest them. Time off: time_off. Today list: today. Comments: comment. Who is doing what: team.
+- Log In, Log Out and time off can be sent by voice, but the personal answers are always the founder's own: today's goal text, energy / how ready they feel, and difficulty. Ask for them; never fill, guess or suggest them. Time off: time_off; back early: back. Today list: today. Comments: comment. Who is doing what: team.
 - When you talk about a task the founder should look at, call show so it opens on their site.
 - Blockers: block with update_task (status=blocked, blocked_by, why, kind). Solve only with solve_blocker and a note on how it was solved, in the founder's words; ask if you don't know.
 - Trash: trash_task / restore_task. delete_task is permanent: only after the founder says yes.
@@ -369,12 +372,14 @@ async function callTool(env, me, name, a = {}) {
     return (tn ? tn + '\n' : '') + `Created: ${nm} [${LABEL[bucket(status)]} · due ${deadline.slice(5)}] under ${path(ix, { parentId: pid })} · owner ${nameOfEmail(list, ownerEmail)} · id:${id}. Live now; Notion catches up in about a minute.`;
   }
 
-  if (name === 'login' || name === 'time_off') {
+  if (name === 'login' || name === 'time_off' || name === 'back') {
     const q = { name: me.name, notes: '', ts: String(Date.now()), submission_id: 'mcp_' + name + '_' + Date.now().toString(36), for_day: riyadhDay(), as_email: me.email };
     if (name === 'login') {
       const en = Number(a.energy), df = Number(a.difficulty), goal = String(a.goal || '').trim();
       if (!goal || !(en >= 1 && en <= 5) || !(df >= 1 && df <= 5)) return 'Ask the founder for today\'s goal (short text), morning energy 1-5 and expected difficulty 1-5, then call login again.';
       Object.assign(q, { mode: 'in', goal: goal.slice(0, 500), blocker_has: 'no', blocker_what: '', blocker_unblocker: '', energy_in: String(en), expected_diff: String(df) });
+    } else if (name === 'back') {
+      q.mode = 'back';
     } else {
       const REASONS = ['Medical / Doctor visit', 'Family commitment', 'School / Childcare', 'Coffee break', 'Bathroom', 'Religious observance', 'Work Meeting', 'Government appointment', 'Home emergency', 'Other'];
       const rs = (a.reasons || []).map(r => REASONS.find(x => x.toLowerCase() === String(r).toLowerCase()) || REASONS.find(x => x.toLowerCase().includes(String(r).toLowerCase())) || null);
@@ -391,6 +396,7 @@ async function callTool(env, me, name, a = {}) {
     const r = await fetch(WRITE_LOG_URL + '?' + new URLSearchParams(q).toString(), { redirect: 'follow' });
     let j = {}; try { j = await r.json(); } catch (e) { return 'The log server did not answer properly (' + r.status + '). Nothing was posted.'; }
     if (j.status === 'duplicate_ignored') return 'Already sent.';
+    if (name === 'back') return j.status === 'ok' ? `Back: your time off ended at ${j.back_at || 'now'}${j.was_until ? ' (it was until ' + j.was_until + ')' : ''}. The team got it on Telegram; the site updates within a minute.` : 'Not ended: ' + (j.message || j.status || 'unknown error');
     if (j.status !== 'ok') return (name === 'login' ? 'Log In' : 'Time off') + ' not sent: ' + (j.message || j.status || 'unknown error');
     return (a.dry_run === true ? 'Checked (nothing posted). ' : 'Sent to the team Telegram and the log sheet. ') + (name === 'login' ? `Goal: ${q.goal} · energy ${q.energy_in}/5 · difficulty ${q.expected_diff}/5` : `Off ${q.off_days}${q.off_full_day === 'yes' ? ' (whole day)' : ' ' + q.off_from + '-' + q.off_to} · ${q.reasons}`);
   }
@@ -416,6 +422,15 @@ async function callTool(env, me, name, a = {}) {
     const cid = 'mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     await commit(env, [setWrite(env, 'comments/' + cid, { taskId: t.id, text: text.slice(0, 4000), kind: 'comment', by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])]);
     return `Comment added on "${t.name}".`;
+  }
+  if (name === 'edit_comment' || name === 'delete_comment') {
+    const c = await getDoc(env, 'comments/' + a.cid); if (!c || c.deleted) return 'Comment not found.';
+    if (!me.emails.includes(c.by)) return 'You can only change your own comments.';
+    if (name === 'edit_comment') { const v = String(a.text || '').trim(); if (!v) return 'Empty text; use delete_comment to remove it.';
+      await commit(env, [{ update: { name: docName(env, 'comments/' + c.id), fields: { text: toV(v.slice(0, 4000)), edited: toV(true) } }, updateMask: { fieldPaths: ['text', 'edited'] }, updateTransforms: [{ fieldPath: 'editedAt', setToServerValue: 'REQUEST_TIME' }] }]);
+      return 'Comment edited.'; }
+    await commit(env, [{ update: { name: docName(env, 'comments/' + c.id), fields: { text: toV(''), deleted: toV(true), deletedBy: toV(me.email) } }, updateMask: { fieldPaths: ['text', 'deleted', 'deletedBy'] }, updateTransforms: [{ fieldPath: 'deletedAt', setToServerValue: 'REQUEST_TIME' }] }]);
+    return 'Comment deleted from the site.' + (c.notionCommentId ? ' Its copy in Notion is still there (Notion does not allow deleting it from here); remove it in Notion if it holds anything private.' : ' It never reached Notion.');
   }
   if (name === 'team') {
     const td = await getDoc(env, 'meta/today'), day = riyadhDay(), tasks = await openTasks(env), ix = index(tasks);
@@ -455,8 +470,8 @@ async function callTool(env, me, name, a = {}) {
       `Created ${String(t.createdAt || '').slice(0, 10) || '?'} by ${nameOfEmail(list, t.createdBy) || '?'} · Last change ${String(t.updatedAt || '').slice(0, 16).replace('T', ' ')} UTC by ${nameOfEmail(list, t.updatedBy) || '?'}${t.closedDay ? ' · Closed ' + t.closedDay : ''}`,
       kids.length ? 'Subtasks:\n' + kids.map(k => line(ix, list, k, { path: false, who: true })).join('\n') : '',
       'Context:\n' + (ctx || '(empty)'),
-      ...(await (async () => { const cm = (await queryEq(env, 'taskId', t.id, 'comments')).sort((x, y) => String(x.at).localeCompare(String(y.at))).slice(-15);
-        return cm.length ? ['Comments:\n' + cm.map(c => `- ${c.byName || nameOfEmail(list, c.by)} (${String(c.at || '').slice(0, 10)}): ${String(c.text || '').slice(0, 300)}`).join('\n')] : []; })())].filter(Boolean).join('\n');
+      ...(await (async () => { const cm = (await queryEq(env, 'taskId', t.id, 'comments')).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at))).slice(-15);
+        return cm.length ? ['Comments:\n' + cm.map(c => `- ${c.byName || nameOfEmail(list, c.by)} (${String(c.at || '').slice(0, 10)}${c.edited ? ', edited' : ''}${c.kind === 'unblock' ? ', SOLVED' : c.kind === 'block' ? ', BLOCKED' : ''}): ${String(c.text || '').slice(0, 300)} cid:${c.id}`).join('\n')] : []; })())].filter(Boolean).join('\n');
   }
   if (name === 'timer') {
     const act = a.action, tm = await getTimer(env, me.email);
