@@ -4129,6 +4129,7 @@ function linkKind(u) {
 }
 // older pages keep plain <a> links: show them as buttons too
 function chipify(html) {
+  if (html && html.indexOf('lchip') >= 0) html = html.replace(/\u200b(?=<span class="lchip)/g, '\u2060').replace(/(<\/button><\/span>)\u200b/g, '$1\u2060');   // pages saved before: no line break next to a button
   if (!html || html.indexOf('<a ') < 0) return html;
   return html.replace(/<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, (m, h, inner) => {
     const d = document.createElement('div'); d.innerHTML = '<a href="' + h + '"></a>'; const url = d.firstChild.getAttribute('href') || '';
