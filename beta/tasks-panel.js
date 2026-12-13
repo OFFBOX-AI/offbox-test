@@ -2987,6 +2987,25 @@ window.OBXTasks = { onCredential: signInWithToken, signOut: () => fbSignOut(auth
     emit({ i: 'ti-calendar-x', c: '#8a8f98', v: 'cancelled the meeting', o: m.title || '' });
   } };
 var _meetUnused = 0;
+// ---- day strip: the top edge of the page is a slim ruler of days (today lit), replacing the old colour bar ----
+function dayStrip() {
+  const bar = document.querySelector('.colorbar'); if (!bar) return;
+  const today = FMT_DAY.format(new Date());   // Riyadh calendar date
+  const W = 28, n = Math.ceil(window.innerWidth / W) + 1;
+  const sig = today + '|' + n; if (bar.dataset.sig === sig) return; bar.dataset.sig = sig;
+  const [y, m, d] = today.split('-').map(Number), t0 = new Date(Date.UTC(y, m - 1, d));
+  const back = 7 + t0.getUTCDay();   // start on the Sunday of last week, so this week and what's ahead fill the strip
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  let h = '';
+  for (let i = 0; i < n; i++) {
+    const x = new Date(t0.getTime() + (i - back) * 864e5), wd = x.getUTCDay(), dd = x.getUTCDate();
+    const cls = (i === back ? ' now' : '') + (wd === 5 || wd === 6 ? ' we' : '') + (wd === 0 ? ' wk' : '') + (i < back ? ' past' : '');
+    h += `<i class="${cls.trim()}">${dd === 1 ? MON[x.getUTCMonth()] + ' 1' : dd}</i>`;
+  }
+  bar.classList.add('obx-days'); bar.innerHTML = h;
+}
+dayStrip(); setInterval(dayStrip, 60e3); window.addEventListener('resize', () => dayStrip());
+
 mount();
 try {
   const a = JSON.parse(localStorage.getItem('offbox_auth_v1') || 'null');

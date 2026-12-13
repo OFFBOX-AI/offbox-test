@@ -3953,3 +3953,11 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 /* v301 the grip is exactly one grid line tall, so the hover box's top and bottom meet it */
 .obx-bgrip { top: 0; height: 24px; }
 .obx-pb.k-heading_1 > .obx-bgrip { top: 12px; } .obx-pb.k-heading_2 > .obx-bgrip { top: 9px; } .obx-pb.k-heading_3 > .obx-bgrip { top: 6px; }
+
+/* the top edge: a slim strip of days instead of the colour bar. Today lit, weekends (Fri, Sat) faint stripes, a line before each week */
+.colorbar.obx-days { height: 14px; background: #101010; box-shadow: inset 0 -1px 0 #1E1E1E; display: flex; overflow: hidden; pointer-events: none; }
+.colorbar.obx-days i { flex: none; width: 28px; height: 14px; display: flex; align-items: center; justify-content: center; font: 700 8px/1 'JetBrains Mono', monospace; font-style: normal; letter-spacing: 0.3px; color: #6E6E6E; white-space: nowrap; }
+.colorbar.obx-days i.past { color: #3E3E3E; }
+.colorbar.obx-days i.wk { box-shadow: inset 1px 0 0 #222; }
+.colorbar.obx-days i.we { background: repeating-linear-gradient(45deg, rgba(255,255,255,0.035) 0 4px, transparent 4px 5.66px); }
+.colorbar.obx-days i.now { background: #39D98A; color: #0E0E0E; }
