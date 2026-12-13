@@ -7564,3 +7564,48 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
   }
   boot();
 })();
+
+// ---- grip hover: a faint outline around exactly what that line holds (its text, picture or table), so you see what you'd pick up ----
+(() => {
+  let box = null, cur = null, held = false;
+  const el = () => { if (!box) { box = document.createElement('div'); box.id = 'obx-gripbox'; document.body.appendChild(box); } return box; };
+  function extent(pb) {
+    const pr = pb.getBoundingClientRect(), grip = pb.querySelector(':scope > .obx-bgrip');
+    let L = Infinity, R = -Infinity, T = Infinity, B = -Infinity;
+    const add = r => { if (!r || (r.width < 1 && r.height < 1)) return; L = Math.min(L, r.left); R = Math.max(R, r.right); T = Math.min(T, r.top); B = Math.max(B, r.bottom); };
+    [...pb.children].forEach(ch => {
+      if (ch === grip || ch.classList.contains('obx-bgrip')) return;
+      const tx = ch.matches('.tx') ? ch : null;
+      if (tx) {   // text: only as wide as the words (and link buttons) actually reach
+        const r = document.createRange(); r.selectNodeContents(tx);
+        const rs = [...r.getClientRects()].filter(q => q.width > 0.5);
+        if (rs.length) rs.forEach(add); else { const q = tx.getBoundingClientRect(); add({ left: q.left, right: q.left + 24, top: q.top, bottom: q.bottom, width: 24, height: q.height }); }
+        const q = tx.getBoundingClientRect(); T = Math.min(T, q.top); B = Math.max(B, q.bottom);
+        return;
+      }
+      const media = ch.querySelector('img, table, .file, .tlinkb, video, iframe') || ch;
+      add(media.getBoundingClientRect()); add(ch.getBoundingClientRect().width < 80 ? ch.getBoundingClientRect() : null);
+    });
+    if (!isFinite(L)) return null;
+    L = Math.max(L, pr.left - 2);
+    return { l: L - 5, t: T - 2, w: R - L + 10, h: B - T + 4 };
+  }
+  function show(pb) {
+    const x = extent(pb), b = el(); if (!x) return hide();
+    cur = pb;
+    const fresh = !b.classList.contains('on'); if (fresh) b.style.transition = 'none';
+    b.style.transform = `translate(${Math.round(x.l)}px, ${Math.round(x.t)}px)`; b.style.width = Math.round(x.w) + 'px'; b.style.height = Math.round(x.h) + 'px';
+    if (fresh) { void b.offsetWidth; b.style.transition = ''; }
+    b.classList.add('on');
+  }
+  function hide() { if (held) return; cur = null; if (box) box.classList.remove('on'); }
+  document.addEventListener('mouseover', e => {
+    const g = e.target.closest && e.target.closest('#obx-doc .obx-bgrip');
+    if (g) { const pb = g.closest('.obx-pb'); if (pb && pb !== cur) show(pb); else if (pb) show(pb); return; }
+    if (cur && !held) hide();
+  }, true);
+  document.addEventListener('pointerdown', e => { const g = e.target.closest && e.target.closest('#obx-doc .obx-bgrip'); if (g) { held = true; if (box) box.classList.add('held'); } }, true);
+  const release = () => { if (!held) return; held = false; if (box) box.classList.remove('held'); hide(); };
+  window.addEventListener('pointerup', release, true); window.addEventListener('pointercancel', release, true); window.addEventListener('blur', release);
+  document.addEventListener('scroll', () => { if (cur && !held) hide(); else if (cur) show(cur); }, true);
+})();

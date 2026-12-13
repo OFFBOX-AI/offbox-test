@@ -3936,3 +3936,9 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 .lchip .lren { width: auto; min-width: 60px; height: 16px; margin: 1px 6px 1px 0; align-self: center; padding: 0 5px; border: 1px solid rgba(var(--lc),0.8); border-radius: 4px; background: #0F0F0F; color: #FFF; font: inherit; outline: none; }
 .lchip.renaming { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .lchip.born, .lchip.copied { animation: none; } }
+/* v299 grip hover: a faint box around exactly what the line holds */
+#obx-gripbox { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; border: 1px solid rgba(67,217,255,0.32); background: rgba(67,217,255,0.035); border-radius: 4px;
+  opacity: 0; transition: opacity .14s ease, transform .12s cubic-bezier(0.22, 0.61, 0.36, 1), width .12s ease, height .12s ease, border-color .12s ease; }
+#obx-gripbox.on { opacity: 1; }
+#obx-gripbox.held { border-color: rgba(67,217,255,0.6); background: rgba(67,217,255,0.06); border-style: dashed; }
+@media (prefers-reduced-motion: reduce) { #obx-gripbox { transition: opacity .1s ease; } }
