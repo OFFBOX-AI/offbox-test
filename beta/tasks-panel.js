@@ -3021,121 +3021,285 @@ document.addEventListener('pointerover', e => { const t = e.target.closest && e.
   clearTimeout(t._slimT); t.classList.add('obx-wide'); if (t._out) return;
   t._out = ev => { if (t.contains(ev.relatedTarget)) return; clearTimeout(t._slimT); t.classList.remove('obx-wide'); };   // it starts closing at once, slowly (the CSS eases in over half a second), so leaving gives instant feedback
   t.addEventListener('pointerout', t._out); });
-// ---- TIMELINE: drops down from the day strip at the top. Same tree as All tasks, drawn against time. ----
-const TL = { on: LS.get('obx_tl_on', false), zoom: LS.get('obx_tl_zoom', 'weeks'), show: LS.get('obx_tl_show', { work: true, ms: true, rt: true }), open: new Set(LS.get('obx_tl_open', null) || []), init: !LS.get('obx_tl_open', null), sig: '', scrolled: false };
-const TL_DW = { days: 32, weeks: 20, months: 6 }, TL_RH = 20, TL_LW = 264;
-const tlMix = (hex, a) => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, m = v => Math.round(v * a + 14 * (1 - a)); return `rgb(${m(r)},${m(g)},${m(b)})`; };
-const tlRGB = hex => { const n = parseInt(hex.slice(1), 16); return `${n >> 16},${(n >> 8) & 255},${n & 255}`; };
+// ---- TIMELINE: drops down from the day strip at the top. A port of the agreed design (OFF BOX timeline design), fed with the real tasks. ----
+const TL = { on: LS.get('obx_tl_on', false), s: { dw: LS.get('obx_tl_dw', 20), hc: -1, hr: -1, px: 0, py: 0, rh: null, hb: null, open: LS.get('obx_tl_open2', {}) },
+  show: LS.get('obx_tl_show', { work: true, ms: true, rt: true }), H: [], sig: '', v: null, lastSel: null, centred: false };
+// type: the site's own mono face everywhere, like the rest of the system
 const tlDay = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : null; };
+function tlSet(p) {   // setState: hover-only changes repaint only the hover layer; everything else repaints the timeline
+  const next = { ...TL.s, ...p }; if (JSON.stringify(next) === JSON.stringify(TL.s)) return;
+  const light = Object.keys(p).every(k => ['hc', 'hr', 'px', 'py'].includes(k)); TL.s = next;
+  if ('open' in p) LS.set('obx_tl_open2', TL.s.open); if ('dw' in p) LS.set('obx_tl_dw', TL.s.dw);
+  light ? tlPaintHover() : tlRender(true);
+}
 function tlToggle(on) {
   TL.on = on === undefined ? !TL.on : !!on; LS.set('obx_tl_on', TL.on);
   document.body.classList.toggle('obx-tl-on', TL.on);
-  if (TL.on) { TL.sig = ''; TL.scrolled = false; tlRender(); }
+  if (TL.on) { TL.sig = ''; TL.centred = false; tlRender(true); }
   requestAnimationFrame(() => { if (window.__obxPin) window.__obxPin(); });
 }
+// ---------- the design's renderVals, with the sample rows replaced by the real tree ----------
+function tlVals() {
+  const S = TL.s, dw = S.dw, LW = 264, RH = 20, H = []; const h = f => (H.push(f), H.length - 1);
+  let tree; try { tree = treeData(); } catch (e) { return null; }
+  const { out } = tree, today = tlDay(FMT_DAY.format(new Date()));
+  const span1 = n => { const t = n.t || n.doc; if (!t) return null; const a = tlDay(startOf(t)), b0 = tlDay(t.deadline); if (a == null && b0 == null) return null; const s = a == null ? b0 : a, e = b0 == null ? s : b0; return [Math.min(s, e), Math.max(s, e)]; };
+  const sub = n => { let lo = null, hi = null; const go = (k, self) => { const sp = self ? null : span1(k); if (sp) { lo = lo == null ? sp[0] : Math.min(lo, sp[0]); hi = hi == null ? sp[1] : Math.max(hi, sp[1]); } k.kids.forEach(c => go(c, false)); }; go(n, n.lvl < 2); if (n.lvl >= 2) { const sp = span1(n); if (sp) { lo = lo == null ? sp[0] : Math.min(lo, sp[0]); hi = hi == null ? sp[1] : Math.max(hi, sp[1]); } } return lo == null ? null : [lo, hi]; };
+  let lo = today - 14, hi = today + 70; out.forEach(p => { const s = sub(p); if (s) { lo = Math.min(lo, s[0] - 3); hi = Math.max(hi, s[1] + 7); } });
+  lo = Math.max(lo, today - 120); hi = Math.min(hi, today + 365); lo -= new Date(lo * 864e5).getUTCDay();
+  const N = hi - lo + 1, TODAY = today - lo, IX = d => d - lo;
+  const day = i => new Date((lo + i) * 864e5);
+  const wkOf = d => { const sun = new Date(d.getTime() - d.getUTCDay() * 864e5), y = sun.getUTCFullYear(), j = new Date(Date.UTC(y, 0, 1)), first = new Date(Date.UTC(y, 0, 1 + (7 - j.getUTCDay()) % 7)); return { y, w: Math.round((sun - first) / 864e5 / 7) + 1 }; };
+  const MN = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+  const seg = (arr, key, label, cur, i) => { const l = arr[arr.length - 1]; if (l && l.key === key) l.n++; else arr.push({ key, label, n: 1, cur, a: i }); };
+  const RH0 = S.rh, rsel = (k, a, n) => ({ enter: h(() => tlSet({ rh: { k, a, n } })), leave: h(() => tlSet({ rh: null })), click: h(() => { const sc = byId('obx-tl-scroll'); if (sc) sc.scrollTo({ left: a * dw, behavior: 'smooth' }); }) }), ron = (k, a) => !!RH0 && RH0.k === k && RH0.a === a;
+  const months = [], weeks = [], days = [], tW = wkOf(day(TODAY)), tD = day(TODAY);
+  for (let i = 0; i < N; i++) {
+    const d = day(i), W = wkOf(d), y = d.getUTCFullYear(), wd = d.getUTCDay(), we = wd === 5 || wd === 6, t = i === TODAY;
+    seg(months, y * 100 + d.getUTCMonth(), MN[d.getUTCMonth()], d.getUTCMonth() === tD.getUTCMonth() && y === tD.getUTCFullYear(), i);
+    seg(weeks, W.y * 100 + W.w, 'W-' + W.w, W.y === tW.y && W.w === tW.w, i);
+    days.push({ i, t, we, rs: rsel('d', i, 1), n: dw >= 20 ? d.getUTCDate() : (d.getUTCDate() % 5 === 0 || t ? d.getUTCDate() : '') });
+  }
+  const segSt = (s, big) => 'flex: none; width: ' + (s.n * dw) + 'px; box-sizing: border-box; display: flex; align-items: center; padding: 0 8px; overflow: hidden; white-space: nowrap; ' +
+    (big ? "font: 700 12px/1 'IBM Plex Mono', monospace; letter-spacing: 0.5px; " : "justify-content: center; font: 700 10px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; ") +
+    (s.cur ? 'color: #39D98A; background: rgba(57,217,138,0.08); box-shadow: inset 0 0 0 1px #39D98A;' : (big ? 'color: #E6E6E6;' : 'color: #7A7A7A;') + ' box-shadow: inset -1px 0 0 #343434, inset 0 -1px 0 #343434;');
+  months.forEach(s => { Object.assign(s, rsel('m', s.a, s.n)); s.st = segSt(s, true) + (ron('m', s.a) ? ' background-color: rgba(255,255,255,0.10); color: #FFFFFF;' : '') + ' cursor: pointer;'; });
+  weeks.forEach(s => { Object.assign(s, rsel('w', s.a, s.n)); s.st = segSt(s) + (ron('w', s.a) ? ' background-color: rgba(255,255,255,0.10); color: #FFFFFF;' : '') + ' cursor: pointer;'; });
+  const WORKSHAPE = 'clip-path: polygon(0 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 6px));';
+  const RGB = hx => [1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16)).join(',');
+  const MIX = (hex, a) => 'rgb(' + RGB(hex).split(',').map(v => Math.round(v * a + 14 * (1 - a))).join(',') + ')';
+  const BARS = [], items = [], lines = [], tints = [], rows = [];
+  const OUTLINE = (l, t, w, hh, color, al) => items.push({ name: '', st: 'position: absolute; z-index: 1; pointer-events: none; left: ' + l + 'px; top: ' + t + 'px; width: ' + w + 'px; height: ' + hh + 'px; background: url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + hh + '"><path d="M0.5 0.5 H' + (w - 0.5) + ' V' + (hh - 0.5) + ' H6.5 L0.5 ' + (hh - 6.5) + ' Z" fill="none" stroke="rgba(' + RGB(color) + ',' + (al || 0.22) + ')" stroke-width="1"/></svg>') + '") no-repeat 0 0', in: '' });
+  const LIVE = (a, b) => a <= TODAY && TODAY <= b ? ' animation: tlLive 3.2s ease-in-out infinite;' : '';
+  const open = S.open, isOpen = n => n.lvl === 1 ? open[n.id] !== false : !!open[n.id];
+  const toggle = id => h(() => { const n = TL.v && TL.v.byId.get(id); tlSet({ open: { ...open, [id]: !(n ? isOpen(n) : open[id]) } }); });
+  const CHEV = on => 'flex: none; margin-right: 6px; transition: transform .15s ease; transform: rotate(' + (on ? 0 : -90) + 'deg)';
+  const TXW = t => t.length * 6 + 16;
+  // ---- the tree, walked into rows (pillar, objective, task, subtask) ----
+  const byIdN = new Map(), rowOf = new Map();
+  const walk = (n, depth, pc) => {
+    byIdN.set(n.id, n);
+    const kind = n.lvl === 0 ? 'pillar' : n.lvl === 1 ? 'obj' : depth === 2 ? 'task' : 'sub', group = kind === 'pillar' || kind === 'obj' || n.kids.length > 0;
+    const label = kind === 'pillar' ? String(n.name).toUpperCase() : n.lvl >= 2 ? n.t.name : n.name, PCRGB = RGB(pc), i = rows.length;
+    rowOf.set(n.id, i);
+    rows.push({ n, pc, label, group, depth, kind, count: '', countSt: '', sel: n.id === st.sel,
+      head: 'position: relative; height: ' + RH + 'px; box-sizing: border-box; display: flex; align-items: center; padding: 0 10px 0 ' + (kind === 'pillar' ? 12 : 12 + depth * 14) + 'px; white-space: nowrap; overflow: hidden; cursor: pointer; ' +
+        (kind === 'pillar' ? 'background: rgba(' + PCRGB + ',0.10); box-shadow: inset 3px 0 0 ' + pc + ', inset 0 -1px 0 #1E1E1E; color: ' + pc + "; font: 700 11px/1 'IBM Plex Mono', monospace; letter-spacing: 1.5px;"
+          : kind === 'obj' ? 'background: rgba(' + PCRGB + ",0.04); color: #E6E6E6; font: 600 11px/1 'IBM Plex Mono', monospace;"
+          : 'color: ' + (kind === 'sub' ? '#9A9A9A' : '#CFCFCF') + "; font: 500 11px/1 'IBM Plex Mono', monospace;"),
+      guide: 'display: none',
+      icon: kind === 'pillar' ? 'flex: none; width: 10px; height: 10px; margin-right: 9px; background: ' + pc + '; clip-path: polygon(0 0, 100% 0, 100% 100%, 3px 100%, 0 calc(100% - 3px))'
+        : kind === 'obj' ? 'flex: none; width: 12px; height: 12px; margin-right: 8px; background: ' + pc + '; clip-path: polygon(0 0, 12px 0, 12px 4px, 8px 4px, 8px 8px, 4px 8px, 4px 12px, 0 12px)'
+        : 'flex: none; margin-right: 8px; width: 14px; height: 9px; background: #8A8A8A; clip-path: polygon(0 0, 100% 0, 100% 100%, 3px 100%, 0 calc(100% - 3px));',
+      slot: (kind === 'task' || kind === 'sub') && !group ? 'flex: none; width: 15px' : 'display: none',
+      chev: CHEV(kind === 'pillar' ? true : isOpen(n)),
+      click: kind === 'pillar' ? -1 : group ? toggle(n.id) : -1, sclick: n.lvl >= 2 ? h(() => { selectTask(n.id); }) : -1 });
+    if (kind === 'pillar' || isOpen(n)) n.kids.forEach(k => walk(k, depth + 1, pc));
+  };
+  out.forEach(p => walk(p, 0, p.color));
+  // subtask rails, as in the design
+  rows.forEach((r, i) => {
+    if (r.kind !== 'sub') return;
+    const C = 'rgba(230,230,230,0.28)', L = [];
+    for (let d = 3; d <= r.depth; d++) {
+      const X = 12 + (d - 1) * 14 + 4, P = 12 + d * 14, end = d === r.depth && !r.group ? P + 12 : P - 1;
+      let more = false; for (let k = i + 1; k < rows.length && rows[k].kind === 'sub' && rows[k].depth >= d; k++) if (rows[k].depth === d) { more = true; break; }
+      if (d < r.depth) { if (more) L.push('linear-gradient(' + C + ',' + C + ') ' + X + 'px 0 / 2px ' + RH + 'px no-repeat'); }
+      else L.push('linear-gradient(' + C + ',' + C + ') ' + X + 'px 0 / 2px ' + (more ? RH : 11) + 'px no-repeat', 'linear-gradient(' + C + ',' + C + ') ' + (X + 2) + 'px 9px / ' + (end - X - 2) + 'px 2px no-repeat');
+    }
+    r.guide = 'position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; background: ' + L.join(', ');
+  });
+  rows.forEach(r => { const n = r.n; if (!r.group) return; const c = r.kind === 'pillar' ? n.kids.length : n.kids.length; if (!c) return;
+    r.count = r.kind === 'pillar' ? c + ' OBJ' : String(c);
+    r.countSt = "margin-left: auto; padding-left: 8px; flex: none; font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 0.5px; " + (r.kind === 'pillar' ? 'padding: 3px 6px; background: rgba(255,255,255,0.08); color: inherit' : 'color: #6E6E6E'); });
+  // progress: Done 100%, Active and Blocked 50%, To do 0%, over every task under it
+  const prog = n => { let d = 0, tot = 0; const go = k => k.kids.forEach(c => { if (!c.kids.length && c.t) { tot++; const b = bucket(c.t.status); d += b === 'done' ? 1 : (b === 'active' || b === 'blocked') ? 0.5 : 0; } go(c); }); go(n); return tot ? [d, tot] : null; };
+  const PROG = (r, a, b, p, color, on) => { const W = (b - a + 1) * dw, pw = Math.round(W * p[0] / p[1]), pct = Math.round(100 * p[0] / p[1]) + '%';
+    rows[r].count = pct;
+    if (on) items.push({ name: '', in: '', st: 'position: absolute; z-index: 3; pointer-events: none; left: ' + (a * dw) + 'px; width: ' + W + 'px; top: ' + (r * RH) + 'px; height: 2px; background: linear-gradient(90deg, ' + MIX(color, 0.75) + ' 0 ' + pw + 'px, ' + MIX(color, 0.22) + ' ' + pw + 'px);' });
+    if (TXW(rows[r].label) + 15 + 16 + TXW(pct) > W) return;
+    items.push({ name: pct, st: 'position: absolute; z-index: 3; pointer-events: none; left: ' + (a * dw) + 'px; width: ' + W + 'px; top: ' + (r * RH) + 'px; height: ' + RH + 'px;',
+      in: "height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 0.5px; color: " + (on ? '#8A8A8A' : 'rgba(255,255,255,0.75)') }); };
+  const byNid = new Map(); rows.forEach(r => { const t = r.n.t || r.n.doc; if (t && t.notionId) byNid.set(t.notionId, r.n.id); });
+  const waiting = t => bucket(t.status) === 'todo' && (t.blockedByIds || []).some(x => { const k = find(x) || find(byNid.get(x)); return k && bucket(k.status) !== 'done'; });
+  const bar = (r, a, b, k, grp, p) => { const R = rows[r], on = grp && isOpen(R.n);
+    const stone = k === 'todo' && waiting(R.n.t);
+    const faint = stone ? MIX(R.pc, 1 - Math.pow(0.93, R.depth - 1)) : MIX(R.pc, 0.16), solid = MIX(R.pc, 0.46), dd = b - a + 1;
+    const fillDays = k === 'done' ? dd : (k === 'todo' || k === 'backlog') ? 0 : Math.max(1, Math.min(dd - 1, TODAY - a + 1));
+    const fw = p ? Math.round(dd * dw * p[0] / p[1]) : fillDays * dw, corner = k === 'blocked' ? 'linear-gradient(225deg, #FFB800 0 6px, transparent 6px), ' : stone ? 'repeating-linear-gradient(45deg, rgba(255,255,255,0.05) 0 4px, transparent 4px 8px), ' : '';
+    const W = Math.max(dd * dw, 10), edge = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + RH + '"><path d="M0.5 0.5 H' + (W - 0.5) + ' V' + (RH - 0.5) + ' H6.5 L0.5 ' + (RH - 6.5) + ' Z" fill="none" stroke="' + solid + '"/></svg>') + '") 0 0 / ' + W + 'px ' + RH + 'px no-repeat, ';
+    const kc = { bg: corner + edge + 'linear-gradient(90deg, ' + solid + ' 0 ' + fw + 'px, ' + faint + ' ' + fw + 'px)', fg: stone ? '#7A7A7A' : '#FFFFFF', solid }, name = R.label, w = W;
+    if (!on) BARS.push({ r, a, b, c: kc.solid, live: stone ? '' : LIVE(a, b) });
+    items.push({ name, grp: !!grp, chev: CHEV(on), click: grp ? toggle(R.n.id) : h(() => selectTask(R.n.id)),
+      enter: h(() => tlSet({ hb: { n: name, l: a * dw, t: r * RH, w, bg: kc.bg, fg: kc.fg, g: !!grp, o: on } })), leave: h(() => tlSet({ hb: null })),
+      st: 'position: absolute; z-index: 2; left: ' + (a * dw) + 'px; width: ' + w + 'px; top: ' + (r * RH) + 'px; height: ' + RH + 'px; background: ' + (on ? 'transparent' : kc.bg) + '; ' + (on ? '' : WORKSHAPE) + ' cursor: ' + (stone ? 'not-allowed' : 'pointer') + ';' + (on || stone ? '' : LIVE(a, b)),
+      in: 'width: 100%; height: 100%; box-sizing: border-box; padding: 0 ' + (p ? 36 : 8) + "px 0 8px; display: flex; align-items: center; font: 700 10px/1 'IBM Plex Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: " + (on ? '#E6E6E6' : kc.fg) });
+    if (p) PROG(r, a, b, p, R.pc, on);
+  };
+  const objCard = (r, a, b, color, total, p) => { const R = rows[r], on = isOpen(R.n), rgb = RGB(color), pw = p ? Math.round((b - a + 1) * dw * p[0] / p[1]) : 0;
+    let r1 = r; for (let k = r + 1; k < rows.length && (rows[k].kind === 'task' || rows[k].kind === 'sub'); k++) r1 = k;
+    if (on) items.push({ name: '', in: '', st: 'position: absolute; z-index: 1; pointer-events: none; left: ' + (a * dw) + 'px; width: ' + ((b - a + 1) * dw) + 'px; top: ' + (r * RH) + 'px; height: ' + ((r1 - r + 1) * RH) + 'px; background: rgba(' + rgb + ',0.07); ' + WORKSHAPE });
+    if (on) OUTLINE(a * dw, r * RH, (b - a + 1) * dw, (r1 - r + 1) * RH, color);
+    const name = R.label + (on || p ? '' : '  ·  ' + total);
+    items.push({ name, grp: true, chev: CHEV(on), click: toggle(R.n.id),
+      enter: on ? -1 : h(() => tlSet({ hb: { n: name, l: a * dw, t: r * RH, w: (b - a + 1) * dw, k: 'obj', c: color, g: true } })), leave: h(() => tlSet({ hb: null })),
+      st: 'position: absolute; z-index: 2; left: ' + (a * dw) + 'px; width: ' + ((b - a + 1) * dw) + 'px; top: ' + (r * RH) + 'px; height: ' + RH + 'px; cursor: pointer; background: ' + (on ? 'transparent' : p ? 'linear-gradient(90deg, ' + MIX(color, 0.46) + ' 0 ' + pw + 'px, ' + MIX(color, 0.16) + ' ' + pw + 'px)' : 'rgba(' + rgb + ',0.28)') + '; ' + (on ? '' : WORKSHAPE),
+      in: 'width: 100%; height: 100%; box-sizing: border-box; padding: 0 ' + (p ? 36 : 8) + "px 0 8px; display: flex; align-items: center; font: 700 10px/1 'IBM Plex Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: " + (on || !p ? color : '#FFFFFF') });
+    if (p) PROG(r, a, b, p, color, on); };
+  const frame = (r0, r1, a, b) => { items.push({ name: '', in: '', st: 'position: absolute; z-index: 1; pointer-events: none; left: ' + (a * dw) + 'px; width: ' + ((b - a + 1) * dw) + 'px; top: ' + (r0 * RH) + 'px; height: ' + ((r1 - r0 + 1) * RH) + 'px; background: rgba(' + RGB(rows[r0].pc) + ',0.07); ' + WORKSHAPE });
+    OUTLINE(a * dw, r0 * RH, (b - a + 1) * dw, (r1 - r0 + 1) * RH, rows[r0].pc, 0.12); };
+  for (let i = 0; i < N; i++) if (day(i).getUTCDay() === 5) tints.push({ st: 'position: absolute; z-index: 0; pointer-events: none; top: 0; bottom: 0; left: ' + (i * dw) + 'px; width: ' + (Math.min(2, N - i) * dw) + 'px; background: repeating-linear-gradient(45deg, rgba(255,255,255,0.016) 0 4px, transparent 4px 5.66px)' });
+  let depPath = '', depNodes = '';
+  const dep = (r1, a, r2, b) => {
+    const x1 = a * dw, x2 = b * dw, yA = r1 * RH + 10 + 0.5, yB = r2 * RH + 10 + 0.5, dy = Math.abs(yB - yA), S2 = 6, hh = v => v + 0.5;
+    const node = (px, py) => { depNodes += '<rect x="' + (px - 1) + '" y="' + (py - 1) + '" width="3" height="3" fill="#FFB800"/>'; };
+    if (x2 - x1 >= 2 * S2 + dy) { const sx = x2 - S2 - dy; depPath += 'M' + x1 + ' ' + yA + ' H' + sx + ' L' + (sx + dy) + ' ' + yB + ' H' + x2 + ' '; node(x1, yA - 0.5); node(x2 - 1, yB - 0.5); return; }
+    if (x2 - x1 >= 2 * S2) { const xm = Math.round((x1 + x2) / 2); depPath += 'M' + x1 + ' ' + yA + ' H' + hh(xm) + ' V' + yB + ' H' + x2 + ' '; node(x1, yA - 0.5); node(x2 - 1, yB - 0.5); return; }
+    const A = BARS.find(x => x.r === r1), aStart = (A ? A.a : a - 1) * dw, yBot = (r1 + (r2 > r1 ? 1 : 0)) * RH, d = Math.abs(yB - yBot);
+    const xs = Math.max(aStart + 9, Math.min(x1 - 8, x2 - S2 - d)) + 0.5;
+    if (x2 - xs >= d + S2) depPath += 'M' + xs + ' ' + yBot + ' L' + (xs + d) + ' ' + yB + ' H' + x2 + ' ';
+    else depPath += 'M' + xs + ' ' + yBot + ' V' + yB + ' H' + x2 + ' ';
+    node(xs - 0.5, yBot); node(x2, yB - 0.5); };
+  // ---- marks for the real tasks ----
+  const DEPS = [];
+  rows.forEach((R, r) => {
+    const n = R.n;
+    if (R.kind === 'pillar') return;
+    if (R.kind === 'obj') { const sp = sub(n); if (sp) objCard(r, IX(sp[0]), IX(sp[1]), R.pc, n.kids.length, prog(n)); return; }
+    if (!TL.show.work) return;
+    const sp = n.kids.length ? sub(n) : span1(n); if (!sp) return;
+    const a = IX(sp[0]), b = IX(sp[1]), k = bucket(n.t.status);
+    if (n.kids.length && isOpen(n)) { let r1 = r; while (r1 + 1 < rows.length && rows[r1 + 1].depth > R.depth) r1++; frame(r, r1, a, b); }
+    bar(r, a, b, k, n.kids.length ? n.kids.length : 0, n.kids.length ? (prog(n) || [0, 1]) : null);
+    (n.t.blockedByIds || []).forEach(x => { const kid = find(x) ? x : byNid.get(x); if (kid != null && rowOf.has(kid)) DEPS.push([kid, n.id]); });
+  });
+  if (TL.show.work) DEPS.forEach(([f, t2]) => { const rf = rowOf.get(f), rt2 = rowOf.get(t2), F = rows[rf].n, T = rows[rt2].n; const fs = F.kids.length ? sub(F) : span1(F), ts = T.kids.length ? sub(T) : span1(T); if (fs && ts) dep(rf, IX(fs[1]) + 1, rt2, IX(ts[0])); });
+  BARS.forEach(x => BARS.forEach(y => { if (y.r !== x.r + 1) return; const l = Math.max(x.a * dw + 6, y.a * dw), rr = Math.min((x.b + 1) * dw, (y.b + 1) * dw); if (rr <= l) return;
+    items.push({ name: '', in: '', st: 'position: absolute; z-index: 2; pointer-events: none; left: ' + l + 'px; width: ' + (rr - l) + 'px; top: ' + (y.r * RH - 1) + 'px; height: 1px; background: ' + x.c + ';' + x.live });
+    items.push({ name: '', in: '', st: 'position: absolute; z-index: 2; pointer-events: none; left: ' + l + 'px; width: ' + (rr - l) + 'px; top: ' + (y.r * RH) + 'px; height: 1px; background: ' + y.c + ';' + y.live }); }));
+  const HB = S.hb;
+  return { H, rows, items, lines, tints, months, weeks, days, N, dw, RH, LW, TODAY, day, byId: byIdN, rowOf, lo,
+    fullName: HB ? HB.n : '',
+    fullSt: HB && !HB.o ? 'position: absolute; z-index: 6; pointer-events: none; left: ' + HB.l + 'px; top: ' + HB.t + 'px; min-width: ' + HB.w + 'px; height: ' + RH + 'px; box-sizing: border-box; padding: 0 8px 0 ' + (HB.g ? 23 : 8) + "px; display: flex; align-items: center; white-space: nowrap; font: 700 10px/1 'IBM Plex Mono', monospace; background: " + (HB.k === 'obj' ? MIX(HB.c, 0.28) : HB.bg) + '; color: ' + (HB.k === 'obj' ? HB.c : HB.fg) + '; ' + WORKSHAPE : 'display: none',
+    depSvg: 'position: absolute; z-index: 3; left: 0; top: 0; width: ' + (N * dw) + 'px; height: ' + (rows.length * RH) + 'px; pointer-events: none; background: url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + N * dw + '" height="' + rows.length * RH + '"><path d="' + (depPath || 'M0 0') + '" fill="none" stroke="#FFB800" stroke-width="1"/>' + depNodes + '</svg>') + '") no-repeat 0 0',
+    rulerBand: RH0 ? 'position: absolute; z-index: 1; top: 0; bottom: 0; pointer-events: none; left: ' + (RH0.a * dw) + 'px; width: ' + (RH0.n * dw) + 'px; background: rgba(255,255,255,0.045)' : 'display: none',
+    treeCol: 'position: sticky; left: 0; z-index: 4; flex: none; width: ' + LW + 'px; background: #121212; box-shadow: inset -1px 0 0 #2A2A2A',
+    plot: 'position: relative; flex: none; width: ' + (N * dw) + 'px; height: ' + (rows.length * RH) + 'px',
+    canvasW: 'position: relative; width: ' + (LW + N * dw) + 'px; min-height: 100%',
+    corner: "position: sticky; left: 0; z-index: 6; flex: none; width: " + LW + "px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; background: #121212; box-shadow: inset -1px 0 0 #343434, inset 0 -1px 0 #343434; font: 700 10px/1 'IBM Plex Mono', monospace; letter-spacing: 2px; color: #6E6E6E",
+    corner2: 'position: sticky; left: 0; z-index: 6; flex: none; width: ' + LW + 'px; background: #121212; box-shadow: inset -1px 0 0 #343434, inset 0 -1px 0 #343434',
+    bgCols: 'position: absolute; left: 0; top: 0; bottom: 0; width: ' + (N * dw) + 'px; background-image: linear-gradient(90deg, #1A1A1A 1px, transparent 1px), conic-gradient(from 270deg at 2px 2px, #131313 90deg, transparent 0); background-size: ' + (7 * dw) + 'px 100%, ' + dw + 'px 20px; background-position: 0 0, -1px -1px',
+    todayLine: 'position: absolute; z-index: 0; top: 0; bottom: 0; left: ' + (TODAY * dw) + 'px; width: ' + dw + 'px; background: rgba(57,217,138,0.16); animation: tlBreathe 3.2s ease-in-out infinite' };
+}
+const tlQ = v => String(v == null ? '' : v).replace(/"/g, '&quot;');   // styles carry url("…") drawings: quote them for the attribute
+// ---------- the design's markup ----------
+const tlA = (k, i) => i >= 0 ? ` data-${k}="${i}"` : '';
+const tlEv = o => tlA('c', o.click) + tlA('e', o.enter) + tlA('l', o.leave);
+function tlDaysHTML(v) { const S = TL.s, dw = v.dw;
+  return v.days.map(d => { const hv = (d.i === S.hc || (S.rh && S.rh.k === 'd' && S.rh.a === d.i)) && !d.t;
+    const st = (hv ? 'color: #FFFFFF !important; background: rgba(255,255,255,0.12); ' : '') + 'flex: none; width: ' + dw + "px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: " + (d.t ? '800' : '600') + " 10px/1 'IBM Plex Mono', monospace; box-shadow: inset -1px 0 0 #2C2C2C, inset 0 -1px 0 #2C2C2C; cursor: pointer; " + (d.t ? 'color: #0A0A0A; background: #39D98A;' : d.we ? 'color: #4C4C4C; background: #0E0E0E;' : d.i < v.TODAY ? 'color: #6E6E6E;' : 'color: #D6D6D6;');
+    return `<div style="${tlQ(st)}"${tlEv(d.rs)}>${d.n}</div>`; }).join(''); }
+function tlTreeHTML(v) { const S = TL.s;
+  return v.rows.map((r, i) => { const hot = i === S.hr || r.sel;
+    const chev = r.group ? `<svg width="9" height="6" viewBox="0 0 9 6" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" style="${tlQ(r.chev)}"><path d="M1 1.25 L4.5 4.75 L8 1.25"></path></svg>` : '';
+    return `<div style="${r.head}${hot ? ' box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35); color: #FFFFFF;' : ''}"${tlA('c', r.click >= 0 ? r.click : r.sclick)}><span style="${tlQ(r.guide)}"></span><span style="${tlQ(r.slot)}"></span>${chev}<span style="${tlQ(r.icon)}"></span><span style="overflow: hidden; text-overflow: ellipsis; min-width: 0">${esc(r.label)}</span>${r.count ? `<span style="${tlQ(r.countSt || "margin-left: auto; padding-left: 8px; flex: none; font: 700 9px/1 'IBM Plex Mono', monospace; color: #6E6E6E")}">${esc(r.count)}</span>` : ''}</div>`; }).join(''); }
+function tlHoverHTML(v) { const S = TL.s, dw = v.dw, RH = v.RH, hc = S.hc, hr = S.hr, hov = hc >= 0 && hr >= 0 && hr < v.rows.length && hc < v.N; if (!hov) return '';
+  const hd = v.day(hc), WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MS3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], NOPE = 'position: absolute; pointer-events: none; ';
+  return `<div style="${NOPE}z-index: 1; top: 0; bottom: 0; left: ${hc * dw}px; width: ${dw}px; background: rgba(255,255,255,0.035)"></div>
+    <div style="${NOPE}z-index: 1; left: 0; right: 0; top: ${hr * RH}px; height: ${RH}px; background: rgba(255,255,255,0.035)"></div>
+    <div style="${NOPE}z-index: 5; left: ${hc * dw - 1}px; top: ${hr * RH - 1}px; width: ${dw + 2}px; height: ${RH + 2}px; box-sizing: border-box; background: linear-gradient(rgba(10,10,10,0.55), rgba(10,10,10,0.55)) 2px 2px / calc(100% - 4px) calc(100% - 4px) no-repeat; box-shadow: inset 0 0 0 2px #E6E6E6"></div>
+    <div style="${NOPE}z-index: 7; left: ${hc * dw + dw / 2 - 4}px; top: ${hr * RH + RH / 2 - 1}px; width: 8px; height: 2px; background: #FFFFFF"></div>
+    <div style="${NOPE}z-index: 7; left: ${hc * dw + dw / 2 - 1}px; top: ${hr * RH + RH / 2 - 4}px; width: 2px; height: 8px; background: #FFFFFF"></div>
+    <div style="${NOPE}z-index: 8; left: ${S.px + 12}px; top: ${S.py + 12}px; padding: 4px 7px; background: #FFFFFF; color: #0A0A0A; font: 700 10px/1 'IBM Plex Mono', monospace; white-space: nowrap; clip-path: polygon(0 0, 100% 0, 100% 100%, 4px 100%, 0 calc(100% - 4px))">${WD[hd.getUTCDay()]} ${MS3[hd.getUTCMonth()]} ${hd.getUTCDate()}  ·  ${esc(v.rows[hr].label)}</div>`; }
 function tlBuild() {
   let el = byId('obx-tl'); if (el) return el;
   el = document.createElement('section'); el.id = 'obx-tl';
-  el.innerHTML = `<div class="obx-tl-top"><span class="obx-tl-title">TIMELINE</span>
-    <span class="obx-tl-seg" data-seg="zoom">${['days', 'weeks', 'months'].map(z => `<button type="button" data-zoom="${z}">${z.toUpperCase()}</button>`).join('')}</span>
-    <span class="obx-tl-seg tog">${[['work', 'WORK'], ['ms', 'MILESTONES'], ['rt', 'ROUTINES']].map(([k, n]) => `<button type="button" data-show="${k}">${n}</button>`).join('')}</span>
-    <button type="button" class="obx-tl-x" title="Close the timeline"><i class="ti ti-chevron-up"></i></button></div>
-    <div class="obx-tl-scroll"><div class="obx-tl-in"></div></div>`;
   const c = document.querySelector('.container'); c.parentNode.insertBefore(el, c);
+  // events from the design's handlers, by index
+  const run = (attr, e) => { const t = e.target.closest && e.target.closest('[data-' + attr + ']'); if (!t || !el.contains(t)) return null; const f = TL.v && TL.v.H[+t.dataset[attr]]; if (f) f(e, t); return t; };
   el.addEventListener('click', e => {
-    const z = e.target.closest('[data-zoom]'); if (z) { TL.zoom = z.dataset.zoom; LS.set('obx_tl_zoom', TL.zoom); TL.sig = ''; TL.scrolled = false; tlRender(); return; }
-    const s = e.target.closest('[data-show]'); if (s) { TL.show[s.dataset.show] = !TL.show[s.dataset.show]; LS.set('obx_tl_show', TL.show); TL.sig = ''; tlRender(); return; }
-    if (e.target.closest('.obx-tl-x')) { tlToggle(false); return; }
-    const tg = e.target.closest('[data-tlopen]'); if (tg) { const k = tg.dataset.tlopen; TL.open.has(k) ? TL.open.delete(k) : TL.open.add(k); LS.set('obx_tl_open', [...TL.open]); TL.sig = ''; tlRender(); return; }
-    const b = e.target.closest('[data-tltask]'); if (b) { selectTask(b.dataset.tltask); TL.sig = ''; tlRender(); }
+    if (e.target.closest('[data-tlz]')) { tlSet({ dw: +e.target.closest('[data-tlz]').dataset.tlz }); return; }
+    const sh = e.target.closest('[data-tlshow]'); if (sh) { TL.show[sh.dataset.tlshow] = !TL.show[sh.dataset.tlshow]; LS.set('obx_tl_show', TL.show); tlRender(true); return; }
+    if (e.target.closest('[data-tltoday]')) { const sc = byId('obx-tl-scroll'); if (sc && TL.v) sc.scrollTo({ left: Math.max(0, (TL.v.TODAY - 7) * TL.v.dw), behavior: 'smooth' }); return; }
+    if (e.target.closest('[data-tlx]')) { tlToggle(false); return; }
+    run('c', e);
   });
+  el.addEventListener('mouseover', e => { const t = e.target.closest && e.target.closest('[data-e]'); if (t && !t.contains(e.relatedTarget)) run('e', e); });
+  el.addEventListener('mouseout', e => { const t = e.target.closest && e.target.closest('[data-l]'); if (t && !t.contains(e.relatedTarget)) { const f = TL.v && TL.v.H[+t.dataset.l]; if (f) f(); } });
+  el.addEventListener('mousemove', e => { const p = e.target.closest && e.target.closest('#obx-tl-plot'); if (!p || !TL.v) return; const r = p.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    tlSet({ hc: Math.floor(x / TL.v.dw), hr: Math.floor(y / TL.v.RH), px: Math.round(x), py: Math.round(y) }); });
+  el.addEventListener('mouseleave', () => tlSet({ hc: -1, hr: -1 }));
+  el.addEventListener('mouseout', e => { if (e.target.closest && e.target.closest('#obx-tl-plot') && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('#obx-tl-plot'))) tlSet({ hc: -1, hr: -1 }); });
+  el.addEventListener('wheel', e => { if (!e.ctrlKey || !TL.v) return; e.preventDefault(); const steps = [12, 16, 20, 24, 32, 40, 48, 64], k = steps.indexOf(TL.s.dw), v = steps[Math.max(0, Math.min(steps.length - 1, (k < 0 ? 2 : k) + (e.deltaY < 0 ? 1 : -1)))]; tlSet({ dw: v }); }, { passive: false });
   return el;
 }
-function tlRender() {
+function tlPaintHover() { const v = TL.v; if (!v) return; const d = byId('obx-tl-days'), t = byId('obx-tl-tree'), hv = byId('obx-tl-hov'); if (d) d.innerHTML = tlDaysHTML(v); if (t) t.innerHTML = tlTreeHTML(v); if (hv) hv.innerHTML = tlHoverHTML(v); }
+function tlRender(force) {
   if (!TL.on) return;
-  const el = tlBuild(), inner = el.querySelector('.obx-tl-in'), scroller = el.querySelector('.obx-tl-scroll');
-  el.querySelectorAll('[data-zoom]').forEach(b => b.classList.toggle('on', b.dataset.zoom === TL.zoom));
-  el.querySelectorAll('[data-show]').forEach(b => b.classList.toggle('on', !!TL.show[b.dataset.show]));
-  let tree; try { tree = treeData(); } catch (e) { return; }
-  const { out } = tree;
-  if (TL.init) { out.forEach(p => { TL.open.add(p.id); p.kids.forEach(o => TL.open.add(o.id)); }); TL.init = false; LS.set('obx_tl_open', [...TL.open]); }
-  const today = tlDay(FMT_DAY.format(new Date())), dw = TL_DW[TL.zoom] || 20;
-  // every task's dates: start (set, or the day it was made), end (its deadline; none = a one-day bar on its start)
-  const span = n => { const t = n.t; if (!t) return null; const a = tlDay(startOf(t)), b0 = tlDay(t.deadline); if (a == null && b0 == null) return null; const s = a == null ? b0 : a, e = b0 == null ? s : b0; return [Math.min(s, e), Math.max(s, e)]; };
-  const sub = n => { let lo = null, hi = null; const go = k => { const sp = span(k); if (sp) { lo = lo == null ? sp[0] : Math.min(lo, sp[0]); hi = hi == null ? sp[1] : Math.max(hi, sp[1]); } k.kids.forEach(go); }; go(n); return lo == null ? null : [lo, hi]; };
-  // progress: Done 100%, Active and Blocked 50%, To do 0%, over every task under it
-  const prog = n => { let d = 0, tot = 0; const go = k => { k.kids.forEach(c => { if (c.t && !c.kids.length) { tot++; const b = bucket(c.t.status); d += b === 'done' ? 1 : (b === 'active' || b === 'blocked') ? 0.5 : 0; } go(c); }); }; go(n); return tot ? d / tot : null; };
-  let lo = today - 14, hi = today + 70;
-  out.forEach(p => { const s = sub(p); if (s) { lo = Math.min(lo, s[0] - 3); hi = Math.max(hi, s[1] + 7); } });
-  lo = Math.max(lo, today - 120); hi = Math.min(hi, today + 365);
-  { const wd = new Date(lo * 864e5).getUTCDay(); lo -= wd; }   // start on a Sunday
-  const N = hi - lo + 1, X = d => (d - lo) * dw;
-  // rows
-  const rows = [];
-  const walk = (n, depth, color) => {
-    const has = n.kids.length > 0, open = TL.open.has(n.id);
-    rows.push({ n, depth, color, has, open, kind: n.lvl === 0 ? 'pil' : n.lvl === 1 ? 'obj' : 'task' });
-    if (has && open) n.kids.forEach(k => walk(k, depth + 1, color));
-  };
-  out.forEach(p => walk(p, 0, p.color));
-  const sig = JSON.stringify([TL.zoom, TL.show, lo, hi, st.sel, rows.map(r => [r.n.id, r.open, r.n.t ? [r.n.t.name, r.n.t.status, startOf(r.n.t), r.n.t.deadline, r.n.t.blockedByIds] : r.n.name])]);
-  if (sig === TL.sig) return; TL.sig = sig;
-  const H = rows.length * TL_RH, W = N * dw;
-  const rowIx = new Map(rows.map((r, i) => [r.n.id, i]));
-  const byNid = new Map(); rows.forEach(r => { if (r.n.t && r.n.t.notionId) byNid.set(r.n.t.notionId, r.n.id); });
-  let lab = '', grid = '', bars = '', deps = '';
-  const CUT = 'clip-path: polygon(0 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 6px));';
-  // ruler
-  let months = '', weeks = '', days = '';
-  for (let d = lo; d <= hi; d++) {
-    const x = new Date(d * 864e5), wd = x.getUTCDay(), dd = x.getUTCDate();
-    if (dd === 1 || d === lo) months += `<i style="left:${X(d)}px">${x.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }).toUpperCase()} <em>${x.getUTCFullYear()}</em></i>`;
-    if (wd === 0) { const th = new Date((d - 3) * 864e5), y0 = Date.UTC(th.getUTCFullYear(), 0, 1) / 864e5, wn = Math.floor((d - 3 - y0) / 7) + 1; weeks += `<i class="${d <= today && today < d + 7 ? 'now' : ''}" style="left:${X(d)}px;width:${7 * dw}px">W-${wn}</i>`; }
-    if (dw >= 16) days += `<i class="${d === today ? 'now' : ''}${wd === 5 || wd === 6 ? ' we' : ''}" style="left:${X(d)}px;width:${dw}px">${dd}</i>`;
-    if (wd === 5) grid += `<i class="we" style="left:${X(d)}px;width:${2 * dw}px"></i>`;
-    if (wd === 0) grid += `<i class="wk" style="left:${X(d)}px"></i>`;
-  }
-  grid += `<i class="today" style="left:${X(today)}px;width:${dw}px"></i>`;
-  // left list + timeline marks
-  rows.forEach((r, i) => {
-    const y = i * TL_RH, n = r.n, c = r.color, name = n.lvl >= 2 ? n.t.name : n.name;
-    const chev = r.has ? `<i class="ti ti-chevron-${r.open ? 'down' : 'right'} obx-tl-chev" data-tlopen="${esc(n.id)}"></i>` : '<i class="obx-tl-chev sp"></i>';
-    const p = r.kind !== 'pil' && r.has ? prog(n) : null;
-    lab += `<div class="obx-tl-lab ${r.kind}${n.t && n.id === st.sel ? ' sel' : ''}" style="top:${y}px;--pc:${c};padding-left:${10 + r.depth * 14}px"${n.t ? ` data-tltask="${esc(n.id)}"` : ''}>${chev}<span class="nm" title="${esc(name)}">${esc(name)}</span>${p != null ? `<b>${Math.round(p * 100)}%</b>` : ''}</div>`;
-    if (r.kind === 'pil') return;
-    const sp = r.has ? sub(n) : span(n); if (!sp) return;
-    const l = X(sp[0]), w = Math.max((sp[1] - sp[0] + 1) * dw, 10);
-    if (r.has && r.open) {   // an open parent or objective: one soft card in its colour around everything under it
-      let j = i; while (j + 1 < rows.length && rows[j + 1].depth > r.depth) j++;
-      const sp2 = sub(n), l2 = X(sp2[0]), w2 = Math.max((sp2[1] - sp2[0] + 1) * dw, 10), pw = p != null ? Math.round(w2 * p) : 0;
-      bars += `<div class="obx-tl-card" style="left:${l2}px;width:${w2}px;top:${y}px;height:${(j - i + 1) * TL_RH}px;background:rgba(${tlRGB(c)},0.07);box-shadow:inset 0 0 0 1px rgba(${tlRGB(c)},${r.kind === 'obj' ? 0.22 : 0.12});${CUT}"></div>`;
-      bars += `<div class="obx-tl-head" style="left:${l2}px;width:${w2}px;top:${y}px;color:${r.kind === 'obj' ? c : '#E6E6E6'}"><span>${esc(name)}</span>${p != null ? `<b>${Math.round(p * 100)}%</b>` : ''}</div>`;
-      if (p != null) bars += `<i class="obx-tl-pl" style="left:${l2}px;width:${w2}px;top:${y}px;background:linear-gradient(90deg, ${tlMix(c, 0.75)} 0 ${pw}px, ${tlMix(c, 0.22)} ${pw}px)"></i>`;
-      return;
-    }
-    if (!TL.show.work) return;
-    const b = n.t ? bucket(n.t.status) : 'todo', solid = tlMix(c, 0.46), days0 = sp[1] - sp[0] + 1;
-    const waits = n.t && b === 'todo' && (n.t.blockedByIds || []).some(x => { const k = find(x) || find(byNid.get(x)); return k && bucket(k.status) !== 'done'; });
-    const fill = r.has ? Math.round(w * (p || 0)) : b === 'done' ? w : (b === 'todo' || b === 'backlog') ? 0 : Math.max(1, Math.min(days0 - 1, today - sp[0] + 1)) * dw;
-    const faint = waits ? tlMix(c, 1 - Math.pow(0.93, r.depth - 1)) : tlMix(c, 0.16);
-    const bg = (b === 'blocked' ? 'linear-gradient(225deg, #FFB800 0 6px, transparent 6px), ' : '') + (waits ? 'repeating-linear-gradient(45deg, rgba(255,255,255,0.05) 0 4px, transparent 4px 8px), ' : '') + `linear-gradient(90deg, ${solid} 0 ${fill}px, ${faint} ${fill}px)`;
-    const live = sp[0] <= today && today <= sp[1] && !waits ? ' live' : '';
-    const edge = `<svg class="obx-tl-edge" width="${w}" height="${TL_RH}"><path d="M0.5 0.5 H${w - 0.5} V${TL_RH - 0.5} H6.5 L0.5 ${TL_RH - 6.5} Z" fill="none" stroke="${solid}"/></svg>`;
-    bars += `<div class="obx-tl-bar${live}${waits ? ' wait' : ''}${n.id === st.sel ? ' sel' : ''}" data-tltask="${esc(n.id)}" title="${esc(name)}${r.has && p != null ? ' · ' + Math.round(p * 100) + '%' : ''}" style="left:${l}px;width:${w}px;top:${y}px;background:${bg};${CUT}">${edge}<span>${esc(name)}${r.has ? ` <b>${Math.round((p || 0) * 100)}%</b>` : ''}</span></div>`;
-    // waits on: a 1px amber line from the task it waits on to this one
-    if (n.t) (n.t.blockedByIds || []).forEach(x => { const kid = find(x) ? x : byNid.get(x), j = rowIx.get(kid); if (j == null) return; const k = rows[j], ks = k.has ? sub(k.n) : span(k.n); if (!ks) return;
-      const x1 = X(ks[1] + 1), y1 = j * TL_RH + 10.5, x2 = l, y2 = y + 10.5; let d;
-      if (x2 - x1 >= 16 + Math.abs(y2 - y1)) { const sx = x1 + 8; d = `M${x1} ${y1} H${sx} L${sx + Math.abs(y2 - y1)} ${y2} H${x2}`; }
-      else { const xs = Math.max(X(ks[0]) + 9, Math.min(x1 - 8, x2 - 8)) + 0.5, yb = (j + 1) * TL_RH; d = `M${xs} ${yb} V${y2} H${x2}`; }
-      deps += `<path d="${d}"/>`; });
-  });
-  inner.style.width = (TL_LW + W) + 'px';
-  inner.innerHTML = `<div class="obx-tl-ruler" style="width:${TL_LW + W}px"><div class="obx-tl-corner"><span>ALL TASKS</span></div><div class="obx-tl-scale" style="width:${W}px"><div class="m">${months}</div><div class="w">${weeks}</div>${dw >= 16 ? `<div class="d">${days}</div>` : ''}</div></div>
-    <div class="obx-tl-body" style="height:${H}px"><div class="obx-tl-labs">${lab}</div><div class="obx-tl-grid" style="width:${W}px;height:${H}px">${grid}${bars}<svg class="obx-tl-deps" width="${W}" height="${H}">${deps}</svg></div></div>`;
-  if (!TL.scrolled) { TL.scrolled = true; scroller.scrollLeft = Math.max(0, X(today) - 7 * dw); }
+  const el = tlBuild(), v = tlVals(); if (!v) return;
+  const sig = JSON.stringify([TL.s.dw, TL.s.open, TL.s.rh, TL.s.hb, TL.show, st.sel, v.rows.map(r => [r.n.id, r.label, r.n.t ? [r.n.t.status, startOf(r.n.t), r.n.t.deadline, r.n.t.blockedByIds] : 0]), v.lo]);
+  if (!force && sig === TL.sig) return; TL.sig = sig; TL.v = v;
+  const dw = v.dw, zb = on => "padding: 7px 12px; border: none; cursor: pointer; font: 700 10px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; " + (on ? 'background: #43D9FF; color: #0A0A0A;' : 'background: transparent; color: #9A9A9A;');
+  const chip = (k, n, on, shape) => `<span data-tlshow="${k}" style="cursor: pointer; ${shape}${on ? '' : ' opacity: 0.35;'}">${n}</span>`;
+  const sc0 = byId('obx-tl-scroll'), keep = sc0 ? [sc0.scrollLeft, sc0.scrollTop] : null;
+  el.innerHTML = `<div class="obx-tl-wrap">
+  <div style="flex: none; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 20px; background: #141414; border-bottom: 1px solid #2A2A2A">
+    <span style="font: 700 17px/1 'IBM Plex Mono', monospace; letter-spacing: 3px; color: #E6E6E6">TIMELINE</span>
+    <div style="display: flex; border: 1px solid #333"><button type="button" data-tlz="40" style="${tlQ(zb(dw >= 36))}">DAYS</button><button type="button" data-tlz="20" style="${tlQ(zb(dw >= 18 && dw < 36))}">WEEKS</button><button type="button" data-tlz="12" style="${tlQ(zb(dw < 18))}">MONTHS</button></div>
+    <div style="display: flex; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: 1px; font-family: 'IBM Plex Mono', monospace">
+      ${chip('work', 'WORK', TL.show.work, 'padding: 6px 10px; background: #262626; color: #CFCFCF; clip-path: polygon(0 0, 100% 0, 100% 100%, 4px 100%, 0 calc(100% - 4px));')}
+      ${chip('ms', 'MILESTONES', TL.show.ms, 'padding: 6px 12px 6px 10px; background: rgba(167,139,250,0.22); color: #C9B8FF; clip-path: polygon(0 0, 100% 0, 100% 6px, calc(100% - 18px) 100%, 0 100%);')}
+      ${chip('rt', 'ROUTINES', TL.show.rt, 'padding: 6px 10px; background: rgba(57,217,138,0.18); color: #9BEFC4; clip-path: polygon(0 0, calc(50% - 7px) 0, calc(50% - 5px) 2px, calc(50% + 5px) 2px, calc(50% + 7px) 0, 100% 0, 100% 100%, calc(50% + 7px) 100%, calc(50% + 5px) calc(100% - 2px), calc(50% - 5px) calc(100% - 2px), calc(50% - 7px) 100%, 0 100%);')}
+    </div>
+    <div style="flex: 1"></div>
+    <span data-tltoday="1" style="cursor: pointer; padding: 7px 12px; border: 1px solid #39D98A; color: #39D98A; font: 700 10px/1 'IBM Plex Mono', monospace; letter-spacing: 1px">TODAY</span>
+    <button type="button" data-tlx="1" aria-label="Close timeline" style="width: 30px; height: 30px; border: 1px solid #333; background: #1C1C1C; color: #E6E6E6; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center"><i class="ti ti-chevron-up"></i></button>
+  </div>
+  <div id="obx-tl-scroll" class="obx-tl-scroll" style="flex: 1; overflow: auto; position: relative">
+    <div style="${tlQ(v.canvasW)}">
+      <div style="position: sticky; top: 0; z-index: 5; background: #121212; box-shadow: inset 0 1px 0 #343434, 0 1px 0 #3A3A3A">
+        <div style="display: flex; height: 20px"><div style="${tlQ(v.corner)}"><svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" style="margin-right: 8px"><path d="M0 1h12M0 5h8M0 9h10"/></svg>ALL TASKS</div>${v.months.map(m => `<div style="${tlQ(m.st)}"${tlEv(m)}>${m.label}&nbsp;<span style="color: #6E6E6E; font-weight: 500">${String(Math.floor(m.key / 100))}</span></div>`).join('')}</div>
+        <div style="display: flex; height: 20px"><div style="${tlQ(v.corner2)}"></div>${v.weeks.map(m => `<div style="${tlQ(m.st)}"${tlEv(m)}>${m.label}</div>`).join('')}</div>
+        <div style="display: flex; height: 20px"><div style="${tlQ(v.corner2)}"></div><div id="obx-tl-days" style="display: flex">${tlDaysHTML(v)}</div></div>
+      </div>
+      <div style="display: flex">
+        <div id="obx-tl-tree" style="${tlQ(v.treeCol)}">${tlTreeHTML(v)}</div>
+        <div id="obx-tl-plot" style="${tlQ(v.plot)}">
+          <div style="${tlQ(v.bgCols)}"></div>
+          <div style="${tlQ(v.rulerBand)}"></div>
+          <div style="${tlQ(v.depSvg)}"></div>
+          <div style="${tlQ(v.fullSt)}">${esc(v.fullName)}</div>
+          ${v.tints.map(t => `<div style="${tlQ(t.st)}"></div>`).join('')}
+          <div class="tl-today" style="${tlQ(v.todayLine)}"></div>
+          ${v.lines.map(x => `<div style="${tlQ(x.st)}"></div>`).join('')}
+          ${v.items.map(b => `<div style="${tlQ(b.st)}"${tlEv({ click: b.click == null ? -1 : b.click, enter: b.enter == null ? -1 : b.enter, leave: b.leave == null ? -1 : b.leave })}><div style="${tlQ(b.in)}">${b.grp ? `<svg width="9" height="6" viewBox="0 0 9 6" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" style="${tlQ(b.chev)}"><path d="M1 1.25 L4.5 4.75 L8 1.25"></path></svg>` : ''}${esc(b.name)}</div></div>`).join('')}
+          <div id="obx-tl-hov">${tlHoverHTML(v)}</div>
+        </div>
+      </div>
+    </div>
+  </div></div>`;
+  const sc = byId('obx-tl-scroll');
+  if (keep) { sc.scrollLeft = keep[0]; sc.scrollTop = keep[1]; }
+  else sc.scrollLeft = Math.max(0, (v.TODAY - 7) * dw);
+  tlFollowSel();
 }
-setInterval(() => { if (TL.on) tlRender(); }, 1500);
-// the day strip opens the timeline; hovering it peeks at the selected task's dates on the strip
+// selecting a task anywhere (the side panel, Today, a bar) brings the timeline to it: its parents open, and it is centred
+function tlFollowSel() {
+  if (!TL.on || !TL.v || !st.sel || TL.lastSel === st.sel) return;
+  const v = TL.v; let n = null; try { n = treeData().out; } catch (e) { return; }
+  // open every parent above the selected task
+  const path = []; const seek = (k, trail) => { if (k.id === st.sel) { path.push(...trail); return true; } return k.kids.some(c => seek(c, [...trail, k])); };
+  if (!n.some(p => seek(p, []))) { TL.lastSel = st.sel; return; }
+  const need = path.filter(k => k.lvl >= 1 && !(k.lvl === 1 ? TL.s.open[k.id] !== false : TL.s.open[k.id]));
+  if (need.length) { const o = { ...TL.s.open }; need.forEach(k => { o[k.id] = true; }); TL.s.open = o; LS.set('obx_tl_open2', o); TL.sig = ''; tlRender(true); return; }
+  TL.lastSel = st.sel;
+  const r = v.rowOf.get(st.sel), sc = byId('obx-tl-scroll'); if (r == null || !sc) return;
+  const it = v.rows[r], t = it.n.t || it.n.doc || {}, a0 = tlDay(startOf(t)), b0 = tlDay(t.deadline), a = (a0 == null ? b0 : a0), b = (b0 == null ? a : b0);
+  const mid = a == null ? v.TODAY : ((Math.min(a, b) + Math.max(a, b)) / 2 - v.lo);
+  sc.scrollTo({ left: Math.max(0, (mid + 0.5) * v.dw - (sc.clientWidth - v.LW) / 2), top: Math.max(0, r * v.RH + 60 - sc.clientHeight / 2), behavior: 'smooth' });
+}
+setInterval(() => { if (TL.on) { tlRender(false); tlFollowSel(); } }, 700);
+// the day strip opens the timeline
 { const hook = () => { const bar = document.querySelector('.colorbar'); if (bar && !bar._tl) { bar._tl = 1; bar.addEventListener('click', e => { e.stopPropagation(); tlToggle(); }); } }; hook(); setTimeout(hook, 500); }
 if (TL.on) setTimeout(() => tlToggle(true), 400);
 function stripPeek() {   // the selected task's dates, drawn under the day strip; shows while the mouse is on the strip
