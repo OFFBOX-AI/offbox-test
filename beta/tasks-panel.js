@@ -2207,7 +2207,10 @@ function renderToday() {
   const box = byId('obx-people'); if (!box || !st.user || st.dd) return;
   const now = riyadhNow(), workday = WORK.days.includes(now.day);
   const data = (st.today && st.today.day === todayStr() && st.today.people) || {};
-  const founders = blockOrder((st.people.length ? st.people : Object.keys(data).map(e => ({ email: e, name: data[e].name }))).slice().sort((a, b) => (isMeEmail(b.email) ? 1 : 0) - (isMeEmail(a.email) ? 1 : 0)));   // you first, then whoever is tied to the last person by a blocker
+  const founders0 = blockOrder((st.people.length ? st.people : Object.keys(data).map(e => ({ email: e, name: data[e].name }))).slice().sort((a, b) => (isMeEmail(b.email) ? 1 : 0) - (isMeEmail(a.email) ? 1 : 0)));
+  // order: you first, then whoever has work today, then people with nothing on today, then people off (time off / holiday) at the bottom; the blocker order holds inside each group
+  const tier = p => { if (isMeEmail(p.email)) return 0; const o = offState(p.email); if (o && o.full) return 3; let n = 0; try { n = dayItems(p, todayStr()).length; } catch (e) {} return n ? (o ? 2 : 1) : (o ? 3 : 2); };
+  const founders = founders0.map((p, i) => ({ p, i, k: tier(p) })).sort((a, b) => a.k - b.k || a.i - b.i).map(x => x.p);   // you first, then whoever is tied to the last person by a blocker
   // "Working on" = a task the founder set to Active themselves, today, after logging in today. Never inferred from Notion.
   const dayOf = dayOfTs; const _unused = ts => { try { const d = ts && (ts.toDate ? ts.toDate() : ts.seconds ? new Date(ts.seconds * 1000) : typeof ts === 'string' ? new Date(ts) : null); return d ? FMT_DAY.format(d) : ''; } catch (e) { return ''; } };
   const tday = todayStr(), active = {}, activeAt = {};
