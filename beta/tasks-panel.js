@@ -4101,6 +4101,38 @@ function mdToHtml(md) {
 // a gap: click anywhere on the grid and the text starts on that dot. It is a stop at a grid column, like a tab.
 // a task button inside the text: a small box with the task's name; press it to open that task
 function taskChipHtml(id, name) { const t = find(id); return `<span class="tlink" data-tk="${esc(id)}" contenteditable="false"><i class="ti ti-file-text"></i>${esc(t ? t.name : name || 'Task')}</span>`; }
+// ---- link buttons: every link in a page shows as a short named button (Google files get their real product icon) ----
+const GIC = 'https://ssl.gstatic.com/images/branding/product/2x/';
+function linkKind(u) {
+  let x; try { x = new URL(u); } catch (e) { return { k: 'web', name: String(u).slice(0, 40), icon: '' }; }
+  const h = x.hostname.replace(/^www\./, ''), p = x.pathname;
+  const G = (k, name, ic) => ({ k, name, icon: GIC + ic + '_48dp.png', g: 1 });
+  if (h === 'docs.google.com') {
+    if (/^\/spreadsheets/.test(p)) return G('sheets', 'Google Sheet', 'sheets_2020q4');
+    if (/^\/document/.test(p)) return G('docs', 'Google Doc', 'docs_2020q4');
+    if (/^\/presentation/.test(p)) return G('slides', 'Google Slides', 'slides_2020q4');
+    if (/^\/forms/.test(p)) return G('forms', 'Google Form', 'forms_2020q4');
+    return G('drive', 'Google Drive', 'drive_2020q4');
+  }
+  if (h === 'forms.gle') return G('forms', 'Google Form', 'forms_2020q4');
+  if (h === 'drive.google.com') return /\/folders\//.test(p) ? G('drive', 'Drive folder', 'drive_2020q4') : G('drive', 'Drive file', 'drive_2020q4');
+  if (h === 'calendar.google.com') return G('calendar', 'Calendar', 'calendar_2020q4');
+  if (h === 'mail.google.com') return G('gmail', 'Gmail', 'gmail_2020q4');
+  if (h === 'meet.google.com') { const c = p.replace(/^\//, '').split('/')[0]; return G('meet', c ? 'Meet · ' + c : 'Google Meet', 'meet_2020q4'); }
+  if (h === 'sites.google.com') return G('sites', 'Google Site', 'sites_2020q4');
+  if (h === 'keep.google.com') return G('keep', 'Keep note', 'keep_2020q4');
+  if (h === 'youtube.com' || h === 'youtu.be' || h === 'm.youtube.com') return G('youtube', 'YouTube video', 'youtube');
+  // anything else: the site, plus the last readable part of the address
+  const seg = decodeURIComponent((p.split('/').filter(Boolean).pop() || '')).replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[-_+]+/g, ' ').replace(/\b[0-9a-f]{20,}\b/gi, '').trim();
+  const nice = seg && seg.length > 2 && !/^\d+$/.test(seg) ? seg.charAt(0).toUpperCase() + seg.slice(1) : '';
+  return { k: 'web', name: (h + (nice ? ' · ' + nice : '')).slice(0, 48), icon: 'https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(h) };
+}
+function linkChipHtml(url, name) {
+  const L = linkKind(url), nm = String(name || '').trim() && String(name).trim() !== url ? String(name).trim() : L.name;
+  return `<span class="lchip k-${L.k}${L.g ? ' g' : ''}" data-h="${esc(url)}" contenteditable="false" title="${esc(url)}">`
+    + (L.icon ? `<img class="lic" src="${esc(L.icon)}" alt="" draggable="false" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'ti ti-link lic'}))">` : '<i class="ti ti-link lic"></i>')
+    + `<span class="lnm">${esc(nm)}</span><button type="button" class="lcp" tabindex="-1" title="Copy link"><i class="ti ti-copy"></i></button></span>`;
+}
 function taskByNotion(nid) { const n = String(nid || '').replace(/-/g, ''); return n ? allTasks().find(t => String(t.notionId || '').replace(/-/g, '') === n) : null; }
 function mentionHtml(email, name) { return `<span class="mention" data-m="${esc(email)}" contenteditable="false">@${esc(name || nameOf(email))}</span>`; }
 function gapHtml(col) { return `<span class="gap" data-col="${Math.max(1, Math.min(60, col | 0))}" contenteditable="false"></span>`; }
@@ -4120,6 +4152,7 @@ function richToHtml(r) {
     if (x.m) return mentionHtml(x.m, String(x.t || '').replace(/^@/, ''));
     if (x.tk) return taskChipHtml(x.tk, x.t);
     if (x.pg) { const tk = taskByNotion(x.pg); if (tk) return taskChipHtml(tk.id, x.t); }
+    if (x.h && /^https?:/.test(x.h) && !/\n/.test(x.t || '')) return linkChipHtml(x.h, x.t);
     let t = esc(x.t || '').replace(/\n/g, '<br>'); if (!t) return '';
     if (x.c) t = `<code>${t}</code>`; if (x.b) t = `<b>${t}</b>`; if (x.i) t = `<i>${t}</i>`; if (x.u) t = `<u>${t}</u>`; if (x.s) t = `<s>${t}</s>`;
     if (x.bg) t = `<span data-c="${esc(x.bg)}">${t}</span>`;
@@ -4137,6 +4170,7 @@ function htmlToRich(html) {
     const tg = n.tagName, g = Object.assign({}, f), sty = n.style || {};
     if (tg === 'BR') { out.push(Object.assign({ t: '\n' }, f)); return; }
     if (n.classList && n.classList.contains('mention')) { out.push(Object.assign({ t: n.textContent || '@', m: n.dataset.m || '' }, f)); return; }
+    if (n.classList && n.classList.contains('lchip')) { const nm = n.querySelector('.lnm'); out.push(Object.assign({}, f, { t: (nm ? nm.textContent : n.textContent) || n.dataset.h || 'Link', h: n.dataset.h || '' })); return; }
     if (n.classList && n.classList.contains('tlink')) { out.push(Object.assign({ t: n.textContent || 'Task', tk: n.dataset.tk || '' }, f)); return; }
     if (n.classList && n.classList.contains('gap')) { out.push(Object.assign({ t: '  ', g: Math.max(1, Math.min(60, +n.dataset.col || 1)) }, f)); return; }
     if (n.getAttribute && n.getAttribute('contenteditable') === 'false') return;
@@ -4951,6 +4985,24 @@ function onDocPaste(e) {
     if (!plainOf(b.t) && b.k === 'paragraph') { Object.assign(b, { k: 'table', rows, hdr: true, t: '' }); touch(b.id); renderBlockAt(b.id); }
     else { insertAfter(b.id, newBlock('table', '', { rows, hdr: true })); renderDoc(); }
     return;
+  }
+  { const u = text.trim();
+    if (/^https?:\/\/\S+$/i.test(u) && !/\s/.test(u)) {
+      const sel = window.getSelection(), picked = sel && !sel.isCollapsed ? sel.toString().trim() : '';
+      let nm = picked;
+      if (!nm && html) { const d = document.createElement('div'); d.innerHTML = html; const as = d.querySelectorAll('a[href]'); if (as.length === 1) { const t2 = as[0].textContent.trim(); if (t2 && t2 !== u && !/^https?:/i.test(t2)) nm = t2; } }
+      TXF.pasteAt = Date.now();
+      let r = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+      if (!r || !ed.contains(r.startContainer)) { r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); }
+      r.deleteContents();
+      const tmp = document.createElement('div'); tmp.innerHTML = linkChipHtml(u, nm);
+      const chip = tmp.firstChild, sp = document.createTextNode('\u00a0');
+      r.insertNode(sp); r.insertNode(chip);
+      const aft = document.createRange(); aft.setStartAfter(sp); aft.collapse(true); sel.removeAllRanges(); sel.addRange(aft);
+      b.t = cleanHtml(ed.innerHTML); touch(b.id);
+      chip.classList.add('born'); setTimeout(() => chip.classList.remove('born'), 700);
+      return;
+    }
   }
   const lines = text.replace(/\r/g, '').split('\n');
   if (lines.length < 2) { TXF.pasteAt = Date.now(); document.execCommand('insertText', false, text); pasteFxAt(ed, caretOffset(ed) - text.length, caretOffset(ed)); return; }
@@ -6130,7 +6182,7 @@ main hr { border: 0; border-top: 0.5pt solid #CCC; margin: 14px 0; }
 main table { border-collapse: collapse; margin: 0 0 10px; font-size: 8.8pt; } main th, main td { border: 0.5pt solid #D5D5D5; padding: 4px 7px; text-align: left; vertical-align: top; } main th { background: #F4F4F4; color: #191919; }
 main figure { margin: 4px 0 12px; } main figure img { max-width: 100%; max-height: 480px; display: block; border: 0.5pt solid #DDD; }
 main .raw img { max-width: 100%; } main .raw { margin: 0 0 9px; }
-main .tlink { display: inline-block; border: 0.75pt solid #191919; padding: 0 5px; font-weight: 700; color: #191919; font-size: .95em; } main .tlink i { display: none; }
+main .lchip { display: inline-flex; align-items: center; gap: 4px; border: 0.5pt solid #BBB; padding: 0 5px; color: #191919; font-weight: 600; font-size: .95em; } main .lchip .lic { width: 11px; height: 11px; } main .lchip .lcp { display: none; } main .tlink { display: inline-block; border: 0.75pt solid #191919; padding: 0 5px; font-weight: 700; color: #191919; font-size: .95em; } main .tlink i { display: none; }
 main .file { display: flex; align-items: center; gap: 9px; border: 0.5pt solid #CCC; padding: 7px 11px; margin: 0 0 9px; break-inside: avoid; } main .file .fi { font: 700 6.5pt "Courier New", monospace; letter-spacing: .1em; background: #191919; color: #fff; padding: 2px 5px; } main .file a { color: #191919; font-weight: 700; text-decoration: none; flex: 1; } main .file .fsz { font: 7.5pt "Courier New", monospace; color: #777; }
 main .sub { display: flex; gap: 10px; align-items: baseline; border-bottom: 0.5pt solid #EEE; padding: 4px 0; color: #191919; } main .sub .st { font: 700 6.5pt "Courier New", monospace; letter-spacing: .08em; color: #888; min-width: 60px; }
 section.log { margin-top: 28px; border-top: 0.75pt solid #191919; padding-top: 10px; } section.log h5 { font: 700 6.8pt "Courier New", monospace; letter-spacing: .12em; text-transform: uppercase; color: #999; margin: 0 0 8px; }
@@ -6360,6 +6412,34 @@ document.addEventListener('focusout', e => { if (e.target.closest && e.target.cl
   document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#obx-doc')) _later(); });
   document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('#obx-doc')) { setTimeout(later, 60); setTimeout(later, 350); setTimeout(later, 700); } });
 })();
+
+// link buttons: press to open, the copy button copies the address, double-click the name to rename it
+document.addEventListener('click', e => {
+  const c = e.target.closest && e.target.closest('.lchip'); if (!c) return;
+  e.preventDefault(); e.stopPropagation();
+  const url = c.dataset.h || ''; if (!url) return;
+  if (e.target.closest('.lcp')) {
+    const done = () => { c.classList.remove('copied'); void c.offsetWidth; c.classList.add('copied'); const i = c.querySelector('.lcp i'); if (i) { i.className = 'ti ti-check'; clearTimeout(c._ct); c._ct = setTimeout(() => { i.className = 'ti ti-copy'; c.classList.remove('copied'); }, 1300); } };
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(done, () => { const t = document.createElement('textarea'); t.value = url; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (x) {} t.remove(); });
+    return;
+  }
+  if (c.closest('.renaming')) return;
+  clearTimeout(c._ot); c._ot = setTimeout(() => window.open(url, '_blank', 'noopener'), 260);   // wait a moment: a double-click renames instead
+}, true);
+document.addEventListener('dblclick', e => {
+  const c = e.target.closest && e.target.closest('#obx-doc .lchip'); if (!c || e.target.closest('.lcp')) return;
+  e.preventDefault(); e.stopPropagation(); clearTimeout(c._ot);
+  const nm = c.querySelector('.lnm'), ed = c.closest('.tx'); if (!nm || !ed) return;
+  const inp = document.createElement('input'); inp.className = 'lren'; inp.value = nm.textContent; inp.size = Math.max(6, nm.textContent.length);
+  c.classList.add('renaming'); nm.replaceWith(inp); inp.focus(); inp.select();
+  let over = false;
+  const fin = keep => { if (over || !inp.isConnected) return; over = true; const v = inp.value.trim(); const sp = document.createElement('span'); sp.className = 'lnm'; sp.textContent = keep && v ? v : nm.textContent; inp.replaceWith(sp); c.classList.remove('renaming');
+    const b = blkOf(ed); if (b) { b.t = cleanHtml(ed.innerHTML); touch(b.id); } };
+  inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); fin(true); } if (ev.key === 'Escape') { ev.preventDefault(); fin(false); } });
+  inp.addEventListener('input', ev => { ev.stopPropagation(); inp.size = Math.max(6, inp.value.length); });
+  inp.addEventListener('blur', () => fin(true));
+  ['beforeinput', 'paste', 'keyup'].forEach(t => inp.addEventListener(t, ev => ev.stopPropagation()));
+}, true);
 
 // press a task button: open that task
 document.addEventListener('click', e => {
