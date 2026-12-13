@@ -404,7 +404,7 @@ function listen() {
   st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('open', '==', true)), opts, apply(st.open, 'open'), onErr));
   st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('closedDay', '==', todayStr())), opts, apply(st.closedToday, 'closed'), onErr));
   st.unsubs.push(onSnapshot(collection(db, 'activity'), s => { s.forEach(d => { st.activity[d.id] = d.data(); }); renderToday(); }, () => {}));
-  st.unsubs.push(onSnapshot(collection(db, 'days'), s => { st.days = st.days || {}; s.docChanges().forEach(c => { if (c.type === 'removed') delete st.days[c.doc.id]; else st.days[c.doc.id] = c.doc.data(); }); syncMyDay(); renderToday(); }, e => console.warn('[OBX] days', e.code || e)));
+  st.unsubs.push(onSnapshot(collection(db, 'days'), s => { st.days = st.days || {}; s.docChanges().forEach(c => { if (c.type === 'removed') delete st.days[c.doc.id]; else st.days[c.doc.id] = c.doc.data(); }); syncMyDay(); renderToday(); aiFocus(); }, e => console.warn('[OBX] days', e.code || e)));
   st.unsubs.push(onSnapshot(collection(db, 'profiles'), s => { s.forEach(d => { st.profiles[d.id] = d.data(); }); scheduleRender(); paintMe(); renderOnline(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'objectives'), s => { st.objectives = (s.data() || {}).list || []; paintParents(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'people'), s => {
@@ -1375,6 +1375,18 @@ function openFromToday(id) {
   const info = byId('obx-info'); if (!info) return;
   if (info.classList.contains('min')) setInfoFold(false, true);
   if (!sheetMode()) { info.classList.remove('obx-flash'); void info.offsetWidth; info.classList.add('obx-flash'); setTimeout(() => info.classList.remove('obx-flash'), 700); }
+}
+// Claude (OFF BOX Ops connector) can point at a task: it writes days/<me>.focus = {id, at}; the open page selects it.
+let _aiFocusAt = Number(LS.get('obx_ai_focus_at', 0)) || 0;
+function aiFocus() {
+  const d = (st.days || {})[canonical(st.me)], f = d && d.focus; if (!f || !f.id || !f.at) return;
+  const at = Number(f.at); if (at <= _aiFocusAt || Date.now() - at > 120000) return;
+  _aiFocusAt = at; LS.set('obx_ai_focus_at', at);
+  const go = (n) => { const t = find(f.id); if (!t) { if (n < 10) return setTimeout(() => go(n + 1), 500); toast('Claude pointed at a task that is not on this page.'); return; }
+    selectTask(f.id); try { revealInTree(f.id, true); } catch (e) {}
+    const row = st.rows.get(f.id); if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('obx-bump'); void row.offsetWidth; row.classList.add('obx-bump'); }
+    toast(`Claude opened "${String(t.name || '').slice(0, 40)}"`); };
+  go(0);
 }
 function selectTask(id) {
   if (st.sel === id) { paintInfo(); return; }
