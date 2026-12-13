@@ -3923,7 +3923,8 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 .lchip:active { transform: scale(.97); }
 .lchip .lic { flex: none; width: 14px; height: 14px; margin: 0 5px 0 6px; align-self: center; object-fit: contain; font-size: 14px; color: rgba(var(--lc),1); line-height: 15px; }
 .lchip.k-web .lic { border-radius: 3px; }
-.lchip .lnm { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-right: 7px; align-self: center; }
+.lchip .lnm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 7px; align-self: center; }
+.lchip .lnm::before { content: attr(data-n); }
 .lchip .lcp { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 21px; padding: 0; margin: 0; border: none; border-left: 1px solid rgba(var(--lc),0.22);
   background: rgba(0,0,0,0.18); color: rgba(237,237,237,0.55); cursor: pointer; font-size: 12px; transition: background .12s ease, color .12s ease; }
 .lchip .lcp:hover { background: rgba(var(--lc),0.28); color: #FFFFFF; }

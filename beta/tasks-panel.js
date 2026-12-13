@@ -4088,7 +4088,7 @@ function trimBlocks(blocks) { const out = (blocks || []).slice(); const empty = 
 const sigRuns = html => mergeRuns(htmlToRich(html).map(x => { const o = Object.assign({}, x); delete o.tk; delete o.pg; return o; }));
 function mergeRuns(rs) { const out = []; rs.forEach(r => { const p = out[out.length - 1], k = o => JSON.stringify(Object.assign({}, o, { t: '' })); if (p && k(p) === k(r)) p.t += r.t; else out.push(Object.assign({}, r)); }); return out.map(r => Object.assign(r, { t: r.t.replace(/\u00a0/g, ' ') })); }
 function docSig(blocks) { return hashStr(JSON.stringify(trimBlocks(blocks).map(b => [b.k === 'pagebreak' ? 'divider' : b.k, b.k === 'raw' ? b.nid : JSON.stringify(b.k === 'code' ? b.t : sigRuns(b.t)), b.x ? 1 : 0, b.d || 0, b.rows ? JSON.stringify(b.rows.map(r => r.map(c => htmlToRich(c)))) : 0, b.hdr ? 1 : 0, b.em || '', b.lang || '', b.lv || 0].concat(b.k === 'image' || b.k === 'file' ? [b.img || b.fid || b.url || ''] : [])))); }
-function plainOf(html) { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent.replace(/ /g, ' ').trim(); }
+function plainOf(html) { const d = document.createElement('div'); d.innerHTML = html || ''; d.querySelectorAll('.lchip').forEach(c => { const n = c.querySelector('.lnm'); c.replaceWith((n && n.dataset.n) || 'link'); }); return d.textContent.replace(/ /g, ' ').trim(); }
 
 // ---- rich text: what the editor shows (a small, clean HTML) <-> what Notion holds (annotated runs) --------
 // runs: [{t, b, i, u, s, c (code), h (link), col (Notion colour, e.g. 'blue' or 'blue_background')}]
@@ -4142,9 +4142,9 @@ function cmText(t) {
 }
 function linkChipHtml(url, name) {
   const L = linkKind(url), nm = String(name || '').trim() && String(name).trim() !== url ? String(name).trim() : L.name;
-  return `<span class="lchip k-${L.k}${L.g ? ' g' : ''}" data-h="${esc(url)}" contenteditable="false" title="${esc(url)}">`
+  return `\u200b<span class="lchip k-${L.k}${L.g ? ' g' : ''}" data-h="${esc(url)}" contenteditable="false" title="${esc(url)}">`
     + (L.icon ? `<img class="lic" src="${esc(L.icon)}" alt="" draggable="false" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'ti ti-link lic'}))">` : '<i class="ti ti-link lic"></i>')
-    + `<span class="lnm">${esc(nm)}</span><button type="button" class="lcp" tabindex="-1" title="Copy link"><i class="ti ti-copy"></i></button></span>`;
+    + `<span class="lnm" data-n="${esc(nm)}"></span><button type="button" class="lcp" tabindex="-1" title="Copy link"><i class="ti ti-copy"></i></button></span>\u200b`;
 }
 function taskByNotion(nid) { const n = String(nid || '').replace(/-/g, ''); return n ? allTasks().find(t => String(t.notionId || '').replace(/-/g, '') === n) : null; }
 function mentionHtml(email, name) { return `<span class="mention" data-m="${esc(email)}" contenteditable="false">@${esc(name || nameOf(email))}</span>`; }
@@ -4183,7 +4183,7 @@ function htmlToRich(html) {
     const tg = n.tagName, g = Object.assign({}, f), sty = n.style || {};
     if (tg === 'BR') { out.push(Object.assign({ t: '\n' }, f)); return; }
     if (n.classList && n.classList.contains('mention')) { out.push(Object.assign({ t: n.textContent || '@', m: n.dataset.m || '' }, f)); return; }
-    if (n.classList && n.classList.contains('lchip')) { const nm = n.querySelector('.lnm'); out.push(Object.assign({}, f, { t: (nm ? nm.textContent : n.textContent) || n.dataset.h || 'Link', h: n.dataset.h || '' })); return; }
+    if (n.classList && n.classList.contains('lchip')) { const nm = n.querySelector('.lnm'); out.push(Object.assign({}, f, { t: (nm && (nm.dataset.n || nm.textContent)) || n.dataset.h || 'Link', h: n.dataset.h || '' })); return; }
     if (n.classList && n.classList.contains('tlink')) { out.push(Object.assign({ t: n.textContent || 'Task', tk: n.dataset.tk || '' }, f)); return; }
     if (n.classList && n.classList.contains('gap')) { out.push(Object.assign({ t: '  ', g: Math.max(1, Math.min(60, +n.dataset.col || 1)) }, f)); return; }
     if (n.getAttribute && n.getAttribute('contenteditable') === 'false') return;
@@ -5009,8 +5009,8 @@ function onDocPaste(e) {
       if (!r || !ed.contains(r.startContainer)) { r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); }
       r.deleteContents();
       const tmp = document.createElement('div'); tmp.innerHTML = linkChipHtml(u, nm);
-      const chip = tmp.firstChild, sp = document.createTextNode('\u00a0');
-      r.insertNode(sp); r.insertNode(chip);
+      const chip = tmp.querySelector('.lchip'), z0 = document.createTextNode('\u200b'), sp = document.createTextNode('\u200b\u00a0');
+      r.insertNode(sp); r.insertNode(chip); r.insertNode(z0);
       const aft = document.createRange(); aft.setStartAfter(sp); aft.collapse(true); sel.removeAllRanges(); sel.addRange(aft);
       b.t = cleanHtml(ed.innerHTML); touch(b.id);
       chip.classList.add('born'); setTimeout(() => chip.classList.remove('born'), 700);
@@ -6195,7 +6195,7 @@ main hr { border: 0; border-top: 0.5pt solid #CCC; margin: 14px 0; }
 main table { border-collapse: collapse; margin: 0 0 10px; font-size: 8.8pt; } main th, main td { border: 0.5pt solid #D5D5D5; padding: 4px 7px; text-align: left; vertical-align: top; } main th { background: #F4F4F4; color: #191919; }
 main figure { margin: 4px 0 12px; } main figure img { max-width: 100%; max-height: 480px; display: block; border: 0.5pt solid #DDD; }
 main .raw img { max-width: 100%; } main .raw { margin: 0 0 9px; }
-main .lchip { display: inline-flex; align-items: center; gap: 4px; border: 0.5pt solid #BBB; padding: 0 5px; color: #191919; font-weight: 600; font-size: .95em; } main .lchip .lic { width: 11px; height: 11px; } main .lchip .lcp { display: none; } main .tlink { display: inline-block; border: 0.75pt solid #191919; padding: 0 5px; font-weight: 700; color: #191919; font-size: .95em; } main .tlink i { display: none; }
+main .lchip { display: inline-flex; align-items: center; gap: 4px; border: 0.5pt solid #BBB; padding: 0 5px; color: #191919; font-weight: 600; font-size: .95em; } main .lchip .lic { width: 11px; height: 11px; } main .lchip .lnm::before { content: attr(data-n); } main .lchip .lcp { display: none; } main .tlink { display: inline-block; border: 0.75pt solid #191919; padding: 0 5px; font-weight: 700; color: #191919; font-size: .95em; } main .tlink i { display: none; }
 main .file { display: flex; align-items: center; gap: 9px; border: 0.5pt solid #CCC; padding: 7px 11px; margin: 0 0 9px; break-inside: avoid; } main .file .fi { font: 700 6.5pt "Courier New", monospace; letter-spacing: .1em; background: #191919; color: #fff; padding: 2px 5px; } main .file a { color: #191919; font-weight: 700; text-decoration: none; flex: 1; } main .file .fsz { font: 7.5pt "Courier New", monospace; color: #777; }
 main .sub { display: flex; gap: 10px; align-items: baseline; border-bottom: 0.5pt solid #EEE; padding: 4px 0; color: #191919; } main .sub .st { font: 700 6.5pt "Courier New", monospace; letter-spacing: .08em; color: #888; min-width: 60px; }
 section.log { margin-top: 28px; border-top: 0.75pt solid #191919; padding-top: 10px; } section.log h5 { font: 700 6.8pt "Courier New", monospace; letter-spacing: .12em; text-transform: uppercase; color: #999; margin: 0 0 8px; }
@@ -6443,10 +6443,10 @@ document.addEventListener('dblclick', e => {
   const c = e.target.closest && e.target.closest('#obx-doc .lchip'); if (!c || e.target.closest('.lcp')) return;
   e.preventDefault(); e.stopPropagation(); clearTimeout(c._ot);
   const nm = c.querySelector('.lnm'), ed = c.closest('.tx'); if (!nm || !ed) return;
-  const inp = document.createElement('input'); inp.className = 'lren'; inp.value = nm.textContent; inp.size = Math.max(6, nm.textContent.length);
+  const inp = document.createElement('input'); inp.className = 'lren'; inp.value = nm.dataset.n || ''; inp.size = Math.max(6, inp.value.length);
   c.classList.add('renaming'); nm.replaceWith(inp); inp.focus(); inp.select();
   let over = false;
-  const fin = keep => { if (over || !inp.isConnected) return; over = true; const v = inp.value.trim(); const sp = document.createElement('span'); sp.className = 'lnm'; sp.textContent = keep && v ? v : nm.textContent; inp.replaceWith(sp); c.classList.remove('renaming');
+  const fin = keep => { if (over || !inp.isConnected) return; over = true; const v = inp.value.trim(); const sp = document.createElement('span'); sp.className = 'lnm'; sp.dataset.n = keep && v ? v : (nm.dataset.n || ''); inp.replaceWith(sp); c.classList.remove('renaming');
     const b = blkOf(ed); if (b) { b.t = cleanHtml(ed.innerHTML); touch(b.id); } };
   inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); fin(true); } if (ev.key === 'Escape') { ev.preventDefault(); fin(false); } });
   inp.addEventListener('input', ev => { ev.stopPropagation(); inp.size = Math.max(6, inp.value.length); });
