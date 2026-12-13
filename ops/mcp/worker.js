@@ -286,7 +286,7 @@ const INSTRUCTIONS = `This is the OFF BOX Studios live task system (the founders
 - Live tracking: whenever the conversation moves to different work, set that task Active (create it first if missing, with context); that starts its timer and stops the previous one, booking the time. End each such reply with one line: "Switched: <task> is now Active." When work finishes, set it done. Pause the timer for breaks when told.
 - Log In, Log Out and time off can be sent by voice, but the personal answers are always the founder's own: today's goal text, energy / how ready they feel, and difficulty. Ask for them; never fill, guess or suggest them. Time off: time_off; back early: back. Today list: today. Comments: comment. Who is doing what: team.
 - When you talk about a task the founder should look at, call show so it opens on their site.
-- Blockers: block with update_task (status=blocked, blocked_by, why, kind). Solve only with solve_blocker and a note on how it was solved, in the founder's words; ask if you don't know.
+- Blockers: block with update_task (status=blocked, blocked_by, why, kind). blocked_by is always a team member other than the task's owner, and why says how to unblock it; if you don't know who, ask. Never block a task on its own owner. Solve only with solve_blocker and a note on how it was solved, in the founder's words; ask if you don't know.
 - Trash: trash_task / restore_task. delete_task is permanent: only after the founder says yes.
 - Keep replies short. Ids are for tool calls; do not read them out.`;
 
@@ -554,10 +554,14 @@ async function callTool(env, me, name, a = {}) {
       const s = a.status;
       const wasBlocked = bucket(t.status) === 'blocked' && t.block && t.block.by;
       if (s === 'blocked') {
-        const by = personOf(list, a.blocked_by); if (!by || !String(a.why || '').trim()) return 'To block, give blocked_by (who can unblock it), why, and kind (review | changes | decision | dependency | waiting).';
+        // a blocker always names a team member who can unblock it (never the blocked person themself) and how to unblock it, same as the site's Block form
+        const by = personOf(list, a.blocked_by), why = String(a.why || '').trim(), blockedWho = ownerOf(t) || me.email;
+        if (!by) return 'Not blocked. A blocker needs blocked_by: the team member who can unblock it (' + list.map(p => String(p.name).split(' ')[0]).join(', ') + '). Ask the founder who that is; never guess.';
+        if (by.email === blockedWho) return `Not blocked. ${by.name} owns "${t.name}", so they can't be the one it waits on: a blocker must name someone else on the team who can unblock it. If it waits on someone outside the team, keep it Active and add a task for whoever chases them.`;
+        if (why.length < 5) return 'Not blocked. A blocker needs why: how to unblock it, in a few words (e.g. "Rakan sends the Q1 numbers").';
         const kd = BLOCK_KINDS.find(x => x.k === String(a.kind || 'waiting').toLowerCase()) || BLOCK_KINDS[4];
         const prev = bucket(t.status) !== 'blocked' ? t.status : ((t.block && t.block.prev) || 'ACTIVE');
-        f.status = kd.status; f.block = { by: by.email, why: String(a.why).trim().slice(0, 300), owner: ownerOf(t) || me.email, from: me.email, day: riyadhDay(), added: !(t.assigneeEmails || []).includes(by.email), kind: kd.k, prev }; f.solved = null;
+        f.status = kd.status; f.block = { by: by.email, why: why.slice(0, 300), owner: ownerOf(t) || me.email, from: me.email, day: riyadhDay(), added: !(t.assigneeEmails || []).includes(by.email), kind: kd.k, prev }; f.solved = null;
         if (!(t.assigneeEmails || []).includes(by.email)) { f.assigneeEmails = [...(t.assigneeEmails || []), by.email]; f.assigneeNames = f.assigneeEmails.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee'); }
         pendingComments.push({ text: f.block.why, kind: 'block', blocker: kd.k === 'waiting' ? 'WAITING' : 'NEEDS ' + kd.label.toUpperCase(), on: String(by.name || '').split(' ')[0] });
       } else {

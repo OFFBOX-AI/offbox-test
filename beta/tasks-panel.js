@@ -3975,7 +3975,7 @@ function paintBlockers() {
     const lbl = bucket(x.t.status) === 'blocked' ? blockLabel(x.t) : 'BLOCKED';
     return `<div class="obx-blkrow${x.who && x.why.trim() ? ' ok' : ''}" data-id="${esc(x.id)}">
       <div class="top"><span class="cgrip" title="Drag out to take it off"><i class="ti ti-grip-vertical"></i></span><span class="nm">${esc(x.t.name)}</span><button type="button" class="obx-chip sm" style="--s:${COLOR.blocked}" title="What kind of blocker">${esc(lbl)}<i class="ti ti-chevron-down"></i></button></div>
-      <div class="obx-blkwho"><span class="l">Who can unblock it?</span>${ppl.map(p => `<button type="button" class="obx-blkp${canonical(x.who) === canonical(p.email) ? ' on' : ''}" data-who="${esc(p.email)}" title="${esc(nameOf(p.email))}">${avatarHTML(p.email, 'sm')}<span>${esc(String(nameOf(p.email)).split(/\s+/)[0])}</span></button>`).join('')}</div>
+      <div class="obx-blkwho"><span class="l">Who can unblock it?</span>${ppl.filter(p => canonical(p.email) !== canonical(ownerOf(x.t) || st.me)).map(p => `<button type="button" class="obx-blkp${canonical(x.who) === canonical(p.email) ? ' on' : ''}" data-who="${esc(p.email)}" title="${esc(nameOf(p.email))}">${avatarHTML(p.email, 'sm')}<span>${esc(String(nameOf(p.email)).split(/\s+/)[0])}</span></button>`).join('')}</div>
       <input type="text" class="obx-blkwhy" maxlength="300" placeholder="What's blocking it? One line" value="${esc(x.why)}"></div>`;
   }).join('');
 }
@@ -3994,6 +3994,7 @@ function onBlkInput(e) {
 var _blkT = {};
 function blkCommitSoon(id) { clearTimeout(_blkT[id]); _blkT[id] = setTimeout(() => { const x = blkItems().find(y => y.id === id); if (x && x.who && x.why.trim()) commitBlocker(x); }, 900); }
 function commitBlocker(x) {
+  if (!x.who || String(x.why || '').trim().length < 5 || canonical(x.who) === canonical(ownerOf(x.t) || st.me)) return;   // a blocker always has someone else to unblock it and how
   const t = x.t, has = (t.assigneeEmails || []).some(e => canonical(e) === canonical(x.who));
   if (t.block && canonical(t.block.by) === canonical(x.who) && t.block.why === x.why.trim() && bucket(t.status) === 'blocked') return;
   const f = { block: { by: canonical(x.who), why: x.why.trim().slice(0, 300), owner: canonical(ownerOf(t) || st.me), from: canonical(st.me), day: todayStr(), added: !has && !(t.block && t.block.added === false && canonical(t.block.by) === canonical(x.who)) } }, dirty = [];
@@ -4003,7 +4004,7 @@ function commitBlocker(x) {
 }
 function sendBlockers() {
   blkItems().forEach(x => {
-    if (!x.who || !x.why.trim()) return;
+    if (!x.who || x.why.trim().length < 5 || canonical(x.who) === canonical(ownerOf(x.t) || st.me)) return;
     const t = x.t, has = (t.assigneeEmails || []).some(e => canonical(e) === canonical(x.who));
     const f = { block: { by: canonical(x.who), why: x.why.trim().slice(0, 300), owner: canonical(ownerOf(t) || st.me), from: canonical(st.me), day: todayStr(), added: !has } }, dirty = [];
     if (bucket(t.status) !== 'blocked') { f.status = 'BLOCKED'; f.open = true; f.closedDay = ''; dirty.push('status'); }
@@ -4017,6 +4018,7 @@ function unblockFor(email) {
   const k = canonical(email);
   return allTasks().filter(t => t.block && canonical(t.block.by) === k && bucket(t.status) === 'blocked' && !t.archived);
 }
+window.__obxBlockForm = id => openBlockForm(find(id), 'BLOCKED', null);   // test hook: opens the Block form for a task
 window.__obxdd = () => st.dd && { x: st.dd.x, y: st.dd.y, src: st.dd.src, tgt: st.dd.tgt && (st.dd.tgt.kind + ':' + (st.dd.tgt.key || '')) };
 
 
@@ -5822,7 +5824,7 @@ function openBlockForm(t, status, anchor, kindKey) {
   closeBlockForm();
   const id = t.id, me = canonical(st.me), owner = canonical(ownerOf(t) || st.me);
   let who = (t.block && t.block.by) || '', kind = kindKey || (BLOCK_TYPES[status] ? blockKind(Object.assign({}, t, { status })) : 'waiting');
-  const ppl = (st.people || []).filter(p => canonical(p.email) !== me);   // anyone but you can be the one it waits on, the task's owner included
+  const ppl = (st.people || []).filter(p => canonical(p.email) !== me && canonical(p.email) !== owner);   // who it waits on: anyone on the team but you and the task's owner (a task can't wait on the person it blocks)
   const m = document.createElement('div'); m.id = 'obx-bform';
   m.innerHTML = `<div class="h"><i class="ti ti-hand-stop"></i><span>Blocked: ${esc(t.name)}</span></div>
     <div class="l">What kind</div><div class="kinds">${BLOCK_KINDS.map(x => `<button type="button" data-k="${x.k}" title="${esc(x.hint)}"${x.k === kind ? ' class="on"' : ''}>${esc(x.label)}</button>`).join('')}</div>
@@ -5834,7 +5836,7 @@ function openBlockForm(t, status, anchor, kindKey) {
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
   m.style.top = (r.bottom + 6 + m.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - 6 - m.offsetHeight) : r.bottom + 6) + 'px';
   const inp = m.querySelector('.why'), go = m.querySelector('.go');
-  const ok = () => { go.disabled = !(who && inp.value.trim().length >= 5); };
+  const ok = () => { go.disabled = !(who && canonical(who) !== owner && inp.value.trim().length >= 5); };
   m.addEventListener('click', e => {
     const k = e.target.closest('[data-k]'); if (k) { kind = k.dataset.k; m.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === k)); return; }
     const p = e.target.closest('[data-who]'); if (p) { who = p.dataset.who; m.querySelectorAll('[data-who]').forEach(x => x.classList.toggle('on', x === p)); ok(); if (!inp.value.trim()) inp.focus(); return; }
