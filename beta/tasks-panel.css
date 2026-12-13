@@ -3993,3 +3993,9 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 
   #obx-tab:not(.obx-wide) > i, #obx-tab:not(.obx-wide) > b, #obx-logtab:not(.obx-wide) > i, #obx-pagetab:not(.obx-wide) > i { opacity: 0; }   /* hidden but still there, so the tabs keep their full height */
 }
+
+/* edge tabs shaped like a drawer handle: the side facing the screen is cut 45° at the top and bottom, flat in between */
+@media (min-width: 1220px) {
+  body.obx-left #obx-tab, body.obx-right #obx-logtab { clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
+  body.obx-right #obx-tab, body.obx-left #obx-logtab, #obx-pagetab { clip-path: polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); }
+}
