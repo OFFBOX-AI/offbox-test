@@ -2129,7 +2129,8 @@ function dayItems(p, tday) {
   // a task you own that is blocked always shows under your name, so its blocker has something to point at
   const gone = isMeEmail(p.email) ? new Set((st.plan && st.plan.removed) || []) : new Set();
   allTasks().forEach(t => { if (!has.has(t.id) && !t.archived && !isParent(t) && !gone.has(t.id) && who.includes(canonical(ownerOf(t))) && (bucket(t.status) === 'active' || (bucket(t.status) === 'blocked' && hasBlock(t)))) { pl.push(t); has.add(t.id); } });   // Active is today for everyone, even before they open the page
-  return pl.map(t => {
+  // a task shows only under its owner: never a second copy under a helper, or under whoever blocked or solved it (the unblocker's row is drawn separately while it is blocked)
+  return pl.filter(t => who.includes(canonical(ownerOf(t) || ''))).map(t => {
     const b = bucket(t.status), c = chk[t.id];
     const k = b === 'done' ? 'done' : b === 'blocked' ? 'blocked' : b === 'active' ? 'active' : (c && c.level && c.level !== 'fully' ? 'tomorrow' : 'plan');
     return { t, k };
