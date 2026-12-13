@@ -4142,9 +4142,9 @@ function cmText(t) {
 }
 function linkChipHtml(url, name) {
   const L = linkKind(url), nm = String(name || '').trim() && String(name).trim() !== url ? String(name).trim() : L.name;
-  return `\u200b<span class="lchip k-${L.k}${L.g ? ' g' : ''}" data-h="${esc(url)}" contenteditable="false" title="${esc(url)}">`
+  return `\u2060<span class="lchip k-${L.k}${L.g ? ' g' : ''}" data-h="${esc(url)}" contenteditable="false" title="${esc(url)}">`
     + (L.icon ? `<img class="lic" src="${esc(L.icon)}" alt="" draggable="false" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'ti ti-link lic'}))">` : '<i class="ti ti-link lic"></i>')
-    + `<span class="lnm" data-n="${esc(nm)}"></span><button type="button" class="lcp" tabindex="-1" title="Copy link"><i class="ti ti-copy"></i></button></span>\u200b`;
+    + `<span class="lnm" data-n="${esc(nm)}"></span><button type="button" class="lcp" tabindex="-1" title="Copy link"><i class="ti ti-copy"></i></button></span>\u2060`;
 }
 function taskByNotion(nid) { const n = String(nid || '').replace(/-/g, ''); return n ? allTasks().find(t => String(t.notionId || '').replace(/-/g, '') === n) : null; }
 function mentionHtml(email, name) { return `<span class="mention" data-m="${esc(email)}" contenteditable="false">@${esc(name || nameOf(email))}</span>`; }
@@ -4178,7 +4178,7 @@ function htmlToRich(html) {
   const root = typeof html === 'string' ? Object.assign(document.createElement('div'), { innerHTML: html || '' }) : html;
   const out = [];
   const walk = (n, f) => {
-    if (n.nodeType === 3) { const t = n.nodeValue.replace(/ /g, ' ').replace(/​/g, ''); if (t) out.push(Object.assign({ t }, f)); return; }
+    if (n.nodeType === 3) { const t = n.nodeValue.replace(/ /g, ' ').replace(/[​⁠]/g, ''); if (t) out.push(Object.assign({ t }, f)); return; }
     if (n.nodeType !== 1) return;
     const tg = n.tagName, g = Object.assign({}, f), sty = n.style || {};
     if (tg === 'BR') { out.push(Object.assign({ t: '\n' }, f)); return; }
@@ -5009,7 +5009,7 @@ function onDocPaste(e) {
       if (!r || !ed.contains(r.startContainer)) { r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); }
       r.deleteContents();
       const tmp = document.createElement('div'); tmp.innerHTML = linkChipHtml(u, nm);
-      const chip = tmp.querySelector('.lchip'), z0 = document.createTextNode('\u200b'), sp = document.createTextNode('\u200b\u00a0');
+      const chip = tmp.querySelector('.lchip'), z0 = document.createTextNode('\u2060'), sp = document.createTextNode('\u2060\u00a0');
       r.insertNode(sp); r.insertNode(chip); r.insertNode(z0);
       const aft = document.createRange(); aft.setStartAfter(sp); aft.collapse(true); sel.removeAllRanges(); sel.addRange(aft);
       b.t = cleanHtml(ed.innerHTML); touch(b.id);
