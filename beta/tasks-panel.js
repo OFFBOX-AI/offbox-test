@@ -3016,10 +3016,10 @@ function pageTab() {
   if (r && r.height) { t.style.top = Math.round(r.bottom + 8) + 'px'; t.style.height = Math.round(r.height) + 'px'; }   // same height as LOG
 }
 setInterval(pageTab, 1000); window.addEventListener('resize', pageTab);
-// the edge tabs are slim: hovering one opens it at once; after the mouse leaves it stays open one more second, then slims down again
+// the edge tabs are slim: hovering one opens it at once; when the mouse leaves it starts closing right away, slowly at first, then fast
 document.addEventListener('pointerover', e => { const t = e.target.closest && e.target.closest('#obx-tab, #obx-logtab, #obx-pagetab'); if (!t) return;
   clearTimeout(t._slimT); t.classList.add('obx-wide'); if (t._out) return;
-  t._out = ev => { if (t.contains(ev.relatedTarget)) return; clearTimeout(t._slimT); t._slimT = setTimeout(() => t.classList.remove('obx-wide'), 1000); };
+  t._out = ev => { if (t.contains(ev.relatedTarget)) return; clearTimeout(t._slimT); t.classList.remove('obx-wide'); };   // it starts closing at once, slowly (the CSS eases in over a second), so leaving gives instant feedback
   t.addEventListener('pointerout', t._out); });
 dayStrip(); setInterval(dayStrip, 60e3); window.addEventListener('resize', () => dayStrip());
 
