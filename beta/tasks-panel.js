@@ -3004,7 +3004,7 @@ function dayStrip() {
     const cls = (i === back ? ' now' : '') + (wd === 5 || wd === 6 ? ' we' : '') + (wd === 0 ? ' wk' : '') + (i < back ? ' past' : '');
     h += `<i class="${cls.trim()}">${dd === 1 ? MON[x.getUTCMonth()] + ' 1' : dd}</i>`;
   }
-  bar.classList.add('obx-days'); bar.innerHTML = h;
+  bar.classList.add('obx-days'); bar.innerHTML = h; if (typeof stripPeek === 'function') stripPeek();
 }
 // PAGE tab: on the right edge under LOG, opens the task page full height on the right, and closes it again
 function pageTab() {
@@ -3021,6 +3021,135 @@ document.addEventListener('pointerover', e => { const t = e.target.closest && e.
   clearTimeout(t._slimT); t.classList.add('obx-wide'); if (t._out) return;
   t._out = ev => { if (t.contains(ev.relatedTarget)) return; clearTimeout(t._slimT); t.classList.remove('obx-wide'); };   // it starts closing at once, slowly (the CSS eases in over half a second), so leaving gives instant feedback
   t.addEventListener('pointerout', t._out); });
+// ---- TIMELINE: drops down from the day strip at the top. Same tree as All tasks, drawn against time. ----
+const TL = { on: LS.get('obx_tl_on', false), zoom: LS.get('obx_tl_zoom', 'weeks'), show: LS.get('obx_tl_show', { work: true, ms: true, rt: true }), open: new Set(LS.get('obx_tl_open', null) || []), init: !LS.get('obx_tl_open', null), sig: '', scrolled: false };
+const TL_DW = { days: 32, weeks: 20, months: 6 }, TL_RH = 20, TL_LW = 264;
+const tlMix = (hex, a) => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, m = v => Math.round(v * a + 14 * (1 - a)); return `rgb(${m(r)},${m(g)},${m(b)})`; };
+const tlRGB = hex => { const n = parseInt(hex.slice(1), 16); return `${n >> 16},${(n >> 8) & 255},${n & 255}`; };
+const tlDay = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : null; };
+function tlToggle(on) {
+  TL.on = on === undefined ? !TL.on : !!on; LS.set('obx_tl_on', TL.on);
+  document.body.classList.toggle('obx-tl-on', TL.on);
+  if (TL.on) { TL.sig = ''; TL.scrolled = false; tlRender(); }
+  requestAnimationFrame(() => { if (window.__obxPin) window.__obxPin(); });
+}
+function tlBuild() {
+  let el = byId('obx-tl'); if (el) return el;
+  el = document.createElement('section'); el.id = 'obx-tl';
+  el.innerHTML = `<div class="obx-tl-top"><span class="obx-tl-title">TIMELINE</span>
+    <span class="obx-tl-seg" data-seg="zoom">${['days', 'weeks', 'months'].map(z => `<button type="button" data-zoom="${z}">${z.toUpperCase()}</button>`).join('')}</span>
+    <span class="obx-tl-seg tog">${[['work', 'WORK'], ['ms', 'MILESTONES'], ['rt', 'ROUTINES']].map(([k, n]) => `<button type="button" data-show="${k}">${n}</button>`).join('')}</span>
+    <button type="button" class="obx-tl-x" title="Close the timeline"><i class="ti ti-chevron-up"></i></button></div>
+    <div class="obx-tl-scroll"><div class="obx-tl-in"></div></div>`;
+  const c = document.querySelector('.container'); c.parentNode.insertBefore(el, c);
+  el.addEventListener('click', e => {
+    const z = e.target.closest('[data-zoom]'); if (z) { TL.zoom = z.dataset.zoom; LS.set('obx_tl_zoom', TL.zoom); TL.sig = ''; TL.scrolled = false; tlRender(); return; }
+    const s = e.target.closest('[data-show]'); if (s) { TL.show[s.dataset.show] = !TL.show[s.dataset.show]; LS.set('obx_tl_show', TL.show); TL.sig = ''; tlRender(); return; }
+    if (e.target.closest('.obx-tl-x')) { tlToggle(false); return; }
+    const tg = e.target.closest('[data-tlopen]'); if (tg) { const k = tg.dataset.tlopen; TL.open.has(k) ? TL.open.delete(k) : TL.open.add(k); LS.set('obx_tl_open', [...TL.open]); TL.sig = ''; tlRender(); return; }
+    const b = e.target.closest('[data-tltask]'); if (b) { selectTask(b.dataset.tltask); TL.sig = ''; tlRender(); }
+  });
+  return el;
+}
+function tlRender() {
+  if (!TL.on) return;
+  const el = tlBuild(), inner = el.querySelector('.obx-tl-in'), scroller = el.querySelector('.obx-tl-scroll');
+  el.querySelectorAll('[data-zoom]').forEach(b => b.classList.toggle('on', b.dataset.zoom === TL.zoom));
+  el.querySelectorAll('[data-show]').forEach(b => b.classList.toggle('on', !!TL.show[b.dataset.show]));
+  let tree; try { tree = treeData(); } catch (e) { return; }
+  const { out } = tree;
+  if (TL.init) { out.forEach(p => { TL.open.add(p.id); p.kids.forEach(o => TL.open.add(o.id)); }); TL.init = false; LS.set('obx_tl_open', [...TL.open]); }
+  const today = tlDay(FMT_DAY.format(new Date())), dw = TL_DW[TL.zoom] || 20;
+  // every task's dates: start (set, or the day it was made), end (its deadline; none = a one-day bar on its start)
+  const span = n => { const t = n.t; if (!t) return null; const a = tlDay(startOf(t)), b0 = tlDay(t.deadline); if (a == null && b0 == null) return null; const s = a == null ? b0 : a, e = b0 == null ? s : b0; return [Math.min(s, e), Math.max(s, e)]; };
+  const sub = n => { let lo = null, hi = null; const go = k => { const sp = span(k); if (sp) { lo = lo == null ? sp[0] : Math.min(lo, sp[0]); hi = hi == null ? sp[1] : Math.max(hi, sp[1]); } k.kids.forEach(go); }; go(n); return lo == null ? null : [lo, hi]; };
+  // progress: Done 100%, Active and Blocked 50%, To do 0%, over every task under it
+  const prog = n => { let d = 0, tot = 0; const go = k => { k.kids.forEach(c => { if (c.t && !c.kids.length) { tot++; const b = bucket(c.t.status); d += b === 'done' ? 1 : (b === 'active' || b === 'blocked') ? 0.5 : 0; } go(c); }); }; go(n); return tot ? d / tot : null; };
+  let lo = today - 14, hi = today + 70;
+  out.forEach(p => { const s = sub(p); if (s) { lo = Math.min(lo, s[0] - 3); hi = Math.max(hi, s[1] + 7); } });
+  lo = Math.max(lo, today - 120); hi = Math.min(hi, today + 365);
+  { const wd = new Date(lo * 864e5).getUTCDay(); lo -= wd; }   // start on a Sunday
+  const N = hi - lo + 1, X = d => (d - lo) * dw;
+  // rows
+  const rows = [];
+  const walk = (n, depth, color) => {
+    const has = n.kids.length > 0, open = TL.open.has(n.id);
+    rows.push({ n, depth, color, has, open, kind: n.lvl === 0 ? 'pil' : n.lvl === 1 ? 'obj' : 'task' });
+    if (has && open) n.kids.forEach(k => walk(k, depth + 1, color));
+  };
+  out.forEach(p => walk(p, 0, p.color));
+  const sig = JSON.stringify([TL.zoom, TL.show, lo, hi, st.sel, rows.map(r => [r.n.id, r.open, r.n.t ? [r.n.t.name, r.n.t.status, startOf(r.n.t), r.n.t.deadline, r.n.t.blockedByIds] : r.n.name])]);
+  if (sig === TL.sig) return; TL.sig = sig;
+  const H = rows.length * TL_RH, W = N * dw;
+  const rowIx = new Map(rows.map((r, i) => [r.n.id, i]));
+  const byNid = new Map(); rows.forEach(r => { if (r.n.t && r.n.t.notionId) byNid.set(r.n.t.notionId, r.n.id); });
+  let lab = '', grid = '', bars = '', deps = '';
+  const CUT = 'clip-path: polygon(0 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 6px));';
+  // ruler
+  let months = '', weeks = '', days = '';
+  for (let d = lo; d <= hi; d++) {
+    const x = new Date(d * 864e5), wd = x.getUTCDay(), dd = x.getUTCDate();
+    if (dd === 1 || d === lo) months += `<i style="left:${X(d)}px">${x.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }).toUpperCase()} <em>${x.getUTCFullYear()}</em></i>`;
+    if (wd === 0) { const th = new Date((d - 3) * 864e5), y0 = Date.UTC(th.getUTCFullYear(), 0, 1) / 864e5, wn = Math.floor((d - 3 - y0) / 7) + 1; weeks += `<i class="${d <= today && today < d + 7 ? 'now' : ''}" style="left:${X(d)}px;width:${7 * dw}px">W-${wn}</i>`; }
+    if (dw >= 16) days += `<i class="${d === today ? 'now' : ''}${wd === 5 || wd === 6 ? ' we' : ''}" style="left:${X(d)}px;width:${dw}px">${dd}</i>`;
+    if (wd === 5) grid += `<i class="we" style="left:${X(d)}px;width:${2 * dw}px"></i>`;
+    if (wd === 0) grid += `<i class="wk" style="left:${X(d)}px"></i>`;
+  }
+  grid += `<i class="today" style="left:${X(today)}px;width:${dw}px"></i>`;
+  // left list + timeline marks
+  rows.forEach((r, i) => {
+    const y = i * TL_RH, n = r.n, c = r.color, name = n.lvl >= 2 ? n.t.name : n.name;
+    const chev = r.has ? `<i class="ti ti-chevron-${r.open ? 'down' : 'right'} obx-tl-chev" data-tlopen="${esc(n.id)}"></i>` : '<i class="obx-tl-chev sp"></i>';
+    const p = r.kind !== 'pil' && r.has ? prog(n) : null;
+    lab += `<div class="obx-tl-lab ${r.kind}${n.t && n.id === st.sel ? ' sel' : ''}" style="top:${y}px;--pc:${c};padding-left:${10 + r.depth * 14}px"${n.t ? ` data-tltask="${esc(n.id)}"` : ''}>${chev}<span class="nm" title="${esc(name)}">${esc(name)}</span>${p != null ? `<b>${Math.round(p * 100)}%</b>` : ''}</div>`;
+    if (r.kind === 'pil') return;
+    const sp = r.has ? sub(n) : span(n); if (!sp) return;
+    const l = X(sp[0]), w = Math.max((sp[1] - sp[0] + 1) * dw, 10);
+    if (r.has && r.open) {   // an open parent or objective: one soft card in its colour around everything under it
+      let j = i; while (j + 1 < rows.length && rows[j + 1].depth > r.depth) j++;
+      const sp2 = sub(n), l2 = X(sp2[0]), w2 = Math.max((sp2[1] - sp2[0] + 1) * dw, 10), pw = p != null ? Math.round(w2 * p) : 0;
+      bars += `<div class="obx-tl-card" style="left:${l2}px;width:${w2}px;top:${y}px;height:${(j - i + 1) * TL_RH}px;background:rgba(${tlRGB(c)},0.07);box-shadow:inset 0 0 0 1px rgba(${tlRGB(c)},${r.kind === 'obj' ? 0.22 : 0.12});${CUT}"></div>`;
+      bars += `<div class="obx-tl-head" style="left:${l2}px;width:${w2}px;top:${y}px;color:${r.kind === 'obj' ? c : '#E6E6E6'}"><span>${esc(name)}</span>${p != null ? `<b>${Math.round(p * 100)}%</b>` : ''}</div>`;
+      if (p != null) bars += `<i class="obx-tl-pl" style="left:${l2}px;width:${w2}px;top:${y}px;background:linear-gradient(90deg, ${tlMix(c, 0.75)} 0 ${pw}px, ${tlMix(c, 0.22)} ${pw}px)"></i>`;
+      return;
+    }
+    if (!TL.show.work) return;
+    const b = n.t ? bucket(n.t.status) : 'todo', solid = tlMix(c, 0.46), days0 = sp[1] - sp[0] + 1;
+    const waits = n.t && b === 'todo' && (n.t.blockedByIds || []).some(x => { const k = find(x) || find(byNid.get(x)); return k && bucket(k.status) !== 'done'; });
+    const fill = r.has ? Math.round(w * (p || 0)) : b === 'done' ? w : (b === 'todo' || b === 'backlog') ? 0 : Math.max(1, Math.min(days0 - 1, today - sp[0] + 1)) * dw;
+    const faint = waits ? tlMix(c, 1 - Math.pow(0.93, r.depth - 1)) : tlMix(c, 0.16);
+    const bg = (b === 'blocked' ? 'linear-gradient(225deg, #FFB800 0 6px, transparent 6px), ' : '') + (waits ? 'repeating-linear-gradient(45deg, rgba(255,255,255,0.05) 0 4px, transparent 4px 8px), ' : '') + `linear-gradient(90deg, ${solid} 0 ${fill}px, ${faint} ${fill}px)`;
+    const live = sp[0] <= today && today <= sp[1] && !waits ? ' live' : '';
+    const edge = `<svg class="obx-tl-edge" width="${w}" height="${TL_RH}"><path d="M0.5 0.5 H${w - 0.5} V${TL_RH - 0.5} H6.5 L0.5 ${TL_RH - 6.5} Z" fill="none" stroke="${solid}"/></svg>`;
+    bars += `<div class="obx-tl-bar${live}${waits ? ' wait' : ''}${n.id === st.sel ? ' sel' : ''}" data-tltask="${esc(n.id)}" title="${esc(name)}${r.has && p != null ? ' · ' + Math.round(p * 100) + '%' : ''}" style="left:${l}px;width:${w}px;top:${y}px;background:${bg};${CUT}">${edge}<span>${esc(name)}${r.has ? ` <b>${Math.round((p || 0) * 100)}%</b>` : ''}</span></div>`;
+    // waits on: a 1px amber line from the task it waits on to this one
+    if (n.t) (n.t.blockedByIds || []).forEach(x => { const kid = find(x) ? x : byNid.get(x), j = rowIx.get(kid); if (j == null) return; const k = rows[j], ks = k.has ? sub(k.n) : span(k.n); if (!ks) return;
+      const x1 = X(ks[1] + 1), y1 = j * TL_RH + 10.5, x2 = l, y2 = y + 10.5; let d;
+      if (x2 - x1 >= 16 + Math.abs(y2 - y1)) { const sx = x1 + 8; d = `M${x1} ${y1} H${sx} L${sx + Math.abs(y2 - y1)} ${y2} H${x2}`; }
+      else { const xs = Math.max(X(ks[0]) + 9, Math.min(x1 - 8, x2 - 8)) + 0.5, yb = (j + 1) * TL_RH; d = `M${xs} ${yb} V${y2} H${x2}`; }
+      deps += `<path d="${d}"/>`; });
+  });
+  inner.style.width = (TL_LW + W) + 'px';
+  inner.innerHTML = `<div class="obx-tl-ruler" style="width:${TL_LW + W}px"><div class="obx-tl-corner"><span>ALL TASKS</span></div><div class="obx-tl-scale" style="width:${W}px"><div class="m">${months}</div><div class="w">${weeks}</div>${dw >= 16 ? `<div class="d">${days}</div>` : ''}</div></div>
+    <div class="obx-tl-body" style="height:${H}px"><div class="obx-tl-labs">${lab}</div><div class="obx-tl-grid" style="width:${W}px;height:${H}px">${grid}${bars}<svg class="obx-tl-deps" width="${W}" height="${H}">${deps}</svg></div></div>`;
+  if (!TL.scrolled) { TL.scrolled = true; scroller.scrollLeft = Math.max(0, X(today) - 7 * dw); }
+}
+setInterval(() => { if (TL.on) tlRender(); }, 1500);
+// the day strip opens the timeline; hovering it peeks at the selected task's dates on the strip
+{ const hook = () => { const bar = document.querySelector('.colorbar'); if (bar && !bar._tl) { bar._tl = 1; bar.addEventListener('click', e => { e.stopPropagation(); tlToggle(); }); } }; hook(); setTimeout(hook, 500); }
+if (TL.on) setTimeout(() => tlToggle(true), 400);
+function stripPeek() {   // the selected task's dates, drawn under the day strip; shows while the mouse is on the strip
+  const bar = document.querySelector('.colorbar.obx-days'); if (!bar) return;
+  let pk = bar.querySelector('.obx-days-peek'); if (!pk) { pk = document.createElement('div'); pk.className = 'obx-days-peek'; bar.appendChild(pk); }
+  const t = st.sel && find(st.sel), first = bar.querySelector('i'); if (!t || !first) { pk.innerHTML = '<span class="hint">Click to open the timeline</span>'; return; }
+  const today = tlDay(FMT_DAY.format(new Date())), back = [...bar.querySelectorAll('i')].findIndex(x => x.classList.contains('now'));
+  const a0 = tlDay(startOf(t)), b0 = tlDay(t.deadline), a = a0 == null ? b0 : a0, b = b0 == null ? a : b0;
+  if (a == null) { pk.innerHTML = `<span class="hint">${esc(t.name)} · no dates · click to open the timeline</span>`; return; }
+  const l = (Math.min(a, b) - today + back) * 28, w = (Math.abs(b - a) + 1) * 28, c = (PILLARS.find(p => p[0] === PILLAR_IMG(t.pillarName)) || [0, 0, '#E6E6E6'])[2];
+  const k = `${t.id}|${l}|${w}|${t.name}|${c}`; if (pk.dataset.k === k) return; pk.dataset.k = k;
+  pk.innerHTML = `<i class="pb" style="left:${l}px;width:${Math.max(w, 10)}px;--pc:${c}"><span>${esc(t.name)}</span></i>`;
+}
+setInterval(stripPeek, 700);
 dayStrip(); setInterval(dayStrip, 60e3); window.addEventListener('resize', () => dayStrip());
 
 mount();
@@ -5822,9 +5951,11 @@ function initFixedPage() {
     document.documentElement.classList.toggle('obx-fixedpage', on());
     if (!on() || !document.body.classList.contains('obx-open') || document.body.classList.contains('obx-logs-off')) { col.style.left = col.style.right = col.style.top = col.style.height = ''; return; }   // log hidden: the panel places itself
     const r = c.getBoundingClientRect(), hr = c.querySelector('.header-row'), top = Math.round(hr ? hr.getBoundingClientRect().top : r.top + 20);   // where the clock sits on screen (it is pinned, so scrolling never moves this)   // top edge level with the clock
-    col.style.top = top + 'px'; col.style.height = Math.max(300, innerHeight - top - 20) + 'px';
-    if (document.body.classList.contains('obx-right')) { col.style.right = 'auto'; col.style.left = Math.round(r.right + 24) + 'px'; }
-    else { col.style.left = 'auto'; col.style.right = Math.round(innerWidth - r.left + 24) + 'px'; }
+    // timeline open: the page scrolls and the panel rides inside the page (placed against the page box, not the screen)
+    const tl = document.body.classList.contains('obx-tl-on'), ox = tl ? r.left : 0, oy = tl ? r.top : 0, top2 = top - oy;
+    col.style.top = top2 + 'px'; col.style.height = Math.max(300, innerHeight - (tl ? top2 : top) - 20) + 'px';
+    if (document.body.classList.contains('obx-right')) { col.style.right = 'auto'; col.style.left = Math.round(r.right + 24 - ox) + 'px'; }
+    else { col.style.left = 'auto'; col.style.right = Math.round((tl ? r.width : innerWidth - r.left) + 24) + 'px'; }
   };
   window.__obxPin = pin;
   let t = 0; const follow = () => { const end = performance.now() + 600; cancelAnimationFrame(t); const step = () => { pin(); if (performance.now() < end) t = requestAnimationFrame(step); }; step(); };   // rides along while the log card slides over
