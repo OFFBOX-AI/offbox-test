@@ -1,0 +1,815 @@
+// OFF BOX Ops connector (MCP server) for Claude.
+// Talks straight to the studio's live task layer (Firestore). Notion is never touched here:
+// every write is marked dirty and the existing background sync carries it to Notion.
+//
+// One personal link per founder:  https://<worker>/mcp/<founder token>
+// The founder token decides who Claude is acting as. Tokens are derived from the service key,
+// so the only secret the Worker needs is SA_KEY (the Google service account JSON).
+//
+// Secrets (Cloudflare > Worker > Settings > Variables and Secrets):
+//   SA_KEY   the service account JSON (Cloud Datastore User on the studio project)
+// Optional plain variables:
+//   PROJECT  defaults to booming-cascade-516318-b4
+
+const PROJECT_DEFAULT = 'booming-cascade-516318-b4';
+const CLOSED = ['DONE', 'APPROVED', 'Cancelled', 'Archived'];
+const BLOCKED = ['BLOCKED', 'Review', 'Testing', 'Changes Requested', 'Decision Needed', 'Changes', 'Decision', 'Dependency', 'Waiting'];
+const PROTOCOL = '2025-06-18';
+// blocker kinds, exactly as the site: each is its own status in Notion
+const BLOCK_KINDS = [{ k: 'review', label: 'Review', status: 'Review' }, { k: 'changes', label: 'Changes', status: 'Changes' }, { k: 'decision', label: 'Decision', status: 'Decision' }, { k: 'dependency', label: 'Dependency', status: 'Dependency' }, { k: 'waiting', label: 'Waiting', status: 'Waiting' }];
+const blockKindOf = t => { if (!t) return 'waiting'; const s = t.status; if (s === 'Review' || s === 'Testing') return 'review'; if (s === 'Changes' || s === 'Changes Requested') return 'changes'; if (s === 'Decision' || s === 'Decision Needed') return 'decision'; if (s === 'Dependency') return 'dependency'; return t.block && t.block.kind && t.block.kind !== 'waiting' ? t.block.kind : 'waiting'; };
+const blockLabelOf = t => { const k = blockKindOf(t), l = (BLOCK_KINDS.find(x => x.k === k) || BLOCK_KINDS[4]).label.toUpperCase(); return k === 'waiting' ? l : 'NEEDS ' + l; };
+const ICON_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAMAAADVRocKAAAAwFBMVEWen5+4jylgXl+hXDMUlmMdSDcWcUwM5ZFBQD6cQE/UoiofMCwmPEUzf5I2h5ldLkB/goG9vMDeToIiISH2UVQZHR0eICAgHiAgIB6srKwcIB4dHiDxTlIgHR6ys7KPOTpQKyzPSEq0QkNvMjP3VY82NjRYWFmiPT6WlpamPkBpaGl3d3eJiIlIR0ZjLjD+wyvyuCoZWUFJ1vktSE+UPFAK9ZpeMDJGzPDJmikrUlo5lat1NU3NSnkOyoIJ/6O1RWw46H+TAAAAQHRSTlP/////////////////////////////////////////////////////////////////////////////////////73leyQAAD0hJREFUeF6FmgmTIzeOhXNsz7n3IEFSpCilpK67umx3t+9j//+/2vgemDo6HDsZdqtKJRIkjocHQJMXK8aT+KdYqanzGu8082LZ3Yq7W02WLXV+9maerVvW53rjw95SMS+eipmbW3ZLfeo5sUFvbJlzMqs9WaslmSMol26pWjWz5nzGTb/07Dl7SezcczZExxGzpcLviQPYZCnXbpYlwKxm43C9u3X25tgsTCxs5lY60vVZFronG0uT6RyJS3kpyayUZhO/8jZbmI+l7NitW+EMXCQnabKyl5ditfWOSix5y6n0LJF8olqrNbNlY2ubkB+3Tm29ptRfW669t66j6rZaEP82s1rYlN9KabkU1vOp3ps1LuqNfSauhSqz8+Fs3q3XWlrznM0t5YaGcvGGac+PZDVDfu/JqvZnARJ7s84n+HkqqZcqH0jDk2TDglGGNi3hQrac9vuHvz/t9/vTsph7RcuslI0SWtKuzRKOw3uWbTJrxSyjiWpFmyfe6j3JXJ3Nl/3xsJ2vnu3huF+FWLbqVitLVw22lJrhSzbpLuGktWVpK6EVrMXpmp2Oh7H19kbIfDiejKtZuPTlwe96eK1NBbctFVO0kvksF4vPu/uyZ9PtrH+31xIkbPuwIMLNeikROKhAPiEnqBP+im7QZsH84co9davpdFbM7dm197jWUSLQEou6Y4zMfllOPRER4WuIbzqJbuC+HMc2Y6/DcY+F9/uHw/kq/EkiiDjpGt171lVayzZ1HM1qyalaTsktV13Z7enaqoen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';
+const CACHE_MS = 45000;
+
+// ---------- small helpers ----------
+const enc = new TextEncoder();
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64uStr = s => b64u(enc.encode(s));
+const riyadhDay = (d = new Date()) => new Date(d.getTime() + 3 * 3600e3).toISOString().slice(0, 10);
+const bucket = s => s === 'Cancelled' ? 'cancelled' : s === 'Archived' ? 'trash' : !s || s === 'Backlog' ? 'backlog' : s === 'TODO' ? 'todo' : s === 'ACTIVE' ? 'active' : CLOSED.includes(s) ? 'done' : BLOCKED.includes(s) ? 'blocked' : 'todo';
+const LABEL = { todo: 'To do', active: 'Active', blocked: 'Blocked', done: 'Done', backlog: 'Backlog', cancelled: 'Cancelled', trash: 'In trash' };
+const stripObj = n => String(n || '').replace(/^\s*OBJ\s*[:\-]\s*/i, '');
+const capName = n => { n = String(n || '').trim().replace(/\s+/g, ' '); return n ? n[0].toUpperCase() + n.slice(1) : n; };
+
+// ---------- Google auth (service account -> access token) ----------
+let TOKEN = { v: '', exp: 0 };
+async function saKey(env) { return typeof env.SA_KEY === 'string' ? JSON.parse(env.SA_KEY) : env.SA_KEY; }
+async function importPk(pem) {
+  const b = atob(pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, ''));
+  const bytes = Uint8Array.from(b, c => c.charCodeAt(0));
+  return crypto.subtle.importKey('pkcs8', bytes, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+}
+async function accessToken(env) {
+  if (TOKEN.v && Date.now() < TOKEN.exp - 60000) return TOKEN.v;
+  const sa = await saKey(env), now = Math.floor(Date.now() / 1000);
+  const head = b64uStr(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const body = b64uStr(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', await importPk(sa.private_key), enc.encode(head + '.' + body));
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + head + '.' + body + '.' + b64u(sig) });
+  const j = await r.json(); if (!j.access_token) throw new Error('Google sign-in failed: ' + (j.error_description || j.error || r.status));
+  TOKEN = { v: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return TOKEN.v;
+}
+
+// founder token = HMAC(service key, email): nothing extra to store, and a new service key rotates every link
+async function founderToken(env, email) {
+  const sa = await saKey(env);
+  const k = await crypto.subtle.importKey('raw', enc.encode(sa.private_key_id + '|' + sa.private_key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64u(await crypto.subtle.sign('HMAC', k, enc.encode('offbox-ops-mcp:' + String(email).toLowerCase()))).slice(0, 32);
+}
+
+// ---------- Firestore REST ----------
+const base = env => `https://firestore.googleapis.com/v1/projects/${env.PROJECT || PROJECT_DEFAULT}/databases/(default)/documents`;
+function fromV(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue; if ('integerValue' in v) return Number(v.integerValue); if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue; if ('nullValue' in v) return null; if ('timestampValue' in v) return v.timestampValue;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fromV);
+  if ('mapValue' in v) { const o = {}; Object.entries(v.mapValue.fields || {}).forEach(([k, x]) => { o[k] = fromV(x); }); return o; }
+  return null;
+}
+function toV(x) {
+  if (x === null || x === undefined) return { nullValue: null };
+  if (typeof x === 'boolean') return { booleanValue: x };
+  if (typeof x === 'number') return Number.isInteger(x) ? { integerValue: String(x) } : { doubleValue: x };
+  if (Array.isArray(x)) return { arrayValue: { values: x.map(toV) } };
+  if (typeof x === 'object') { const f = {}; Object.entries(x).forEach(([k, v]) => { f[k] = toV(v); }); return { mapValue: { fields: f } }; }
+  return { stringValue: String(x) };
+}
+const docObj = d => { const o = { id: d.name.split('/').pop() }; Object.entries(d.fields || {}).forEach(([k, v]) => { o[k] = fromV(v); }); return o; };
+async function fs(env, path, opt = {}) {
+  const r = await fetch(base(env) + path, { ...opt, headers: { authorization: 'Bearer ' + await accessToken(env), 'content-type': 'application/json' } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('Live layer error ' + r.status + ': ' + ((j.error && j.error.message) || '').slice(0, 200));
+  return j;
+}
+async function getDoc(env, path) { try { return docObj(await fs(env, '/' + path)); } catch (e) { if (/ 404/.test(e.message)) return null; throw e; } }
+
+let CACHE = { at: 0, tasks: null, people: null, objectives: null };
+async function openTasks(env, fresh) {
+  if (!fresh && CACHE.tasks && Date.now() - CACHE.at < CACHE_MS) return CACHE.tasks;
+  const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: {
+    from: [{ collectionId: 'tasks' }], where: { fieldFilter: { field: { fieldPath: 'open' }, op: 'EQUAL', value: { booleanValue: true } } } } }) });
+  CACHE.tasks = rows.filter(r => r.document).map(r => docObj(r.document)).filter(t => !t.archived);
+  CACHE.at = Date.now();
+  return CACHE.tasks;
+}
+async function people(env) {
+  if (CACHE.people && Date.now() - CACHE.at < 600000) return CACHE.people;
+  const d = await getDoc(env, 'meta/people'); CACHE.people = (d && d.list) || []; return CACHE.people;
+}
+async function queryEq(env, field, value, coll) {
+  const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: {
+    from: [{ collectionId: coll || 'tasks' }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: toV(value) } } } }) });
+  return rows.filter(r => r.document).map(r => docObj(r.document));
+}
+async function commit(env, writes) {
+  await fs(env, ':commit', { method: 'POST', body: JSON.stringify({ writes }) });
+  CACHE.at = 0;   // next read is fresh
+}
+function updateWrite(env, id, fields, dirtyFields, who) {
+  const all = { ...fields, updatedBy: who, dirty: true, source: 'mcp' };
+  const w = { update: { name: `projects/${env.PROJECT || PROJECT_DEFAULT}/databases/(default)/documents/tasks/${id}`, fields: Object.fromEntries(Object.entries(all).map(([k, v]) => [k, toV(v)])) },
+    updateMask: { fieldPaths: Object.keys(all) }, currentDocument: { exists: true },
+    updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }] };
+  if (dirtyFields.length) w.updateTransforms.push({ fieldPath: 'dirtyFields', appendMissingElements: { values: dirtyFields.map(toV) } });
+  return w;
+}
+
+// ---------- people ----------
+function personOf(list, s) {
+  s = String(s || '').trim().toLowerCase(); if (!s) return null;
+  return list.find(p => p.email === s || (p.alt || []).includes(s)) || list.find(p => String(p.name || '').toLowerCase() === s)
+    || list.find(p => String(p.name || '').toLowerCase().split(/\s+/)[0] === s.split(/\s+/)[0]) || null;
+}
+const nameOfEmail = (list, e) => { const p = personOf(list, e); return p ? String(p.name || e).split(' ')[0] : String(e || '').split('@')[0]; };
+const ownerOf = t => (t.assigneeEmails || [])[0] || '';
+const mine = (t, me) => (t.assigneeEmails || []).some(e => me.emails.includes(e));
+
+// ---------- tree / formatting ----------
+function index(tasks) { const by = new Map(), kids = new Map(); tasks.forEach(t => { by.set(t.id, t); if (t.notionId) by.set(t.notionId, t); });
+  tasks.forEach(t => { const p = t.parentId || ''; if (!kids.has(p)) kids.set(p, []); kids.get(p).push(t); }); return { by, kids }; }
+function hasKids(ix, t) { return (ix.kids.get(t.id) || []).length || (t.notionId && (ix.kids.get(t.notionId) || []).length); }
+function path(ix, t) { const out = []; let p = ix.by.get(t.parentId), n = 0; while (p && n++ < 6) { out.unshift(stripObj(p.name)); p = ix.by.get(p.parentId); } if (!out.length && t.pillarName) out.push(t.pillarName); return out.join(' › '); }
+function line(ix, list, t, opt = {}) {
+  const b = bucket(t.status), due = t.deadline ? t.deadline.slice(5) : '', today = riyadhDay();
+  const late = t.deadline && t.deadline < today && !['done', 'cancelled', 'trash'].includes(b) ? ' LATE' : '';
+  const who = opt.who ? ' · ' + (t.assigneeEmails || []).map(e => nameOfEmail(list, e)).join('+') : '';
+  const blk = bucket(t.status) === 'blocked' ? (t.block && t.block.by ? ` · ${blockLabelOf(t)} · ${nameOfEmail(list, t.block.by)}: ${String(t.block.why || '').slice(0, 80)}` : ' · NO BLOCKER SET') : '';
+  const hrs = t.hours || t.estimate ? ` · ${t.hours || 0}h${t.estimate ? '/' + t.estimate + 'h est' : ''}` : '', pr = t.priority ? ' ' + t.priority : '';
+  return `- ${t.name} [${LABEL[b]}${pr}${due ? ' · due ' + due : ''}${late}${hrs}${who}${blk}] ${opt.path === false ? '' : '(' + path(ix, t) + ') '}id:${t.id}`;
+}
+
+// ---------- context (the task's page: docs/<taskId>, the same live page the panel shows) ----------
+const escH = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// inline: **bold** *italic* ~~strike~~ __underline__ `code` [text](url) {red}coloured{/} {red_background}highlight{/} @Name (mention) [[task:<id>]] (task button)
+let PEOPLE_FOR_MD = [];
+const inlineH = t => {
+  const codes = []; let h = escH(t).replace(/`([^`]+)`/g, (m, c) => { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+  h = h.replace(/\[\[task:([\w-]+)(?:\|([^\]]+))?\]\]/g, (m, id, nm) => `<span class="tlink" data-tk="${id}" contenteditable="false"><i class="ti ti-file-text"></i>${nm || 'Task'}</span>`)
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/__([^_]+)__/g, '<u>$1</u>').replace(/~~([^~]+)~~/g, '<s>$1</s>')
+    .replace(/(^|[^\w*])\*([^*\s][^*]*)\*(?=[^\w*]|$)/g, '$1<i>$2</i>')
+    .replace(/\{([a-z]+(?:_background)?)\}([\s\S]*?)\{\/\}/g, (m, c, x) => `<span data-c="${c}">${x}</span>`)
+    .replace(/(^|\s)@([A-Za-z؀-ۿ]+)/g, (m, sp, n) => { const p = PEOPLE_FOR_MD.find(q => String(q.name).toLowerCase().split(' ')[0] === n.toLowerCase()); return p ? `${sp}<span class="mention" data-m="${p.email}" contenteditable="false">@${escH(String(p.name).split(' ')[0])}</span>` : m; });
+  return h.replace(/\u0000(\d+)\u0000/g, (m, k) => `<code>${codes[+k]}</code>`);
+};
+const newBid = () => 'b' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3);
+// Page syntax (one block per line; indent 2 spaces per level):
+//  # / ## / ### heading · - bullet · 1. numbered · - [ ] / - [x] to-do · > quote · !> 💡 callout · + toggle (+# +## +### toggle headings;
+//  indented lines under it go inside) · --- divider · === page break · ``` code (```js for a language) · | a | b | table (|---| after the first row = header row)
+function mdBlocks(md) {
+  const L = String(md || '').replace(/\r/g, '').split('\n'), out = [];
+  const B = (k, t, extra) => out.push(Object.assign({ id: newBid(), k, t: t === undefined ? '' : t, h: 1 }, extra || {}));
+  for (let i = 0; i < L.length; i++) {
+    const raw = L[i].replace(/\s+$/, ''); if (!raw.trim()) continue;
+    const ind = (raw.match(/^ */)[0].length / 2) | 0, l = raw.trim(), dd = ind ? { d: Math.min(ind, 8) } : {};
+    let m;
+    if ((m = l.match(/^```\s*([\w+-]*)/))) { const code = []; while (++i < L.length && !/^\s*```/.test(L[i])) code.push(L[i]); B('code', code.join('\n'), { lang: m[1] || '', ...dd }); continue; }
+    if (/^\|.*\|$/.test(l)) { const rows = []; let hdr = false; i--; while (i + 1 < L.length && /^\s*\|.*\|\s*$/.test(L[i + 1])) { const r = L[++i].trim().slice(1, -1).split('|').map(c => c.trim()); if (r.every(c => /^:?-{2,}:?$/.test(c))) { hdr = rows.length === 1; continue; } rows.push(r.map(inlineH)); }
+      const w = Math.max(...rows.map(r => r.length)); B('table', '', { rows: rows.map(r => r.concat(Array(w - r.length).fill(''))), hdr, ...dd }); continue; }
+    if (/^-{3,}$/.test(l)) { B('divider', '', dd); continue; }
+    if (/^={3,}$/.test(l)) { B('pagebreak', '', dd); continue; }
+    if ((m = l.match(/^\+(#{1,3})?\s+(.*)/))) { B('toggle', inlineH(m[2]), { ...(m[1] ? { lv: m[1].length } : {}), ...dd }); continue; }
+    if ((m = l.match(/^(#{1,3})\s+(.*)/))) { B('heading_' + m[1].length, inlineH(m[2]), dd); continue; }
+    if ((m = l.match(/^!>\s*(\p{Extended_Pictographic}️?)?\s*(.*)/u))) { B('callout', inlineH(m[2]), { em: m[1] || '💡', ...dd }); continue; }
+    if ((m = l.match(/^>\s?(.*)/))) { B('quote', inlineH(m[1]), dd); continue; }
+    if ((m = l.match(/^[-*•]\s+\[( |x|X)\]\s*(.*)/))) { B('to_do', inlineH(m[2]), { x: m[1].toLowerCase() === 'x', ...dd }); continue; }
+    if ((m = l.match(/^[-*•]\s+(.*)/))) { B('bulleted_list_item', inlineH(m[1]), dd); continue; }
+    if ((m = l.match(/^\d+[.)]\s+(.*)/))) { B('numbered_list_item', inlineH(m[1]), dd); continue; }
+    B('paragraph', inlineH(l), dd);
+  }
+  return out;
+}
+const htmlText = h => String(h || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+async function readContext(env, id) {
+  const d = await getDoc(env, 'docs/' + id); if (!d || !d.b) return '';
+  const pre = { heading_2: '## ', heading_3: '### ', heading_1: '# ', bulleted_list_item: '- ', numbered_list_item: '1. ', quote: '> ' };
+  return (d.order || Object.keys(d.b)).map(k => d.b[k]).filter(Boolean).map(b => {
+    const ind = '  '.repeat(b.d || 0);
+    if (b.k === 'divider') return ind + '---'; if (b.k === 'pagebreak') return ind + '===';
+    if (b.k === 'code') return ind + '```' + (b.lang || '') + '\n' + b.t + '\n```';
+    if (b.k === 'to_do') return ind + '- [' + (b.x ? 'x' : ' ') + '] ' + htmlText(b.t);
+    if (b.k === 'toggle') return ind + '+' + (b.lv ? '#'.repeat(b.lv) : '') + ' ' + htmlText(b.t);
+    if (b.k === 'callout') return ind + '!> ' + (b.em || '') + ' ' + htmlText(b.t);
+    if (b.k === 'table') { let rows = []; try { rows = b.rows || JSON.parse(b.rj || '[]'); } catch (e) {} return rows.map((r, n) => ind + '| ' + r.map(htmlText).join(' | ') + ' |' + (n === 0 && b.hdr ? '\n' + ind + '|' + r.map(() => '---').join('|') + '|' : '')).join('\n'); }
+    if (b.k === 'image') return ind + '[image]'; if (b.k === 'file') return ind + '[file: ' + (b.name || '') + ']'; if (b.k === 'raw') return ind + '[embedded Notion block]';
+    return ind + (pre[b.k] || '') + htmlText(b.t);
+  }).filter(x => x.trim()).join('\n');
+}
+// notionSig 'mcp' never matches Notion, so the panel keeps this text and pushes it to Notion (it never pulls an empty page over it)
+async function writeContext(env, id, md, mode, who) {
+  PEOPLE_FOR_MD = await people(env);
+  const add = mdBlocks(md); if (!add.length) return;
+  const cur = mode === 'replace' ? null : await getDoc(env, 'docs/' + id);
+  const keep = cur && cur.b ? (cur.order || Object.keys(cur.b)).filter(k => cur.b[k] && (htmlText(cur.b[k].t) || cur.b[k].k !== 'paragraph')) : [];
+  const b = {}; keep.forEach(k => { b[k] = cur.b[k]; }); add.forEach(x => { const o = { ...x }; if (o.rows) { o.rj = JSON.stringify(o.rows); delete o.rows; } b[x.id] = o; });
+  await commit(env, [setWrite(env, 'docs/' + id, { order: [...keep, ...add.map(x => x.id)], b, notionSig: 'mcp', task: id, updatedBy: who }, ['updatedAt'])]);
+}
+
+// ---------- time: one running timer per founder (timers/<email>); minutes go into today's day sheet (hours/<day>_<email>),
+// the same sheet the Log Out uses; the task's total hours move too (like log_hours).
+const minsBetween = (a, b) => Math.max(0, Math.round((b - a) / 60000));
+async function addDayMinutes(env, email, day, items) {   // items: [{id, name, min}] (min may be negative to correct)
+  const path = 'hours/' + day + '_' + email, cur = await getDoc(env, path), map = new Map(((cur && cur.items) || []).map(i => [i.id, { ...i }]));
+  items.forEach(i => { const o = map.get(i.id) || { id: i.id, name: String(i.name || '').slice(0, 200), min: 0 }; o.min = Math.max(0, (Number(o.min) || 0) + i.min); if (i.name) o.name = String(i.name).slice(0, 200); map.set(i.id, o); });
+  const list = [...map.values()].filter(i => i.min > 0 || (cur && (cur.items || []).some(x => x.id === i.id))), total = list.reduce((x, i) => x + (i.min || 0), 0);
+  await commit(env, [setWrite(env, path, { day, email, total, other: (cur && cur.other) || 0, items: list })]);
+  return list;
+}
+async function getTimer(env, email) { return await getDoc(env, 'timers/' + email); }
+// stops the running timer (if any) and books its minutes on the day it started. Returns a short note or ''.
+async function stopTimer(env, email, why) {
+  const tm = await getTimer(env, email); if (!tm || !tm.task) return '';
+  const end = tm.paused ? tm.pausedAt : Date.now(); let min = (tm.acc || 0) + (tm.paused ? 0 : minsBetween(tm.start, end));
+  let capped = ''; if (min > 600) { capped = ' (capped at 10h; it ran ' + Math.round(min / 60) + 'h, so it was probably left on)'; min = 600; }
+  if (min > 0) {   // same as log_hours: the task's total and the day's Log Out both get it
+    await addDayMinutes(env, email, tm.day || riyadhDay(new Date(tm.start)), [{ id: tm.task, name: tm.name, min }]);
+    const t = await getDoc(env, 'tasks/' + tm.task);
+    if (t) await commit(env, [updateWrite(env, t.id, { hours: Math.round(((Number(t.hours) || 0) + min / 60) * 100) / 100 }, ['hours'], email)]);
+  }
+  await commit(env, [{ delete: docName(env, 'timers/' + email) }]);
+  return min > 0 ? `Timer stopped on "${tm.name}": ${fmtMin(min)} booked${capped}.` : '';
+}
+async function startTimer(env, email, t) {
+  const tm = await getTimer(env, email); let note = '';
+  if (tm && tm.task === t.id) { if (tm.paused) { await commit(env, [setWrite(env, 'timers/' + email, { ...tm, paused: false, start: Date.now(), pausedAt: 0 })]); return `Timer resumed on "${t.name}".`; } return ''; }
+  if (tm) note = await stopTimer(env, email, 'switch');
+  await commit(env, [setWrite(env, 'timers/' + email, { task: t.id, name: String(t.name || '').slice(0, 200), start: Date.now(), acc: 0, paused: false, pausedAt: 0, day: riyadhDay() })]);
+  return (note ? note + ' ' : '') + `Timer started on "${t.name}".`;
+}
+
+
+// ---------- tools ----------
+const TOOLS = [
+  { name: 'brief', description: 'Start here. Short picture of the current founder: Active (today), Blocked, what they must unblock for others, To do this week, overdue. Call at the start of a chat and before creating or changing tasks.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, person: { type: 'string', description: 'Optional: another founder (name or email). Default: you.' } } } },
+  { name: 'map', description: 'Where tasks live: pillars > objectives > parent tasks, with ids. Use it to pick the right parent before add_task. Give under=<id> to open one branch.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, under: { type: 'string' }, depth: { type: 'number', description: 'Levels to show (default 2, max 4)' } } } },
+  { name: 'find', description: 'Search open tasks by words in the name. Returns path, status and id.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, text: { type: 'string' } }, required: ['text'] } },
+  { name: 'tasks', description: 'List open tasks, filtered. person: name/email/"me"/"all"; status: todo|active|blocked|backlog; under: parent id (whole branch).', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, person: { type: 'string' }, status: { type: 'string' }, under: { type: 'string' } } } },
+  { name: 'add_task', description: 'Create a task under the right parent (use map/find first). Owner defaults to you. status: todo (this week) or active (working on it now; starts its timer). Always give a short context (what it is, why, what done looks like). Deadline YYYY-MM-DD (default today). Priority P0-P4. estimate_hours = expected time. Refuses an exact duplicate under the same parent.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, name: { type: 'string' }, parent_id: { type: 'string' }, context: { type: 'string', description: 'Page syntax, one block per line: # ## ### headings, - bullets, 1. numbered, - [ ] to-do, > quote, !> 💡 callout, + toggle (+## toggle heading; indent 2 spaces to put lines inside), --- divider, ``` code ```, | a | b | tables (|---| under the first row = header). Inline: **bold** *italic* __underline__ ~~strike~~ `code` [text](url) {blue}colour{/} {yellow_background}highlight{/} @Name mention, [[task:<id>|name]] task button. Make pages clean and well organised: a short summary line, then headings, lists, a table when comparing, a callout for the key point.' }, status: { type: 'string', enum: ['todo', 'active', 'backlog'] }, deadline: { type: 'string' }, priority: { type: 'string', enum: ['P0', 'P1', 'P2', 'P3', 'P4'] }, estimate_hours: { type: 'number' }, owner: { type: 'string' }, helpers: { type: 'array', items: { type: 'string' } } }, required: ['name', 'parent_id', 'context'] } },
+  { name: 'update_task', description: 'Change a task: status (todo|active|done|backlog|cancelled), name, deadline, priority, owner (first assignee), add_helpers / remove_helpers (other assignees), estimate_hours, context (added to the task page; context_mode=replace rewrites it), parent_id (move it under another parent). Setting active starts its timer and stops the timer on whatever you were doing before; leaving active stops it and books the time. To block: status=blocked with blocked_by, why and kind. To solve a blocker use solve_blocker (a note on how it was solved is required). Parent tasks take their status from their subtasks.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' }, status: { type: 'string', enum: ['todo', 'active', 'blocked', 'done', 'backlog', 'cancelled'] }, name: { type: 'string' }, deadline: { type: 'string' }, priority: { type: 'string', enum: ['P0', 'P1', 'P2', 'P3', 'P4', ''] }, owner: { type: 'string' }, add_helpers: { type: 'array', items: { type: 'string' } }, remove_helpers: { type: 'array', items: { type: 'string' } }, estimate_hours: { type: 'number' }, context: { type: 'string', description: 'Added to the task page (same syntax as add_task context).' }, context_mode: { type: 'string', enum: ['append', 'replace'] }, parent_id: { type: 'string' }, blocked_by: { type: 'string' }, why: { type: 'string' }, kind: { type: 'string', enum: ['review', 'changes', 'decision', 'dependency', 'waiting'], description: 'Blocker type: review (someone checks/tests it), changes (sent back to fix), decision (waiting on someone to decide), dependency (another task first), waiting (outside the team, money, a tool or file)' }, solved_how: { type: 'string', description: 'Required when the task is blocked and you move it out of blocked: how the blocker was solved.' } }, required: ['id'] } },
+  { name: 'show', description: 'Show a task to the founder on their open ops site: it selects the task, opens its details and page, expands it in All tasks and scrolls to it. Use whenever you mention a task they should look at (after a change, a blocker, a comment). Works on the site tab they have open (beta v288+).', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' } }, required: ['id'] } },
+  { name: 'solve_blocker', description: 'Solve a blocker the way the site does: a written note on how it was solved is required (ask the person; never make it up). The task goes back to the status it had before it was blocked (or status). Logged as a SOLVED note on the task.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' }, how: { type: 'string' }, status: { type: 'string', enum: ['todo', 'active', 'done', 'backlog'] } }, required: ['id', 'how'] } },
+  { name: 'log_hours', description: 'Add hours worked to a task (e.g. 1.5). Use at the end of a work session or at logout.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' }, hours: { type: 'number' } }, required: ['id', 'hours'] } },
+  { name: 'logout', description: 'Write the founder\'s Log Out for the day, exactly like the Log Out form: the Goal Check (each of today\'s tasks with its status, a short reason when it is not Done, and its hours), today\'s time off, difficulty and energy. Posts to the team Telegram and the log sheet. Tasks default to Today\'s goals plus anything with hours logged today; hours default to what log_hours recorded today. Use when the founder says end of the day / log me out. Ask for difficulty and energy (1-5) and for any missing reason; these must be the founder\'s own answers, never filled, guessed or suggested. dry_run=true checks without posting.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, tasks: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, status: { type: 'string', enum: ['done', 'active', 'todo', 'blocked'] }, why: { type: 'string', description: 'Why it is not done / where it is at (required unless Done)' }, hours: { type: 'number', description: 'Hours on this task today (replaces what was logged)' } }, required: ['id'] } }, difficulty: { type: 'number', description: '1-5, how difficult the work was today' }, energy: { type: 'number', description: '1-5, energy leaving the day' }, notes: { type: 'string' }, yesterday: { type: 'boolean', description: 'Log out for yesterday (forgot)' }, dry_run: { type: 'boolean' } }, required: ['difficulty', 'energy'] } },
+  { name: 'get_task', description: 'Everything about one task: path, status, owner and helpers, priority, deadline, estimate vs hours, blocker, dates, who changed it last, subtasks, and the context written on its page. Works for closed and trashed tasks too.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' } }, required: ['id'] } },
+  { name: 'timer', description: 'Time tracking for the current founder. action: status | start (needs id; also sets the task Active) | pause | resume | stop. Only one timer runs per founder; starting another stops the first and books its time on today\'s day sheet.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, action: { type: 'string', enum: ['status', 'start', 'pause', 'resume', 'stop'] }, id: { type: 'string' } }, required: ['action'] } },
+  { name: 'day', description: 'A founder\'s day sheet: minutes booked per task (what the Log Out goal-check bar opens with), the running timer, and tasks touched that day. day=YYYY-MM-DD (default today, Riyadh). Use before logout to see what is already booked.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, day: { type: 'string' } } } },
+  { name: 'trash_task', description: 'Move a task to the trash (status Archived, off every list, restorable). Only tasks without subtasks.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' } }, required: ['id'] } },
+  { name: 'restore_task', description: 'Bring a task back from the trash to the status it had.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' } }, required: ['id'] } },
+  { name: 'list_trash', description: 'Tasks in the trash, newest first.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' } } } },
+  { name: 'delete_task', description: 'Permanently delete a task that is already in the trash, with its page. Cannot be undone. Ask the founder first and pass confirm=true only after they said yes.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' }, confirm: { type: 'boolean' } }, required: ['id', 'confirm'] } },
+  { name: 'login', description: 'Log In for the day, like the site\'s day starter, and send it. The three answers must be the founder\'s own words: today\'s goal (their text), how ready they feel / morning energy 1-5 (1 rough ... 5 locked in) and expected difficulty 1-5 (1 easy ... 5 barely survived). Ask for each; never fill, guess or suggest them. dry_run=true checks without posting.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, goal: { type: 'string' }, energy: { type: 'number' }, difficulty: { type: 'number' }, dry_run: { type: 'boolean' } }, required: ['goal', 'energy', 'difficulty'] } },
+  { name: 'time_off', description: 'Log time off like the site. days: dates YYYY-MM-DD (default today). from/to as HH:MM 24h Riyadh time; leave both out for the whole day. reasons from: Medical / Doctor visit, Family commitment, School / Childcare, Coffee break, Bathroom, Religious observance, Work Meeting, Government appointment, Home emergency, Other (then other_reason). Posts to Telegram and the sheet. dry_run=true checks only.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, days: { type: 'array', items: { type: 'string' } }, from: { type: 'string' }, to: { type: 'string' }, reasons: { type: 'array', items: { type: 'string' } }, other_reason: { type: 'string' }, dry_run: { type: 'boolean' } }, required: ['reasons'] } },
+  { name: 'today', description: 'Today\'s goals (the Today list on the site). action: list | add | remove. add puts a task in today (a To do task becomes Active); remove takes it out. person: whose day (default you; you can add to a teammate\'s day like on the site).', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, action: { type: 'string', enum: ['list', 'add', 'remove'] }, id: { type: 'string' }, person: { type: 'string' } }, required: ['action'] } },
+  { name: 'comment', description: 'Add a comment to a task (shows in the task\'s comments on the site and goes to Notion). Read comments with get_task.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' }, text: { type: 'string' } }, required: ['id', 'text'] } },
+  { name: 'team', description: 'The team right now: who logged in and when, their goal, who logged out, who is on time off (and until when), each founder\'s Active and blocked tasks and today list. Use for "who is doing what" or before assigning work.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' } } } }
+];
+
+const INSTRUCTIONS = `This is the OFF BOX Studios live task system (the founders' own ops system). Rules:
+- Call brief at the start of every chat and before you add or change tasks, so you know current priorities and blockers.
+- Hierarchy: Pillar > Objective (OBJ:) > Task > Subtask. Every new task needs the right parent: use map or find first; never create at a pillar's root unless it is a new objective.
+- Status meaning: Active = being worked on today. To do = planned this week, not today. Blocked = waiting on a named person, with a reason. Done = finished.
+- A parent's status comes from its subtasks; change subtasks, not the parent.
+- Owner is the first assignee; helpers follow. Never repeat the parent's name in a subtask name.
+- When the founder is clearly working on something that has no task, create it (Active) in the right place, then tell them where you put it.
+- Log hours with log_hours when a work session ends; they go into that day's Log Out.
+- When the founder says "end of the day" or asks to log out: call brief, then logout. Ask (in one short message) for difficulty and energy 1-5 and a reason for each task that is not Done; tasks and hours fill in from today. Show what was posted.
+- Shared Claude accounts: several founders may use the same Claude account. At the start of a chat, if it is not clear who is talking, ask "Who's working right now?" and then pass founder=<their name> on every call. Never assume it is the signed-in founder when someone else says who they are.
+- Names are short: 1 to 4 words. The place in the tree carries the meaning, so go as deep as the tree goes (map with depth 3-4) and put the task under the most specific parent. Example: Infrastructure › Operations › Live Operating System › "Connector", never "Founder connector for the ops system" under a broad objective. Never repeat a parent's words in the name.
+- Every new task gets a short context (what it is, why, what done looks like). Ask before creating a new objective (a parent directly under a pillar: Funding, Infrastructure, Brand, Experiences).
+- Live tracking: whenever the conversation moves to different work, set that task Active (create it first if missing, with context); that starts its timer and stops the previous one, booking the time. End each such reply with one line: "Switched: <task> is now Active." When work finishes, set it done. Pause the timer for breaks when told.
+- Log In, Log Out and time off can be sent by voice, but the personal answers are always the founder's own: today's goal text, energy / how ready they feel, and difficulty. Ask for them; never fill, guess or suggest them. Time off: time_off. Today list: today. Comments: comment. Who is doing what: team.
+- When you talk about a task the founder should look at, call show so it opens on their site.
+- Blockers: block with update_task (status=blocked, blocked_by, why, kind). Solve only with solve_blocker and a note on how it was solved, in the founder's words; ask if you don't know.
+- Trash: trash_task / restore_task. delete_task is permanent: only after the founder says yes.
+- Keep replies short. Ids are for tool calls; do not read them out.`;
+
+async function callTool(env, me, name, a = {}) {
+  const list = await people(env);
+  if (a.founder) { const f = personOf(list, a.founder); if (!f) return 'Unknown founder "' + a.founder + '". Founders: ' + list.map(p => String(p.name).split(' ')[0]).join(', ') + '.';
+    me = { email: f.email, emails: [f.email, ...(f.alt || [])], name: f.name }; }
+  if (name === 'brief') {
+    const who = a.person && a.person !== 'me' ? personOf(list, a.person) : null;
+    const tgt = who ? { email: who.email, emails: [who.email, ...(who.alt || [])], name: who.name } : me;
+    const tasks = await openTasks(env), ix = index(tasks), today = riyadhDay();
+    const leaf = tasks.filter(t => Number(t.level) >= 2 && !hasKids(ix, t));
+    // the founder's own tasks are the ones they OWN (first assignee), like the site; helper tasks are listed apart
+    const isOwn = t => (t.assigneeEmails || [])[0] && tgt.emails.includes(t.assigneeEmails[0]);
+    const own = leaf.filter(isOwn), helping = leaf.filter(t => !isOwn(t) && mine(t, tgt) && ['active', 'blocked'].includes(bucket(t.status)) && !(t.block && tgt.emails.includes(t.block.by)));
+    const realBlock = t => bucket(t.status) === 'blocked' && t.block && t.block.by;
+    const by = b => own.filter(t => bucket(t.status) === b && (b !== 'blocked' || realBlock(t))).sort((x, y) => String(x.deadline).localeCompare(String(y.deadline)));
+    // a blocker needs a person and a reason; one without them (set straight in Notion) is a broken entry, never shown as a real blocker
+    const broken = own.filter(t => bucket(t.status) === 'blocked' && !realBlock(t));
+    const unblock = leaf.filter(t => realBlock(t) && tgt.emails.includes(t.block.by));
+    const late = own.filter(t => t.deadline && t.deadline < today && ['active', 'todo'].includes(bucket(t.status)));
+    const teamBlocked = leaf.filter(realBlock).length, teamBroken = leaf.filter(t => bucket(t.status) === 'blocked' && !realBlock(t)).length;
+    const sec = (title, arr, opt) => arr.length ? `${title} (${arr.length})\n` + arr.slice(0, 12).map(t => line(ix, list, t, opt)).join('\n') + (arr.length > 12 ? `\n…${arr.length - 12} more` : '') : `${title}: none`;
+    return [`${tgt.name || tgt.email} · ${today} (Riyadh)`, sec('ACTIVE (today)', by('active')), sec('BLOCKED', by('blocked')),
+      sec('YOU MUST UNBLOCK', unblock, { who: true }), sec('OVERDUE', late), sec('TO DO (this week)', by('todo').filter(t => !late.includes(t))),
+      ...(broken.length ? [sec('BROKEN: marked blocked with no person or reason (fix: block properly with who + why, or set its real status)', broken)] : []),
+      ...(helping.length ? [sec('HELPING ON (owned by others)', helping, { who: true })] : []),
+      `Team: ${teamBlocked} blocked task(s) across the studio${teamBroken ? `, ${teamBroken} broken blocker entr${teamBroken === 1 ? 'y' : 'ies'} (no person or reason)` : ''}.`].join('\n\n');
+  }
+  if (name === 'map') {
+    const tasks = await openTasks(env), ix = index(tasks), depth = Math.min(4, Math.max(1, Number(a.depth) || 2));
+    let roots = a.under ? [ix.by.get(a.under)].filter(Boolean) : tasks.filter(t => Number(t.level) === 0 || !t.parentId);
+    if (a.under && !roots.length) return 'No open task with that id.';
+    const out = [];
+    const walk = (t, d) => { const kids = [...(ix.kids.get(t.id) || []), ...(t.notionId && t.notionId !== t.id ? ix.kids.get(t.notionId) || [] : [])];
+      out.push(`${'  '.repeat(d)}${stripObj(t.name)}${d ? ' [' + LABEL[bucket(t.status)] + ']' : ''}${kids.length ? ' (' + kids.length + ')' : ''} id:${t.id}`);
+      if (d < depth) kids.sort((x, y) => String(x.name).localeCompare(String(y.name))).forEach(k => walk(k, d + 1)); };
+    roots.sort((x, y) => String(x.name).localeCompare(String(y.name))).forEach(r => walk(r, 0));
+    return out.join('\n') || 'Nothing open.';
+  }
+  if (name === 'find') {
+    const tasks = await openTasks(env), ix = index(tasks), q = String(a.text || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const hit = tasks.filter(t => { const n = (t.name + ' ' + path(ix, t)).toLowerCase(); return q.every(w => n.includes(w)); }).slice(0, 15);
+    return hit.length ? hit.map(t => line(ix, list, t, { who: true })).join('\n') : 'No open task matches. Closed tasks are not searched.';
+  }
+  if (name === 'tasks') {
+    const tasks = await openTasks(env), ix = index(tasks);
+    let arr = tasks.filter(t => Number(t.level) >= 2);
+    if (a.person && a.person !== 'all') { const p = a.person === 'me' ? me : personOf(list, a.person); if (!p) return 'Unknown person.'; const em = p.emails || [p.email, ...(p.alt || [])]; arr = arr.filter(t => (t.assigneeEmails || []).some(e => em.includes(e))); }
+    if (a.status) arr = arr.filter(t => bucket(t.status) === String(a.status).toLowerCase());
+    if (a.under) { const root = ix.by.get(a.under); if (!root) return 'No open task with that id.'; const ids = new Set([root.id, root.notionId].filter(Boolean));
+      let grew = true; while (grew) { grew = false; tasks.forEach(t => { if (ids.has(t.parentId) && !ids.has(t.id)) { ids.add(t.id); if (t.notionId) ids.add(t.notionId); grew = true; } }); }
+      arr = arr.filter(t => ids.has(t.parentId)); }
+    arr.sort((x, y) => String(x.deadline).localeCompare(String(y.deadline)));
+    return arr.length ? arr.slice(0, 40).map(t => line(ix, list, t, { who: true })).join('\n') + (arr.length > 40 ? `\n…${arr.length - 40} more` : '') : 'None.';
+  }
+  if (name === 'add_task') {
+    const tasks = await openTasks(env, true), ix = index(tasks), parent = ix.by.get(String(a.parent_id || ''));
+    if (!parent) return 'Parent not found among open tasks. Use map or find to get its id.';
+    let nm = capName(a.name).slice(0, 200); if (!nm) return 'Name is required.';
+    if (stripObj(nm).split(/\s+/).length > 5) return `Name too long ("${nm}"). Use 1-4 words and put the task under a more specific parent instead (map with depth 3-4).`;
+    const plevel = Number(parent.level) || 0, level = plevel + 1;
+    if (level === 1 && !/^\s*OBJ\s*[:\-]/i.test(nm)) nm = 'OBJ: ' + nm;
+    const pid = parent.id;
+    const dup = tasks.find(t => (t.parentId === pid || (parent.notionId && t.parentId === parent.notionId)) && String(t.name).trim().toLowerCase() === nm.toLowerCase());
+    if (dup) return 'Already exists: ' + line(ix, list, dup);
+    const owner = a.owner ? personOf(list, a.owner) : null; if (a.owner && !owner) return 'Unknown owner.';
+    const ownerEmail = owner ? owner.email : me.email;
+    const helpers = (a.helpers || []).map(h => personOf(list, h)).filter(Boolean).map(p => p.email).filter(e => e !== ownerEmail);
+    const emails = [ownerEmail, ...helpers];
+    const status = { todo: 'TODO', active: 'ACTIVE', backlog: 'Backlog' }[a.status || 'todo'] || 'TODO';
+    const deadline = /^\d{4}-\d{2}-\d{2}$/.test(String(a.deadline || '')) ? a.deadline : riyadhDay();
+    const id = 'local_' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+    const f = { name: nm, status, open: true, parentId: pid, parentName: parent.name,
+      pillarName: plevel === 0 ? parent.name : (parent.pillarName || ''), objectiveId: plevel === 1 ? pid : (parent.objectiveId || ''), level,
+      assigneeEmails: emails, assigneeNames: emails.map(e => { const p = personOf(list, e); return p ? p.name : e; }),
+      deadline, priority: a.priority || '', ...(a.estimate_hours ? { estimate: Math.round(Number(a.estimate_hours) * 100) / 100 } : {}), source: 'mcp', createdBy: me.email, updatedBy: me.email, dirty: true,
+      dirtyFields: ['name', 'status', 'deadline', ...(a.priority ? ['priority'] : []), ...(emails.length > 1 || ownerEmail !== me.email ? ['assignee'] : [])], notionId: null, closedDay: '' };
+    await commit(env, [{ update: { name: `projects/${env.PROJECT || PROJECT_DEFAULT}/databases/(default)/documents/tasks/${id}`, fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toV(v)])) },
+      currentDocument: { exists: false }, updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }, { fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }] }]);
+    if (a.context) await writeContext(env, id, a.context, 'replace', me.email);
+    const tn = status === 'ACTIVE' && ownerEmail === me.email ? await startTimer(env, me.email, { id, name: nm }) : '';
+    return (tn ? tn + '\n' : '') + `Created: ${nm} [${LABEL[bucket(status)]} · due ${deadline.slice(5)}] under ${path(ix, { parentId: pid })} · owner ${nameOfEmail(list, ownerEmail)} · id:${id}. Live now; Notion catches up in about a minute.`;
+  }
+
+  if (name === 'login' || name === 'time_off') {
+    const q = { name: me.name, notes: '', ts: String(Date.now()), submission_id: 'mcp_' + name + '_' + Date.now().toString(36), for_day: riyadhDay(), as_email: me.email };
+    if (name === 'login') {
+      const en = Number(a.energy), df = Number(a.difficulty), goal = String(a.goal || '').trim();
+      if (!goal || !(en >= 1 && en <= 5) || !(df >= 1 && df <= 5)) return 'Ask the founder for today\'s goal (short text), morning energy 1-5 and expected difficulty 1-5, then call login again.';
+      Object.assign(q, { mode: 'in', goal: goal.slice(0, 500), blocker_has: 'no', blocker_what: '', blocker_unblocker: '', energy_in: String(en), expected_diff: String(df) });
+    } else {
+      const REASONS = ['Medical / Doctor visit', 'Family commitment', 'School / Childcare', 'Coffee break', 'Bathroom', 'Religious observance', 'Work Meeting', 'Government appointment', 'Home emergency', 'Other'];
+      const rs = (a.reasons || []).map(r => REASONS.find(x => x.toLowerCase() === String(r).toLowerCase()) || REASONS.find(x => x.toLowerCase().includes(String(r).toLowerCase())) || null);
+      if (!rs.length || rs.includes(null)) return 'Pick reasons from: ' + REASONS.join(', ') + '.';
+      if (rs.includes('Other') && !String(a.other_reason || '').trim()) return 'Give other_reason for "Other".';
+      const days = (a.days && a.days.length ? a.days : [riyadhDay()]).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)); if (!days.length) return 'Days must be YYYY-MM-DD.';
+      const hm = v => /^\d{1,2}:\d{2}$/.test(String(v || '')) ? String(v).padStart(5, '0') : '';
+      const from = hm(a.from), to = hm(a.to); if ((a.from || a.to) && (!from || !to || from >= to)) return 'from and to must be HH:MM with from before to (or leave both out for the whole day).';
+      const lab = d => ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][new Date(d + 'T12:00:00Z').getUTCDay()];
+      Object.assign(q, { mode: 'off', for_day: days[0], off_days: days.join(','), off_day_labels: days.map(lab).join(','), off_from: from, off_to: to, off_full_day: from ? 'no' : 'yes', reasons: rs.join(' | '), other_reason: String(a.other_reason || '') });
+    }
+    if (a.dry_run === true) q.dry_run = '1';
+    q.id_token = await serviceIdToken(env);
+    const r = await fetch(WRITE_LOG_URL + '?' + new URLSearchParams(q).toString(), { redirect: 'follow' });
+    let j = {}; try { j = await r.json(); } catch (e) { return 'The log server did not answer properly (' + r.status + '). Nothing was posted.'; }
+    if (j.status === 'duplicate_ignored') return 'Already sent.';
+    if (j.status !== 'ok') return (name === 'login' ? 'Log In' : 'Time off') + ' not sent: ' + (j.message || j.status || 'unknown error');
+    return (a.dry_run === true ? 'Checked (nothing posted). ' : 'Sent to the team Telegram and the log sheet. ') + (name === 'login' ? `Goal: ${q.goal} · energy ${q.energy_in}/5 · difficulty ${q.expected_diff}/5` : `Off ${q.off_days}${q.off_full_day === 'yes' ? ' (whole day)' : ' ' + q.off_from + '-' + q.off_to} · ${q.reasons}`);
+  }
+  if (name === 'today') {
+    const who = a.person && a.person !== 'me' ? personOf(list, a.person) : null; if (a.person && a.person !== 'me' && !who) return 'Unknown person.';
+    const em = who ? who.email : me.email, day = riyadhDay(), d = await getDoc(env, 'days/' + em);
+    let ids = d && d.day === day ? (d.ids || []).slice() : [];
+    const nm = async id => { const t = await getDoc(env, 'tasks/' + id); return t ? t : null; };
+    if (a.action === 'list') { const rows = []; for (const id of ids) { const t = await nm(id); if (t) rows.push(`- ${t.name} [${LABEL[bucket(t.status)]}] id:${t.id}`); } return `${who ? who.name : me.name}'s today:\n` + (rows.join('\n') || '(empty)'); }
+    const t = await nm(String(a.id || '')); if (!t) return 'Task not found.';
+    let note = '';
+    if (a.action === 'add') {
+      if (!['todo', 'active', 'blocked', 'backlog'].includes(bucket(t.status))) return 'Only To do, Active, Blocked or Backlog tasks can go into today.';
+      if (!ids.includes(t.id)) ids.push(t.id);
+      if (['todo', 'backlog'].includes(bucket(t.status))) note = '\n' + await callTool(env, who ? { email: who.email, emails: [who.email, ...(who.alt || [])], name: who.name } : me, 'update_task', { id: t.id, status: 'active' });
+    } else ids = ids.filter(x => x !== t.id);
+    await commit(env, [setWrite(env, 'days/' + em, { day, ids: ids.slice(0, 40), by: who && who.email !== me.email ? me.email : 'AI' }, ['updatedAt'])]);
+    return `${a.action === 'add' ? 'Added' : 'Removed'} "${t.name}" ${a.action === 'add' ? 'to' : 'from'} ${who ? who.name + "'s" : 'your'} today.` + note;
+  }
+  if (name === 'comment') {
+    const t = await getDoc(env, 'tasks/' + a.id); if (!t) return 'Task not found.';
+    const text = String(a.text || '').trim(); if (!text) return 'Empty comment.';
+    const cid = 'mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await commit(env, [setWrite(env, 'comments/' + cid, { taskId: t.id, text: text.slice(0, 4000), kind: 'comment', by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])]);
+    return `Comment added on "${t.name}".`;
+  }
+  if (name === 'team') {
+    const td = await getDoc(env, 'meta/today'), day = riyadhDay(), tasks = await openTasks(env), ix = index(tasks);
+    const ppl = td && td.day === day ? td.people || {} : {}, out = [];
+    for (const p of list) {
+      const x = ppl[p.email] || {}, em = [p.email, ...(p.alt || [])], first = String(p.name).split(' ')[0];
+      const act = tasks.filter(t => (t.assigneeEmails || [])[0] && em.includes(t.assigneeEmails[0]) && !hasKids(ix, t) && Number(t.level) >= 2);
+      const A = act.filter(t => bucket(t.status) === 'active').map(t => t.name), B = act.filter(t => bucket(t.status) === 'blocked').map(t => t.name + (t.block && t.block.by ? ' (waiting on ' + nameOfEmail(list, t.block.by) + ')' : ' (BROKEN: no person or reason)'));
+      const off = (x.off || []).map(w => w.full ? 'off all day' : `off ${w.from}-${w.to}`).join(', ');
+      out.push(`${first}: ${x.loginAt ? 'in ' + x.loginAt : 'not logged in'}${x.loggedOut ? ', out ' + x.logoutAt : ''}${off ? ' · ' + off + (x.offNow ? ' (' + x.offNow + ')' : '') : ''}${x.goal ? '\n  goal: ' + x.goal : ''}\n  active: ${A.join('; ') || '-'}${B.length ? '\n  blocked: ' + B.join('; ') : ''}`);
+    }
+    return `Team · ${day}\n` + out.join('\n');
+  }
+  if (name === 'show') {
+    const t = await getDoc(env, 'tasks/' + a.id); if (!t) return 'Task not found.';
+    await commit(env, [{ update: { name: docName(env, 'days/' + me.email), fields: { focus: toV({ id: t.id, at: Date.now(), by: 'AI' }) } }, updateMask: { fieldPaths: ['focus'] } }]);
+    return `Showing "${t.name}" on the site now.`;
+  }
+  if (name === 'solve_blocker') {
+    const t = await getDoc(env, 'tasks/' + a.id); if (!t) return 'Task not found.';
+    if (bucket(t.status) !== 'blocked') return `"${t.name}" is not blocked.`;
+    if (!(t.block && t.block.by)) return await callTool(env, me, 'update_task', { id: t.id, status: a.status || 'todo' }) + ' (It had no blocker set; status fixed.)';
+    const back = a.status || ({ TODO: 'todo', ACTIVE: 'active', DONE: 'done', Backlog: 'backlog' }[t.block.prev] || 'active');
+    return await callTool(env, me, 'update_task', { id: t.id, status: back, solved_how: a.how });
+  }
+  if (name === 'get_task') {
+    const t = await getDoc(env, 'tasks/' + a.id); if (!t) return 'Task not found.';
+    const tasks = await openTasks(env), ix = index(tasks.some(x => x.id === t.id) ? tasks : [...tasks, t]);
+    const kids = [...(ix.kids.get(t.id) || []), ...(t.notionId ? ix.kids.get(t.notionId) || [] : [])];
+    const who = (t.assigneeEmails || []).map(e => nameOfEmail(list, e)), ctx = await readContext(env, t.id);
+    const tm = await getTimer(env, me.email);
+    return [`${t.name}  (id:${t.id})`, `Where: ${path(ix, t) || t.pillarName || '-'}`,
+      `Status: ${t.status}${t.status === 'Archived' ? ' (in the trash)' : ''} · Priority: ${t.priority || '-'} · Deadline: ${t.deadline || '-'}`,
+      `Owner: ${who[0] || '-'}${who.length > 1 ? ' · Helpers: ' + who.slice(1).join(', ') : ''}`,
+      `Time: ${t.estimate ? 'estimate ' + t.estimate + 'h · ' : ''}${Number(t.hours) || 0}h logged${tm && tm.task === t.id ? ' · timer ' + (tm.paused ? 'paused' : 'running') : ''}`,
+      t.block && t.block.by ? `Blocked by ${nameOfEmail(list, t.block.by)} since ${t.block.day || '?'}: ${t.block.why}` : '',
+      `Created ${String(t.createdAt || '').slice(0, 10) || '?'} by ${nameOfEmail(list, t.createdBy) || '?'} · Last change ${String(t.updatedAt || '').slice(0, 16).replace('T', ' ')} UTC by ${nameOfEmail(list, t.updatedBy) || '?'}${t.closedDay ? ' · Closed ' + t.closedDay : ''}`,
+      kids.length ? 'Subtasks:\n' + kids.map(k => line(ix, list, k, { path: false, who: true })).join('\n') : '',
+      'Context:\n' + (ctx || '(empty)'),
+      ...(await (async () => { const cm = (await queryEq(env, 'taskId', t.id, 'comments')).sort((x, y) => String(x.at).localeCompare(String(y.at))).slice(-15);
+        return cm.length ? ['Comments:\n' + cm.map(c => `- ${c.byName || nameOfEmail(list, c.by)} (${String(c.at || '').slice(0, 10)}): ${String(c.text || '').slice(0, 300)}`).join('\n')] : []; })())].filter(Boolean).join('\n');
+  }
+  if (name === 'timer') {
+    const act = a.action, tm = await getTimer(env, me.email);
+    if (act === 'status') return tm ? `${tm.paused ? 'Paused' : 'Running'} on "${tm.name}" · ${fmtMin((tm.acc || 0) + (tm.paused ? 0 : minsBetween(tm.start, Date.now())))} so far.` : 'No timer running.';
+    if (act === 'pause') { if (!tm || tm.paused) return tm ? 'Already paused.' : 'No timer running.'; await commit(env, [setWrite(env, 'timers/' + me.email, { ...tm, paused: true, pausedAt: Date.now(), acc: (tm.acc || 0) + minsBetween(tm.start, Date.now()) })]); return `Paused "${tm.name}".`; }
+    if (act === 'resume') { if (!tm || !tm.paused) return tm ? 'It is running.' : 'No timer to resume.'; await commit(env, [setWrite(env, 'timers/' + me.email, { ...tm, paused: false, start: Date.now(), pausedAt: 0 })]); return `Resumed "${tm.name}".`; }
+    if (act === 'stop') return (await stopTimer(env, me.email)) || 'No timer running.';
+    if (act === 'start') { return await callTool(env, me, 'update_task', { id: a.id, status: 'active' }); }
+    return 'Unknown action.';
+  }
+  if (name === 'day') {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(a.day || '')) ? a.day : riyadhDay();
+    const sh = await getDoc(env, 'hours/' + day + '_' + me.email), tm = await getTimer(env, me.email);
+    const tasks = await openTasks(env), ixd = index(tasks), active = tasks.filter(t => mine(t, me) && bucket(t.status) === 'active' && !hasKids(ixd, t) && Number(t.level) >= 2);
+    const closed = (await queryEq(env, 'closedDay', day)).filter(t => mine(t, me) && t.status !== 'Archived');
+    const items = (sh && sh.items) || [];
+    return [`${me.name} · day sheet ${day}`, items.length ? items.map(i => `- ${i.name}: ${fmtMin(i.min)} id:${i.id}`).join('\n') + `\nTotal: ${fmtMin(sh.total || 0)}` : 'Nothing booked yet.',
+      tm ? `Timer: ${tm.paused ? 'paused' : 'running'} on "${tm.name}" (${fmtMin((tm.acc || 0) + (tm.paused ? 0 : minsBetween(tm.start, Date.now())))} not yet booked)` : 'Timer: none',
+      'Active now:\n' + (active.map(t => `- ${t.name} id:${t.id}`).join('\n') || '-'), 'Closed that day:\n' + (closed.map(t => `- ${t.name} [${t.status}] id:${t.id}`).join('\n') || '-')].join('\n\n');
+  }
+  if (name === 'trash_task' || name === 'restore_task' || name === 'delete_task') {
+    const t = await getDoc(env, 'tasks/' + a.id); if (!t) return 'Task not found.';
+    if (name === 'trash_task') {
+      if (t.status === 'Archived') return 'Already in the trash.';
+      const tasks = await openTasks(env, true); if (hasKids(index(tasks), t)) return `"${t.name}" has subtasks. Move or trash those first.`;
+      const tm = await getTimer(env, me.email), note = tm && tm.task === t.id ? await stopTimer(env, me.email) : '';
+      await commit(env, [updateWrite(env, t.id, { status: 'Archived', open: false, closedDay: '', trashPrev: t.status || 'TODO', trashedBy: me.email, trashedAt: Date.now() }, ['status'], me.email)]);
+      return (note ? note + ' ' : '') + `Moved "${t.name}" to the trash. restore_task brings it back.`;
+    }
+    if (t.status !== 'Archived') return `"${t.name}" is not in the trash.`;
+    if (name === 'restore_task') {
+      const back = t.trashPrev && t.trashPrev !== 'Archived' ? t.trashPrev : 'TODO', closed = CLOSED.includes(back);
+      await commit(env, [updateWrite(env, t.id, { status: back, open: !closed, closedDay: closed ? riyadhDay() : '', trashPrev: '' }, ['status'], me.email)]);
+      return `Restored "${t.name}" as ${LABEL[bucket(back)]}.`;
+    }
+    if (a.confirm !== true) return 'Not deleted. Ask the founder, then call again with confirm=true.';
+    await commit(env, [{ delete: docName(env, 'tasks/' + t.id) }, { delete: docName(env, 'docs/' + t.id) }]);
+    return `Deleted "${t.name}" for good from the live system.${t.notionId ? ' Its Notion copy stays there as Archived (backup).' : ''}`;
+  }
+  if (name === 'list_trash') {
+    const arr = (await queryEq(env, 'status', 'Archived')).sort((x, y) => (y.trashedAt || 0) - (x.trashedAt || 0)).slice(0, 30);
+    return arr.length ? arr.map(t => `- ${t.name} (was ${t.trashPrev || '?'}${t.trashedBy ? ', by ' + nameOfEmail(list, t.trashedBy) : ''}) id:${t.id}`).join('\n') : 'The trash is empty.';
+  }
+  if (name === 'update_task' || name === 'log_hours') {
+    const tasks = await openTasks(env, true), ix = index(tasks);
+    let t = ix.by.get(String(a.id || ''));
+    if (!t) { const d = await getDoc(env, 'tasks/' + a.id); if (!d) return 'Task not found.'; t = d; }
+    if (name === 'log_hours') {
+      const h = Number(a.hours); if (!(h > 0 && h <= 16)) return 'Hours must be between 0 and 16.';
+      const hours = Math.round(((Number(t.hours) || 0) + h) * 100) / 100;
+      const day = riyadhDay(), hd = await dayHours(env, day, me.email), items = (hd.items || []).map(i => ({ ...i })), it = items.find(i => i.id === t.id);
+      if (it) it.min += Math.round(h * 60); else items.push({ id: t.id, name: String(t.name || '').slice(0, 200), min: Math.round(h * 60) });
+      await commit(env, [updateWrite(env, t.id, { hours }, ['hours'], me.email), setWrite(env, `hours/${day}_${me.email}`, hoursDoc(day, me.email, items))]);   // also counts toward today's Log Out
+      return `Logged ${h}h on "${t.name}" (total ${hours}h).`;
+    }
+    const f = {}, dirty = [], pendingComments = [];
+    if (a.name) { f.name = capName(a.name).slice(0, 200); if (stripObj(f.name).split(/\s+/).length > 5) return 'Name too long. Use 1-4 words; the parent carries the rest.'; dirty.push('name'); }
+    if (a.deadline !== undefined) { if (a.deadline && !/^\d{4}-\d{2}-\d{2}$/.test(a.deadline)) return 'Deadline must be YYYY-MM-DD.'; f.deadline = a.deadline || ''; dirty.push('deadline'); }
+    if (a.priority !== undefined) { f.priority = a.priority || ''; dirty.push('priority'); }
+    if (a.owner) { const p = personOf(list, a.owner); if (!p) return 'Unknown owner.'; const rest = (t.assigneeEmails || []).filter(e => e !== p.email);
+      f.assigneeEmails = [p.email, ...rest]; f.assigneeNames = f.assigneeEmails.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee'); }
+    if ((a.add_helpers && a.add_helpers.length) || (a.remove_helpers && a.remove_helpers.length)) {
+      let em = (f.assigneeEmails || t.assigneeEmails || []).slice();
+      for (const h of a.add_helpers || []) { const p = personOf(list, h); if (!p) return 'Unknown helper: ' + h; if (!em.includes(p.email)) em.push(p.email); }
+      for (const h of a.remove_helpers || []) { const p = personOf(list, h); if (!p) return 'Unknown helper: ' + h; if (em[0] === p.email) return 'That is the owner; change owner instead.'; em = em.filter(e => e !== p.email); }
+      f.assigneeEmails = em; f.assigneeNames = em.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee');
+    }
+    if (a.estimate_hours !== undefined) { const e = Number(a.estimate_hours); if (!(e >= 0 && e <= 500)) return 'estimate_hours must be 0-500.'; f.estimate = Math.round(e * 100) / 100; }
+    let moved = null;
+    if (a.parent_id && a.parent_id !== t.parentId) {
+      const np = ix.by.get(String(a.parent_id)); if (!np) return 'New parent not found among open tasks.';
+      for (let p = np, n = 0; p && n < 8; p = ix.by.get(p.parentId), n++) if (p.id === t.id) return 'Cannot move a task under its own subtask.';
+      const pl = Number(np.level) || 0;
+      f.parentId = np.id; f.parentName = np.name; f.level = pl + 1; f.pillarName = pl === 0 ? np.name : (np.pillarName || ''); f.objectiveId = pl === 1 ? np.id : (pl === 0 ? '' : (np.objectiveId || ''));
+      if (f.level === 1 && !/^\s*OBJ\s*[:\-]/i.test(f.name || t.name)) { f.name = 'OBJ: ' + stripObj(f.name || t.name); dirty.push('name'); }
+      dirty.push('parent'); moved = np;
+    }
+    if (a.status) {
+      if (hasKids(ix, t)) return `"${t.name}" is a parent task; its status follows its subtasks. Change a subtask instead.`;
+      const s = a.status;
+      const wasBlocked = bucket(t.status) === 'blocked' && t.block && t.block.by;
+      if (s === 'blocked') {
+        const by = personOf(list, a.blocked_by); if (!by || !String(a.why || '').trim()) return 'To block, give blocked_by (who can unblock it), why, and kind (review | changes | decision | dependency | waiting).';
+        const kd = BLOCK_KINDS.find(x => x.k === String(a.kind || 'waiting').toLowerCase()) || BLOCK_KINDS[4];
+        const prev = bucket(t.status) !== 'blocked' ? t.status : ((t.block && t.block.prev) || 'ACTIVE');
+        f.status = kd.status; f.block = { by: by.email, why: String(a.why).trim().slice(0, 300), owner: ownerOf(t) || me.email, from: me.email, day: riyadhDay(), added: !(t.assigneeEmails || []).includes(by.email), kind: kd.k, prev }; f.solved = null;
+        if (!(t.assigneeEmails || []).includes(by.email)) { f.assigneeEmails = [...(t.assigneeEmails || []), by.email]; f.assigneeNames = f.assigneeEmails.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee'); }
+        pendingComments.push({ text: f.block.why, kind: 'block', blocker: kd.k === 'waiting' ? 'WAITING' : 'NEEDS ' + kd.label.toUpperCase(), on: String(by.name || '').split(' ')[0] });
+      } else {
+        if (wasBlocked) {   // the site's rule: a blocker is only solved with a written note on how it was solved
+          const how = String(a.solved_how || '').trim();
+          if (how.length < 5) return `"${t.name}" is blocked (${blockLabelOf(t)} · ${nameOfEmail(list, t.block.by)}: ${t.block.why || '-'}). Ask how it was solved, then pass solved_how. It goes back to ${LABEL[bucket(t.block.prev || 'ACTIVE')] || 'Active'} unless you give another status.`;
+          const kl = blockLabelOf(t), on = nameOfEmail(list, t.block.by);
+          f.solved = { text: how.slice(0, 600), why: t.block.why || '', by: me.email, day: riyadhDay(), kind: kl, on };
+          pendingComments.push({ text: how.slice(0, 1500), kind: 'unblock', blocker: kl, on });
+        }
+        f.status = { todo: 'TODO', active: 'ACTIVE', done: 'DONE', backlog: 'Backlog', cancelled: 'Cancelled' }[s];
+        if (t.block && t.block.by) { f.block = null; if (t.block.added) { f.assigneeEmails = (t.assigneeEmails || []).filter(e => e !== t.block.by); f.assigneeNames = f.assigneeEmails.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee'); } }
+      }
+      const closed = CLOSED.includes(f.status); f.open = !closed; f.closedDay = closed ? riyadhDay() : ''; dirty.push('status');
+    }
+    if (!dirty.length && f.estimate === undefined && !a.context) return 'Nothing to change.';
+    const writes = [];
+    if (dirty.length || f.estimate !== undefined) writes.push(updateWrite(env, t.id, f, [...new Set(dirty)], me.email));
+    if (moved) {   // subtasks follow: level, pillar and objective
+      const walk = (p, lvl, pillar, obj) => (ix.kids.get(p.id) || []).concat(p.notionId ? ix.kids.get(p.notionId) || [] : []).forEach(k => {
+        const kf = { level: lvl + 1, pillarName: pillar, objectiveId: lvl + 1 === 2 ? (lvl === 1 ? p.id : obj) : obj };
+        writes.push(updateWrite(env, k.id, kf, [], me.email)); walk(k, lvl + 1, pillar, kf.objectiveId); });
+      walk(t, f.level, f.pillarName, f.level === 1 ? t.id : f.objectiveId);
+    }
+    if (writes.length) await commit(env, writes);
+    if (pendingComments.length) await commit(env, pendingComments.map(c => setWrite(env, 'comments/mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { taskId: t.id, text: c.text, kind: c.kind, blocker: c.blocker, on: c.on, by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])));
+    if (a.context) await writeContext(env, t.id, a.context, a.context_mode, me.email);
+    let tnote = '';
+    if (f.status) {
+      const own = (f.assigneeEmails || t.assigneeEmails || [])[0] || '';
+      if (f.status === 'ACTIVE' && me.emails.includes(own)) tnote = await startTimer(env, me.email, { ...t, ...f });
+      else { const tm = await getTimer(env, me.email); if (tm && tm.task === t.id) tnote = await stopTimer(env, me.email); }
+    }
+    const after = { ...t, ...f };
+    return 'Updated: ' + line(index([...tasks.filter(x => x.id !== t.id), after]), list, after) + (a.context ? ' · context written' : '') + (tnote ? '\n' + tnote : '');
+  }
+  if (name === 'logout') return doLogout(env, me, list, a);
+  throw new Error('Unknown tool ' + name);
+}
+
+
+// ---------- daily log (hours per day + Log Out, same as the site's Log Out form) ----------
+const WRITE_LOG_URL = 'https://script.google.com/macros/s/AKfycbw7AWbyge2cDE_QSZpkU36A-2xzBGIYVz8bNlre_LnNleKDfVyhVwyMZpa8psdwxzcg/exec';
+const docName = (env, p) => `projects/${env.PROJECT || PROJECT_DEFAULT}/databases/(default)/documents/${p}`;
+function setWrite(env, p, obj, stamp) { return { update: { name: docName(env, p), fields: Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, toV(v)])) }, ...(stamp ? { updateTransforms: stamp.map(f => ({ fieldPath: f, setToServerValue: 'REQUEST_TIME' })) } : {}) }; }
+const fmtMin = m => m < 60 ? Math.round(m) + 'm' : (m / 60).toFixed(1) + 'h';
+const toMin = s => { const m = String(s || '').match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i); if (!m) return null; let h = Number(m[1]) % 24; if (m[3]) { h = h % 12; if (/pm/i.test(m[3])) h += 12; } return h * 60 + Number(m[2]); };
+const clock = m => { let h = Math.floor(m / 60) % 24; const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + String(m % 60).padStart(2, '0') + ' ' + ap; };
+// the day's hours per task live in hours/<day>_<email> (the site's Log Out bar writes the same doc)
+async function dayHours(env, day, email) { const d = await getDoc(env, `hours/${day}_${email}`); return d || { day, email, total: 0, other: 0, items: [] }; }
+function hoursDoc(day, email, items) { items = items.filter(i => i.min > 0); return { day, email, total: items.reduce((s, i) => s + i.min, 0), other: 0, items }; }
+// a Google ID token for the service account, so the log script knows the request comes from this connector
+let IDT = { v: '', exp: 0 };
+async function serviceIdToken(env) {
+  if (IDT.v && Date.now() < IDT.exp - 120000) return IDT.v;
+  const sa = await saKey(env), now = Math.floor(Date.now() / 1000);
+  const head = b64uStr(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const body = b64uStr(JSON.stringify({ iss: sa.client_email, sub: sa.client_email, aud: 'https://oauth2.googleapis.com/token', target_audience: 'offbox-ops-mcp', iat: now, exp: now + 3600 }));
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', await importPk(sa.private_key), enc.encode(head + '.' + body));
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + head + '.' + body + '.' + b64u(sig) });
+  const j = await r.json(); if (!j.id_token) throw new Error('Could not sign the log request: ' + (j.error_description || j.error || r.status));
+  IDT = { v: j.id_token, exp: Date.now() + 3300 * 1000 }; return IDT.v;
+}
+async function doLogout(env, me, list, a) {
+  const yesterday = !!a.yesterday, d0 = new Date(Date.now() - (yesterday ? 86400e3 : 0)), day = riyadhDay(d0);
+  const diff = Number(a.difficulty), energy = Number(a.energy);
+  if (!(diff >= 1 && diff <= 5) || !(energy >= 1 && energy <= 5)) return 'Ask the founder for two numbers first, 1 to 5: how difficult today was, and their energy leaving the day. Then call logout again.';
+  const tasks = await openTasks(env, true), ix = index(tasks);
+  const getT = async id => ix.by.get(id) || await getDoc(env, 'tasks/' + id);
+  // the day's list: Today's goals (days/<email>), anything with hours today, and whatever the founder names
+  const dayDoc = await getDoc(env, 'days/' + me.email), hd = await dayHours(env, day, me.email);
+  const given = Array.isArray(a.tasks) ? a.tasks : [];
+  const ids = [...new Set([...(dayDoc && dayDoc.day === day ? dayDoc.ids || [] : []), ...(hd.items || []).map(i => i.id), ...given.map(g => String(g.id || ''))].filter(Boolean))];
+  if (!ids.length) return 'No tasks for today yet: nothing in Today\'s goals and no hours logged. Tell me what you worked on (find the tasks), then call logout with them.';
+  const rows = [];
+  for (const id of ids) {
+    const t = await getT(id); if (!t) continue;
+    const g = given.find(x => String(x.id) === id) || {};
+    const st0 = bucket(t.status), want = g.status || st0;
+    const logged = ((hd.items || []).find(i => i.id === id) || {}).min || 0;
+    const min = g.hours !== undefined && g.hours !== null && g.hours !== '' ? Math.max(0, Math.round(Number(g.hours) * 60)) : logged;
+    rows.push({ t, id, want, why: String(g.why || (t.block && st0 === 'blocked' ? t.block.why : '') || '').trim(), min, logged });
+  }
+  const missing = rows.filter(r => r.want !== 'done' && !r.why);
+  if (missing.length) return 'Goal Check needs a short reason for every task that is not Done:\n' + missing.map(r => `- ${r.t.name} (${LABEL[r.want] || r.want}) id:${r.id}`).join('\n') + '\nAsk the founder, then call logout again with why for each.';
+  if (a.dry_run !== true) {
+    // statuses first (same rules as update_task), then hours: the day's doc becomes the final numbers, task totals move by the difference
+    for (const r of rows) if (r.want !== bucket(r.t.status) && ['done', 'active', 'todo'].includes(r.want)) await callTool(env, me, 'update_task', { id: r.id, status: r.want });
+    const writes = []; let items = (hd.items || []).filter(i => !rows.some(r => r.id === i.id));
+    rows.forEach(r => { items.push({ id: r.id, name: String(r.t.name || '').slice(0, 200), min: r.min });
+      const delta = r.min - r.logged; if (delta) writes.push(updateWrite(env, r.id, { hours: Math.max(0, Math.round(((Number(r.t.hours) || 0) + delta / 60) * 100) / 100) }, ['hours'], me.email)); });
+    writes.push(setWrite(env, `hours/${day}_${me.email}`, hoursDoc(day, me.email, items)));
+    await commit(env, writes);
+  }
+  // exactly what the site's Log Out sends: one line per task, highest hours first, plus today's time off
+  rows.sort((x, y) => y.min - x.min);
+  const lab = r => r.want === 'done' ? 'Done' : r.want === 'blocked' ? 'Blocked (' + (r.t.status === 'BLOCKED' ? 'other' : r.t.status) + ')' : r.want === 'active' ? 'Still active' : r.want === 'todo' ? 'Still to do' : LABEL[r.want] || r.want;
+  const lines = rows.map(r => `${r.t.name}: ${lab(r)}${r.why && r.want !== 'done' ? ' - ' + r.why : ''}${r.min ? ' [' + fmtMin(r.min) + ']' : ''}`);
+  const today = await getDoc(env, 'meta/today'), mine = today && today.day === day && today.people ? Object.entries(today.people).find(([e]) => me.emails.includes(e)) : null;
+  ((mine && mine[1].off) || []).forEach(w => { const f = w.full ? null : toMin(w.from), to = w.full ? null : toMin(w.to);
+    lines.push(`Time off: ${w.full ? 'whole day' : clock(f) + ' - ' + clock(to)}${w.reason ? ' (' + w.reason + ')' : ''}${f != null && to != null ? ' [' + fmtMin(to - f) + ']' : ''}`); });
+  const nDone = rows.filter(r => r.want === 'done').length, ratio = nDone / rows.length;
+  const completion = ratio === 1 ? 3 : ratio >= 0.5 ? 2 : ratio > 0 ? 1 : 0, total = rows.reduce((s, r) => s + r.min, 0);
+  const reason = lines.join('\n').slice(0, 1500);
+  const q = { mode: 'out', name: me.name, notes: String(a.notes || ''), ts: String(Date.now()), submission_id: 'mcp_' + day + '_' + Date.now().toString(36),
+    for_day: day, id_token: await serviceIdToken(env), as_email: me.email, completion: String(completion), completion_reason: reason,
+    tasks_list: lines.map((l, i) => (i + 1) + '. ' + l).join('\n'), project_a_hours: '0', project_b_hours: '0', studio_hours: '0',
+    total_hours: String(Math.round(total / 60 * 100) / 100), actual_diff: String(diff), energy_out: String(energy) };
+  if (a.dry_run === true) q.dry_run = '1';
+  const r = await fetch(WRITE_LOG_URL + '?' + new URLSearchParams(q).toString(), { redirect: 'follow' });
+  let j = {}; try { j = await r.json(); } catch (e) { return 'The log server did not answer properly (' + r.status + '). Nothing was posted; try again.'; }
+  if (j.status === 'duplicate_ignored') return 'That Log Out was already sent.';
+  if (j.status !== 'ok') return 'Log Out not sent: ' + (j.message || j.status || 'unknown error');
+  return (a.dry_run === true ? 'Checked (nothing posted). This is what would go out:\n' : `Logged out for ${day}. Posted to the team Telegram and the log sheet:\n`) + q.tasks_list + `\nTotal ${fmtMin(total)} · difficulty ${diff}/5 · energy ${energy}/5` + (q.notes ? '\nNotes: ' + q.notes : '');
+}
+
+
+// ---------- Google sign-in (OAuth for Claude custom connectors) ----------
+// Stateless: client ids, codes and tokens are HMAC-signed blobs. Signing key comes from SA_KEY,
+// so replacing the service key signs everyone out. Same Google client as the ops panel.
+const GOOGLE_CLIENT_ID = '44965388843-j9r8qiq2mema1d1012unqa0rtucs2m0s.apps.googleusercontent.com';
+const AT_DAYS = 30, RT_DAYS = 365;
+async function hmacKey(env) {
+  const sa = await saKey(env);
+  return crypto.subtle.importKey('raw', enc.encode('oauth|' + sa.private_key_id + '|' + sa.private_key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+}
+async function seal(env, obj) { const body = b64uStr(JSON.stringify(obj)); return body + '.' + b64u(await crypto.subtle.sign('HMAC', await hmacKey(env), enc.encode(body))); }
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function unseal(env, tok, typ) {
+  const [body, sig] = String(tok || '').split('.'); if (!body || !sig) return null;
+  try { if (!await crypto.subtle.verify('HMAC', await hmacKey(env), unb64u(sig), enc.encode(body))) return null;
+    const o = JSON.parse(new TextDecoder().decode(unb64u(body))); if (typ && o.typ !== typ) return null; if (o.exp && o.exp < Date.now() / 1000) return null; return o; } catch (e) { return null; }
+}
+let JWKS = { at: 0, keys: [] };
+async function verifyGoogle(idt) {
+  const [h, p, sg] = String(idt || '').split('.'); if (!sg) throw new Error('No Google token');
+  const head = JSON.parse(new TextDecoder().decode(unb64u(h))), pay = JSON.parse(new TextDecoder().decode(unb64u(p)));
+  if (!JWKS.keys.length || Date.now() - JWKS.at > 3600e3) { JWKS = { at: Date.now(), keys: (await (await fetch('https://www.googleapis.com/oauth2/v3/certs')).json()).keys }; }
+  const jwk = JWKS.keys.find(k => k.kid === head.kid); if (!jwk) throw new Error('Unknown Google key');
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  if (!await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, unb64u(sg), enc.encode(h + '.' + p))) throw new Error('Bad Google signature');
+  if (pay.aud !== GOOGLE_CLIENT_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(pay.iss) || pay.exp < Date.now() / 1000 || !pay.email_verified) throw new Error('Google token not valid');
+  return String(pay.email).toLowerCase();
+}
+async function personByEmail(env, email) {
+  const list = await people(env), p = list.find(x => x.email === email || (x.alt || []).includes(email));
+  return p ? { email: p.email, emails: [p.email, ...(p.alt || [])], name: p.name } : null;
+}
+const H = (html, s = 200) => new Response(html, { status: s, headers: { 'content-type': 'text/html; charset=utf-8' } });
+const okRedirect = u => { try { const x = new URL(u); return x.protocol === 'https:' || x.hostname === 'localhost' || x.hostname === '127.0.0.1'; } catch (e) { return false; } };
+function signInPage(origin, q, err) {
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OFF BOX Ops: sign in</title>
+<link rel="icon" href="/icon.png"><script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#141414;color:#eee;font:15px/1.5 system-ui,sans-serif}
+.c{background:#1e1e1e;border:1px solid #333;border-radius:16px;padding:32px 36px;text-align:center;max-width:360px}
+img{width:88px;height:88px}h1{font-size:20px;margin:12px 0 4px}p{color:#aaa;margin:0 0 20px}.e{color:#ff6b6b;margin-top:14px}#b{display:flex;justify-content:center}</style></head>
+<body><div class="c"><img src="/icon.png" alt=""><h1>OFF BOX Ops</h1><p>Sign in with your OFF BOX Google account to connect Claude to the team task system.</p>
+<div id="b"></div><div class="e" id="e">${err ? esc(err) : ''}</div></div>
+<script>const Q=${JSON.stringify(q)};
+async function done(r){document.getElementById('e').textContent='Connecting…';
+ const x=await fetch('/authorize/finish',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...Q,id_token:r.credential})});
+ const j=await x.json(); if(j.redirect) location.href=j.redirect; else document.getElementById('e').textContent=j.error||'Sign-in failed';}
+window.onload=()=>{google.accounts.id.initialize({client_id:${JSON.stringify(GOOGLE_CLIENT_ID)},callback:done,auto_select:false});
+ google.accounts.id.renderButton(document.getElementById('b'),{theme:'filled_black',size:'large',shape:'pill',text:'signin_with'});};</script></body></html>`;
+}
+async function oauth(req, env, url, parts) {
+  const origin = url.origin, J2 = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
+  const p0 = parts.join('/');
+  if (p0.startsWith('.well-known/oauth-protected-resource')) return J2({ resource: origin + '/mcp', authorization_servers: [origin], bearer_methods_supported: ['header'], resource_name: 'OFF BOX Ops' });
+  if (p0.startsWith('.well-known/oauth-authorization-server') || p0.startsWith('.well-known/openid-configuration'))
+    return J2({ issuer: origin, authorization_endpoint: origin + '/authorize', token_endpoint: origin + '/token', registration_endpoint: origin + '/register',
+      response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'], code_challenge_methods_supported: ['S256'],
+      token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'], scopes_supported: ['ops'] });
+  if (p0 === 'register' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({})), uris = (b.redirect_uris || []).filter(okRedirect);
+    if (!uris.length) return J2({ error: 'invalid_redirect_uri' }, 400);
+    const client_id = await seal(env, { typ: 'client', r: uris });
+    return J2({ client_id, client_id_issued_at: Math.floor(Date.now() / 1000), redirect_uris: uris, token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], client_name: b.client_name || 'Claude' }, 201);
+  }
+  if (p0 === 'authorize' && req.method === 'GET') {
+    const q = Object.fromEntries(url.searchParams), cl = await unseal(env, q.client_id, 'client');
+    if (!cl || !cl.r.includes(q.redirect_uri)) return H('<p style="font-family:sans-serif">This sign-in link is not valid. Remove and add the connector again in Claude.</p>', 400);
+    if (q.response_type !== 'code' || !q.code_challenge || (q.code_challenge_method || 'S256') !== 'S256') return H('<p style="font-family:sans-serif">Unsupported sign-in request.</p>', 400);
+    return H(signInPage(origin, { client_id: q.client_id, redirect_uri: q.redirect_uri, state: q.state || '', code_challenge: q.code_challenge }));
+  }
+  if (p0 === 'authorize/finish' && req.method === 'POST') {
+    const b = await req.json().catch(() => ({})), cl = await unseal(env, b.client_id, 'client');
+    if (!cl || !cl.r.includes(b.redirect_uri)) return J2({ error: 'This sign-in link is not valid.' }, 400);
+    let email; try { email = await verifyGoogle(b.id_token); } catch (e) { return J2({ error: e.message }, 401); }
+    const me = await personByEmail(env, email); if (!me) return J2({ error: email + ' is not an OFF BOX founder account. Use your OFF BOX email.' }, 403);
+    const code = await seal(env, { typ: 'code', e: me.email, c: b.client_id, r: b.redirect_uri, cc: b.code_challenge, exp: Math.floor(Date.now() / 1000) + 300 });
+    const u = new URL(b.redirect_uri); u.searchParams.set('code', code); if (b.state) u.searchParams.set('state', b.state);
+    return J2({ redirect: u.toString() });
+  }
+  if (p0 === 'token' && req.method === 'POST') {
+    const ct = req.headers.get('content-type') || '', b = ct.includes('json') ? await req.json().catch(() => ({})) : Object.fromEntries(new URLSearchParams(await req.text()));
+    let email;
+    if (b.grant_type === 'authorization_code') {
+      const c = await unseal(env, b.code, 'code'); if (!c) return J2({ error: 'invalid_grant' }, 400);
+      if (b.redirect_uri && b.redirect_uri !== c.r) return J2({ error: 'invalid_grant' }, 400);
+      const ch = b64u(await crypto.subtle.digest('SHA-256', enc.encode(String(b.code_verifier || ''))));
+      if (ch !== c.cc) return J2({ error: 'invalid_grant', error_description: 'PKCE check failed' }, 400);
+      email = c.e;
+    } else if (b.grant_type === 'refresh_token') {
+      const r = await unseal(env, b.refresh_token, 'rt'); if (!r) return J2({ error: 'invalid_grant' }, 400); email = r.e;
+    } else return J2({ error: 'unsupported_grant_type' }, 400);
+    if (!await personByEmail(env, email)) return J2({ error: 'invalid_grant', error_description: 'No longer a founder account' }, 400);
+    const now = Math.floor(Date.now() / 1000);
+    return J2({ access_token: await seal(env, { typ: 'at', e: email, exp: now + AT_DAYS * 86400 }), token_type: 'Bearer', expires_in: AT_DAYS * 86400,
+      refresh_token: await seal(env, { typ: 'rt', e: email, exp: now + RT_DAYS * 86400 }), scope: 'ops' });
+  }
+  return null;
+}
+
+// ---------- MCP over HTTP (stateless, JSON responses) ----------
+const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
+async function whoFor(env, token) {
+  if (!token || token.length < 20) return null;
+  const list = await people(env);
+  for (const p of list) if (await founderToken(env, p.email) === token) return { email: p.email, emails: [p.email, ...(p.alt || [])], name: p.name };
+  return null;
+}
+async function rpc(env, me, m, origin) {
+  const id = m.id, ok = result => ({ jsonrpc: '2.0', id, result }), err = (code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
+  switch (m.method) {
+    case 'initialize': return ok({ protocolVersion: (m.params && m.params.protocolVersion) || PROTOCOL, capabilities: { tools: { listChanged: false } },
+      serverInfo: { name: 'offbox-ops', title: 'OFF BOX Ops', version: '1.0.0', icons: [{ src: origin + '/icon.png', mimeType: 'image/png', sizes: ['96x96'] }] }, instructions: INSTRUCTIONS + `\nThis Claude account signed in as ${me.name} (${me.email}). That is the default founder unless the person says they are someone else.` });
+    case 'ping': return ok({});
+    case 'tools/list': return ok({ tools: TOOLS });
+    case 'tools/call': {
+      try { const text = await callTool(env, me, m.params.name, m.params.arguments || {}); return ok({ content: [{ type: 'text', text }] }); }
+      catch (e) { return ok({ content: [{ type: 'text', text: 'Error: ' + (e.message || e) }], isError: true }); }
+    }
+    case 'resources/list': return ok({ resources: [] });
+    case 'prompts/list': return ok({ prompts: [] });
+    default: return id === undefined ? null : err(-32601, 'Method not found');
+  }
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url), parts = url.pathname.split('/').filter(Boolean);
+    if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'www-authenticate' } });
+    if (parts[0] === 'icon.png' || parts[0] === 'favicon.ico') return new Response(Uint8Array.from(atob(ICON_B64), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
+    if (!env.SA_KEY) return J({ ok: false, error: 'SA_KEY secret is not set yet' }, 500);
+    // setup page: lists every founder's personal link. Opened with the service key's Key ID (only visible inside Google Cloud).
+    if (parts[0] === 'setup') {
+      if (!parts[1] || parts[1] !== (await saKey(env)).private_key_id) return new Response('Not found', { status: 404 });
+      const list = await people(env), origin = url.origin;
+      const rows = await Promise.all(list.map(async p => `${p.name}: ${origin}/mcp/${await founderToken(env, p.email)}`));
+      return new Response(rows.join('\n') + '\n', { headers: { 'content-type': 'text/plain' } });
+    }
+    const o = await oauth(req, env, url, parts); if (o) return o;
+    if (parts[0] !== 'mcp') return new Response('OFF BOX Ops connector. Add ' + url.origin + '/mcp in Claude as a custom connector and sign in with your OFF BOX Google account.', { status: 200 });
+    let me = null;
+    const auth = req.headers.get('authorization') || '';
+    if (/^Bearer\s+/i.test(auth)) { const t = await unseal(env, auth.replace(/^Bearer\s+/i, ''), 'at'); if (t) me = await personByEmail(env, t.e); }
+    else if (parts[1]) me = await whoFor(env, parts[1]);   // older personal links still work
+    if (!me) return new Response(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Sign in required' } }), { status: 401,
+      headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'www-authenticate': `Bearer resource_metadata="${url.origin}/.well-known/oauth-protected-resource"` } });
+    if (req.method === 'GET') return new Response('Method not allowed', { status: 405 });
+    if (req.method === 'DELETE') return new Response(null, { status: 204 });
+    let body; try { body = await req.json(); } catch (e) { return J({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, 400); }
+    if (Array.isArray(body)) { const out = (await Promise.all(body.map(m => rpc(env, me, m, url.origin)))).filter(Boolean); return out.length ? J(out) : new Response(null, { status: 202 }); }
+    const r = await rpc(env, me, body, url.origin);
+    return r ? J(r) : new Response(null, { status: 202 });
+  }
+};

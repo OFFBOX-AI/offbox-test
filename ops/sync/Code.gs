@@ -257,7 +257,7 @@ function fullReconcile() {
       var docId = localMap[t.notionId] || byNotion[t.notionId] || t.notionId;   // a task made in the panel keeps its own id: never a second copy
       var cur = existing[docId];
       if (cur && cur.dirty) return;                       // a panel edit is waiting to go to Notion: it wins
-      var data = taskDoc(t, cur);
+      var data = guardBlock(taskDoc(t, cur), cur);
       data.parentId = docIdOf(data.parentId, localMap); data.parentId = byNotion[data.parentId] || data.parentId;
       data.objectiveId = docIdOf(data.objectiveId, localMap); data.objectiveId = byNotion[data.objectiveId] || data.objectiveId;
       // only Notion's own fields are written: everything the live layer keeps for itself (blockers, who made it, comments...) stays
@@ -304,6 +304,20 @@ function taskDoc(t, cur) {
   };
 }
 
+
+// A blocker needs a person and a reason (the site's rule). A blocked status set straight in Notion without one is refused:
+// the live status stays (or To do for a new task) and is pushed back to Notion. Block it on the site or through Claude instead.
+var BLOCKED_STATUSES = ['BLOCKED', 'Review', 'Testing', 'Changes Requested', 'Decision Needed', 'Changes', 'Decision', 'Dependency', 'Waiting'];
+function guardBlock(data, cur) {
+  if (BLOCKED_STATUSES.indexOf(data.status) < 0) return data;
+  if (cur && cur.block && cur.block.by && String(cur.block.why || '').trim()) return data;
+  var back = cur && cur.status && BLOCKED_STATUSES.indexOf(cur.status) < 0 && cur.status !== 'Archived' ? cur.status : 'TODO';
+  data.status = back; data.open = CFG.CLOSED.indexOf(back) < 0; if (data.open) data.closedDay = '';
+  data.dirty = true; data.dirtyFields = ['status'];
+  data.syncError = 'Blocked in Notion without a person and a reason: kept as ' + back + '. Block it on the site (who + why).';
+  return data;
+}
+
 function writeObjectives(tasks) {
   var objectives = tasks.filter(function (t) { return t.level === 1 && t.open; })
     .map(function (t) { return { id: t.notionId, name: t.name, pillar: t.pillarName }; })
@@ -338,7 +352,7 @@ function pullChanged() {
     t.pillarName = parent ? (parent.level === 0 ? parent.name : (parent.pillarName || '')) : '';
     t.crumbs = parent ? (parent.crumbs || []).concat([parent.name]) : [];
     t.objectiveId = t.level === 1 ? t.notionId : (parent ? (parent.level === 1 ? parent._id : (parent.objectiveId || '')) : '');
-    var data = taskDoc(t, cur);
+    var data = guardBlock(taskDoc(t, cur), cur);
     data.parentId = parent ? parent._id : docIdOf(data.parentId, localMap); data.objectiveId = docIdOf(data.objectiveId, localMap);
     var op = { path: 'tasks/' + docId, data: data, mask: Object.keys(data) }; if (cur && cur._updateTime) op.precondition = cur._updateTime;   // a panel edit in between wins; live-only fields are kept
     ops.push(op);

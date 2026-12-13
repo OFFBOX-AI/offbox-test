@@ -5849,17 +5849,47 @@ function paintComments() {
     ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(110, ta.scrollHeight) + 'px'; });
     box.querySelector('.send').onclick = send;
     box.querySelector('.obx-cmts-h').onclick = () => { box.classList.toggle('min'); LS.set('obx_cmts_min', box.classList.contains('min')); };
+    box.querySelector('.obx-cmts-l').addEventListener('click', cmAction);
   } else if (box.parentNode !== body || box.nextElementSibling) body.appendChild(box);
-  const list = CM.list.slice().sort((a, b) => ((a.at && a.at.seconds) || 0) - ((b.at && b.at.seconds) || 0));
+  const list = CM.list.filter(c => !c.deleted).sort((a, b) => ((a.at && a.at.seconds) || 0) - ((b.at && b.at.seconds) || 0));
   const real = list.filter(x => !x._pending); const seen = new Set(real.map(x => x.text + '|' + x.by)); const shown = list.filter(x => !x._pending || !seen.has(x.text + '|' + x.by));
   box.querySelector('.n').textContent = shown.length || '';
   const html = shown.length ? shown.map(c => {
     const k = c.kind === 'unblock' ? `<span class="tag ok"><i class="ti ti-circle-check"></i>Blocker solved${c.blocker ? ' · ' + esc(c.blocker) : ''}</span>` : c.kind === 'block' ? `<span class="tag bl"><i class="ti ti-hand-stop"></i>Blocked${c.blocker ? ' · ' + esc(c.blocker) : ''}${c.on ? ' · on ' + esc(String(c.on).split(/\s+/)[0]) : ''}</span>` : '';
     const sync = c._pending || c.dirty ? `<i class="sy" title="${c.syncError ? esc(c.syncError) : 'Saved here, going to Notion'}">${c.syncError ? '!' : ''}</i>` : '';
-    return `<div class="obx-cm k-${esc(c.kind || 'comment')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b"><div class="t"><b>${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</b><span>${agoShort(c.at && c.at.seconds)}</span>${sync}</div>${k}<div class="x">${esc(c.text)}</div></div></div>`;
+    const own = !c._pending && c.id && c.by && canonical(c.by) === canonical(st.me);
+    const acts = own ? `<span class="cma"><button type="button" data-cm="edit" data-id="${esc(c.id)}" title="Edit"><i class="ti ti-pencil"></i></button><button type="button" data-cm="del" data-id="${esc(c.id)}" title="Delete"><i class="ti ti-trash"></i></button></span>` : '';
+    const ed = c.edited ? '<em class="ed">edited</em>' : '';
+    return `<div class="obx-cm k-${esc(c.kind || 'comment')}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b"><div class="t"><b>${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</b><span>${agoShort(c.at && c.at.seconds)}</span>${ed}${sync}${acts}</div>${k}<div class="x">${esc(c.text)}</div></div></div>`;
   }).join('') : '<div class="obx-cmts-e">No comments yet.</div>';
   const l = box.querySelector('.obx-cmts-l');
   if (l.dataset.h !== html) { const atEnd = l.scrollHeight - l.scrollTop - l.clientHeight < 30; l.dataset.h = html; l.innerHTML = html; if (atEnd || !l.dataset.once) { l.scrollTop = l.scrollHeight; l.dataset.once = 1; } }
+}
+// Your own comments can be edited or deleted, like a chat. Deleting keeps a hidden marker so Notion's copy never comes back.
+function cmAction(e) {
+  const b = e.target.closest('button[data-cm]'); if (!b) return; e.stopPropagation();
+  const id = b.dataset.id, c = CM.list.find(x => x.id === id); if (!c) return;
+  const row = b.closest('.obx-cm'), x = row && row.querySelector('.x'); if (!row || !x) return;
+  if (b.dataset.cm === 'del') {
+    if (row.querySelector('.cmq')) return;
+    const q = document.createElement('div'); q.className = 'cmq'; q.innerHTML = '<span>Delete this comment?</span><button type="button" class="y">Delete</button><button type="button" class="n">Cancel</button>';
+    x.after(q);
+    q.querySelector('.n').onclick = ev => { ev.stopPropagation(); q.remove(); };
+    q.querySelector('.y').onclick = async ev => { ev.stopPropagation(); q.remove(); c.deleted = true; paintComments();
+      try { await updateDoc(doc(db, 'comments', id), { deleted: true, text: '', deletedAt: serverTimestamp(), deletedBy: canonical(st.me) }); toast('Comment deleted.'); }
+      catch (err) { c.deleted = false; paintComments(); toast('Not deleted: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); } };
+    return;
+  }
+  if (row.querySelector('textarea.cme')) return;
+  const ta = document.createElement('textarea'); ta.className = 'cme'; ta.maxLength = 4000; ta.value = c.text || ''; ta.rows = 2;
+  x.style.display = 'none'; x.after(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  const fit = () => { ta.style.height = ''; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; }; fit(); ta.addEventListener('input', fit);
+  const close = () => { ta.remove(); x.style.display = ''; };
+  const save = async () => { const v = ta.value.trim(); if (!v || v === c.text) { close(); return; } const old = c.text; c.text = v; c.edited = true; close(); paintComments();
+    try { await updateDoc(doc(db, 'comments', id), { text: v.slice(0, 4000), edited: true, editedAt: serverTimestamp() }); }
+    catch (err) { c.text = old; paintComments(); toast('Not saved: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); } };
+  ta.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); save(); } if (ev.key === 'Escape') close(); });
+  ta.addEventListener('blur', () => setTimeout(() => { if (ta.isConnected) save(); }, 120));
 }
 function closeBlockForm() { const m = byId('obx-bform'); if (m) m.remove(); document.removeEventListener('pointerdown', _bfOutside, true); }
 

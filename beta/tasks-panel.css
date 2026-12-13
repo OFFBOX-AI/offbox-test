@@ -2978,6 +2978,15 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 .obx-cm .t { display: flex; align-items: baseline; gap: 7px; font-size: 12px; }
 .obx-cm .t b { color: #E6E6E6; font-weight: 600; } .obx-cm .t span { color: rgba(230,230,230,0.38); font: 600 9.5px 'IBM Plex Mono', monospace; }
 .obx-cm .t .sy { width: 6px; height: 6px; border-radius: 50%; background: #43D9FF; opacity: 0.7; font-style: normal; font-size: 8px; color: #0F0F0F; line-height: 6px; text-align: center; animation: obxBreatheDot 1.6s ease-in-out infinite; }
+.obx-cm .t .ed { font: italic 500 10px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.32); }
+.obx-cm .t .cma { margin-left: auto; display: inline-flex; gap: 2px; opacity: 0; transition: opacity .15s; }
+.obx-cm:hover .t .cma, .obx-cm:focus-within .t .cma { opacity: 1; }
+.obx-cm .t .cma button { background: none; border: 0; padding: 0 3px; color: rgba(230,230,230,0.45); cursor: pointer; font-size: 13px; line-height: 1; }
+.obx-cm .t .cma button:hover { color: #E6E6E6; } .obx-cm .t .cma button[data-cm="del"]:hover { color: #FF5572; }
+.obx-cm textarea.cme { width: 100%; margin-top: 3px; box-sizing: border-box; background: rgba(230,230,230,0.05); border: 1px solid rgba(230,230,230,0.18); color: #E6E6E6; font: inherit; font-size: 12.5px; line-height: 1.45; padding: 4px 6px; resize: none; outline: none; }
+.obx-cm .cmq { display: flex; align-items: center; gap: 8px; margin-top: 4px; font: 600 10.5px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.6); }
+.obx-cm .cmq button { background: none; border: 1px solid rgba(230,230,230,0.2); color: #E6E6E6; font: inherit; padding: 2px 8px; cursor: pointer; }
+.obx-cm .cmq .y { border-color: #FF5572; color: #FF5572; }
 .obx-cm .x { margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: rgba(230,230,230,0.86); white-space: pre-wrap; word-break: break-word; }
 .obx-cm .tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; padding: 1px 6px; font: 700 9px 'IBM Plex Mono', monospace; letter-spacing: 0.8px; text-transform: uppercase; }
 .obx-cm .tag.ok { color: #39D98A; background: rgba(57,217,138,0.10); } .obx-cm .tag.bl { color: #FFB800; background: rgba(255,184,0,0.10); }
