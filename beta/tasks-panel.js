@@ -4136,6 +4136,10 @@ function chipify(html) {
     d.innerHTML = inner; return linkChipHtml(url, d.textContent);
   });
 }
+// comments: addresses inside the text become link buttons, the rest stays plain text
+function cmText(t) {
+  return String(t || '').split(/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]])/g).map((part, i) => i % 2 ? linkChipHtml(part, '') : esc(part)).join('');
+}
 function linkChipHtml(url, name) {
   const L = linkKind(url), nm = String(name || '').trim() && String(name).trim() !== url ? String(name).trim() : L.name;
   return `<span class="lchip k-${L.k}${L.g ? ' g' : ''}" data-h="${esc(url)}" contenteditable="false" title="${esc(url)}">`
@@ -5938,7 +5942,7 @@ function paintComments() {
     const own = !c._pending && c.id && c.by && canonical(c.by) === canonical(st.me);
     const acts = own ? `<span class="cma"><button type="button" data-cm="edit" data-id="${esc(c.id)}" title="Edit"><i class="ti ti-pencil"></i></button><button type="button" data-cm="del" data-id="${esc(c.id)}" title="Delete"><i class="ti ti-trash"></i></button></span>` : '';
     const ed = c.edited ? '<em class="ed">edited</em>' : '';
-    return `<div class="obx-cm k-${esc(c.kind || 'comment')}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b"><div class="t"><b>${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</b><span>${agoShort(c.at && c.at.seconds)}</span>${ed}${sync}${acts}</div>${k}<div class="x">${esc(c.text)}</div></div></div>`;
+    return `<div class="obx-cm k-${esc(c.kind || 'comment')}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b"><div class="t"><b>${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</b><span>${agoShort(c.at && c.at.seconds)}</span>${ed}${sync}${acts}</div>${k}<div class="x">${cmText(c.text)}</div></div></div>`;
   }).join('') : '<div class="obx-cmts-e">No comments yet.</div>';
   const l = box.querySelector('.obx-cmts-l');
   if (l.dataset.h !== html) { const atEnd = l.scrollHeight - l.scrollTop - l.clientHeight < 30; l.dataset.h = html; l.innerHTML = html; if (atEnd || !l.dataset.once) { l.scrollTop = l.scrollHeight; l.dataset.once = 1; } }
