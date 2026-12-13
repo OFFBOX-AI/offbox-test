@@ -3969,3 +3969,20 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
   #obx-tab.obx-wide, #obx-logtab.obx-wide { width: 34px !important; }
   #obx-tab.obx-wide > *, #obx-logtab.obx-wide > * { opacity: 1; transition-delay: 0.06s; }
 }
+
+/* PAGE tab: the task page's own edge tab, under LOG on the right edge, same slim behaviour */
+#obx-pagetab { display: none; }
+@media (min-width: 1220px) {
+  #obx-pagetab { position: fixed; z-index: 980; right: 0; top: calc(50% + 66px); height: 92px; padding: 12px 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px;
+    writing-mode: vertical-rl; cursor: pointer; background: #E6E6E6; color: #0F0F0F; border: none; font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 11px; letter-spacing: 2px; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    width: 17px; overflow: hidden; transition: width 0.18s cubic-bezier(0.22, 0.61, 0.36, 1), filter 0.15s ease; }
+  #obx-pagetab i { writing-mode: horizontal-tb; font-size: 15px; transition: transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1); }
+  #obx-pagetab > * { opacity: 0; transition: opacity 0.12s ease; }
+  #obx-pagetab.obx-wide { width: 34px; }
+  #obx-pagetab.obx-wide > * { opacity: 1; transition-delay: 0.06s; }
+  #obx-pagetab:hover { filter: brightness(1.1); }
+  body.obx-side-on #obx-pagetab i { transform: rotate(180deg); }
+  body.obx-daygate #obx-pagetab { display: none; }
+}
+/* SOLVED badge: the face of whoever solved it, in place of the check mark */
+.obx-solved .obx-solav { width: 12px; height: 12px; min-width: 12px; border-radius: 50%; object-fit: cover; font-size: 6px; display: inline-flex; align-items: center; justify-content: center; margin: 0; box-shadow: none; }

@@ -3006,11 +3006,21 @@ function dayStrip() {
   }
   bar.classList.add('obx-days'); bar.innerHTML = h;
 }
+// PAGE tab: on the right edge under LOG, opens the task page full height on the right, and closes it again
+function pageTab() {
+  let t = byId('obx-pagetab');
+  if (!t) { t = document.createElement('button'); t.type = 'button'; t.id = 'obx-pagetab'; t.title = 'Open or close the task page on the right';
+    t.innerHTML = '<i class="ti ti-chevron-left"></i><span>PAGE</span>'; document.body.appendChild(t);
+    t.onclick = () => { if (document.body.classList.contains('obx-side-on')) closeSide(); else openSide(); }; }
+  const lg = byId('obx-logtab'), r = lg && lg.getBoundingClientRect();
+  if (r && r.height) t.style.top = Math.round(r.bottom + 8) + 'px';
+}
+setInterval(pageTab, 1000); window.addEventListener('resize', pageTab);
 // the edge tabs are slim: rest the mouse on one for a second and it opens to full width; only an open tab takes a click
-document.addEventListener('pointerover', e => { const t = e.target.closest && e.target.closest('#obx-tab, #obx-logtab'); if (!t || t._wideT || t.classList.contains('obx-wide')) return;
+document.addEventListener('pointerover', e => { const t = e.target.closest && e.target.closest('#obx-tab, #obx-logtab, #obx-pagetab'); if (!t || t._wideT || t.classList.contains('obx-wide')) return;
   t._wideT = setTimeout(() => { t._wideT = 0; t.classList.add('obx-wide'); }, 1000);
   const out = ev => { if (t.contains(ev.relatedTarget)) return; clearTimeout(t._wideT); t._wideT = 0; t.classList.remove('obx-wide'); t.removeEventListener('pointerout', out); }; t.addEventListener('pointerout', out); });
-document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#obx-tab, #obx-logtab'); if (t && !t.classList.contains('obx-wide') && window.innerWidth >= 1220 && e.isTrusted) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#obx-tab, #obx-logtab, #obx-pagetab'); if (t && !t.classList.contains('obx-wide') && window.innerWidth >= 1220 && e.isTrusted) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 dayStrip(); setInterval(dayStrip, 60e3); window.addEventListener('resize', () => dayStrip());
 
 mount();
@@ -5785,13 +5795,13 @@ function glideInfo(from, el) {
 function openSide() {
   if (!infoHome() || document.body.classList.contains('obx-side-on')) return;
   const info = byId('obx-info'), from = info && info.getBoundingClientRect();
-  document.body.classList.add('obx-side-on'); placeInfo(); glideInfo(from, byId('obx-wide-in'));
+  document.body.classList.add('obx-side-on'); LS.set('obx_side_on', true); placeInfo(); glideInfo(from, byId('obx-wide-in'));
 }
 function closeSide() {
   if (!document.body.classList.contains('obx-side-on')) return;
   try { const a = document.activeElement; if (a && byId('obx-wide') && byId('obx-wide').contains(a) && a.blur) a.blur(); } catch (e) {}
   const inn = byId('obx-wide-in'), from = inn && inn.getBoundingClientRect();
-  document.body.classList.remove('obx-side-on'); placeInfo(); glideInfo(from, byId('obx-info'));
+  document.body.classList.remove('obx-side-on'); LS.set('obx_side_on', false); placeInfo(); glideInfo(from, byId('obx-info'));
 }
 // the full page starts under the clock row and ends level with the tasks card
 function fitSide() {
@@ -5832,12 +5842,8 @@ function initSide() {
   window.addEventListener('resize', () => { if (!infoHome()) document.body.classList.remove('obx-side-on'); placeInfo(); });
   { let r = 0; document.addEventListener('scroll', () => { if (!r && document.body.classList.contains('obx-side-on')) r = requestAnimationFrame(() => { r = 0; fitSide(); }); }, { passive: true, capture: true }); }
   initFixedPage();
-  document.addEventListener('pointerdown', e => {
-    if (!document.body.classList.contains('obx-side-on') || e.button !== 0) return;
-    const t = e.target; if (!(t instanceof Element)) return;
-    if (t.closest('#obx-wide, button, a, input, textarea, select, label, [contenteditable], [role="menu"], .obx-row, .obx-tn, .obx-person, li, .obx-gh, [class*="grip"], [class*="menu"], [class*="pop"], [class*="modal"], [class*="sheet"]')) return;
-    closeSide();
-  }, true);
+  // the full page stays open until you close it yourself (its tab, or its own button); a click on empty space no longer closes it
+  if (LS.get('obx_side_on', false)) setTimeout(() => { if (infoHome()) openSide(); }, 300);
 }
 function setInfoFold(min, anim) { const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'); if (!info) return; const h0 = anim ? info.getBoundingClientRect().height : 0; info.classList.toggle('min', !!min); const lst = document.body.classList.contains('obx-infounder') || document.body.classList.contains('obx-dock-bottom'); if (rg) rg.hidden = !!min && !lst; if (today) today.classList.toggle('grow', !!min || lst); LS.set('obx_info_min', !!min); fitDock(); if (typeof paintSpan === 'function') paintSpan(); const b = byId('obx-info-fold'); if (b) b.title = min ? 'Open the task page' : 'Fold the task page';
   if (anim && h0) { const h1 = info.getBoundingClientRect().height; if (Math.abs(h1 - h0) > 4) {   // drop / bring up: slide the height, the body fades
@@ -5910,7 +5916,7 @@ document.addEventListener('click', e => {
 }, true);
 function blkNote(t, k) {
   if (k === 'unblock' || k === 'blocked') return '';
-  if (t.solved && t.solved.text && t.solved.day === todayStr() && bucket(t.status) !== 'blocked') return `<span class="obx-solved${SOLOPEN.has(t.id) ? ' on' : ''}" title="How it was solved"><i class="ti ti-check"></i>SOLVED</span>`;   // just the badge; press it to open the note under the row
+  if (t.solved && t.solved.text && t.solved.day === todayStr() && bucket(t.status) !== 'blocked') return `<span class="obx-solved${SOLOPEN.has(t.id) ? ' on' : ''}" title="How it was solved">${avatarHTML(t.solved.by, 'obx-solav')}SOLVED</span>`;   // just the badge; press it to open the note under the row
   return '';
 }
 const blkSig = ts => ts.map(t => (t.block ? t.block.why : '') + '/' + (t.solved ? t.solved.text + t.solved.day : '')).join('|');
