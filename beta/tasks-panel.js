@@ -3013,7 +3013,7 @@ function pageTab() {
     t.innerHTML = '<i class="ti ti-chevron-left"></i><span>PAGE</span>'; document.body.appendChild(t);
     t.onclick = () => { if (document.body.classList.contains('obx-side-on')) closeSide(); else openSide(); }; }
   const lg = byId('obx-logtab'), r = lg && lg.getBoundingClientRect();
-  if (r && r.height) t.style.top = Math.round(r.bottom + 8) + 'px';
+  if (r && r.height) { t.style.top = Math.round(r.bottom + 8) + 'px'; t.style.height = Math.round(r.height) + 'px'; }   // same height as LOG
 }
 setInterval(pageTab, 1000); window.addEventListener('resize', pageTab);
 // the edge tabs are slim: hovering one opens it at once; after the mouse leaves it stays open one more second, then slims down again

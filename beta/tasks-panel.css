@@ -3989,7 +3989,7 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 
 /* slim edge tabs still say what they are: the name always shows (smaller), the icon and count join it when the tab opens */
 @media (min-width: 1220px) {
-  #obx-tab > span, #obx-logtab > span, #obx-pagetab > span { opacity: 1 !important; font-size: 9px; letter-spacing: 1.5px; transition: font-size 0.15s ease; }
-  #obx-tab.obx-wide > span, #obx-logtab.obx-wide > span, #obx-pagetab.obx-wide > span { font-size: 11px; letter-spacing: 2px; }
-  #obx-tab:not(.obx-wide) > i, #obx-tab:not(.obx-wide) > b, #obx-logtab:not(.obx-wide) > i, #obx-pagetab:not(.obx-wide) > i { display: none; }
+  #obx-tab > span, #obx-logtab > span, #obx-pagetab > span { opacity: 1 !important; }
+
+  #obx-tab:not(.obx-wide) > i, #obx-tab:not(.obx-wide) > b, #obx-logtab:not(.obx-wide) > i, #obx-pagetab:not(.obx-wide) > i { opacity: 0; }   /* hidden but still there, so the tabs keep their full height */
 }
