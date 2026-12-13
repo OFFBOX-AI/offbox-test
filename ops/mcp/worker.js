@@ -557,7 +557,7 @@ async function callTool(env, me, name, a = {}) {
         // a blocker always names a team member who can unblock it (never the blocked person themself) and how to unblock it, same as the site's Block form
         const by = personOf(list, a.blocked_by), why = String(a.why || '').trim(), blockedWho = ownerOf(t) || me.email;
         if (!by) return 'Not blocked. A blocker needs blocked_by: the team member who can unblock it (' + list.map(p => String(p.name).split(' ')[0]).join(', ') + '). Ask the founder who that is; never guess.';
-        if (by.email === blockedWho) return `Not blocked. ${by.name} owns "${t.name}", so they can't be the one it waits on: a blocker must name someone else on the team who can unblock it. If it waits on someone outside the team, keep it Active and add a task for whoever chases them.`;
+        if (by.email === blockedWho) return `Not blocked. ${by.name} owns "${t.name}", so they can't be the one it waits on: nobody can block themself; a blocker must name someone else on the team who can unblock it. If it is waiting on another of their own tasks, that is a dependency on that task, not a blocker: keep it To do or Active and note which task comes first.`;
         if (why.length < 5) return 'Not blocked. A blocker needs why: how to unblock it, in a few words (e.g. "Rakan sends the Q1 numbers").';
         const kd = BLOCK_KINDS.find(x => x.k === String(a.kind || 'waiting').toLowerCase()) || BLOCK_KINDS[4];
         const prev = bucket(t.status) !== 'blocked' ? t.status : ((t.block && t.block.prev) || 'ACTIVE');
