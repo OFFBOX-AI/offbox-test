@@ -3912,7 +3912,7 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
   body.obx-open.obx-logs-off:not(.obx-daygate) #obx-col { left: var(--lx); top: var(--ly); width: var(--lw); height: var(--lh); right: auto; bottom: auto; max-height: none; animation: none; }
 }
 /* v293 link buttons: a pasted link becomes a short named button; Google files carry their real product icon. Press to open, copy beside it. */
-.lchip { --lc: 230,230,230; display: inline-flex; align-items: stretch; height: 20px; margin: 0 2px; vertical-align: -5px; box-sizing: border-box; max-width: 100%;
+.lchip { --lc: 230,230,230; display: inline-flex; align-items: stretch; height: 20px; margin: 2px 2px; vertical-align: top; box-sizing: border-box; max-width: 100%;
   border: 1px solid rgba(var(--lc),0.30); background: linear-gradient(180deg, rgba(var(--lc),0.10), rgba(var(--lc),0.04)); border-radius: 6px; overflow: hidden;
   font-family: inherit; font-size: 0.86em; font-weight: 600; line-height: 18px; color: #EDEDED; cursor: pointer; user-select: none; white-space: nowrap;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 1px 2px rgba(0,0,0,0.35); transition: border-color .15s ease, background .15s ease, transform .1s ease, box-shadow .15s ease; }
@@ -3936,9 +3936,13 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
 .lchip .lren { width: auto; min-width: 60px; height: 16px; margin: 1px 6px 1px 0; align-self: center; padding: 0 5px; border: 1px solid rgba(var(--lc),0.8); border-radius: 4px; background: #0F0F0F; color: #FFF; font: inherit; outline: none; }
 .lchip.renaming { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .lchip.born, .lchip.copied { animation: none; } }
-/* v299 grip hover: a faint box around exactly what the line holds */
-#obx-gripbox { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; border: 1px solid rgba(67,217,255,0.32); background: rgba(67,217,255,0.035); border-radius: 4px;
-  opacity: 0; transition: opacity .14s ease, transform .12s cubic-bezier(0.22, 0.61, 0.36, 1), width .12s ease, height .12s ease, border-color .12s ease; }
+/* v301 line hover: a faint white box that starts at the drag grip (same top, bottom and left) and ends where the line's content ends */
+#obx-gripbox { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; border: 1px solid rgba(255,255,255,0.13); background: rgba(255,255,255,0.022); border-radius: 3px; box-sizing: border-box;
+  opacity: 0; transition: opacity .14s ease, transform .12s cubic-bezier(0.22, 0.61, 0.36, 1), width .12s ease, height .12s ease, border-color .12s ease, background .12s ease; }
 #obx-gripbox.on { opacity: 1; }
-#obx-gripbox.held { border-color: rgba(67,217,255,0.6); background: rgba(67,217,255,0.06); border-style: dashed; }
+#obx-gripbox.held { border-color: rgba(255,255,255,0.42); background: rgba(255,255,255,0.05); border-style: dashed; }
+.obx-pb.obx-hov > .obx-bgrip { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { #obx-gripbox { transition: opacity .1s ease; } }
+/* v301 the grip is exactly one grid line tall, so the hover box's top and bottom meet it */
+.obx-bgrip { top: 0; height: 24px; }
+.obx-pb.k-heading_1 > .obx-bgrip { top: 12px; } .obx-pb.k-heading_2 > .obx-bgrip { top: 9px; } .obx-pb.k-heading_3 > .obx-bgrip { top: 6px; }

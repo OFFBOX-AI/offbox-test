@@ -7565,47 +7565,49 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
   boot();
 })();
 
-// ---- grip hover: a faint outline around exactly what that line holds (its text, picture or table), so you see what you'd pick up ----
+// ---- line hover: a faint white box from the drag grip to where that line's content ends (text, link buttons, picture, table) ----
 (() => {
-  let box = null, cur = null, held = false;
+  let box = null, cur = null, held = false, raf = 0, mx = 0, my = 0, typing = false;
   const el = () => { if (!box) { box = document.createElement('div'); box.id = 'obx-gripbox'; document.body.appendChild(box); } return box; };
   function extent(pb) {
-    const pr = pb.getBoundingClientRect(), grip = pb.querySelector(':scope > .obx-bgrip');
-    let L = Infinity, R = -Infinity, T = Infinity, B = -Infinity;
-    const add = r => { if (!r || (r.width < 1 && r.height < 1)) return; L = Math.min(L, r.left); R = Math.max(R, r.right); T = Math.min(T, r.top); B = Math.max(B, r.bottom); };
+    const grip = pb.querySelector(':scope > .obx-bgrip'); if (!grip) return null;
+    const g = grip.getBoundingClientRect();
+    let R = -Infinity, T = g.top, B = g.bottom;
+    const add = r => { if (!r || (r.width < 1 && r.height < 1)) return; R = Math.max(R, r.right); T = Math.min(T, r.top); B = Math.max(B, r.bottom); };
     [...pb.children].forEach(ch => {
       if (ch === grip || ch.classList.contains('obx-bgrip')) return;
-      const tx = ch.matches('.tx') ? ch : null;
-      if (tx) {   // text: only as wide as the words (and link buttons) actually reach
-        const r = document.createRange(); r.selectNodeContents(tx);
-        const rs = [...r.getClientRects()].filter(q => q.width > 0.5);
-        if (rs.length) rs.forEach(add); else { const q = tx.getBoundingClientRect(); add({ left: q.left, right: q.left + 24, top: q.top, bottom: q.bottom, width: 24, height: q.height }); }
-        const q = tx.getBoundingClientRect(); T = Math.min(T, q.top); B = Math.max(B, q.bottom);
+      if (ch.matches('.tx')) {   // text: only as wide as the words (and link buttons) actually reach
+        const r = document.createRange(); r.selectNodeContents(ch);
+        const rs = [...r.getClientRects()].filter(q => q.width > 0.5); rs.forEach(add);
+        const q = ch.getBoundingClientRect(); T = Math.min(T, q.top); B = Math.max(B, q.bottom); if (!rs.length) R = Math.max(R, q.left + 24);
         return;
       }
-      const media = ch.querySelector('img, table, .file, .tlinkb, video, iframe') || ch;
-      add(media.getBoundingClientRect()); add(ch.getBoundingClientRect().width < 80 ? ch.getBoundingClientRect() : null);
+      const media = ch.querySelector('img, table, .file, video, iframe') || ch;
+      add(media.getBoundingClientRect());
     });
-    if (!isFinite(L)) return null;
-    L = Math.max(L, pr.left - 2);
-    return { l: L - 5, t: T - 2, w: R - L + 10, h: B - T + 4 };
+    if (!isFinite(R)) R = g.right + 24;
+    return { l: g.left, t: T, w: Math.max(R + 6 - g.left, g.width + 24), h: B - T };
   }
   function show(pb) {
-    const x = extent(pb), b = el(); if (!x) return hide();
-    cur = pb;
-    const fresh = !b.classList.contains('on'); if (fresh) b.style.transition = 'none';
+    const x = extent(pb), b = el(); if (!x) return hide(true);
+    const fresh = !b.classList.contains('on') || cur !== pb; cur = pb;
+    if (!b.classList.contains('on')) b.style.transition = 'none';
     b.style.transform = `translate(${Math.round(x.l)}px, ${Math.round(x.t)}px)`; b.style.width = Math.round(x.w) + 'px'; b.style.height = Math.round(x.h) + 'px';
-    if (fresh) { void b.offsetWidth; b.style.transition = ''; }
-    b.classList.add('on');
+    if (b.style.transition === 'none') { void b.offsetWidth; b.style.transition = ''; }
+    b.classList.add('on'); pb.classList.add('obx-hov');
+    if (fresh) document.querySelectorAll('#obx-doc .obx-pb.obx-hov').forEach(o => { if (o !== pb) o.classList.remove('obx-hov'); });
   }
-  function hide() { if (held) return; cur = null; if (box) box.classList.remove('on'); }
-  document.addEventListener('mouseover', e => {
-    const g = e.target.closest && e.target.closest('#obx-doc .obx-bgrip');
-    if (g) { const pb = g.closest('.obx-pb'); if (pb && pb !== cur) show(pb); else if (pb) show(pb); return; }
-    if (cur && !held) hide();
-  }, true);
-  document.addEventListener('pointerdown', e => { const g = e.target.closest && e.target.closest('#obx-doc .obx-bgrip'); if (g) { held = true; if (box) box.classList.add('held'); } }, true);
-  const release = () => { if (!held) return; held = false; if (box) box.classList.remove('held'); hide(); };
-  window.addEventListener('pointerup', release, true); window.addEventListener('pointercancel', release, true); window.addEventListener('blur', release);
-  document.addEventListener('scroll', () => { if (cur && !held) hide(); else if (cur) show(cur); }, true);
+  function hide(force) { if (held && !force) return; if (cur) cur.classList.remove('obx-hov'); cur = null; if (box) box.classList.remove('on'); }
+  function track() {
+    raf = 0; if (held) { if (cur) show(cur); return; } if (typing) return;
+    const t = document.elementFromPoint(mx, my), pb = t && t.closest && t.closest('#obx-doc .obx-pb');
+    if (pb && !t.closest('#obx-gripbox')) show(pb); else hide();
+  }
+  document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; typing = false; if (!raf) raf = requestAnimationFrame(track); }, { passive: true, capture: true });
+  document.addEventListener('keydown', e => { if (e.target.closest && e.target.closest('#obx-doc')) { typing = true; hide(); } }, true);   // writing: the box steps aside until the mouse moves
+  document.addEventListener('pointerdown', e => { const g = e.target.closest && e.target.closest('#obx-doc .obx-bgrip'); if (g) { held = true; el().classList.add('held'); const pb = g.closest('.obx-pb'); if (pb) show(pb); } }, true);
+  const release = () => { if (!held) return; held = false; if (box) box.classList.remove('held'); if (!raf) raf = requestAnimationFrame(track); };
+  window.addEventListener('pointerup', release, true); window.addEventListener('pointercancel', release, true); window.addEventListener('blur', () => { release(); hide(); });
+  document.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(track); }, true);
+  document.addEventListener('mouseleave', () => hide());
 })();
