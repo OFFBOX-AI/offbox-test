@@ -4127,6 +4127,15 @@ function linkKind(u) {
   const nice = seg && seg.length > 2 && !/^\d+$/.test(seg) ? seg.charAt(0).toUpperCase() + seg.slice(1) : '';
   return { k: 'web', name: (h + (nice ? ' · ' + nice : '')).slice(0, 48), icon: 'https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(h) };
 }
+// older pages keep plain <a> links: show them as buttons too
+function chipify(html) {
+  if (!html || html.indexOf('<a ') < 0) return html;
+  return html.replace(/<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, (m, h, inner) => {
+    const d = document.createElement('div'); d.innerHTML = '<a href="' + h + '"></a>'; const url = d.firstChild.getAttribute('href') || '';
+    if (!/^https?:/i.test(url) || /<br/i.test(inner)) return m;
+    d.innerHTML = inner; return linkChipHtml(url, d.textContent);
+  });
+}
 function linkChipHtml(url, name) {
   const L = linkKind(url), nm = String(name || '').trim() && String(name).trim() !== url ? String(name).trim() : L.name;
   return `<span class="lchip k-${L.k}${L.g ? ' g' : ''}" data-h="${esc(url)}" contenteditable="false" title="${esc(url)}">`
@@ -4351,7 +4360,7 @@ function docState(txt, cls) { const el = byId('obx-ix-save'); if (!el) return; i
 const NE = 'contenteditable="false"';
 function blockInner(b, num) {
   const ph = b.k === 'paragraph' ? "Write, or type '/' for blocks" : b.k.startsWith('heading') ? 'Heading' : b.k === 'to_do' ? 'To-do' : b.k === 'quote' ? 'Quote' : b.k === 'callout' ? 'Callout' : b.k === 'toggle' ? 'Toggle' : 'List';
-  const tx = cls => `<div class="tx ${cls || ''}" data-ph="${esc(ph)}">${b.t || ''}</div>`;
+  const tx = cls => `<div class="tx ${cls || ''}" data-ph="${esc(ph)}">${chipify(b.t || '')}</div>`;
   switch (b.k) {
     case 'heading_1': return tx('h1'); case 'heading_2': return tx('h2'); case 'heading_3': return tx('h3');
     case 'bulleted_list_item': return `<span class="mk bul" ${NE}>${['•', '◦', '▪'][(b.d || 0) % 3]}</span>${tx()}`;
