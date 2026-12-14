@@ -4183,3 +4183,6 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 .colorbar.obx-days.obx-q i.we::before { display: none !important; }
 .colorbar.obx-days.obx-q i.we.now { background: #39D98A !important; color: #0E0E0E !important; font-size: 8px !important; }
 .colorbar.obx-days.obx-q .qmon { color: rgba(230,230,230,0.16); }
+/* weekends v5: nothing drawn at all - the plain strip shows through, only a faint number */
+.colorbar.obx-days.obx-q i.we, .colorbar.obx-days.obx-q i.we.past { background: transparent !important; box-shadow: none !important; border: 0 !important; color: #555 !important; }
+.colorbar.obx-days.obx-q i.we, .colorbar.obx-days.obx-q i.we.past { align-items: center !important; padding-bottom: 0 !important; }
