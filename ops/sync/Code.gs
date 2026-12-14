@@ -277,6 +277,7 @@ function usageTick() {
     fsDeletes: get('firestore.googleapis.com/document/delete_ops_count', dayStart),
     rtdbBytesMonth: get('firebasedatabase.googleapis.com/network/sent_bytes_count', monthStart),
     syncRunMs: Number(PropertiesService.getScriptProperties().getProperty('RUNMS_' + Utilities.formatDate(now, 'Asia/Riyadh', 'yyyy-MM-dd'))) || 0,
+    cfReqs: (function () { try { var c = fsGet('meta/cfusage') || {}; return Number(c['d' + Utilities.formatDate(now, 'UTC', 'yyyyMMdd')]) || 0; } catch (e) { errs.push('cloudflare ' + e.message); return -1; } })(),
     err: errs.join(' | ').slice(0, 300)
   };
   fsCommit([{ path: 'meta/usage', data: data }]);

@@ -835,9 +835,19 @@ async function rpc(env, me, m, origin) {
   }
 }
 
+// Cloudflare usage: requests are counted in memory and added to meta/cfusage in batches (one write per ~20 requests)
+const CFC = { n: 0, at: Date.now() };
+function cfCount(env, ctx) {
+  CFC.n++;
+  if (CFC.n < 20 && Date.now() - CFC.at < 120000) return;
+  const k = CFC.n, day = 'd' + new Date().toISOString().slice(0, 10).replace(/-/g, ''); CFC.n = 0; CFC.at = Date.now();
+  const p = fs(env, ':commit', { method: 'POST', body: JSON.stringify({ writes: [{ transform: { document: docName(env, 'meta/cfusage'), fieldTransforms: [{ fieldPath: day, increment: { integerValue: String(k) } }] } }] }) }).catch(() => {});
+  if (ctx && ctx.waitUntil) ctx.waitUntil(p);
+}
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url), parts = url.pathname.split('/').filter(Boolean);
+    try { if (env.SA_KEY) cfCount(env, ctx); } catch (e) {}
     if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'www-authenticate' } });
     if (parts[0] === 'icon.png' || parts[0] === 'favicon.ico') return new Response(Uint8Array.from(atob(ICON_B64), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
     if (!env.SA_KEY) return J({ ok: false, error: 'SA_KEY secret is not set yet' }, 500);
