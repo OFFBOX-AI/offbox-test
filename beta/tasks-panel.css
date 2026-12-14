@@ -4338,3 +4338,15 @@ body:not(.obx-side-on) #obx-pagetab { background: rgba(230,230,230,0.12) !import
 @keyframes obxRootOut { 0% { opacity: 1; } 22%, 100% { opacity: 0; } }
 /* the tasks panel and the log (or page) together always fill the same space as the full tasks panel: 44px from each screen edge, at any screen width */
 @media (min-width: 1580px) { :root { --obx-w: calc(100vw - 760px - 112px); } }
+/* the page slides in and out from the right edge, the same way as the log */
+::view-transition-group(obxpage) { z-index: 1; animation-duration: var(--obx-mv) !important; animation-timing-function: var(--obx-ease) !important; }
+::view-transition-old(obxpage) { animation: obxSlideOut var(--obx-mv) var(--obx-ease) both !important; }
+::view-transition-new(obxpage) { animation: obxSlideIn var(--obx-mv) var(--obx-ease) both !important; }
+/* movement only, no fading: the panel and page show their new contents at full strength straight away and the box glides to its new size; the old pictures are dropped at once */
+::view-transition-old(obxcol), ::view-transition-old(obxinfo), ::view-transition-old(root) { display: none !important; animation: none !important; }
+::view-transition-new(obxcol), ::view-transition-new(obxinfo), ::view-transition-new(root) { animation: none !important; opacity: 1 !important; }
+/* while the page and log trade places, what is about to be covered stays put underneath until it is covered */
+body.obx-swapping .container > .header-row, body.obx-swapping #obx-logscroll { visibility: visible !important; opacity: 1 !important; transition: none !important; }
+/* during a switch the page is solid (its glass would capture a blurred copy of the log behind it) */
+body.obx-vt #obx-wide-in { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: linear-gradient(160deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.015) 38%, rgba(20,20,20,0) 100%), #0F1011 !important; }
+body.obx-keepclock .container > .header-row { visibility: visible !important; opacity: 1 !important; transition: none !important; }

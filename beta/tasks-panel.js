@@ -6334,16 +6334,18 @@ function morph(update, done, noInfo) {
   if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   const named = [['obx-col', 'obxcol'], ['obx-info', noInfo ? '' : 'obxinfo']].filter(([i, n]) => n).map(([i, n]) => [byId(i), n]).filter(([e]) => e);
   named.forEach(([e, n]) => { e.style.viewTransitionName = n; });
-  try { const t = document.startViewTransition(() => { update(); }); t.finished.finally(() => { named.forEach(([e]) => { e.style.viewTransitionName = ''; }); if (done) done(); }); }
-  catch (e) { named.forEach(([x]) => { x.style.viewTransitionName = ''; }); update(); }
+  document.body.classList.add('obx-vt');   // no see-through glass while the pictures are taken: it would bake a blurred copy of the log into the page
+  try { const t = document.startViewTransition(() => { update(); }); t.finished.finally(() => { named.forEach(([e]) => { e.style.viewTransitionName = ''; }); document.body.classList.remove('obx-vt'); if (done) done(); }); }
+  catch (e) { named.forEach(([x]) => { x.style.viewTransitionName = ''; }); document.body.classList.remove('obx-vt'); update(); }
   return true;
 }
 const logsOff = () => document.body.classList.contains('obx-open') && document.body.classList.contains('obx-logs-off');
 const relayout = () => { try { window.__obxSyncFull && window.__obxSyncFull(); window.__obxPin && window.__obxPin(); } catch (e) {} placeInfo(); fitSide(); };
 function openSide() {
   if (!infoHome() || document.body.classList.contains('obx-side-on')) return;
+  if (document.body.classList.contains('obx-open') && !document.body.classList.contains('obx-logs-off') && window.__obxSwap && innerWidth >= 1220) { window.__obxSwap(true); return; }   // the page takes the log's place
   if (logsOff()) {   // tasks filling the screen: the page comes in from the right edge, the way the log does, and the panel makes room
-    const slide = () => { const ct = document.querySelector('.container'), hr = ct && ct.querySelector('.header-row'); return [[byId('obx-wide-in'), 'obxlog'], [hr, 'obxclock']].filter(([e]) => e); };
+    const slide = () => [[byId('obx-wide-in'), 'obxpage']].filter(([e]) => e);   // the clock row is just uncovered as the panel narrows
     if (morph(() => { document.body.classList.add('obx-side-on'); LS.set('obx_side_on', true); relayout(); slide().forEach(([e, n]) => { e.style.viewTransitionName = n; }); }, () => slide().forEach(([e]) => { e.style.viewTransitionName = ''; }), true)) return;
   }
   const info = byId('obx-info'), from = info && info.getBoundingClientRect();
@@ -6353,9 +6355,9 @@ function closeSide() {
   if (!document.body.classList.contains('obx-side-on')) return;
   if (logsOff()) {   // the page leaves to the right edge, the way the log does
     try { const a = document.activeElement; if (a && byId('obx-wide') && byId('obx-wide').contains(a) && a.blur) a.blur(); } catch (e) {}
-    const ct = document.querySelector('.container'), hr = ct && ct.querySelector('.header-row'), sl = [[byId('obx-wide-in'), 'obxlog'], [hr, 'obxclock']].filter(([e]) => e);
+    const sl = [[byId('obx-wide-in'), 'obxpage']].filter(([e]) => e);
     sl.forEach(([e, n]) => { e.style.viewTransitionName = n; });
-    if (morph(() => { sl.forEach(([e]) => { e.style.viewTransitionName = ''; }); document.body.classList.remove('obx-side-on'); LS.set('obx_side_on', false); relayout(); }, null, true)) return;
+    if (morph(() => { sl.forEach(([e]) => { e.style.viewTransitionName = ''; }); document.body.classList.add('obx-keepclock'); document.body.classList.remove('obx-side-on'); LS.set('obx_side_on', false); relayout(); }, () => document.body.classList.remove('obx-keepclock'), true)) return;   // the clock stays put and the growing panel covers it
     sl.forEach(([e]) => { e.style.viewTransitionName = ''; });
   }
   try { const a = document.activeElement; if (a && byId('obx-wide') && byId('obx-wide').contains(a) && a.blur) a.blur(); } catch (e) {}
@@ -8175,10 +8177,28 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
   function syncFull() { const b = document.body.classList, v = b.contains('obx-open') && b.contains('obx-logs-off') && !b.contains('obx-side-on'); if (b.contains('obx-full') !== v) b.toggle('obx-full', v); }
   window.__obxSyncFull = syncFull;
   new MutationObserver(syncFull).observe(document.body, { attributes: true, attributeFilter: ['class'] }); syncFull();
+  // Log and page take turns beside the tasks: opening one closes the other in one move (the old one slides out right, the new one in)
+  function swap(toPage) {
+    // the log never moves: the page slides in over it (the log is put away once covered) or slides off it to the right
+    const b = document.body, wi = () => byId('obx-wide-in'), set = (e, n) => { if (e) e.style.viewTransitionName = n; };
+    if (!toPage) set(wi(), 'obxpage');
+    const done = () => { set(wi(), ''); b.classList.remove('obx-swapping'); };
+    if (!toPage) b.classList.add('obx-swapping');   // the log is shown at once, under the page, with no fade
+    const upd = () => {
+      if (toPage) { b.classList.add('obx-swapping', 'obx-logs-off', 'obx-side-on'); LS.set('obx_logs_off', true); LS.set('obx_side_on', true); }
+      else { set(wi(), ''); b.classList.remove('obx-side-on'); LS.set('obx_side_on', false); b.classList.remove('obx-logs-off', 'obx-logs-back'); LS.set('obx_logs_off', false); }
+      syncFull(); fit(); try { window.__obxPin && window.__obxPin(); } catch (e) {} if (typeof placeInfo === 'function') placeInfo(); if (typeof fitSide === 'function') fitSide();
+      if (toPage) set(wi(), 'obxpage');
+    };
+    if (typeof haptic === 'function') haptic(8);
+    if (!morph(upd, done, true)) { upd(); done(); }
+  }
+  window.__obxSwap = swap;
   function setLogs(off, silent) {
     const b = document.body, c = col(); LS.set('obx_logs_off', !!off);
     if (silent || !c || !b.classList.contains('obx-open') || !wideOK() || matchMedia('(prefers-reduced-motion: reduce)').matches) { b.classList.toggle('obx-logs-off', !!off); fit(); return; }
     if (b.classList.contains('obx-logs-off') === !!off) return;
+    if (!off && b.classList.contains('obx-side-on')) { swap(false); return; }   // log back: the page makes way
     if (typeof haptic === 'function') haptic(8);
     // the log itself slides off to the right edge (and back in from it), instead of fading out under the tasks
     const parts = () => { const ct = document.querySelector('.container'), hr = ct && ct.querySelector('.header-row'), ls = byId('obx-logscroll'), arr = []; if (ls) arr.push([ls, 'obxlog']); if (hr && !b.classList.contains('obx-side-on')) arr.push([hr, 'obxclock']); return arr; };
