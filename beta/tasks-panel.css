@@ -4030,3 +4030,16 @@ body.obx-tl-on #obx-tl { display: block; position: relative; z-index: 50; margin
 #obx-tl-scroll::-webkit-scrollbar-thumb, html:has(body.obx-tl-on)::-webkit-scrollbar-thumb, body.obx-tl-on::-webkit-scrollbar-thumb { background: rgba(230,230,230,0.18); border-radius: 0; }
 #obx-tl-scroll::-webkit-scrollbar-thumb:hover, html:has(body.obx-tl-on)::-webkit-scrollbar-thumb:hover { background: rgba(230,230,230,0.34); }
 #obx-tl-scroll::-webkit-scrollbar-corner { background: transparent; }
+
+/* right-drag panning: a grabbing hand while the timeline moves, and no hover ring under it */
+#obx-tl.obx-tl-panning, #obx-tl.obx-tl-panning * { cursor: grabbing !important; user-select: none; }
+#obx-tl.obx-tl-panning #obx-tl-hov { display: none; }
+
+/* the hover cursor glides: the ring, plus and row/column light slide to the next cell; the plus gives a small pop as it lands */
+#obx-tl-hov > div { transition: left 0.11s cubic-bezier(0.22, 0.61, 0.36, 1), top 0.11s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.12s ease; }
+#obx-tl-hov > div:last-child { transition: left 0.06s linear, top 0.06s linear; }
+#obx-tl-hov.snap > div { transition: none; }
+#obx-tl-hov.off { display: none; }
+#obx-tl-hov > div.pop { animation: obxTlPlus 0.22s ease-out; }
+@keyframes obxTlPlus { 0% { transform: scale(0.4); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { #obx-tl-hov > div { transition: none; animation: none; } }

@@ -3230,10 +3230,26 @@ function tlBuild() {
     tlSet({ hc: Math.floor(x / TL.v.dw), hr: Math.floor(y / TL.v.RH), px: Math.round(x), py: Math.round(y) }); });
   el.addEventListener('mouseleave', () => tlSet({ hc: -1, hr: -1 }));
   el.addEventListener('mouseout', e => { if (e.target.closest && e.target.closest('#obx-tl-plot') && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('#obx-tl-plot'))) tlSet({ hc: -1, hr: -1 }); });
+  // hold the right mouse button and drag: the timeline moves freely in any direction (no menu pops up)
+  let pan = null;
+  el.addEventListener('pointerdown', e => { if (e.button !== 2) return; const sc = byId('obx-tl-scroll'); if (!sc || !sc.contains(e.target)) return;
+    e.preventDefault(); pan = { x: e.clientX, y: e.clientY, l: sc.scrollLeft, t: sc.scrollTop }; el.setPointerCapture(e.pointerId); el.classList.add('obx-tl-panning'); });
+  el.addEventListener('pointermove', e => { if (!pan) return; const sc = byId('obx-tl-scroll'); if (!sc) return; sc.scrollLeft = pan.l - (e.clientX - pan.x); sc.scrollTop = pan.t - (e.clientY - pan.y); });
+  const endPan = e => { if (!pan) return; pan = null; el.classList.remove('obx-tl-panning'); try { el.releasePointerCapture(e.pointerId); } catch (x) {} };
+  el.addEventListener('pointerup', endPan); el.addEventListener('pointercancel', endPan);
+  el.addEventListener('contextmenu', e => { if (byId('obx-tl-scroll') && byId('obx-tl-scroll').contains(e.target)) e.preventDefault(); });
   el.addEventListener('wheel', e => { if (!e.ctrlKey || !TL.v) return; e.preventDefault(); const steps = [12, 16, 20, 24, 32, 40, 48, 64], k = steps.indexOf(TL.s.dw), v = steps[Math.max(0, Math.min(steps.length - 1, (k < 0 ? 2 : k) + (e.deltaY < 0 ? 1 : -1)))]; tlSet({ dw: v }); }, { passive: false });
   return el;
 }
-function tlPaintHover() { const v = TL.v; if (!v) return; const d = byId('obx-tl-days'), t = byId('obx-tl-tree'), hv = byId('obx-tl-hov'); if (d) d.innerHTML = tlDaysHTML(v); if (t) t.innerHTML = tlTreeHTML(v); if (hv) hv.innerHTML = tlHoverHTML(v); }
+// the hover cursor keeps its pieces and only moves them, so the ring, the plus and the tag glide from cell to cell
+function tlPaintHover() { const v = TL.v; if (!v) return; const d = byId('obx-tl-days'), t = byId('obx-tl-tree'), hv = byId('obx-tl-hov'); if (d) d.innerHTML = tlDaysHTML(v); if (t) t.innerHTML = tlTreeHTML(v);
+  if (!hv) return; const tmp = document.createElement('div'); tmp.innerHTML = tlHoverHTML(v); const nw = [...tmp.children];
+  if (!nw.length) { hv.classList.add('off'); return; }
+  const was = hv.classList.contains('off') || hv.children.length !== nw.length; hv.classList.remove('off');
+  if (was) { hv.innerHTML = ''; nw.forEach(n => hv.appendChild(n)); hv.classList.add('snap'); requestAnimationFrame(() => hv.classList.remove('snap')); return; }
+  const cell = TL.s.hc + ',' + TL.s.hr, moved = cell !== TL.cell; TL.cell = cell;
+  nw.forEach((n, i) => { const o = hv.children[i]; if (o.getAttribute('style') !== n.getAttribute('style')) o.setAttribute('style', n.getAttribute('style')); if (o.textContent !== n.textContent) o.textContent = n.textContent;
+    if (moved && (i === 3 || i === 4)) { o.classList.remove('pop'); void o.offsetWidth; o.classList.add('pop'); } }); }
 function tlRender(force) {
   if (!TL.on) return;
   const el = tlBuild(), v = tlVals(); if (!v) return;
