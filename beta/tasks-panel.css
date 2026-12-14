@@ -4104,3 +4104,5 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 .obx-mpick .mp { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; font: 12px 'IBM Plex Sans', system-ui, sans-serif; color: #E6E6E6; }
 .obx-mpick .mp.on, .obx-mpick .mp:hover { background: rgba(67,217,255,0.12); }
 @media (max-width: 700px) { #obx-ntf { left: 12px; right: 12px; bottom: 12px; width: auto; } #obx-inbox { left: 8px !important; right: 8px; width: auto; } }
+#obx-ntf .ntf.hid { display: none; }
+#obx-ntf .ntf-more { pointer-events: auto; align-self: flex-end; background: #1b1b1b; border: 1px solid rgba(255,255,255,0.12); color: #43D9FF; font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: 1px; padding: 7px 12px; cursor: pointer; }

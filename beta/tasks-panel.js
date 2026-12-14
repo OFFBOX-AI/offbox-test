@@ -306,6 +306,19 @@ function chime() {
     o.start(t0 + d); o.stop(t0 + d + 0.35);
   });
 }
+// three different sounds: a message pops, a blocker buzzes, a solved blocker rings up
+function tone(kind) {
+  if (!st.sound) return; unlockAudio(); if (!actx) return;
+  const t0 = actx.currentTime + 0.01;
+  const note = (f, d, len, type, vol, f2) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0 + d); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d + len);
+    let out = g; if (type === 'sawtooth' || type === 'square') { const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; g.connect(lp); out = lp; }
+    o.connect(g); out.connect(actx.destination);
+    g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(vol, t0 + d + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + len); o.start(t0 + d); o.stop(t0 + d + len + 0.02); };
+  if (kind === 'block') { [0, 0.17, 0.34].forEach((d, i) => note(i === 2 ? 392 : 523, d, 0.13, 'square', 0.12)); }                       // blocker: three short urgent buzzes
+  else if (kind === 'unblock') { [[659, 0], [880, 0.09], [1319, 0.18]].forEach(([f, d]) => note(f, d, 0.28, 'sine', 0.16)); }          // solved: bright rising ring
+  else { note(988, 0, 0.09, 'triangle', 0.2, 1175); note(1319, 0.1, 0.16, 'triangle', 0.18); }                                           // message: quick double pop
+}
+document.addEventListener('pointerdown', () => unlockAudio(), { once: true, capture: true });   // browsers allow sound only after the first touch
 function paintSound() { const b = byId('obx-sound'); if (b) b.innerHTML = `<i class="ti ${st.sound ? 'ti-volume' : 'ti-volume-off'}"></i>`; }
 
 // ---- auth ----------------------------------------------------------------------------------------
@@ -450,7 +463,7 @@ function listen() {
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'today'), s => {
     const prev = st.today, next = s.data() || null;
     if (prev && next && prev.people && next.people) Object.keys(next.people).forEach(e => {
-      if (next.people[e].blocker && !(prev.people[e] || {}).blocker && !isMeEmail(e)) chime();
+      if (next.people[e].blocker && !(prev.people[e] || {}).blocker && !isMeEmail(e)) tone('block');
     });
     st.today = next; renderToday(); scheduleRender(); try { paintDay(); } catch (e) {}
   }, () => {}));
@@ -8124,8 +8137,9 @@ function startInbox() {
       const isNew = !INB.items.has(c.id); INB.items.set(c.id, c);
       if (isNew && !INB.first && !c.deleted && canonical(c.by) !== canonical(st.me)) fresh.push(c);
     });
+    if (INB.first) [...INB.items.values()].filter(c => cmUnread(c) && Date.now() - tsMs(c.at) < 864e5).sort((a, b) => tsMs(a.at) - tsMs(b.at)).forEach(c => cmNotify(c, true));
     INB.first = false;
-    fresh.forEach(cmNotify);
+    fresh.forEach(c => cmNotify(c));
     paintBell(); paintUnread();
   }, e => console.warn('[OBX] inbox', e.code || e));
   st.unsubs.push(() => { if (INB.unsub) INB.unsub(); INB.unsub = null; INB.key = ''; });
@@ -8155,31 +8169,38 @@ function paintUnread() {
   });
 }
 // a new message: pop-up card, sound, and a system notification when the tab is in the background
-function cmNotify(c) {
+function cmNotify(c, quiet) {
   if (CM.id === c.taskId && !document.hidden) { const box = byId('obx-cmts'); if (box && !box.classList.contains('min')) { cmMarkSeen(c.taskId); return; } }
   const t = find(c.taskId), who = nameOf(c.by) || c.byName || 'Someone', first = String(who).split(' ')[0];
   const what = c.kind === 'block' ? 'blocked a task on you' : c.kind === 'unblock' ? 'solved a blocker' : 'commented';
-  try { chime(); } catch (e) {}
-  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+  if (!quiet) try { tone(c.kind === 'block' ? 'block' : c.kind === 'unblock' ? 'unblock' : 'comment'); } catch (e) {}
+  if (!quiet && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
     try { const n = new Notification(first + ' ' + what + (t ? ' · ' + t.name : ''), { body: String(c.text || '').slice(0, 180), tag: 'obx-' + c.id, icon: (st.profiles[canonical(c.by)] || {}).photo || undefined });
       n.onclick = () => { window.focus(); openFromToday(c.taskId, { comments: true }); n.close(); }; } catch (e) {}
   }
   let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); }
-  const el = document.createElement('div'); el.className = 'ntf k-' + esc(c.kind || 'comment'); el.dataset.task = c.taskId;
+  if (document.querySelector(`#obx-ntf .ntf[data-cid="${CSS.escape(c.id)}"]`)) return;
+  const el = document.createElement('div'); el.className = 'ntf k-' + esc(c.kind || 'comment'); el.dataset.task = c.taskId; el.dataset.cid = c.id;
   el.innerHTML = `${avatarHTML(c.by, 'sm')}<div class="ntf-b"><div class="ntf-h"><b>${esc(first)}</b> ${esc(what)}<span class="ntf-t">now</span></div>${t ? `<div class="ntf-k">${esc(t.name)}</div>` : ''}<div class="ntf-x">${esc(String(c.text || '').slice(0, 220))}</div>
     <div class="ntf-r"><input type="text" maxlength="4000" placeholder="Reply…"><button type="button" class="ntf-send" title="Send"><i class="ti ti-send-2"></i></button></div></div><button type="button" class="ntf-c" title="Close"><i class="ti ti-x"></i></button>`;
-  box.prepend(el); while (box.children.length > 4) ntfClose(box.lastElementChild, true);
+  box.prepend(el);
   requestAnimationFrame(() => el.classList.add('in'));
   const inp = el.querySelector('input'), send = () => { const v = inp.value.trim(); if (!v) return; addCommentTo(c.taskId, v); inp.value = ''; el.querySelector('.ntf-x').insertAdjacentHTML('afterend', `<div class="ntf-me">You: ${esc(v.slice(0, 120))}</div>`); cmMarkSeen(c.taskId); el._t = setTimeout(() => ntfClose(el), 2500); };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); send(); } if (e.key === 'Escape') ntfClose(el); });
   inp.addEventListener('focus', () => clearTimeout(el._t));
   el.querySelector('.ntf-send').onclick = e => { e.stopPropagation(); send(); };
-  el.querySelector('.ntf-c').onclick = e => { e.stopPropagation(); ntfClose(el); };
+  el.querySelector('.ntf-c').onclick = e => { e.stopPropagation(); cmMarkSeen(c.taskId); ntfClose(el); };
   el.addEventListener('click', e => { if (e.target.closest('.ntf-r')) return; openFromToday(c.taskId, { comments: true }); ntfClose(el); });
-  const arm = () => { clearTimeout(el._t); el._t = setTimeout(() => { if (document.activeElement !== inp) ntfClose(el); }, 12000); };
-  el.addEventListener('mouseenter', () => clearTimeout(el._t)); el.addEventListener('mouseleave', arm); arm();
+  ntfMore();
 }
-function ntfClose(el, now) { if (!el || el._gone) return; el._gone = 1; clearTimeout(el._t); if (now) { el.remove(); return; } el.classList.remove('in'); el.classList.add('out'); setTimeout(() => el.remove(), 260); }
+function ntfClose(el, now) { if (!el || el._gone) return; el._gone = 1; clearTimeout(el._t); if (now) { el.remove(); ntfMore(); return; } el.classList.remove('in'); el.classList.add('out'); setTimeout(() => { el.remove(); ntfMore(); }, 260); }
+function ntfMore() {
+  const box = byId('obx-ntf'); if (!box) return;
+  const cards = [...box.querySelectorAll('.ntf:not(.out)')]; cards.forEach((c, i) => c.classList.toggle('hid', i >= 4));
+  let m = box.querySelector('.ntf-more'); const extra = cards.length - 4;
+  if (extra > 0) { if (!m) { m = document.createElement('button'); m.type = 'button'; m.className = 'ntf-more'; m.onclick = () => toggleInbox(true); box.appendChild(m); } m.textContent = '+' + extra + ' more · open messages'; }
+  else if (m) m.remove();
+}
 // a reply sent from a pop-up or the inbox, for a task that may not be open
 function addCommentTo(taskId, text) {
   if (CM.id === taskId) { addComment(taskId, text, 'comment'); return; }
