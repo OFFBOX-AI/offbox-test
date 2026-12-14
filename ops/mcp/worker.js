@@ -740,6 +740,33 @@ async function verifyGoogle(idt) {
   if (pay.aud !== GOOGLE_CLIENT_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(pay.iss) || pay.exp < Date.now() / 1000 || !pay.email_verified) throw new Error('Google token not valid');
   return String(pay.email).toLowerCase();
 }
+// The team site posts Log In / Log Out / notes here with its Firebase sign-in (renewed silently by Firebase),
+// so nobody is asked to sign in with Google again every hour. The log script gets this worker's own signed token
+// plus the founder's email, the same way the Claude connector logs in and out.
+let FBJWKS = { at: 0, keys: [] };
+async function verifyFirebase(env, idt) {
+  const [h, p, sg] = String(idt || '').split('.'); if (!sg) throw new Error('No sign-in token');
+  const head = JSON.parse(new TextDecoder().decode(unb64u(h))), pay = JSON.parse(new TextDecoder().decode(unb64u(p)));
+  if (!FBJWKS.keys.length || Date.now() - FBJWKS.at > 3600e3) FBJWKS = { at: Date.now(), keys: (await (await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')).json()).keys };
+  const jwk = FBJWKS.keys.find(k => k.kid === head.kid); if (!jwk) throw new Error('Unknown sign-in key');
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  if (!await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, unb64u(sg), enc.encode(h + '.' + p))) throw new Error('Bad sign-in signature');
+  const pid = env.PROJECT || PROJECT_DEFAULT, now = Date.now() / 1000;
+  if (pay.aud !== pid || pay.iss !== 'https://securetoken.google.com/' + pid || pay.exp < now || !pay.email || !pay.email_verified) throw new Error('Sign-in not valid');
+  return String(pay.email).toLowerCase();
+}
+async function siteLog(req, env) {
+  const cors = { 'content-type': 'application/json', 'access-control-allow-origin': '*' };
+  const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors });
+  let f; try { f = await req.formData(); } catch (e) { return out({ status: 'error', message: 'Bad request' }, 400); }
+  let email; try { email = await verifyFirebase(env, f.get('fb_token')); } catch (e) { return out({ status: 'unauthorized', message: 'Sign-in needed: ' + e.message }, 401); }
+  const me = await personByEmail(env, email); if (!me) return out({ status: 'unauthorized', message: 'Not on the team list.' }, 403);
+  const q = {}; for (const [k, v] of f.entries()) if (typeof v === 'string' && k !== 'fb_token' && k !== 'id_token' && k !== 'as_email') q[k] = v;
+  q.id_token = await serviceIdToken(env); q.as_email = me.email;
+  const body = new URLSearchParams(q);
+  const r = await fetch(WRITE_LOG_URL, { method: 'POST', body, redirect: 'follow' });
+  const t = await r.text(); try { return out(JSON.parse(t)); } catch (e) { return out({ status: 'error', message: 'The log server did not answer properly (' + r.status + ').' }, 502); }
+}
 async function personByEmail(env, email) {
   const list = await people(env), p = list.find(x => x.email === email || (x.alt || []).includes(email));
   return p ? { email: p.email, emails: [p.email, ...(p.alt || [])], name: p.name } : null;
@@ -875,6 +902,7 @@ export default {
       const rows = await Promise.all(list.map(async p => `${p.name}: ${origin}/mcp/${await founderToken(env, p.email)}`));
       return new Response(rows.join('\n') + '\n', { headers: { 'content-type': 'text/plain' } });
     }
+    if (parts[0] === 'site' && parts[1] === 'log' && req.method === 'POST') return siteLog(req, env);
     const o = await oauth(req, env, url, parts); if (o) return o;
     if (parts[0] !== 'mcp') return new Response('OFF BOX Ops connector. Add ' + url.origin + '/mcp in Claude as a custom connector and sign in with your OFF BOX Google account.', { status: 200 });
     let me = null;
