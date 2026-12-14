@@ -88,24 +88,35 @@ async function fs(env, path, opt = {}) {
 async function getDoc(env, path) { try { return docObj(await fs(env, '/' + path)); } catch (e) { if (/ 404/.test(e.message)) return null; throw e; } }
 
 let CACHE = { at: 0, tasks: null, people: null, objectives: null };
-// Open tasks are read once and shared by every connector call for a few minutes (Cloudflare's cache), so a call no longer
-// re-reads all ~300 tasks. The connector's own writes patch the shared copy in place, so it never goes stale from our side.
-const SHARED_MS = 300000, FRESH_MS = 60000, CK = 'https://offbox-ops.cache/open-tasks-v1';
+// Open tasks: one full read is shared by every connector call (Cloudflare's cache) and refreshed every 30 minutes.
+// Every call still checks what changed since the last check (only the changed tasks are read, usually 0-3), so the
+// AI always sees teammates' changes live. The connector's own writes patch the shared copy in place.
+const FULL_MS = 1800000, CK = 'https://offbox-ops.cache/open-tasks-v2';
 async function sharedGet() { try { const r = await caches.default.match(CK); return r ? await r.json() : null; } catch (e) { return null; } }
-async function sharedPut(at, tasks) { try { await caches.default.put(CK, new Response(JSON.stringify({ at, tasks }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=' + SHARED_MS / 1000 } })); } catch (e) {} }
+async function sharedPut(c) { try { await caches.default.put(CK, new Response(JSON.stringify(c), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=' + FULL_MS / 1000 } })); } catch (e) {} }
 async function openTasks(env, fresh) {
-  const maxAge = fresh ? FRESH_MS : SHARED_MS;
-  if (CACHE.tasks && Date.now() - CACHE.at < Math.min(maxAge, CACHE_MS)) return CACHE.tasks;
-  const hit = await sharedGet(); if (hit && hit.tasks && Date.now() - hit.at < maxAge) { CACHE.tasks = hit.tasks; CACHE.at = hit.at; return CACHE.tasks; }
-  const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: {
-    from: [{ collectionId: 'tasks' }], where: { fieldFilter: { field: { fieldPath: 'open' }, op: 'EQUAL', value: { booleanValue: true } } } } }) });
-  CACHE.tasks = rows.filter(r => r.document).map(r => docObj(r.document)).filter(t => !t.archived);
-  CACHE.at = Date.now(); await sharedPut(CACHE.at, CACHE.tasks);
+  let c = (CACHE.tasks && CACHE.full) ? { at: CACHE.full, since: CACHE.since, tasks: CACHE.tasks } : await sharedGet();
+  if (!c || !c.tasks || Date.now() - c.at > FULL_MS) {
+    const now = Date.now();
+    const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: 'tasks' }], where: { fieldFilter: { field: { fieldPath: 'open' }, op: 'EQUAL', value: { booleanValue: true } } } } }) });
+    c = { at: now, since: now, tasks: rows.filter(r => r.document).map(r => docObj(r.document)).filter(t => !t.archived) };
+  } else if (Date.now() - (c.since || 0) > 1500) {
+    // live check: only the tasks changed since the last look (a few seconds of overlap so nothing slips between)
+    const now = Date.now(), from = new Date((c.since || c.at) - 10000).toISOString();
+    const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: 'tasks' }], where: { fieldFilter: { field: { fieldPath: 'updatedAt' }, op: 'GREATER_THAN', value: { timestampValue: from } } } } }) });
+    const list = c.tasks.slice();
+    rows.filter(r => r.document).map(r => docObj(r.document)).forEach(t => { const i = list.findIndex(x => x.id === t.id);
+      if (t.open === false || t.archived) { if (i >= 0) list.splice(i, 1); } else if (i >= 0) list[i] = t; else list.push(t); });
+    c = { at: c.at, since: now, tasks: list };
+  }
+  CACHE.tasks = c.tasks; CACHE.full = c.at; CACHE.since = c.since; CACHE.at = Date.now(); await sharedPut(c);
   return CACHE.tasks;
 }
 async function people(env) {
-  if (CACHE.people && Date.now() - CACHE.at < 600000) return CACHE.people;
-  const d = await getDoc(env, 'meta/people'); CACHE.people = (d && d.list) || []; return CACHE.people;
+  if (CACHE.people && Date.now() - (CACHE.pAt || 0) < 600000) return CACHE.people;
+  const d = await getDoc(env, 'meta/people'); CACHE.people = (d && d.list) || []; CACHE.pAt = Date.now(); return CACHE.people;
 }
 async function queryEq(env, field, value, coll) {
   const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: {
@@ -128,7 +139,7 @@ async function commit(env, writes) {
     if (t.open === false || t.archived) { if (i >= 0) list.splice(i, 1); } else if (i >= 0) list[i] = t; else list.push(t);
   });
   if (!touched) return;
-  CACHE.tasks = list; await sharedPut(CACHE.at || Date.now(), list);
+  CACHE.tasks = list; if (CACHE.full) await sharedPut({ at: CACHE.full, since: CACHE.since || CACHE.full, tasks: list });
 }
 function updateWrite(env, id, fields, dirtyFields, who) {
   const all = { ...fields, updatedBy: who, dirty: true, source: 'mcp' };
