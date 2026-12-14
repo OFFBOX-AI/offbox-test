@@ -4141,3 +4141,9 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 .obx-ringall { display: inline-grid; place-items: center; width: 22px; height: 20px; margin-left: auto; margin-right: 4px; color: #FFB800; border: 1px solid rgba(255,184,0,0.45); background: rgba(255,184,0,0.1); cursor: pointer; font-size: 12px; }
 .obx-ringall:hover { background: #FFB800; color: #0F0F0F; }
 .obx-ringall.rang .ti { animation: obxBellRing 0.6s ease-in-out; }
+/* quarter strip: pinned edge to edge at the very top; weekends stand out as a half-height block */
+.colorbar.obx-days.obx-q { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; width: 100vw !important; margin: 0 !important; z-index: 9500; border-radius: 0; }
+.colorbar.obx-days.obx-q i.we { background: linear-gradient(to top, rgba(255,255,255,0.11) 0 50%, transparent 50%); color: #8A8A8A; }
+.colorbar.obx-days.obx-q i.we.past { background: linear-gradient(to top, rgba(57,217,138,0.22) 0 50%, transparent 50%); }
+.colorbar.obx-days.obx-q i.we.now { background: #39D98A; }
+.obx-days-peek .qinfo { position: absolute; right: 12px; top: 4px; font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; color: #39D98A; white-space: nowrap; }

@@ -3064,18 +3064,19 @@ function dayStrip() {
   const sig = Q.q0 + '|' + Q.ti + '|' + Math.round(cw * 10);
   if (bar.dataset.sig !== sig) {
     bar.dataset.sig = sig;
-    let h = `<b class="qprog"><i class="qhead"></i><span class="qlbl"></span></b>`;
+    let h = `<b class="qprog"><i class="qhead"></i></b>`;
     for (let i = 0; i < Q.n; i++) {
       const x = new Date(Q.q0 + i * 864e5), wd = x.getUTCDay(), dd = x.getUTCDate();
       const cls = (i === Q.ti ? ' now' : '') + (wd === 5 || wd === 6 ? ' we' : '') + (dd === 1 ? ' m1' : '') + (i < Q.ti ? ' past' : '');
       const lbl = dd === 1 ? MON[x.getUTCMonth()] : i === Q.ti || cw >= 16 ? String(dd) : '';
       h += `<i class="${cls.trim()}" style="width:${(100 / Q.n).toFixed(4)}%">${lbl}</i>`;
     }
-    bar.classList.add('obx-days', 'obx-q'); bar.innerHTML = h;
+    bar.classList.add('obx-days', 'obx-q'); document.body.classList.add('obx-qbar'); bar.innerHTML = h;
   }
   const pb = bar.querySelector('.qprog'), lb = bar.querySelector('.qlbl');
   if (pb) pb.style.width = (Q.prog * 100).toFixed(3) + '%';
-  if (lb) lb.textContent = `Q${Q.q} ${Q.y} · ${Math.floor(Q.prog * 100)}% · ${Q.n - Q.ti - 1}d left`;
+  if (lb) lb.remove();
+  bar.dataset.q = `Q${Q.q} ${Q.y} · ${Math.floor(Q.prog * 100)}% done · ${Q.n - Q.ti - 1} days left`;   // shown under the strip on hover, never over the days
   if (typeof stripPeek === 'function') stripPeek();
 }
 // PAGE tab: on the right edge under LOG, opens the task page full height on the right, and closes it again
@@ -3393,13 +3394,14 @@ if (TL.on) setTimeout(() => tlToggle(true), 400);
 function stripPeek() {   // the selected task's dates, drawn under the day strip; shows while the mouse is on the strip
   const bar = document.querySelector('.colorbar.obx-days'); if (!bar) return;
   let pk = bar.querySelector('.obx-days-peek'); if (!pk) { pk = document.createElement('div'); pk.className = 'obx-days-peek'; bar.appendChild(pk); }
-  const t = st.sel && find(st.sel), first = bar.querySelector('i'); if (!t || !first) { pk.innerHTML = '<span class="hint">Click to open the timeline</span>'; return; }
+  { let qq = pk.querySelector('.qinfo'); if (!qq) { qq = document.createElement('span'); qq.className = 'qinfo'; } if (qq.textContent !== (bar.dataset.q || '')) qq.textContent = bar.dataset.q || ''; pk._qq = qq; }
+  const t = st.sel && find(st.sel), first = bar.querySelector('i'); if (!t || !first) { pk.innerHTML = '<span class="hint">Click to open the timeline</span>'; pk.appendChild(pk._qq); return; }
   const Q = quarterInfo(), cw = (bar.clientWidth || window.innerWidth) / Q.n, today = tlDay(FMT_DAY.format(new Date())), back = Q.ti;
   const a0 = tlDay(startOf(t)), b0 = tlDay(t.deadline), a = a0 == null ? b0 : a0, b = b0 == null ? a : b0;
-  if (a == null) { pk.innerHTML = `<span class="hint">${esc(t.name)} · no dates · click to open the timeline</span>`; return; }
+  if (a == null) { pk.innerHTML = `<span class="hint">${esc(t.name)} · no dates · click to open the timeline</span>`; pk.appendChild(pk._qq); return; }
   const l0 = (Math.min(a, b) - today + back) * cw, w0 = (Math.abs(b - a) + 1) * cw, l = Math.max(0, l0), w = Math.max(0, Math.min(bar.clientWidth || window.innerWidth, l0 + w0) - l), c = (PILLARS.find(p => p[0] === PILLAR_IMG(t.pillarName)) || [0, 0, '#E6E6E6'])[2];
   const k = `${t.id}|${l}|${w}|${t.name}|${c}`; if (pk.dataset.k === k) return; pk.dataset.k = k;
-  pk.innerHTML = `<i class="pb" style="left:${l}px;width:${Math.max(w, 10)}px;--pc:${c}"><span>${esc(t.name)}</span></i>`;
+  pk.innerHTML = `<i class="pb" style="left:${l}px;width:${Math.max(w, 10)}px;--pc:${c}"><span>${esc(t.name)}</span></i>`; pk.appendChild(pk._qq);
 }
 setInterval(stripPeek, 700);
 // ---- BACKUP: one click downloads everything (tasks with dates and statuses, pages, comments, days, logs state, the tree) as one file.
