@@ -3916,7 +3916,7 @@ body.obx-logface #questions-grid, body.obx-logface #progress-hint, body.obx-logf
   .container > :not(#obx-col):not(script):not(style) { transition: opacity 0.3s ease; }
   body.obx-open.obx-logs-off:not(.obx-daygate) .container > :not(#obx-col):not(#obx-wide):not(script):not(style) { opacity: 0; pointer-events: none; }
   body.obx-open.obx-logs-off:not(.obx-logs-back):not(.obx-daygate) .container > :not(#obx-col):not(#obx-wide):not(script):not(style) { visibility: hidden; transition: opacity 0.3s ease, visibility 0s 0.3s; }
-  body.obx-open.obx-logs-off:not(.obx-daygate) #obx-col { left: var(--lx); top: var(--ly); width: var(--lw); height: var(--lh); right: auto; bottom: auto; max-height: none; animation: none; }
+  body.obx-full:not(.obx-daygate) #obx-col { left: var(--lx); top: var(--ly); width: var(--lw); height: var(--lh); right: auto; bottom: auto; max-height: none; animation: none; }
 }
 /* v293 link buttons: a pasted link becomes a short named button; Google files carry their real product icon. Press to open, copy beside it. */
 .lchip { --lc: 230,230,230; display: inline-flex; align-items: stretch; height: 20px; margin: 2px 2px; vertical-align: top; box-sizing: border-box; max-width: calc(100% - 8px);
@@ -4062,7 +4062,7 @@ body.obx-tl-on #obx-tl { display: block; position: relative; z-index: 50; margin
 #obx-usage .red .ug-bar i { background: #FF4D4F; } #obx-usage .red .ug-p { color: #FF4D4F; }
 #obx-usage .ug-f { font-size: 9px; color: rgba(230,230,230,0.4); margin-top: 8px; letter-spacing: 0.5px; }
 #obx-usage .ug-by { font-size: 9px; color: rgba(230,230,230,0.45); padding: 4px 0 2px; border-top: 1px solid rgba(255,255,255,0.05); }
-body.obx-open.obx-logs-off #obx-wide { display: none !important; }
+body.obx-full #obx-wide { display: none !important; }
 
 /* ---- messages: bell, inbox, pop-ups, unread dots ---- */
 .obx-bell { position: relative; }
@@ -4257,3 +4257,14 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 .obx-tree-done:hover { border-color: rgba(57,217,138,0.6); color: #E6E6E6; }
 .obx-tree-done.on { background: rgba(57,217,138,0.18); border-color: #39D98A; color: #9FE8C3; }
 .obx-tree-done.busy { opacity: 0.5; pointer-events: none; }
+/* smooth layout changes (log on/off, page beside the full tasks panel): panel and page glide between before and after */
+::view-transition-group(obxcol), ::view-transition-group(obxinfo) { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.35s; animation-timing-function: ease; }
+::view-transition-old(obxcol), ::view-transition-new(obxcol), ::view-transition-old(obxinfo), ::view-transition-new(obxinfo) { height: 100%; width: 100%; object-fit: cover; object-position: top left; animation-duration: 0.45s; }
+::view-transition-image-pair(obxcol), ::view-transition-image-pair(obxinfo) { overflow: hidden; }
+/* no stretching: the panel's contents keep their real size and the box reveals them as it grows or shrinks; old and new cross over quickly so nothing doubles up */
+::view-transition-old(obxcol), ::view-transition-new(obxcol), ::view-transition-old(obxinfo), ::view-transition-new(obxinfo) { width: 100%; height: 100%; object-fit: none !important; object-position: 0 0 !important; mix-blend-mode: normal; }
+::view-transition-old(obxcol), ::view-transition-old(obxinfo) { animation: obxVtOut 0.22s ease both; }
+::view-transition-new(obxcol), ::view-transition-new(obxinfo) { animation: obxVtIn 0.28s ease 0.04s both; }
+@keyframes obxVtOut { to { opacity: 0; } }
+@keyframes obxVtIn { from { opacity: 0; } }
