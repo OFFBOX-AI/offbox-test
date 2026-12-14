@@ -4336,3 +4336,5 @@ body:not(.obx-side-on) #obx-pagetab { background: rgba(230,230,230,0.12) !import
 ::view-transition-new(root) { animation: none !important; }
 ::view-transition-old(root) { animation: obxRootOut var(--obx-mv) linear both !important; }
 @keyframes obxRootOut { 0% { opacity: 1; } 22%, 100% { opacity: 0; } }
+/* the tasks panel and the log (or page) together always fill the same space as the full tasks panel: 44px from each screen edge, at any screen width */
+@media (min-width: 1580px) { :root { --obx-w: calc(100vw - 760px - 112px); } }
