@@ -4567,35 +4567,19 @@ body.obx-touch #obx-cemen .it { height: 40px; }
 #obx-mention, #obx-tpick, #obx-ceslash, #obx-fmt { contain: layout style paint; }
 #obx-cemen, #obx-tpick, #obx-slash, #obx-fmt { contain: layout style paint; }#obx-ceslash { z-index: 100003; } #obx-cemen { z-index: 100003; }
 #obx-cemen .mav.all { display: inline-flex; align-items: center; justify-content: center; background: rgba(255,221,67,0.18); color: #FFE98A; font-size: 12px; }
-/* ===== the message box: a small task page (same dotted grid, same blocks, same drawing) ===== */
+/* ===== the message box: a small task page, on the same 24px dotted grid. Every line is one step tall and starts on a dot,
+   exactly like the task page (the page's own block styles are used, nothing is overridden) ===== */
 .obx-cmts-in { align-items: flex-end; }
-.obx-ce { --g: 24px; flex: 1 1 auto; min-width: 0; min-height: 40px; max-height: min(55vh, 420px); overflow-y: auto; box-sizing: border-box; padding: 8px 14px; outline: none; caret-color: #43D9FF;
-  background-color: rgba(0,0,0,0.28); background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.2) 0.9px, transparent 1.4px); background-size: var(--g) var(--g); background-attachment: local;
-  border: 1px solid rgba(230,230,230,0.12); border-radius: 10px; color: #E9E9E9; font: 14px/24px 'IBM Plex Sans', system-ui, sans-serif; scrollbar-width: thin; scrollbar-color: rgba(230,230,230,0.2) transparent; position: relative; }
+.obx-ce { --g: 24px; flex: 1 1 auto; min-width: 0; min-height: calc(var(--g) * 2); max-height: calc(var(--g) * 16); overflow-y: auto; overflow-x: hidden; box-sizing: border-box;
+  padding: calc(var(--g) / 2) var(--g) calc(var(--g) / 2) var(--g); outline: none; caret-color: #43D9FF; position: relative;
+  background-color: rgba(0,0,0,0.28); background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.34) 1.05px, transparent 1.6px);
+  background-size: var(--g) var(--g); background-position: 0 calc(var(--g) / 2); background-origin: padding-box; background-attachment: local; background-repeat: repeat;
+  border: 1px solid rgba(230,230,230,0.12); border-radius: 10px; color: #E9E9E9; font-size: 14px; line-height: var(--g);
+  scrollbar-width: thin; scrollbar-color: rgba(230,230,230,0.2) transparent; }
 .obx-ce:focus { border-color: rgba(67,217,255,0.5); }
-.obx-ce.empty::before { content: attr(data-ph); position: absolute; left: 14px; top: 8px; color: rgba(230,230,230,0.32); pointer-events: none; font-size: 13.5px; }
-.obx-ce .obx-pb { display: flex; align-items: flex-start; gap: 6px; margin: 0; padding-left: calc(var(--d, 0) * 22px); min-height: 24px; }
-.obx-ce .obx-pb .tx { flex: 1; min-width: 0; outline: none; white-space: pre-wrap; word-break: break-word; min-height: 24px; line-height: 24px; }
-.obx-ce .obx-pb .tx.h1 { font-size: 20px; font-weight: 700; line-height: 30px; } .obx-ce .obx-pb .tx.h2 { font-size: 17px; font-weight: 700; line-height: 28px; } .obx-ce .obx-pb .tx.h3 { font-size: 15px; font-weight: 700; }
-.obx-ce .obx-pb .mk { flex: none; min-width: 16px; color: rgba(230,230,230,0.6); line-height: 24px; text-align: center; user-select: none; }
-.obx-ce .obx-pb .ckw { flex: none; display: inline-flex; align-items: center; height: 24px; }
-.obx-ce .obx-pb .ck { width: 16px; height: 16px; border: 1.5px solid rgba(230,230,230,0.45); border-radius: 4px; background: none; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: #0E0E0E; }
-.obx-ce .obx-pb .ck.on { background: #39D98A; border-color: #39D98A; } .obx-ce .obx-pb .ck i { font-size: 12px; }
-.obx-ce .obx-pb .tx.done { color: rgba(230,230,230,0.45); text-decoration: line-through; }
-.obx-ce .obx-pb .tx.quote { border-left: 3px solid rgba(230,230,230,0.35); padding-left: 10px; }
-.obx-ce .obx-pb.k-callout { background: rgba(255,255,255,0.05); border-radius: 8px; padding: 6px 10px; margin: 2px 0; }
-.obx-ce .obx-pb .em { flex: none; line-height: 24px; }
-.obx-ce .obx-pb pre.code { flex: 1; margin: 2px 0; padding: 8px 10px; background: #1B1D22; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; font: 12.5px/20px 'JetBrains Mono', monospace; white-space: pre-wrap; outline: none; }
-.obx-ce .obx-pb .hr { flex: 1; height: 24px; display: flex; align-items: center; } .obx-ce .obx-pb .hr i { flex: 1; height: 1px; background: rgba(230,230,230,0.2); }
-.obx-ce .obx-pb .tblw { flex: 1; min-width: 0; overflow-x: auto; position: relative; padding: 2px 22px 18px 0; }
-.obx-ce .obx-pb table { border-collapse: collapse; font-size: 13px; }
-.obx-ce .obx-pb td { border: 1px solid rgba(230,230,230,0.18); padding: 0; min-width: 80px; vertical-align: top; }
-.obx-ce .obx-pb table.hdr tr:first-child td { background: rgba(255,255,255,0.06); font-weight: 600; }
-.obx-ce .obx-pb .cell { padding: 3px 8px; min-height: 22px; outline: none; line-height: 20px; }
-.obx-ce .obx-pb .colh { display: none; }
-.obx-ce .obx-pb .tadd { position: absolute; background: rgba(255,255,255,0.06); border: 0; color: rgba(230,230,230,0.6); cursor: pointer; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
-.obx-ce .obx-pb .tadd.col { right: 0; top: 2px; width: 18px; bottom: 18px; } .obx-ce .obx-pb .tadd.row { left: 0; right: 22px; bottom: 0; height: 16px; }
-.obx-ce .obx-pb .tadd:hover { background: rgba(67,217,255,0.18); color: #fff; }
+.obx-ce.empty::before { content: attr(data-ph); position: absolute; left: var(--g); top: calc(var(--g) / 2); line-height: var(--g); color: rgba(230,230,230,0.32); pointer-events: none; font-size: 13.5px; }
+.obx-ce .obx-pb .tx:empty::before { content: '' !important; }
+.obx-ce .obx-pb .tadd { opacity: 0; } .obx-ce .obx-pb:hover .tadd { opacity: 1; }
 .obx-ce .mention { display: inline-flex; align-items: center; gap: 3px; color: #BFEFFF; background: rgba(67,217,255,0.12); border: 1px solid rgba(67,217,255,0.28); border-radius: 10px; padding: 0 7px; font-weight: 600; font-size: 12.5px; line-height: 18px; white-space: nowrap; vertical-align: baseline; }
 .obx-ce .mention.all { background: rgba(255,221,67,0.12); border-color: rgba(255,221,67,0.3); color: #FFE98A; }
 /* the comments bar works like the task details bar: a fold chevron on the left, the same buttons, an animated fold, always on screen */
@@ -4614,3 +4598,12 @@ body.obx-resizing #obx-info-body > .obx-cmts { transition: none; }
 .obx-cm .x .md .cco .em { flex: none; }
 .obx-cm .x .md .tw { border-radius: 6px; } .obx-cm .x .md table { min-width: 0; width: max-content; max-width: 100%; }
 .obx-cm .x .md td .lchip, .obx-cm .x .md th .lchip { margin: 0; }
+/* editing a message: a Telegram-style bar above the message box */
+.obx-ceedit { display: flex; align-items: center; gap: 10px; margin: 0 10px 6px 48px; padding: 4px 6px 4px 10px; border-left: 2px solid #43D9FF; background: rgba(67,217,255,0.07); border-radius: 0 6px 6px 0; animation: obxCeIn 0.22s cubic-bezier(0.22,0.61,0.36,1); }
+.obx-ceedit > i { color: #43D9FF; font-size: 15px; }
+.obx-ceedit .t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 16px; }
+.obx-ceedit .t b { color: #43D9FF; font-size: 12px; font-weight: 600; } .obx-ceedit .t span { color: rgba(230,230,230,0.6); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.obx-ceedit button { width: 24px; height: 24px; border: 0; background: none; color: rgba(230,230,230,0.6); border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.obx-ceedit button:hover { background: rgba(255,255,255,0.08); color: #fff; }
+@keyframes obxCeIn { from { transform: translateY(6px); } to { transform: none; } }
+.obx-cm.editing .b { box-shadow: 0 0 0 1.5px rgba(67,217,255,0.6); }

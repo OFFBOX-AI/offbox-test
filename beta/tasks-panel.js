@@ -4700,7 +4700,7 @@ function cmRich(text) {
     if ((m = l.match(/^\s*!>\s?(\S+)?\s*(.*)$/))) { const em = m[1] && !/^[\w*_~`\[]/.test(m[1]) ? m[1] : '💡', tx = m[1] && em !== m[1] ? m[1] + ' ' + m[2] : m[2]; out.push(`<div class="cco"><span class="em">${esc(em)}</span><div>${cmInline(tx)}</div></div>`); i++; continue; }
     if (/^\s*>\s?/.test(l)) { const buf = []; while (i < L.length && /^\s*>\s?/.test(L[i])) buf.push(L[i++].replace(/^\s*>\s?/, '')); out.push(`<blockquote>${buf.map(cmInline).join('<br>')}</blockquote>`); continue; }
     if (!l.trim()) { if (out.length && out[out.length - 1] !== '<div class="sp"></div>') out.push('<div class="sp"></div>'); i++; continue; }
-    const buf = []; while (i < L.length && L[i].trim() && !listRe.test(L[i]) && !/^\s*(```|\||#{1,3}\s|>|(-{3,}|\*{3,})\s*$)/.test(L[i])) buf.push(L[i++]);
+    const buf = []; while (i < L.length && L[i].trim() && !listRe.test(L[i]) && !/^\s*(```|\||#{1,3}\s|>|!>|(-{3,}|\*{3,})\s*$)/.test(L[i])) buf.push(L[i++]);
     if (!buf.length) { buf.push(L[i++]); }
     out.push(`<p>${buf.map(cmInline).join('<br>')}</p>`);
   }
@@ -4902,6 +4902,30 @@ document.addEventListener('click', e => {
 const CE = { el: null, blocks: [], send: null, slash: null, men: null };
 const CE_SLASH = ['paragraph', 'heading_1', 'heading_2', 'heading_3', 'bulleted_list_item', 'numbered_list_item', 'to_do', 'quote', 'callout', 'code', 'table', 'divider', 'poll'];
 const CE_LIST = ['bulleted_list_item', 'numbered_list_item', 'to_do'];
+function ceEditStart(id, c, row) {
+  if (!CE.el) return; ceEditEnd(true);
+  CE.edit = { id, c, draft: CE.blocks.slice() };
+  document.querySelectorAll('#obx-cmts .obx-cm.editing').forEach(r => r.classList.remove('editing')); row && row.classList.add('editing');
+  const inn = CE.el.closest('.obx-cmts-in'), bar = document.createElement('div'); bar.className = 'obx-ceedit';
+  bar.innerHTML = `<i class="ti ti-pencil"></i><div class="t"><b>Editing message</b><span>${esc((() => { const d = document.createElement('div'); d.innerHTML = cmRich(c.text || ''); d.querySelectorAll('.lchip').forEach(x => x.textContent = ' ' + ((x.querySelector('.lnm') || {}).dataset || {}).n + ' '); return d.textContent.replace(/[\u2060]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90); })())}</span></div><button type="button" title="Cancel (Esc)"><i class="ti ti-x"></i></button>`;
+  bar.querySelector('button').onclick = ev => { ev.stopPropagation(); ceEditEnd(); };
+  inn.parentNode.insertBefore(bar, inn);
+  CE.blocks = mdToBlocks(c.text || ''); if (!CE.blocks.length) CE.blocks = [newBlock('paragraph')];
+  ceRender(CE.blocks[CE.blocks.length - 1].id, -1); CE.el.classList.add('editing');
+}
+function ceEditEnd(keep) {
+  if (!CE.edit) return; const d = CE.edit.draft; CE.edit = null;
+  document.querySelectorAll('.obx-ceedit').forEach(x => x.remove()); document.querySelectorAll('#obx-cmts .obx-cm.editing').forEach(r => r.classList.remove('editing'));
+  if (CE.el) { CE.el.classList.remove('editing'); if (!keep) { CE.blocks = d && d.length ? d : [newBlock('paragraph')]; ceRender(); } }
+  setTimeout(paintComments, 0);
+}
+async function ceEditSave(v) {
+  const { id, c } = CE.edit || {}; if (!id) return;
+  if (!v || v === c.text) { ceEditEnd(); return; }
+  const old = c.text; c.text = v; c.edited = true; ceEditEnd();
+  try { await updateDoc(doc(db, 'comments', id), { text: v.slice(0, 4000), edited: true, editedAt: serverTimestamp() }); }
+  catch (err) { c.text = old; paintComments(); toast('Not saved: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); }
+}
 function ceReset() { CE.blocks = [newBlock('paragraph')]; ceRender(CE.blocks[0].id, 0); }
 function ceInit(el, send) {
   CE.el = el; CE.send = send; CE.blocks = [newBlock('paragraph')]; ceRender();
@@ -4944,7 +4968,7 @@ function ceInput() {
   if (c.b.k === 'paragraph') {
     const txt = c.ed.textContent.replace(/ /g, ' ');
     const sc = [[/^[-*•] $/, 'bulleted_list_item'], [/^1[.)] $/, 'numbered_list_item'], [/^\[\]\s?$|^\[ \] $/, 'to_do'], [/^# $/, 'heading_1'], [/^## $/, 'heading_2'], [/^### $/, 'heading_3'], [/^> $/, 'quote'], [/^```$/, 'code'], [/^---$/, 'divider'], [/^!> $/, 'callout']];
-    for (const [re, k] of sc) if (re.test(txt.slice(0, c.off)) && c.off === txt.slice(0, c.off).length) { const rest = c.ed.innerHTML.replace(/^(?:[-*•]|1[.)]|\[\s?\]|#{1,3}|>|```|---|!>)(?:\s|&nbsp;)?/, ''); ceTurn(k, rest); return; }
+    for (const [re, k] of sc) if (re.test(txt.slice(0, c.off)) && c.off === txt.slice(0, c.off).length) { const rest = c.ed.innerHTML.replace(/^(?:!&gt;|!>|&gt;|>|[-*•]|1[.)]|\[\s?\]|#{1,3}|```|---)(?:\s|&nbsp;)?/, ''); ceTurn(k, rest); return; }
   }
   if (c.b.k !== 'code') { const sel = window.getSelection(), n = sel.focusNode, o = sel.focusOffset;
     if (n && n.nodeType === 3 && /[\s\u00a0]$/.test(n.data.slice(0, o))) { const m = n.data.slice(0, o - 1).match(/(https?:\/\/[^\s\u00a0]+)$/);
@@ -4969,6 +4993,7 @@ function ceKey(e) {
   if (CE.men && ceMenKey(e)) return;
   if (CE.slash && ceSlashKey(e)) return;
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ceSync(); CE.send && CE.send(); return; }
+  if (e.key === 'Escape' && CE.edit) { e.preventDefault(); ceEditEnd(); return; }
   if (e.key === 'Tab') {   // inside a table: Tab / Shift+Tab move between cells, past the last cell adds a row
     const sel = window.getSelection(), n = sel.focusNode, cell = n && (n.nodeType === 1 ? n : n.parentNode).closest && (n.nodeType === 1 ? n : n.parentNode).closest('.obx-ce .cell');
     if (cell) { e.preventDefault(); ceSync(); const b = ceBlk(cell), r = +cell.dataset.r, cc = +cell.dataset.c, w = b.rows[0].length; let nr = r, nc = cc + (e.shiftKey ? -1 : 1);
@@ -5013,7 +5038,7 @@ function ceInsertMd(md) { ceSync(); const c = ceCaretBlock(), add = mdToBlocks(m
 // markdown -> page blocks (pasting, editing a sent comment)
 function mdToBlocks(md) {
   const out = [], L = String(md || '').replace(/\r/g, '').split('\n'); let i = 0;
-  const inl = t => mdToHtml(t).replace(/(^|\s)@([A-Za-z؀-ۿ][\w؀-ۿ]*)/g, (m, sp, nm) => { const p = (st.people || []).find(q => String(q.name || '').split(' ')[0].toLowerCase() === nm.toLowerCase()); return sp + (p ? mentionHtml(canonical(p.email), String(p.name).split(' ')[0]) : '@' + nm); });
+  const inl = t => mdToHtml(String(t).replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<]+)/g, (m0, n, u, bare) => '\u0001' + encodeURIComponent(JSON.stringify([u || bare, n || ''])) + '\u0002')).replace(/\u0001([^\u0002]+)\u0002/g, (m0, j) => { const [u, n] = JSON.parse(decodeURIComponent(j)); return linkChipHtml(u, n); }).replace(/(^|\s)@([A-Za-z؀-ۿ][\w؀-ۿ]*)/g, (m, sp, nm) => { const p = (st.people || []).find(q => String(q.name || '').split(' ')[0].toLowerCase() === nm.toLowerCase()); return sp + (p ? mentionHtml(canonical(p.email), String(p.name).split(' ')[0]) : '@' + nm); });
   while (i < L.length) {
     const l = L[i]; let m;
     if (/^\s*```/.test(l)) { const buf = []; i++; while (i < L.length && !/^\s*```/.test(L[i])) buf.push(L[i++]); i++; out.push(newBlock('code', buf.join('\n'))); continue; }
@@ -6986,7 +7011,7 @@ function paintComments() {
     box.innerHTML = `<div class="obx-cmts-grip obx-row-grip" title="Drag to resize the comments. Double-click to reset."><i class="obx-gh"></i></div><div class="obx-cmts-h"><button type="button" class="cmfold" title="Fold the comments"><i class="ti ti-chevron-down"></i></button><i class="ti ti-message-circle"></i><span class="obx-ix-lbl">Comments</span><b class="n"></b><button type="button" class="cmx" data-cmx="1" title="Comments full size (hide the page)"><i class="ti ti-arrows-maximize"></i></button><i class="ti ti-chevron-down tog"></i></div><div class="obx-cmts-l"></div>
       ${cmToolsHtml()}<div class="obx-cmts-in">${avatarHTML(st.me, 'sm')}<div class="obx-ce" id="obx-ce" contenteditable="true" spellcheck="true" data-ph="Write a comment… type / for blocks, @ to tag · Ctrl+Enter to send"></div><button type="button" class="send" title="Send"><i class="ti ti-send-2"></i></button></div>`;
     body.appendChild(box);
-    const ce = box.querySelector('#obx-ce'), send = () => { const v = ceToMd().trim(); if (!v) return; ceReset(); addComment(CM.id, v, 'comment'); };
+    const ce = box.querySelector('#obx-ce'), send = () => { const v = ceToMd().trim(); if (CE.edit) { ceEditSave(v); return; } if (!v) return; ceReset(); addComment(CM.id, v, 'comment'); };
     ceInit(ce, send);
     box.querySelector('.send').onclick = send; cmToolsWire(box, ce);
     box.querySelector('.obx-cmts-h').onclick = e => {
@@ -7048,22 +7073,9 @@ function cmAction(e) {
       catch (err) { c.deleted = false; paintComments(); toast('Not deleted: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); } };
     return;
   }
-  if (row.querySelector('textarea.cme')) return;
-  // edit in place: the bubble widens, the text becomes editable, Save / Cancel underneath; nothing repaints under you while you type
-  const ta = document.createElement('textarea'); ta.className = 'cme'; ta.maxLength = 4000; ta.value = c.text || ''; ta.rows = 2;
-  const bar = document.createElement('div'); bar.className = 'cmeb'; bar.innerHTML = '<span>Enter to save · Esc to cancel · Shift+Enter new line</span><button type="button" class="cn">Cancel</button><button type="button" class="ok">Save</button>';
-  row.classList.add('editing'); x.style.display = 'none'; x.after(ta); ta.after(bar); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
-  const fit = () => { ta.style.height = ''; ta.style.height = Math.min(320, ta.scrollHeight + 2) + 'px'; }; fit(); ta.addEventListener('input', fit); cmComposer(ta);
-  let done = false;
-  const close = () => { if (done) return; done = true; ta.remove(); bar.remove(); x.style.display = ''; row.classList.remove('editing'); setTimeout(paintComments, 0); };
-  bar.addEventListener('mousedown', ev => ev.preventDefault());
-  bar.querySelector('.cn').onclick = ev => { ev.stopPropagation(); close(); };
-  bar.querySelector('.ok').onclick = ev => { ev.stopPropagation(); save(); };
-  const save = async () => { const v = ta.value.trim(); if (!v || v === c.text) { close(); return; } const old = c.text; c.text = v; c.edited = true; close(); paintComments();
-    try { await updateDoc(doc(db, 'comments', id), { text: v.slice(0, 4000), edited: true, editedAt: serverTimestamp() }); }
-    catch (err) { c.text = old; paintComments(); toast('Not saved: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); } };
-  ta.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); save(); } if (ev.key === 'Escape') close(); });
-  ta.addEventListener('blur', () => setTimeout(() => { if (ta.isConnected && document.activeElement !== ta) save(); }, 160));
+  // edit like Telegram: the message opens in the same page-style message box (chips, tables, callouts all drawn), with an
+  // "Editing" bar above it; Ctrl+Enter saves, Esc or the x cancels
+  ceEditStart(id, c, row);
 }
 function closeBlockForm() { const m = byId('obx-bform'); if (m) m.remove(); document.removeEventListener('pointerdown', _bfOutside, true); }
 
