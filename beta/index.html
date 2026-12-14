@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="tasks-panel.css?v=381">
+<link rel="stylesheet" href="tasks-panel.css?v=382">
 <style>
   .auth-gate { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
     background: rgba(10,10,10,0.96); padding: 24px; }
@@ -4792,6 +4792,12 @@
 <script>
   // BETA backend (WRITE_LOG version 33+). The live page still uses the old deployment.
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw7AWbyge2cDE_QSZpkU36A-2xzBGIYVz8bNlre_LnNleKDfVyhVwyMZpa8psdwxzcg/exec';
+  const RELAY_URL = 'https://offbox-ops.offbox-team.workers.dev/site/log';
+  function obxPost(fd, opt) {
+    const direct = function () { return fetch(SCRIPT_URL, Object.assign({ method: 'POST', body: fd }, opt || {})); };
+    if (!(window.__obxFbOk && window.__obxFbOk())) return direct();
+    return window.__obxFbToken().then(function (t) { if (!t) return direct(); fd.append('fb_token', t); return fetch(RELAY_URL, Object.assign({ method: 'POST', body: fd }, opt || {})); }, direct);
+  }
 
   // =========================================================================
   // GOOGLE SIGN-IN. The server checks the token and the approved team list; this page only
@@ -4810,6 +4816,7 @@
     return JSON.parse(json);
   }
   function tokenFresh(marginSec) {
+    if (window.__obxFbOk && window.__obxFbOk()) return true;   // signed in to the site: the worker vouches for you, no Google pop-up
     return !!(authState && authState.token && authState.exp * 1000 > Date.now() + (marginSec || 30) * 1000);
   }
   // One sign-in lasts until the 1st of next month (Riyadh time). The 1-hour Google token underneath is
@@ -4878,7 +4885,7 @@
     _officialBusy = true;
     if (!tokenFresh(60)) { freshToken().then(function(ok) { _officialBusy = false; if (ok) fetchOfficialName(); }); return; }
     const fd = new FormData(); fd.append('id_token', authState.token); fd.append('dry_run', '1');
-    fetch(SCRIPT_URL, { method: 'POST', body: fd }).then(function(r) { return r.json(); }).then(function(res) {
+    obxPost(fd).then(function(r) { return r.json(); }).then(function(res) {
       _officialBusy = false;
       if (res && res.status === 'ok' && res.name && authState) {
         authState.official = res.name;
@@ -4897,7 +4904,7 @@
       const p = { mode: 'back', name: authState.official || '', notes: '', ts: String(Date.now()), submission_id: 'offbox_back_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
         for_day: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }), id_token: authState.token };
       const fd = new FormData(); Object.keys(p).forEach(function (k) { fd.append(k, p[k]); });
-      return fetch(SCRIPT_URL, { method: 'POST', body: fd }).then(function (r) { return r.json(); });
+      return obxPost(fd).then(function (r) { return r.json(); });
     }).catch(function () { return { status: 'error', message: 'Could not reach the log server. Try again.' }; });
   };
   function onGoogleCredential(resp) {
@@ -4967,7 +4974,7 @@
     Object.keys(params).forEach(function(k) { fd.append(k, params[k]); });
     const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     const timer = setTimeout(function() { if (ctrl) ctrl.abort(); }, 45000);
-    fetch(SCRIPT_URL, { method: 'POST', body: fd, signal: ctrl ? ctrl.signal : undefined })
+    obxPost(fd, { signal: ctrl ? ctrl.signal : undefined })
       .then(function(r) { return r.json(); })
       .then(function(res) {
         clearTimeout(timer);
@@ -10620,6 +10627,6 @@
   }
 </script>
 
-<script type="module" src="tasks-panel.js?v=381"></script>
+<script type="module" src="tasks-panel.js?v=382"></script>
 </body>
 </html>

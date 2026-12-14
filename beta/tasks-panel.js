@@ -3019,6 +3019,7 @@ function onCheckInput(e) {
   st.plan.day = todayStr(); LS.set('obx_plan_' + st.me, st.plan); applyPlanToLog();
 }
 
+window.__obxFbOk = () => !!auth.currentUser; window.__obxFbToken = () => auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve('');   // the log page's requests use this sign-in (renewed silently)
 window.OBXTasks = { onCredential: signInWithToken, signOut: () => fbSignOut(auth).catch(() => {}), show: () => setOpen(true),
   // For the Meeting page of the daily log: who is on the team, open tasks to link, and booking.
   me: () => st.me || '',
