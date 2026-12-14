@@ -4556,6 +4556,7 @@ const SLASH = [
   ['toggle_h2', 'Toggle heading 2', 'ti-h-2', 'A medium heading that opens and closes'],
   ['toggle_h3', 'Toggle heading 3', 'ti-h-3', 'A small heading that opens and closes'],
   ['tasklink', 'Task button', 'ti-square-arrow-right', 'A task name in a box, inside your text. Press it to open the task'],
+  ['poll', 'Decision / vote', 'ti-chart-bar', 'Ask the team to vote, then mark the decision (shows in the comments too)'],
   ['image', 'Image', 'ti-photo', 'Upload a picture or take a photo'],
   ['file', 'File', 'ti-paperclip', 'Attach any file (saved to Google Drive)'],
   ['table', 'Table', 'ti-table', 'Rows and columns'],
@@ -4781,7 +4782,10 @@ document.addEventListener('click', e => {
   const cid = (li.closest('.obx-cm') || {}).dataset && li.closest('.obx-cm').dataset.cid, c = cid && CM.list.find(x => x.id === cid); if (!c || c._pending) return;
   const lines = String(c.text || '').split('\n'), n = +li.dataset.ln; if (!lines[n]) return;
   const nl = /\[( )\]/.test(lines[n]) ? lines[n].replace(/\[ \]/, '[x]') : lines[n].replace(/\[(x|X)\]/, '[ ]'); if (nl === lines[n]) return;
-  lines[n] = nl; const old = c.text, v = lines.join('\n'); c.text = v; paintComments();
+  lines[n] = nl; const old = c.text, v = lines.join('\n'); c.text = v;
+  const allDone = /\[ \]/.test(old) && !/^\s*[-*•]\s+\[ \]/m.test(v) && /^\s*[-*•]\s+\[(x|X)\]/m.test(v), bub = li.closest('.obx-cm');
+  paintComments();
+  if (allDone) { const b2 = document.querySelector(`#obx-cmts .obx-cm[data-cid="${CSS.escape(cid)}"] .b`) || bub; if (b2) confetti(b2); }   // the whole checklist is done
   updateDoc(doc(db, 'comments', cid), { text: v.slice(0, 4000), edited: !!c.edited, editedAt: serverTimestamp() }).catch(err => { c.text = old; paintComments(); toast('Not ticked: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); });
 }, true);
 // comments float over the bottom of the page as a glass panel: the page scrolls on underneath, blurred
@@ -4791,14 +4795,98 @@ function cmLayout() {
   if (ds) ds.style.paddingBottom = Math.round(box.getBoundingClientRect().height + 8) + 'px';
 }
 function cmFullBtn(box) { const b = box && box.querySelector('[data-cmx]'); if (!b) return; const on = document.body.classList.contains('obx-cm-full'); b.classList.toggle('on', on); b.title = on ? 'Show the page again' : 'Comments full size (hide the page)'; b.innerHTML = `<i class="ti ${on ? 'ti-arrows-minimize' : 'ti-arrows-maximize'}"></i>`; }
+function cmDayLabel(ms) {
+  const k = d => new Date(d + 3 * 3600e3).toISOString().slice(0, 10), now = Date.now();
+  if (k(ms) === k(now)) return 'Today'; if (k(ms) === k(now - 864e5)) return 'Yesterday';
+  return new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Riyadh' });
+}
+const CM_COLORS = ['#43D9FF', '#FF6FA8', '#48FFA2', '#FFC83C', '#A78BFA', '#FF8A4C', '#7CC4FF'];
+function cmNameColor(e) { const k = canonical(e || ''); let h = 0; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return CM_COLORS[h % CM_COLORS.length]; }
+// a small burst of confetti from an element (a checklist finished, a decision made)
+function confetti(el) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = el.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2, cols = ['#43D9FF', '#FF3D7F', '#48FFA2', '#FFDD43', '#A78BFA', '#FFFFFF'];
+  for (let i = 0; i < 46; i++) {
+    const d = document.createElement('i'); d.className = 'obx-cf'; d.style.cssText = `left:${x0}px;top:${y0}px;background:${cols[i % cols.length]};width:${4 + Math.random() * 5}px;height:${6 + Math.random() * 7}px;border-radius:${Math.random() < 0.35 ? '50%' : '1px'}`;
+    document.body.appendChild(d);
+    const a = Math.random() * Math.PI * 2, v = 90 + Math.random() * 170, dx = Math.cos(a) * v, dy = Math.sin(a) * v - 120, rot = (Math.random() - 0.5) * 900;
+    d.animate([{ transform: 'translate(-50%,-50%) rotate(0)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${rot / 2}deg)`, opacity: 1, offset: 0.45 }, { transform: `translate(calc(-50% + ${dx * 1.25}px), calc(-50% + ${dy + 260}px)) rotate(${rot}deg)`, opacity: 0 }],
+      { duration: 1100 + Math.random() * 500, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' }).onfinish = () => d.remove();
+  }
+}
+// ---- Decisions & votes: one poll lives in polls/<id>; it can sit in the comments and in the task page at the same time (same votes)
+const POLL = { map: new Map(), unsub: null, task: '' };
+function pollHTML(pid, c) {
+  const p = POLL.map.get(pid); if (!p) return `<div class="obx-poll ld"><i class="ti ti-chart-bar"></i>${esc(String((c && c.text) || 'Decision').split('\n')[0].replace(/^🗳️?\s*/, ''))}</div>`;
+  const votes = p.votes || {}, tot = Object.keys(votes).length, me = canonical(st.me), mineV = votes[me.replace(/\./g, ',')];
+  const by = (p.opts || []).map((o, i) => Object.entries(votes).filter(([, v]) => v === i).map(([e]) => e.replace(/,/g, '.')));
+  const canDecide = canonical(p.by) === me || (find(p.taskId) && canonical(ownerOf(find(p.taskId)) || '') === me);
+  const rows = (p.opts || []).map((o, i) => { const n = by[i].length, pct = tot ? Math.round(n / tot * 100) : 0, win = p.decided === i;
+    return `<button type="button" class="po${mineV === i ? ' mine' : ''}${win ? ' win' : ''}${p.closed ? ' shut' : ''}" data-pv="${esc(pid)}" data-i="${i}" ${p.closed ? 'disabled' : ''} style="--p:${pct}%"><span class="pf"></span><span class="pc">${win ? '<i class="ti ti-circle-check-filled"></i>' : mineV === i ? '<i class="ti ti-circle-dot-filled"></i>' : '<i class="ti ti-circle"></i>'}</span><span class="pt">${esc(o)}</span><span class="pv">${by[i].slice(0, 4).map(e => avatarHTML(e, 'sm')).join('')}</span><span class="pn">${tot ? pct + '%' : ''}</span></button>`; }).join('');
+  const foot = p.closed && p.decided != null ? `<div class="pd ok"><i class="ti ti-gavel"></i>Decided: <b>${esc((p.opts || [])[p.decided] || '')}</b>${p.decidedBy ? ' · by ' + esc(String(nameOf(p.decidedBy) || '').split(' ')[0]) : ''}</div>`
+    : `<div class="pd"><span>${tot} vote${tot === 1 ? '' : 's'}${p.closed ? ' · closed' : ''}</span>${canDecide && !p.closed ? `<button type="button" class="pdec" data-pd="${esc(pid)}">Decide…</button>` : ''}</div>`;
+  return `<div class="obx-poll" data-pid="${esc(pid)}"><div class="ph"><i class="ti ti-chart-bar"></i>DECISION</div><div class="pq">${esc(p.q || '')}</div><div class="pl">${rows}</div>${foot}</div>`;
+}
+function paintPolls() {
+  document.querySelectorAll('.obx-poll[data-pid], .obx-poll.ld').forEach(el => { const pid = el.dataset.pid || (el.closest('[data-poll]') || {}).dataset && el.closest('[data-poll]').dataset.poll; if (!pid) return; const h = pollHTML(pid); const w = document.createElement('div'); w.innerHTML = h; const n = w.firstElementChild; if (n && el.outerHTML !== n.outerHTML) el.replaceWith(n); });
+  const l = document.querySelector('#obx-cmts .obx-cmts-l'); if (l) l.dataset.h = '';
+  if (typeof paintComments === 'function') paintComments();
+}
+async function pollVote(pid, i) {
+  const p = POLL.map.get(pid); if (!p || p.closed) return;
+  const key = canonical(st.me).replace(/\./g, ','), votes = Object.assign({}, p.votes || {});
+  if (votes[key] === i) delete votes[key]; else votes[key] = i;
+  p.votes = votes; paintPolls();
+  try { await updateDoc(doc(db, 'polls', pid), { votes, updatedAt: serverTimestamp() }); } catch (e) { toast('Vote not saved: ' + (e.code || e.message)); }
+}
+function pollDecideMenu(btn, pid) {
+  const p = POLL.map.get(pid); if (!p) return;
+  document.querySelectorAll('.obx-pmenu').forEach(x => x.remove());
+  const m = document.createElement('div'); m.className = 'obx-pmenu';
+  m.innerHTML = '<div class="h">Make it the decision</div>' + (p.opts || []).map((o, i) => `<button type="button" data-di="${i}">${esc(o)}</button>`).join('') + '<button type="button" class="cl" data-di="-1">Close the vote, no decision</button>';
+  document.body.appendChild(m); const r = btn.getBoundingClientRect(); m.style.left = Math.min(innerWidth - 240, r.left) + 'px'; m.style.top = (r.bottom + 6) + 'px';
+  m.onclick = async e => { const b = e.target.closest('[data-di]'); if (!b) return; const i = +b.dataset.di; m.remove();
+    const f = i >= 0 ? { closed: true, decided: i, decidedBy: canonical(st.me), decidedAt: serverTimestamp(), updatedAt: serverTimestamp() } : { closed: true, updatedAt: serverTimestamp() };
+    Object.assign(p, f); paintPolls(); if (i >= 0) setTimeout(() => { const el = document.querySelector(`.obx-poll[data-pid="${CSS.escape(pid)}"] .po.win`); if (el) confetti(el); }, 60);
+    try { await updateDoc(doc(db, 'polls', pid), f); if (i >= 0 && CM.id === p.taskId) addComment(p.taskId, `Decided: **${(p.opts || [])[i]}**\n> ${p.q}`, 'comment'); } catch (err) { toast('Not saved: ' + (err.code || err.message)); } };
+  setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!ev.target.closest('.obx-pmenu')) { m.remove(); document.removeEventListener('pointerdown', off, true); } }, true), 0);
+}
+// the "new decision" card: a question and 2 to 6 choices. where = 'comment' (posts it in the comments) or a page block to fill
+function pollForm(anchor, onDone) {
+  document.querySelectorAll('.obx-pform').forEach(x => x.remove());
+  const f = document.createElement('div'); f.className = 'obx-pform';
+  f.innerHTML = `<div class="h"><i class="ti ti-chart-bar"></i>New decision</div><input class="q" maxlength="200" placeholder="What do we need to decide?"><div class="os"><input class="o" maxlength="80" placeholder="Choice 1"><input class="o" maxlength="80" placeholder="Choice 2"></div><button type="button" class="add"><i class="ti ti-plus"></i>Add a choice</button><div class="ft"><button type="button" class="cn">Cancel</button><button type="button" class="ok">Post</button></div>`;
+  document.body.appendChild(f);
+  const r = anchor.getBoundingClientRect(), h = 300; f.style.left = Math.max(8, Math.min(innerWidth - 340, r.left)) + 'px'; f.style.top = (r.top - h - 8 > 8 ? r.top - h - 8 : r.bottom + 8) + 'px';
+  const q = f.querySelector('.q'); q.focus();
+  f.querySelector('.add').onclick = () => { const os = f.querySelector('.os'); if (os.children.length >= 6) return; const i = document.createElement('input'); i.className = 'o'; i.maxLength = 80; i.placeholder = 'Choice ' + (os.children.length + 1); os.appendChild(i); i.focus(); };
+  const close = () => f.remove();
+  f.querySelector('.cn').onclick = close;
+  f.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key === 'Enter') { e.preventDefault(); f.querySelector('.ok').click(); } });
+  f.querySelector('.ok').onclick = async () => {
+    const qq = q.value.trim(), opts = [...f.querySelectorAll('.o')].map(i => i.value.trim()).filter(Boolean);
+    if (!qq || opts.length < 2) { toast('Write the question and at least 2 choices.'); return; }
+    const tid = CM.id || st.sel; if (!tid) return; close();
+    try {
+      const ref = await addDoc(collection(db, 'polls'), { taskId: tid, q: qq.slice(0, 200), opts: opts.slice(0, 6), votes: {}, closed: false, decided: null, by: canonical(st.me), byName: nameOf(st.me) || '', at: serverTimestamp(), updatedAt: serverTimestamp() });
+      POLL.map.set(ref.id, { id: ref.id, taskId: tid, q: qq, opts, votes: {}, closed: false, decided: null, by: canonical(st.me) });
+      onDone(ref.id, qq, opts);
+    } catch (e) { toast('Not created: ' + (e.code || e.message)); }
+  };
+}
+document.addEventListener('click', e => {
+  const v = e.target.closest && e.target.closest('[data-pv]'); if (v) { e.preventDefault(); e.stopPropagation(); pollVote(v.dataset.pv, +v.dataset.i); return; }
+  const d = e.target.closest && e.target.closest('[data-pd]'); if (d) { e.preventDefault(); e.stopPropagation(); pollDecideMenu(d, d.dataset.pd); }
+}, true);
 function cmInsert(ta, s) { ta.focus(); ta.setRangeText(s, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
-function cmToolsHtml() { return `<div class="obx-cm-tools"><button type="button" data-ins="- " title="Bullet list"><i class="ti ti-list"></i></button><button type="button" data-ins="1. " title="Numbered list"><i class="ti ti-list-numbers"></i></button><button type="button" data-ins="- [ ] " title="Checklist"><i class="ti ti-checkbox"></i></button><button type="button" data-ins="## " title="Heading"><i class="ti ti-heading"></i></button><button type="button" data-tbl="1" title="Table"><i class="ti ti-table"></i></button><button type="button" data-ins="> " title="Quote"><i class="ti ti-quote"></i></button><button type="button" data-code="1" title="Code"><i class="ti ti-code"></i></button><span class="hint">Shift+Enter: new line</span></div>`; }
+function cmToolsHtml() { return `<div class="obx-cm-tools"><button type="button" data-ins="- " title="Bullet list"><i class="ti ti-list"></i></button><button type="button" data-ins="1. " title="Numbered list"><i class="ti ti-list-numbers"></i></button><button type="button" data-ins="- [ ] " title="Checklist"><i class="ti ti-checkbox"></i></button><button type="button" data-ins="## " title="Heading"><i class="ti ti-heading"></i></button><button type="button" data-tbl="1" title="Table"><i class="ti ti-table"></i></button><button type="button" data-ins="> " title="Quote"><i class="ti ti-quote"></i></button><button type="button" data-code="1" title="Code"><i class="ti ti-code"></i></button><button type="button" data-poll="1" title="Decision / vote"><i class="ti ti-chart-bar"></i></button><span class="hint">Shift+Enter: new line</span></div>`; }
 function cmToolsWire(box, ta) {
   const tl = box.querySelector('.obx-cm-tools'); if (!tl || tl._w) return; tl._w = 1;
   tl.addEventListener('mousedown', e => e.preventDefault());
   tl.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const v = ta.value, p = ta.selectionStart, atStart = p === 0 || v[p - 1] === '\n', nl = atStart ? '' : '\n';
+    if (b.dataset.poll) { pollForm(b, (pid, q, opts) => addComment(CM.id, '🗳️ ' + q + '\n' + opts.map(o => '- ' + o).join('\n'), 'poll', { pollId: pid })); return; }
     if (b.dataset.tbl) cmInsert(ta, nl + '| Column | Column |\n| --- | --- |\n|  |  |\n');
     else if (b.dataset.code) cmInsert(ta, nl + '```\n\n```');
     else cmInsert(ta, nl + b.dataset.ins);
@@ -5041,7 +5129,7 @@ function blockInner(b, num) {
     case 'to_do': return `<span class="ckw" ${NE}><button type="button" class="ck${b.x ? ' on' : ''}" tabindex="-1">${b.x ? '<i class="ti ti-check"></i>' : ''}</button></span>${tx(b.x ? 'done' : '')}`;
     case 'toggle': return `<span class="tgw" ${NE}><button type="button" class="tg${DOC.closed.has(b.id) ? '' : ' open'}" tabindex="-1" title="${DOC.closed.has(b.id) ? 'Open' : 'Close'}"><i class="ti ti-chevron-right"></i></button></span>${tx(b.lv ? 'h' + b.lv : '')}`;
     case 'quote': return tx('quote');
-    case 'callout': return `<span class="em" ${NE}>${esc(b.em || '💡')}</span>${tx('callout')}`;
+    case 'callout': if (b.poll) return `<div class="pollw" ${NE} data-poll="${esc(b.poll)}">${pollHTML(b.poll)}</div>`; return `<span class="em" ${NE}>${esc(b.em || '💡')}</span>${tx('callout')}`;
     case 'code': return `<pre class="tx code" spellcheck="false" data-ph="Code">${esc(b.t || '')}</pre>`;
     case 'divider': return `<div class="hr" ${NE}><i></i></div>`;
     case 'pagebreak': return `<div class="pgb" ${NE}><i></i><span>PAGE BREAK</span><i></i></div>`;
@@ -5946,6 +6034,11 @@ function slashPick() {
   if (k === 'task') { touch(b.id); taskPicker(b); return; }
   if (k === 'tasklink') { touch(b.id); const sel = window.getSelection(); taskPicker(b, 'link', sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null); return; }
   if (k === 'image' || k === 'file') { touch(b.id); pickMedia(k === 'image' ? 'image/*' : '', b.id); return; }
+  if (k === 'poll') {   // a decision in the page: the same poll is posted in the comments, so votes in either place count once
+    const el = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"]`) || byId('obx-doc') || document.body;
+    pollForm(el, (pid, q, opts) => { b.k = 'callout'; b.em = '🗳️'; b.t = esc('Decision: ' + q + ' (' + opts.join(' / ') + ')'); b.poll = pid; touch(b.id); renderDoc(); addComment(DOC.id || CM.id, '🗳️ ' + q + '\n' + opts.map(o => '- ' + o).join('\n'), 'poll', { pollId: pid }); });
+    return;
+  }
   if (k === 'divider' || k === 'table' || k === 'pagebreak') {
     const empty = !plainOf(b.t) && b.k === 'paragraph';
     let target = b;
@@ -6623,7 +6716,9 @@ function watchComments(t) {
   if (!t) { if (CM.unsub) CM.unsub(); CM.unsub = null; CM.id = ''; CM.list = []; return; }
   if (CM.id !== t.id) {
     if (CM.unsub) CM.unsub(); CM.id = t.id; CM.list = [];
-    try { CM.unsub = onSnapshot(query(collection(db, 'comments'), where('taskId', '==', t.id)), snap => { if (CM.id !== t.id) return; CM.list = snap.docs.map(d => ({ id: d.id, ...d.data() })); paintComments(); }, e => console.warn('comments', e)); } catch (e) { console.warn(e); }
+    try { CM.unsub = onSnapshot(query(collection(db, 'comments'), where('taskId', '==', t.id)), snap => { if (CM.id !== t.id) return; CM.list = snap.docs.map(d => ({ id: d.id, ...d.data() })); paintComments(); }, e => console.warn('comments', e)); } 
+    catch (e) {}
+    try { if (POLL.unsub) POLL.unsub(); POLL.task = t.id; POLL.map.clear(); POLL.unsub = onSnapshot(query(collection(db, 'polls'), where('taskId', '==', t.id)), snap => { if (POLL.task !== t.id) return; POLL.map.clear(); snap.docs.forEach(d => POLL.map.set(d.id, { id: d.id, ...d.data() })); paintPolls(); }, e => console.warn('polls', e)); } catch (e) { console.warn(e); }
   }
   // comments written in Notion come in when the task is opened (at most once a minute)
   const nid = t.notionId || (/^local_/.test(t.id) ? '' : t.id), last = CM.pulled.get(t.id) || 0;
@@ -6672,7 +6767,14 @@ function paintComments() {
     const ed = c.edited ? '<em class="ed">edited</em>' : '';
     const mine = c.by && canonical(c.by) === canonical(st.me), ix = shown.indexOf(c), grp = (a, b) => a && b && a.by === b.by && (a.kind || 'comment') === 'comment' && (b.kind || 'comment') === 'comment' && Math.abs(tsMs(a.at) - tsMs(b.at)) < 5 * 60000;
     const cont = grp(shown[ix - 1], c), more = grp(c, shown[ix + 1]);   // same person, a few minutes apart: one group; the photo sits by the last message
-    return `<div class="obx-cm k-${esc(c.kind || 'comment')}${mine ? ' me' : ''}${cont ? ' cont' : ''}${more ? ' more' : ''}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b"><div class="t"><b>${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</b><span>${agoShort(c.at && c.at.seconds)}</span>${ed}${sync}${acts}</div>${k}<div class="x">${cmRich(c.text)}</div></div></div>`;
+    // like Telegram: a date line when the day changes, the name on top of others' first bubble, the time inside the bubble at the bottom right
+    const ms = tsMs(c.at) || Date.now(), dayK = new Date(ms + 3 * 3600e3).toISOString().slice(0, 10), pk = ix > 0 ? new Date((tsMs(shown[ix - 1].at) || Date.now()) + 3 * 3600e3).toISOString().slice(0, 10) : '';
+    const sep = dayK !== pk ? `<div class="cm-day"><span>${esc(cmDayLabel(ms))}</span></div>` : '';
+    const when = new Date(ms), hm = when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }), full = when.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Riyadh' });
+    const nm = !mine && !cont ? `<div class="nm" style="--nc:${cmNameColor(c.by)}">${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</div>` : '';
+    const meta = `<span class="meta" title="${esc(full)}">${c.edited ? '<em>edited</em>' : ''}${esc(hm)}${sync}${mine && !c._pending ? '<i class="ti ti-checks rd"></i>' : ''}</span>`;
+    const body = c.kind === 'poll' && c.pollId ? pollHTML(c.pollId, c) : `<div class="x">${cmRich(c.text)}${meta}</div>`;
+    return `${sep}<div class="obx-cm k-${esc(c.kind || 'comment')}${mine ? ' me' : ''}${cont ? ' cont' : ''}${more ? ' more' : ''}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b">${nm}${k}${body}${c.kind === 'poll' ? meta : ''}</div>${acts}</div>`;
   }).join('') : '<div class="obx-cmts-e">No comments yet.</div>';
   const l = box.querySelector('.obx-cmts-l');
   if (l.querySelector('textarea.cme')) return;   // someone is editing a comment: don't wipe it (repainted when they finish)

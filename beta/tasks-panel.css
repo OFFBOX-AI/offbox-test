@@ -4469,3 +4469,81 @@ body.obx-vt #obx-info-body > .obx-cmts { -webkit-backdrop-filter: none; backdrop
 .mchip.all i { font-size: 12px; }
 body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: rgba(14,15,17,0.86) !important; }
 .obx-cm.editing .t .cma { display: none !important; }
+/* ===== Telegram-style bubbles: name on top of others' first bubble, time inside at the bottom right, date lines ===== */
+.obx-cm .t { display: none !important; }
+.obx-cm .b { position: relative; padding: 6px 10px 6px; }
+.obx-cm .b .nm { font: 600 12px 'IBM Plex Sans', system-ui, sans-serif; color: var(--nc, #43D9FF); margin-bottom: 1px; }
+.obx-cm .x { display: block; }
+.obx-cm .x .md { display: inline; }
+.obx-cm .x .md > :last-child { display: inline; }
+.obx-cm .meta { float: right; display: inline-flex; align-items: center; gap: 3px; margin: 6px 0 -3px 10px; font: 500 10px 'IBM Plex Sans', system-ui, sans-serif; color: rgba(230,230,230,0.42); white-space: nowrap; position: relative; top: 2px; cursor: default; }
+.obx-cm .meta em { font-style: italic; margin-right: 2px; }
+.obx-cm.me .meta { color: rgba(170,230,255,0.6); }
+.obx-cm .meta .rd { font-size: 12px; color: #43D9FF; }
+.obx-cm .meta .sy { position: static; }
+.obx-cm .x::after { content: ''; display: block; clear: both; }
+.cm-day { display: flex; justify-content: center; margin: 12px 0 4px; position: sticky; top: 2px; z-index: 2; }
+.cm-day span { font: 600 10.5px 'IBM Plex Sans', system-ui, sans-serif; color: rgba(230,230,230,0.75); background: rgba(30,32,36,0.85); backdrop-filter: blur(8px); padding: 3px 10px; border-radius: 10px; }
+/* edit / delete sit beside the bubble, shown on hover, so they take no height */
+.obx-cm > .cma { align-self: center; display: inline-flex; gap: 2px; opacity: 0; transition: opacity 0.15s; flex: none; }
+.obx-cm:hover > .cma { opacity: 1; }
+.obx-cm > .cma button { background: rgba(255,255,255,0.06); border: 0; width: 24px; height: 24px; border-radius: 12px; color: rgba(230,230,230,0.6); cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+.obx-cm > .cma button:hover { color: #fff; background: rgba(255,255,255,0.12); }
+.obx-cm > .cma button[data-cm="del"]:hover { color: #FF5572; }
+.obx-cm.editing > .cma { display: none; }
+/* a stronger glass so the comments read clearly */
+#obx-info-body > .obx-cmts { background: rgba(16,17,20,0.8) !important; -webkit-backdrop-filter: blur(26px) saturate(150%); backdrop-filter: blur(26px) saturate(150%); }
+body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: rgba(16,17,20,0.9) !important; }
+/* the message box writes like the page: dotted grid, same font and caret */
+.obx-cmts-in textarea { background-color: rgba(0,0,0,0.25) !important; background-image: radial-gradient(circle at 0 0, rgba(230,230,230,0.2) 0.9px, transparent 1.4px) !important; background-size: 24px 24px !important; background-attachment: local !important; background-position: 0 0 !important;
+  font: 14px/24px 'IBM Plex Sans', system-ui, sans-serif !important; caret-color: #43D9FF; padding: 6px 12px !important; border: 1px solid rgba(230,230,230,0.12) !important; border-radius: 10px !important; min-height: 38px; }
+.obx-cmts-in textarea:focus { border-color: rgba(67,217,255,0.5) !important; outline: none; }
+/* ===== decisions & votes ===== */
+.obx-poll { min-width: 260px; max-width: 460px; }
+.obx-poll .ph { font: 700 9.5px 'IBM Plex Mono', monospace; letter-spacing: 1.5px; color: #FFC83C; display: flex; align-items: center; gap: 5px; margin-bottom: 4px; }
+.obx-poll .ph i { font-size: 13px; }
+.obx-poll .pq { font: 600 14px/1.35 'IBM Plex Sans', system-ui, sans-serif; color: #F4F4F4; margin-bottom: 8px; }
+.obx-poll .pl { display: flex; flex-direction: column; gap: 6px; }
+.obx-poll .po { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 6px 10px; border: 1px solid rgba(255,255,255,0.1); border-radius: 9px; background: rgba(255,255,255,0.03); color: #E8E8E8; cursor: pointer; overflow: hidden; text-align: left; font: 500 13px 'IBM Plex Sans', system-ui, sans-serif; transition: border-color 0.15s, background 0.15s; }
+.obx-poll .po:hover:not(.shut) { border-color: rgba(67,217,255,0.45); background: rgba(67,217,255,0.06); }
+.obx-poll .po .pf { position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); background: rgba(67,217,255,0.16); transition: width 0.45s cubic-bezier(0.22, 0.61, 0.36, 1); pointer-events: none; }
+.obx-poll .po.win .pf { background: rgba(57,217,138,0.22); }
+.obx-poll .po.mine { border-color: rgba(67,217,255,0.55); }
+.obx-poll .po.win { border-color: rgba(57,217,138,0.6); }
+.obx-poll .po > span:not(.pf) { position: relative; }
+.obx-poll .pc { font-size: 16px; color: rgba(230,230,230,0.45); display: inline-flex; }
+.obx-poll .po.mine .pc { color: #43D9FF; } .obx-poll .po.win .pc { color: #39D98A; }
+.obx-poll .pt { flex: 1; min-width: 0; }
+.obx-poll .pv { display: inline-flex; }
+.obx-poll .pv .obx-avatar { width: 18px !important; height: 18px !important; margin-left: -5px; border: 1.5px solid #17181B; font-size: 7px; }
+.obx-poll .pn { font: 600 11px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.7); min-width: 32px; text-align: right; }
+.obx-poll .shut { cursor: default; }
+.obx-poll .pd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font: 500 11px 'IBM Plex Sans', system-ui, sans-serif; color: rgba(230,230,230,0.5); }
+.obx-poll .pd.ok { color: #39D98A; justify-content: flex-start; } .obx-poll .pd.ok b { color: #fff; }
+.obx-poll .pdec { background: rgba(255,200,60,0.14); border: 1px solid rgba(255,200,60,0.35); color: #FFC83C; border-radius: 7px; padding: 3px 10px; font: 600 11px 'IBM Plex Sans', system-ui, sans-serif; cursor: pointer; }
+.obx-poll .pdec:hover { background: rgba(255,200,60,0.24); }
+.obx-poll.ld { color: rgba(230,230,230,0.6); display: flex; gap: 6px; align-items: center; }
+.obx-cm.k-poll .b { background: rgba(255,200,60,0.06); border-color: rgba(255,200,60,0.22); }
+.obx-cm.k-poll.me .b { background: rgba(67,217,255,0.1); }
+/* in the task page */
+.obx-pb .pollw { flex: 1; min-width: 0; padding: 12px 14px; border: 1px solid rgba(255,200,60,0.28); border-radius: 12px; background: rgba(255,200,60,0.05); margin: 4px 0; }
+.obx-pb .pollw .obx-poll { max-width: 560px; }
+/* menus and the new-decision card */
+.obx-pmenu, .obx-pform { position: fixed; z-index: 100002; background: #17191D; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; box-shadow: 0 18px 44px rgba(0,0,0,0.55); padding: 8px; }
+.obx-pmenu { width: 230px; display: flex; flex-direction: column; gap: 2px; }
+.obx-pmenu .h { font: 700 9.5px 'IBM Plex Mono', monospace; letter-spacing: 1.2px; color: rgba(230,230,230,0.5); padding: 4px 8px 6px; text-transform: uppercase; }
+.obx-pmenu button { text-align: left; background: none; border: 0; color: #E8E8E8; padding: 7px 8px; border-radius: 7px; font: 500 13px 'IBM Plex Sans', system-ui, sans-serif; cursor: pointer; }
+.obx-pmenu button:hover { background: rgba(57,217,138,0.14); color: #fff; }
+.obx-pmenu .cl { color: rgba(230,230,230,0.55); border-top: 1px solid rgba(255,255,255,0.06); border-radius: 0 0 7px 7px; margin-top: 2px; }
+.obx-pform { width: 320px; display: flex; flex-direction: column; gap: 6px; padding: 12px; }
+.obx-pform .h { font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: 1.4px; color: #FFC83C; display: flex; align-items: center; gap: 6px; text-transform: uppercase; margin-bottom: 2px; }
+.obx-pform input { background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; color: #F0F0F0; padding: 8px 10px; font: 13px 'IBM Plex Sans', system-ui, sans-serif; outline: none; }
+.obx-pform input:focus { border-color: rgba(67,217,255,0.55); }
+.obx-pform input.q { font-weight: 600; }
+.obx-pform .os { display: flex; flex-direction: column; gap: 6px; }
+.obx-pform .add { align-self: flex-start; background: none; border: 0; color: #43D9FF; font: 600 12px 'IBM Plex Sans', system-ui, sans-serif; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; padding: 2px 0; }
+.obx-pform .ft { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
+.obx-pform .ft button { border: 0; border-radius: 7px; padding: 6px 14px; font: 600 12px 'IBM Plex Sans', system-ui, sans-serif; cursor: pointer; }
+.obx-pform .cn { background: rgba(255,255,255,0.07); color: rgba(230,230,230,0.8); } .obx-pform .ok { background: #FFC83C; color: #141414; }
+/* confetti */
+.obx-cf { position: fixed; z-index: 100005; pointer-events: none; }
