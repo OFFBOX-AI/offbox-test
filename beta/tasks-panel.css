@@ -4356,3 +4356,29 @@ body.obx-keepclock .container > .header-row { visibility: visible !important; op
 #obx-people .obx-tag.backw i { font-size: 11px; }
 #obx-people .obx-tag.backw .obx-ago { margin: 0 !important; opacity: 1 !important; }
 #obx-people .obx-tag.offg { background: none !important; color: rgba(230,230,230,0.55) !important; padding: 0 2px !important; height: auto !important; }
+/* the bar's log: tabs (For me / All comments / Live feed); the separate bell is folded into the bar */
+#obx-bell { display: none !important; }
+#obx-isl-cap { position: relative; }
+#obx-isl-cap .obx-isl-n { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #FF3D7F; color: #fff; font: 700 9.5px/16px 'IBM Plex Mono', monospace; text-align: center; pointer-events: none; z-index: 3; }
+#obx-isl-cap .obx-isl-n[hidden] { display: none; }
+#obx-isl-log { max-height: min(560px, 70vh); display: flex; flex-direction: column; overflow: hidden; }
+#obx-isl-log .h.tabs { display: flex; align-items: center; gap: 2px; padding: 4px 4px 8px; border-bottom: 1px solid rgba(255,255,255,0.07); margin-bottom: 4px; text-transform: none; letter-spacing: 0; }
+#obx-isl-log .h.tabs button { background: none; border: 0; color: rgba(230,230,230,0.5); font: 700 9.5px 'IBM Plex Mono', monospace; letter-spacing: 1px; text-transform: uppercase; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
+#obx-isl-log .h.tabs button:hover { color: #fff; background: rgba(255,255,255,0.05); }
+#obx-isl-log .h.tabs button.on { color: #fff; background: rgba(255,255,255,0.09); }
+#obx-isl-log .h.tabs button b { display: inline-block; min-width: 14px; padding: 0 4px; margin-left: 4px; border-radius: 7px; background: #FF3D7F; color: #fff; font-size: 9px; line-height: 14px; }
+#obx-isl-log .h.tabs .rd { margin-left: auto; color: #43D9FF !important; text-transform: none !important; letter-spacing: 0.3px !important; }
+#obx-isl-log .lb { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: rgba(230,230,230,0.2) transparent; }
+#obx-isl-log .r.cmr { align-items: flex-start; cursor: pointer; }
+#obx-isl-log .r.cmr .obx-avatar { margin-top: 2px; }
+#obx-isl-log .cb { flex: 1; min-width: 0; }
+#obx-isl-log .ch { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+#obx-isl-log .ch b { color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-weight: 600; }
+#obx-isl-log .ch small { margin-left: auto; flex: none; color: rgba(230,230,230,0.4); font-size: 10px; }
+#obx-isl-log .ch .k { flex: none; font: 700 8.5px 'IBM Plex Mono', monospace; letter-spacing: 0.8px; padding: 1px 5px; border-radius: 3px; font-style: normal; }
+#obx-isl-log .ch .k.bl { background: rgba(255,200,60,0.16); color: #FFC83C; }
+#obx-isl-log .ch .k.ok { background: rgba(57,217,138,0.16); color: #39D98A; }
+#obx-isl-log .cx { font: 12px/1.35 'IBM Plex Sans', system-ui, sans-serif; color: rgba(230,230,230,0.65); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal !important; }
+#obx-isl-log .cx em { color: #E6E6E6; font-style: normal; }
+#obx-isl-log .r.cmr.un { background: rgba(255,61,127,0.06); }
+#obx-isl-log .r.cmr > .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #FF3D7F; margin-top: 6px; }

@@ -6,7 +6,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut as fbSignOut }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where,
-  onSnapshot, doc, setDoc, getDoc, updateDoc, deleteDoc, deleteField, addDoc, serverTimestamp, arrayUnion, getDocs, getCountFromServer, getDocsFromCache, Timestamp }
+  onSnapshot, doc, setDoc, getDoc, updateDoc, deleteDoc, deleteField, addDoc, serverTimestamp, arrayUnion, getDocs, getCountFromServer, getDocsFromCache, Timestamp, orderBy, limit }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getDatabase, ref, onValue, set, update, onDisconnect, serverTimestamp as rtNow }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
@@ -3600,10 +3600,49 @@ function islResize(cap, w0) { return;   // fixed width now: the strip never grow
   clearTimeout(cap._t); cap._t = setTimeout(() => { cap.style.transition = 'none'; cap.style.width = ''; void cap.offsetWidth; cap.style.transition = ''; }, 520);
 }
 // Click the strip: the last 30 things that happened, newest first.
+// Click the bar: a log with three tabs. For me: every comment and blocker sent to you. All comments: the team's
+// latest comments and blockers on every task (loaded only when opened). Live feed: what happened since you opened the page.
+const ALLC = { at: 0, list: [], busy: false };
+const plainMd = t => String(t || '').replace(/```[\s\S]*?```/g, ' [code] ').split('\n').map(l => l.replace(/^\s*(#{1,3}\s+|>\s?|[-*•]\s+\[( |x|X)\]\s+|[-*•]\s+|\d+[.)]\s+)/, '').replace(/^\s*\|?\s*:?-{2,}.*$/, '').replace(/\s*\|\s*/g, ' · ').replace(/^\s*·\s*|\s*·\s*$/g, '')).filter(l => l.trim()).join(' / ').replace(/\*\*|__|~~|`/g, '').replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '$1').slice(0, 220);
+function cmLogRow(c, un) {
+  const t = find(c.taskId), k = c.kind === 'block' ? '<i class="k bl">BLOCKED</i>' : c.kind === 'unblock' ? '<i class="k ok">SOLVED</i>' : '';
+  return `<div class="r cmr${un ? ' un' : ''}" data-task="${esc(c.taskId || '')}">${avatarHTML(c.by)}<div class="cb"><div class="ch"><b>${esc(t ? t.name : (c.taskName || 'A task'))}</b>${k}<small>${esc(agoShort(tsMs(c.at) / 1000))}</small></div><div class="cx"><em>${esc(String(nameOf(c.by) || c.byName || '').split(' ')[0])}:</em> ${esc(plainMd(c.text))}</div></div>${un ? '<i class="dot"></i>' : ''}</div>`;
+}
 function paintIslLog() {
   const m = byId('obx-isl-log'); if (!m || !m.classList.contains('on')) return;
-  const ago = at => presAgo(Number(at) || Date.now());
-  m.innerHTML = `<div class="h">Live feed <span>${ISL.hist.length ? 'since you opened the page' : ''}</span></div>` + (ISL.hist.length ? ISL.hist.map(e => `<div class="r" style="--c:${esc(e.c)}">${avatarHTML(e.who)}<i class="ti ${esc(e.i)}"></i><span class="obx-isl-tx">${evHTML(e)}</span><small>${ago(e.at)}</small></div>`).join('') : '<div class="none">Nothing yet. Things show up here the moment anyone does something.</div>');
+  const tab = m.dataset.tab || 'msgs', unread = [...INB.items.values()].filter(cmUnread).length;
+  const tabs = `<div class="h tabs"><button type="button" data-it="msgs" class="${tab === 'msgs' ? 'on' : ''}">For me${unread ? ` <b>${unread}</b>` : ''}</button><button type="button" data-it="all" class="${tab === 'all' ? 'on' : ''}">All comments</button><button type="button" data-it="feed" class="${tab === 'feed' ? 'on' : ''}">Live feed</button>${tab === 'msgs' && unread ? '<button type="button" class="rd" data-rd="1">Mark all read</button>' : ''}</div>`;
+  let body = '';
+  if (tab === 'feed') {
+    const ago = at => presAgo(Number(at) || Date.now());
+    body = ISL.hist.length ? ISL.hist.map(e => `<div class="r" style="--c:${esc(e.c)}">${avatarHTML(e.who)}<i class="ti ${esc(e.i)}"></i><span class="obx-isl-tx">${evHTML(e)}</span><small>${ago(e.at)}</small></div>`).join('') : '<div class="none">Nothing yet. Things show up here the moment anyone does something.</div>';
+  } else if (tab === 'msgs') {
+    const list = [...INB.items.values()].filter(c => !c.deleted && canonical(c.by) !== canonical(st.me)).sort((a, b) => tsMs(b.at) - tsMs(a.at)).slice(0, 60);
+    body = list.length ? list.map(c => cmLogRow(c, cmUnread(c))).join('') : '<div class="none">No comments or blockers for you in the last week.</div>';
+  } else {
+    if (Date.now() - ALLC.at > 120000 && !ALLC.busy) {   // about 60 reads, at most once every 2 minutes, only while this tab is open
+      ALLC.busy = true;
+      getDocs(query(collection(db, 'comments'), orderBy('at', 'desc'), limit(60))).then(sn => { ALLC.list = sn.docs.map(d => ({ id: d.id, ...d.data() })).filter(c => !c.deleted); ALLC.at = Date.now(); }).catch(e => { ALLC.err = e.code || e.message; }).finally(() => { ALLC.busy = false; paintIslLog(); });
+    }
+    body = ALLC.list.length ? ALLC.list.map(c => cmLogRow(c, false)).join('') : `<div class="none">${ALLC.busy ? 'Loading…' : ALLC.err ? 'Could not load: ' + esc(ALLC.err) : 'No comments yet.'}</div>`;
+  }
+  m.innerHTML = tabs + `<div class="lb">${body}</div>`;
+}
+function openIslLog(tab) {
+  const cap = byId('obx-isl-cap'); if (!cap) return;
+  let m = byId('obx-isl-log');
+  if (!m) { m = document.createElement('div'); m.id = 'obx-isl-log'; document.body.appendChild(m);
+    m.addEventListener('click', e => {
+      const tb = e.target.closest('[data-it]'); if (tb) { m.dataset.tab = tb.dataset.it; LS.set('obx_isl_tab', tb.dataset.it); paintIslLog(); return; }
+      if (e.target.closest('[data-rd]')) { [...new Set([...INB.items.values()].map(c => c.taskId))].forEach(id => { INB.seen[id] = Date.now(); }); LS.set('obx_cm_seen', INB.seen); paintBell(); paintUnread(); paintIslLog(); return; }
+      const r = e.target.closest('.cmr[data-task]'); if (r && r.dataset.task) { m.classList.remove('on'); openFromToday(r.dataset.task, { comments: true }); }
+    }); }
+  m.dataset.tab = tab || LS.get('obx_isl_tab', 'msgs');
+  const r = cap.getBoundingClientRect(), w = Math.max(390, Math.min(560, r.width));
+  m.style.width = w + 'px'; m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px'; m.style.top = (r.bottom + 8) + 'px';
+  m.classList.add('on'); paintIslLog();
+  if (!m._off) { m._off = ev => { if (!ev.target.closest('#obx-isl-log, #obx-isl-cap, .ntf-more')) { m.classList.remove('on'); document.removeEventListener('pointerdown', m._off, true); } }; }
+  setTimeout(() => document.addEventListener('pointerdown', m._off, true), 0);
 }
 function initIsland() {
   const cap = byId('obx-isl-cap'); if (!cap) return;
@@ -3615,12 +3654,8 @@ function initIsland() {
   setTimeout(() => { setInterval(islTick, 300); islAmbient(); }, 0);   // ISL is set further down this file
   cap.addEventListener('click', e => {
     if (e.target.closest('.obx-pres')) return;
-    let m = byId('obx-isl-log');
-    if (!m) { m = document.createElement('div'); m.id = 'obx-isl-log'; document.body.appendChild(m); }
-    if (m.classList.contains('on')) { m.classList.remove('on'); return; }
-    const r = cap.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 400)) + 'px'; m.style.top = (r.bottom + 8) + 'px';
-    m.classList.add('on'); paintIslLog();
-    setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!ev.target.closest('#obx-isl-log, #obx-isl-cap')) { m.classList.remove('on'); document.removeEventListener('pointerdown', off, true); } }, true), 0);
+    const m = byId('obx-isl-log'); if (m && m.classList.contains('on')) { m.classList.remove('on'); return; }
+    openIslLog();
   });
   // The daily log side: modes, answers, writing, submitting.
   const cardTitle = el => { if (el.closest('#notes-section')) return ((byId('notes-title') || {}).textContent || 'Notes').trim(); if (el.closest('#timeoff-section')) return 'Time off'; const c = el.closest('.question-card'); const t = c && c.querySelector('.q-header-block .title'); return t ? t.textContent.replace(/\s+/g, ' ').trim() : ''; };
@@ -4621,8 +4656,8 @@ function cmText(t) {
 // Comments draw like the task page: headings, bullets (nested), numbered lists, checkboxes, tables, quotes,
 // code blocks, dividers, and bold / italic / strike / code / links inside the text. Written as plain markdown.
 function cmInline(t) {
-  return String(t || '').split(/(https?:\/\/[^\s<>"|]+[^\s<>".,;:!?)\]|])/g).map((part, i) => {
-    if (i % 2) return linkChipHtml(part, '');
+  return String(t || '').split(/(\[[^\]\n]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>"|]+[^\s<>".,;:!?)\]|])/g).map((part, i) => {
+    if (i % 2) { const nm = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/); return nm ? linkChipHtml(nm[2], nm[1]) : linkChipHtml(part, ''); }   // [name](address) shows the name on the button
     let h = esc(part);
     const keep = []; h = h.replace(/`([^`]+)`/g, (m, c) => { keep.push('<code>' + c + '</code>'); return '\u0000' + (keep.length - 1) + '\u0000'; });
     h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/~~([^~]+)~~/g, '<s>$1</s>').replace(/(^|[^\w*])\*([^*\s][^*]*)\*(?=[^\w*]|$)/g, '$1<i>$2</i>').replace(/(^|[^\w])_([^_\s][^_]*)_(?=[^\w]|$)/g, '$1<i>$2</i>');
@@ -8362,7 +8397,9 @@ function paintBell() {
   const b = byId('obx-bell'); if (!b) return;
   const n = [...INB.items.values()].filter(cmUnread).length, el = b.querySelector('.obx-bell-n');
   el.hidden = !n; el.textContent = n > 99 ? '99+' : String(n); b.classList.toggle('has', !!n);
+  { const cap = byId('obx-isl-cap'); if (cap) { let x = cap.querySelector('.obx-isl-n'); if (!x) { x = document.createElement('b'); x.className = 'obx-isl-n'; x.title = 'Comments and blockers for you'; cap.appendChild(x); } x.hidden = !n; x.textContent = n > 99 ? '99+' : String(n); } }
   if (INB.open) paintInbox();
+  { const m = byId('obx-isl-log'); if (m && m.classList.contains('on') && m.dataset.tab === 'msgs') paintIslLog(); }
 }
 function paintUnread() {
   const by = new Map(); [...INB.items.values()].filter(cmUnread).forEach(c => by.set(c.taskId, (by.get(c.taskId) || 0) + 1));
@@ -8401,7 +8438,7 @@ function ntfMore() {
   const box = byId('obx-ntf'); if (!box) return;
   const cards = [...box.querySelectorAll('.ntf:not(.out)')]; cards.forEach((c, i) => c.classList.toggle('hid', i >= 4));
   let m = box.querySelector('.ntf-more'); const extra = cards.length - 4;
-  if (extra > 0) { if (!m) { m = document.createElement('button'); m.type = 'button'; m.className = 'ntf-more'; m.onclick = () => toggleInbox(true); box.appendChild(m); } m.textContent = '+' + extra + ' more · open messages'; }
+  if (extra > 0) { if (!m) { m = document.createElement('button'); m.type = 'button'; m.className = 'ntf-more'; m.onclick = () => openIslLog('msgs'); box.appendChild(m); } m.textContent = '+' + extra + ' more · open messages'; }
   else if (m) m.remove();
 }
 // a reply sent from a pop-up or the inbox, for a task that may not be open
