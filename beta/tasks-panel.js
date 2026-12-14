@@ -291,7 +291,7 @@ function setOpen(on, silent) {
   else {
     if (typeof haptic === 'function') haptic(8);
     document.body.classList.add('obx-closing');
-    _closeT = setTimeout(() => { document.body.classList.remove('obx-open', 'obx-closing'); }, 260);
+    _closeT = setTimeout(() => { document.body.classList.remove('obx-open', 'obx-closing'); }, 420);
   }
 }
 
@@ -6326,7 +6326,7 @@ function glideInfo(from, el) {
   if (!from || !el || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const to = el.getBoundingClientRect(); if (!to.width || !to.height) return;
   el.animate([{ transformOrigin: 'top left', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`, opacity: 0.6 },
-    { transformOrigin: 'top left', transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(0.22, 0.8, 0.25, 1)' }).onfinish = () => { if (typeof DOC !== 'undefined') DOC.dsig = ''; paintDecor(); };   // redraw the page outline at full size once the glide ends
+    { transformOrigin: 'top left', transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' }).onfinish = () => { if (typeof DOC !== 'undefined') DOC.dsig = ''; paintDecor(); };   // redraw the page outline at full size once the glide ends
 }
 // One smooth change of layout: the browser photographs the screen before and after, then the tasks panel and the page
 // glide and resize between the two (instead of jumping while their insides reflow). Returns false where it isn't supported.

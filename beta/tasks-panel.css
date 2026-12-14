@@ -4321,3 +4321,18 @@ body.obx-open.obx-logs-off.obx-side-on .container > .header-row { opacity: 1 !im
 body:not(.obx-open) #obx-tab { background: rgba(67,217,255,0.16) !important; color: #43D9FF !important; box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important; }
 body.obx-logs-off #obx-logtab { background: rgba(167,139,250,0.16) !important; color: #A78BFA !important; box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important; }
 body:not(.obx-side-on) #obx-pagetab { background: rgba(230,230,230,0.12) !important; color: #E6E6E6 !important; box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important; }
+/* one motion for every switch (tasks, log, page): the tasks panel's own 0.42s curve */
+:root { --obx-mv: 0.42s; --obx-ease: cubic-bezier(0.22, 0.61, 0.36, 1); }
+::view-transition-group(obxcol), ::view-transition-group(obxinfo), ::view-transition-group(obxlog), ::view-transition-group(obxclock) { animation-duration: var(--obx-mv) !important; animation-timing-function: var(--obx-ease) !important; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--obx-mv) !important; animation-timing-function: var(--obx-ease) !important; }
+::view-transition-old(obxcol), ::view-transition-old(obxinfo) { animation: obxVtOut var(--obx-mv) var(--obx-ease) both !important; }
+::view-transition-new(obxcol), ::view-transition-new(obxinfo) { animation: obxVtIn var(--obx-mv) var(--obx-ease) both !important; }
+::view-transition-old(obxlog), ::view-transition-old(obxclock) { animation: obxSlideOut var(--obx-mv) var(--obx-ease) both !important; }
+::view-transition-new(obxlog), ::view-transition-new(obxclock) { animation: obxSlideIn var(--obx-mv) var(--obx-ease) both !important; }
+@media (min-width: 1220px) { body.obx-closing #obx-col { animation: obxColOut var(--obx-mv) var(--obx-ease) both; } }
+@keyframes obxVtOut { 0% { opacity: 1; } 45%, 100% { opacity: 0; } }
+@keyframes obxVtIn { 0%, 10% { opacity: 0; } 55%, 100% { opacity: 1; } }
+/* the rest of the page doesn't change: show the new state at once and let the old picture vanish quickly, so no ghost of the log lingers */
+::view-transition-new(root) { animation: none !important; }
+::view-transition-old(root) { animation: obxRootOut var(--obx-mv) linear both !important; }
+@keyframes obxRootOut { 0% { opacity: 1; } 22%, 100% { opacity: 0; } }
