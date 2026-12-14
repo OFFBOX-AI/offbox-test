@@ -4382,3 +4382,55 @@ body.obx-keepclock .container > .header-row { visibility: visible !important; op
 #obx-isl-log .cx em { color: #E6E6E6; font-style: normal; }
 #obx-isl-log .r.cmr.un { background: rgba(255,61,127,0.06); }
 #obx-isl-log .r.cmr > .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #FF3D7F; margin-top: 6px; }
+/* code blocks like Notion: language name and Copy on top, real colours */
+.obx-cm .x .md .cbw { border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; background: #1B1D22; overflow: hidden; }
+.obx-cm .x .md .cbh { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 10px; background: rgba(255,255,255,0.03); border-bottom: 1px solid rgba(255,255,255,0.06); }
+.obx-cm .x .md .cbh .lang { font: 600 10.5px 'IBM Plex Sans', system-ui, sans-serif; color: rgba(230,230,230,0.55); }
+.obx-cm .x .md .cbcp { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; color: rgba(230,230,230,0.55); font: 600 10.5px 'IBM Plex Sans', system-ui, sans-serif; padding: 3px 6px; border-radius: 4px; cursor: pointer; }
+.obx-cm .x .md .cbcp:hover { background: rgba(255,255,255,0.07); color: #fff; }
+.obx-cm .x .md .cbcp.ok { color: #39D98A; }
+.obx-cm .x .md .cbw pre.cb { margin: 0; border: 0; border-radius: 0; background: transparent; padding: 9px 12px; }
+.obx-cm .x .md .cbw code, .obx-cm .x .md .cbw code.hljs { background: transparent !important; padding: 0 !important; font: 12px/1.5 'JetBrains Mono', monospace; white-space: pre; }
+.obx-cm .x .md .cbw pre.cb { overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgba(230,230,230,0.2) transparent; }
+/* checkboxes in comments can be ticked */
+.obx-cm .x .md .li.ck { cursor: pointer; border-radius: 4px; }
+.obx-cm .x .md .li.ck:hover { background: rgba(255,255,255,0.04); }
+.obx-cm .x .md .li.ck:hover > i.ti { color: #fff; }
+/* ===== comments like a messaging app: yours on the right, theirs on the left, in bubbles ===== */
+.obx-cm + .obx-cm { border-top: 0 !important; }
+.obx-cmts-l { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px 10px; }
+.obx-cm { display: flex; align-items: flex-end; gap: 8px; padding: 0; margin-top: 8px; max-width: 100%; }
+.obx-cm.cont { margin-top: 2px; }
+.obx-cm .obx-avatar, .obx-cm > .nav { flex: none; align-self: flex-end; }
+.obx-cm.cont .obx-avatar, .obx-cm.cont > .nav { visibility: hidden; }
+.obx-cm .b { flex: 0 1 auto; min-width: 0; max-width: min(86%, 620px); background: rgba(255,255,255,0.055); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px 14px 14px 4px; padding: 7px 11px 8px; }
+.obx-cm.cont .b { border-radius: 14px 14px 14px 4px; }
+.obx-cm .t { gap: 6px; margin-bottom: 2px; }
+.obx-cm.cont .t b { display: none; }
+.obx-cm .x { font-size: 13px; line-height: 1.45; color: #E9E9E9; }
+/* mine: right side, accent bubble, no avatar */
+.obx-cm.me { flex-direction: row-reverse; }
+.obx-cm.me .obx-avatar, .obx-cm.me > .nav { display: none; }
+.obx-cm.me .b { background: rgba(67,217,255,0.13); border-color: rgba(67,217,255,0.22); border-radius: 14px 14px 4px 14px; }
+.obx-cm.me .t { flex-direction: row-reverse; }
+.obx-cm.me .t b { display: none; }
+.obx-cm.me .t .cma { margin-left: 0; margin-right: auto; }
+/* blockers and solved notes keep their colour */
+.obx-cm.k-block .b { background: rgba(255,200,60,0.09); border-color: rgba(255,200,60,0.25); }
+.obx-cm.k-unblock .b { background: rgba(57,217,138,0.09); border-color: rgba(57,217,138,0.25); }
+.obx-cm .b .md .tw table { min-width: 0; }
+/* header: full-size button, and a grip on the top edge to resize */
+.obx-cmts { position: relative; }
+.obx-cmts-grip { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: ns-resize; z-index: 3; }
+.obx-cmts-grip::after { content: ''; position: absolute; left: calc(50% - 18px); top: 3px; width: 36px; height: 3px; border-radius: 2px; background: rgba(230,230,230,0.18); opacity: 0; transition: opacity 0.15s; }
+.obx-cmts:hover .obx-cmts-grip::after, .obx-cmts-grip:active::after { opacity: 1; }
+.obx-cmts.min .obx-cmts-grip { display: none; }
+.obx-cmts-h .cmx { margin-left: auto; background: none; border: 0; color: rgba(230,230,230,0.45); width: 24px; height: 22px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 4px; font-size: 14px; }
+.obx-cmts-h .cmx:hover { color: #fff; background: rgba(255,255,255,0.07); }
+.obx-cmts-h .cmx.on { color: #43D9FF; }
+.obx-cmts-h .cmx + .tog { margin-left: 4px !important; }
+/* comments full size: the page above folds away and the comments take the whole details area */
+body.obx-cm-full .obx-cmts { max-height: none !important; height: auto !important; flex: 1 1 auto !important; }
+body.obx-cm-full .obx-cmts-grip { display: none; }
+body.obx-cm-full #obx-info-body > .obx-ix-sec, body.obx-cm-full #obx-info-body > #obx-docscroll { display: none !important; }
+body.obx-cm-full #obx-info-body > .obx-cmts { margin-top: 6px; }

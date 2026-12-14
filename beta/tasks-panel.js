@@ -4671,7 +4671,8 @@ function cmRich(text) {
   const listRe = /^(\s*)([-*•]|\d+[.)])\s+(\[( |x|X)\]\s+)?(.*)$/;
   while (i < L.length) {
     const l = L[i];
-    if (/^\s*```/.test(l)) { const buf = []; i++; while (i < L.length && !/^\s*```/.test(L[i])) buf.push(L[i++]); i++; out.push(`<pre class="cb">${esc(buf.join('\n'))}</pre>`); continue; }
+    if (/^\s*```/.test(l)) { const lang = (l.match(/^\s*```\s*([\w+#.-]+)/) || [])[1] || ''; const buf = []; i++; while (i < L.length && !/^\s*```/.test(L[i])) buf.push(L[i++]); i++;
+      out.push(`<div class="cbw"><div class="cbh"><span class="lang">${esc((typeof HL_NAME !== 'undefined' && HL_NAME[lang.toLowerCase()]) || lang)}</span><button type="button" class="cbcp" title="Copy code"><i class="ti ti-copy"></i>Copy</button></div><pre class="cb"><code${lang ? ` class="language-${esc(lang.toLowerCase())}"` : ''}>${esc(buf.join('\n'))}</code></pre></div>`); continue; }
     if (/^\s*\|.*\|\s*$/.test(l)) {
       const rows = []; while (i < L.length && /^\s*\|.*\|\s*$/.test(L[i])) rows.push(L[i++]);
       const isSep = r => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(r);
@@ -4681,8 +4682,8 @@ function cmRich(text) {
       out.push(`<div class="tw"><table>${head ? '<thead>' + tr(head, 'th') + '</thead>' : ''}<tbody>${body.map(r => tr(cells(r), 'td')).join('')}</tbody></table></div>`); continue;
     }
     if (listRe.test(l)) {
-      const items = []; while (i < L.length && listRe.test(L[i])) { const m = L[i].match(listRe); items.push({ d: Math.min(6, Math.floor(m[1].replace(/\t/g, '  ').length / 2)), ol: /\d/.test(m[2]), num: parseInt(m[2], 10), ck: m[3] ? (m[4].toLowerCase() === 'x' ? 2 : 1) : 0, t: m[5] }); i++; }
-      out.push('<div class="ls">' + items.map(it => `<div class="li${it.ck ? ' ck' : it.ol ? ' ol' : ''}${it.ck === 2 ? ' on' : ''}" style="--d:${it.d}">${it.ck ? `<i class="ti ${it.ck === 2 ? 'ti-square-check-filled' : 'ti-square'}"></i>` : it.ol ? `<em>${it.num}.</em>` : '<i class="dot"></i>'}<span>${cmInline(it.t)}</span></div>`).join('') + '</div>'); continue;
+      const items = []; while (i < L.length && listRe.test(L[i])) { const m = L[i].match(listRe); items.push({ ln: i, d: Math.min(6, Math.floor(m[1].replace(/\t/g, '  ').length / 2)), ol: /\d/.test(m[2]), num: parseInt(m[2], 10), ck: m[3] ? (m[4].toLowerCase() === 'x' ? 2 : 1) : 0, t: m[5] }); i++; }
+      out.push('<div class="ls">' + items.map(it => `<div class="li${it.ck ? ' ck' : it.ol ? ' ol' : ''}${it.ck === 2 ? ' on' : ''}"${it.ck ? ` data-ln="${it.ln}" title="Tick or untick"` : ''} style="--d:${it.d}">${it.ck ? `<i class="ti ${it.ck === 2 ? 'ti-square-check-filled' : 'ti-square'}"></i>` : it.ol ? `<em>${it.num}.</em>` : '<i class="dot"></i>'}<span>${cmInline(it.t)}</span></div>`).join('') + '</div>'); continue;
     }
     let m;
     if ((m = l.match(/^\s*(#{1,3})\s+(.*)$/))) { out.push(`<div class="h h${m[1].length}">${cmInline(m[2])}</div>`); i++; continue; }
@@ -4736,6 +4737,46 @@ function cmComposer(ta) {
     cmInsert(ta, '\n' + m[1] + next + ' ' + (m[4] ? '[ ] ' : ''));
   });
 }
+// Code blocks: real colours for the language (written after ``` or detected), its name, and a Copy button, like Notion.
+let _hlP = null;
+function loadHl() {
+  if (window.hljs) return Promise.resolve(window.hljs);
+  if (_hlP) return _hlP;
+  _hlP = new Promise(res => {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css'; document.head.appendChild(l);
+    const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js'; sc.onload = () => res(window.hljs); sc.onerror = () => res(null); document.head.appendChild(sc);
+  });
+  return _hlP;
+}
+const HL_NAME = { js: 'JavaScript', javascript: 'JavaScript', ts: 'TypeScript', typescript: 'TypeScript', py: 'Python', python: 'Python', json: 'JSON', html: 'HTML', xml: 'HTML', css: 'CSS', bash: 'Bash', shell: 'Shell', sh: 'Shell', sql: 'SQL', csharp: 'C#', cs: 'C#', cpp: 'C++', c: 'C', java: 'Java', go: 'Go', rust: 'Rust', php: 'PHP', ruby: 'Ruby', yaml: 'YAML', markdown: 'Markdown', plaintext: 'Plain text', lua: 'Lua', kotlin: 'Kotlin', swift: 'Swift', gdscript: 'GDScript' };
+function hlCode(root) {
+  const blocks = [...(root || document).querySelectorAll('.cbw code:not([data-hl])')]; if (!blocks.length) return;
+  loadHl().then(hl => blocks.forEach(c => {
+    if (c.dataset.hl) return; c.dataset.hl = 1;
+    const lab = c.closest('.cbw').querySelector('.lang');
+    if (!hl) { if (lab && !lab.textContent) lab.textContent = 'Code'; return; }
+    try {
+      const m = (c.className.match(/language-([\w+#.-]+)/) || [])[1];
+      const r = m && hl.getLanguage(m) ? hl.highlight(c.textContent, { language: m, ignoreIllegals: true }) : hl.highlightAuto(c.textContent);
+      c.innerHTML = r.value; c.classList.add('hljs');
+      if (lab) lab.textContent = HL_NAME[r.language] || HL_NAME[m] || (r.language ? r.language.charAt(0).toUpperCase() + r.language.slice(1) : 'Code');
+    } catch (e) { if (lab && !lab.textContent) lab.textContent = 'Code'; }
+  }));
+}
+new MutationObserver(() => { if (hlCode._t) return; hlCode._t = setTimeout(() => { hlCode._t = 0; hlCode(); }, 120); }).observe(document.body, { childList: true, subtree: true });
+document.addEventListener('click', e => {
+  const cp = e.target.closest && e.target.closest('.cbcp');
+  if (cp) { e.stopPropagation(); const code = cp.closest('.cbw').querySelector('code'); navigator.clipboard.writeText(code ? code.textContent : '').then(() => { cp.classList.add('ok'); cp.innerHTML = '<i class="ti ti-check"></i>Copied'; setTimeout(() => { cp.classList.remove('ok'); cp.innerHTML = '<i class="ti ti-copy"></i>Copy'; }, 1400); }).catch(() => toast('Could not copy')); return; }
+  // tick a checkbox inside a comment: the comment's text is saved with the box ticked (anyone on the team can tick)
+  const li = e.target.closest && e.target.closest('.obx-cm .x .li.ck[data-ln]'); if (!li) return;
+  e.stopPropagation();
+  const cid = (li.closest('.obx-cm') || {}).dataset && li.closest('.obx-cm').dataset.cid, c = cid && CM.list.find(x => x.id === cid); if (!c || c._pending) return;
+  const lines = String(c.text || '').split('\n'), n = +li.dataset.ln; if (!lines[n]) return;
+  const nl = /\[( )\]/.test(lines[n]) ? lines[n].replace(/\[ \]/, '[x]') : lines[n].replace(/\[(x|X)\]/, '[ ]'); if (nl === lines[n]) return;
+  lines[n] = nl; const old = c.text, v = lines.join('\n'); c.text = v; paintComments();
+  updateDoc(doc(db, 'comments', cid), { text: v.slice(0, 4000), edited: !!c.edited, editedAt: serverTimestamp() }).catch(err => { c.text = old; paintComments(); toast('Not ticked: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); });
+}, true);
+function cmFullBtn(box) { const b = box && box.querySelector('[data-cmx]'); if (!b) return; const on = document.body.classList.contains('obx-cm-full'); b.classList.toggle('on', on); b.title = on ? 'Show the page again' : 'Comments full size (hide the page)'; b.innerHTML = `<i class="ti ${on ? 'ti-arrows-minimize' : 'ti-arrows-maximize'}"></i>`; }
 function cmInsert(ta, s) { ta.focus(); ta.setRangeText(s, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
 function cmToolsHtml() { return `<div class="obx-cm-tools"><button type="button" data-ins="- " title="Bullet list"><i class="ti ti-list"></i></button><button type="button" data-ins="1. " title="Numbered list"><i class="ti ti-list-numbers"></i></button><button type="button" data-ins="- [ ] " title="Checklist"><i class="ti ti-checkbox"></i></button><button type="button" data-ins="## " title="Heading"><i class="ti ti-heading"></i></button><button type="button" data-tbl="1" title="Table"><i class="ti ti-table"></i></button><button type="button" data-ins="> " title="Quote"><i class="ti ti-quote"></i></button><button type="button" data-code="1" title="Code"><i class="ti ti-code"></i></button><span class="hint">Shift+Enter: new line</span></div>`; }
 function cmToolsWire(box, ta) {
@@ -6580,7 +6621,7 @@ function paintComments() {
   let box = byId('obx-cmts');
   if (!box) {
     box = document.createElement('div'); box.id = 'obx-cmts'; box.className = 'obx-cmts' + (LS.get('obx_cmts_min', false) ? ' min' : '');
-    box.innerHTML = `<div class="obx-cmts-h"><i class="ti ti-message-circle"></i><span class="obx-ix-lbl">Comments</span><b class="n"></b><i class="ti ti-chevron-down tog"></i></div><div class="obx-cmts-l"></div>
+    box.innerHTML = `<div class="obx-cmts-grip" title="Drag to resize the comments. Double-click to reset."></div><div class="obx-cmts-h"><i class="ti ti-message-circle"></i><span class="obx-ix-lbl">Comments</span><b class="n"></b><button type="button" class="cmx" data-cmx="1" title="Comments full size (hide the page)"><i class="ti ti-arrows-maximize"></i></button><i class="ti ti-chevron-down tog"></i></div><div class="obx-cmts-l"></div>
       ${cmToolsHtml()}<div class="obx-cmts-in">${avatarHTML(st.me, 'sm')}<textarea rows="1" maxlength="4000" placeholder="Write a comment… (Enter to send)"></textarea><button type="button" class="send" title="Send"><i class="ti ti-send-2"></i></button></div>`;
     body.appendChild(box);
     const ta = box.querySelector('textarea'), send = () => { const v = ta.value.trim(); if (!v) return; ta.value = ''; ta.style.height = ''; addComment(CM.id, v, 'comment'); };
@@ -6588,7 +6629,19 @@ function paintComments() {
     ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(220, ta.scrollHeight) + 'px'; });
     box.querySelector('.send').onclick = send; cmComposer(ta); cmToolsWire(box, ta);
     mentionPicker(ta);
-    box.querySelector('.obx-cmts-h').onclick = () => { box.classList.toggle('min'); LS.set('obx_cmts_min', box.classList.contains('min')); };
+    box.querySelector('.obx-cmts-h').onclick = e => {
+      if (e.target.closest('[data-cmx]')) { const on = !document.body.classList.contains('obx-cm-full'); document.body.classList.toggle('obx-cm-full', on); LS.set('obx_cm_full', on); if (on && box.classList.contains('min')) { box.classList.remove('min'); LS.set('obx_cmts_min', false); } cmFullBtn(box); const l = box.querySelector('.obx-cmts-l'); if (l) l.scrollTop = l.scrollHeight; return; }
+      box.classList.toggle('min'); LS.set('obx_cmts_min', box.classList.contains('min')); if (box.classList.contains('min')) { document.body.classList.remove('obx-cm-full'); LS.set('obx_cm_full', false); cmFullBtn(box); } };
+    { // drag the top edge to make the comments taller or shorter
+      const g = box.querySelector('.obx-cmts-grip'), apply = h => { box.style.maxHeight = h ? 'none' : ''; box.style.height = h ? h + 'px' : ''; };
+      apply(LS.get('obx_cmts_h', 0));
+      g.addEventListener('pointerdown', e => { e.preventDefault(); g.setPointerCapture(e.pointerId); const y0 = e.clientY, h0 = box.getBoundingClientRect().height, par = box.parentElement.getBoundingClientRect().height;
+        const mv = ev => { const h = Math.max(120, Math.min(par - 60, h0 + (y0 - ev.clientY))); apply(h); };
+        const up = () => { g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); LS.set('obx_cmts_h', Math.round(box.getBoundingClientRect().height)); };
+        g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); });
+      g.addEventListener('dblclick', () => { LS.set('obx_cmts_h', 0); apply(0); });
+    }
+    document.body.classList.toggle('obx-cm-full', !!LS.get('obx_cm_full', false)); cmFullBtn(box);
     box.querySelector('.obx-cmts-l').addEventListener('click', cmAction);
   } else if (box.parentNode !== body || box.nextElementSibling) body.appendChild(box);
   const list = CM.list.filter(c => !c.deleted).sort((a, b) => ((a.at && a.at.seconds) || 0) - ((b.at && b.at.seconds) || 0));
@@ -6602,7 +6655,8 @@ function paintComments() {
     const own = !c._pending && c.id && c.by && canonical(c.by) === canonical(st.me);
     const acts = own ? `<span class="cma"><button type="button" data-cm="edit" data-id="${esc(c.id)}" title="Edit"><i class="ti ti-pencil"></i></button><button type="button" data-cm="del" data-id="${esc(c.id)}" title="Delete"><i class="ti ti-trash"></i></button></span>` : '';
     const ed = c.edited ? '<em class="ed">edited</em>' : '';
-    return `<div class="obx-cm k-${esc(c.kind || 'comment')}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b"><div class="t"><b>${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</b><span>${agoShort(c.at && c.at.seconds)}</span>${ed}${sync}${acts}</div>${k}<div class="x">${cmRich(c.text)}</div></div></div>`;
+    const mine = c.by && canonical(c.by) === canonical(st.me), prev = shown[shown.indexOf(c) - 1], cont = prev && prev.by === c.by && (prev.kind || 'comment') === 'comment' && (c.kind || 'comment') === 'comment' && Math.abs(tsMs(c.at) - tsMs(prev.at)) < 5 * 60000;   // same person, a few minutes apart: one group
+    return `<div class="obx-cm k-${esc(c.kind || 'comment')}${mine ? ' me' : ''}${cont ? ' cont' : ''}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b"><div class="t"><b>${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</b><span>${agoShort(c.at && c.at.seconds)}</span>${ed}${sync}${acts}</div>${k}<div class="x">${cmRich(c.text)}</div></div></div>`;
   }).join('') : '<div class="obx-cmts-e">No comments yet.</div>';
   const l = box.querySelector('.obx-cmts-l');
   if (l.dataset.h !== html) { const atEnd = l.scrollHeight - l.scrollTop - l.clientHeight < 30; l.dataset.h = html; l.innerHTML = html; if (atEnd || !l.dataset.once) { l.scrollTop = l.scrollHeight; l.dataset.once = 1; } }
