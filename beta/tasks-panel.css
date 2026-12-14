@@ -4120,3 +4120,21 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 #obx-ntf .rn { color: #FFB800; font-weight: 700; margin-left: 6px; }
 #obx-ntf .ring-a { display: flex; gap: 6px; margin-top: 8px; } #obx-ntf .ring-a button { flex: 1; padding: 6px; font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: 1px; cursor: pointer; border: 1px solid rgba(255,255,255,0.12); background: #111; color: #E6E6E6; }
 #obx-ntf .ring-a .go { background: #FFB800; color: #0F0F0F; border-color: #FFB800; }
+/* day strip = this quarter: three months across the width, green progress moving left to right */
+.colorbar.obx-days.obx-q { position: relative; }
+.colorbar.obx-days.obx-q i { flex: none; min-width: 0; overflow: hidden; position: relative; z-index: 1; font-size: 8px; }
+.colorbar.obx-days.obx-q i.past { color: #5E7F6E; }
+.colorbar.obx-days.obx-q i.m1 { box-shadow: inset 1px 0 0 #39D98A55; color: #9FE8C3; letter-spacing: 0.5px; justify-content: flex-start; padding-left: 3px; overflow: visible; white-space: nowrap; }
+.colorbar.obx-days.obx-q i.wk { box-shadow: none; }
+.colorbar.obx-days.obx-q .qprog { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(57,217,138,0.06), rgba(57,217,138,0.22)); transition: width 1.2s ease; pointer-events: none; }
+.colorbar.obx-days.obx-q .qhead { position: absolute; right: -1px; top: 0; bottom: 0; width: 2px; background: #39D98A; box-shadow: 0 0 8px #39D98A, 0 0 2px #39D98A; animation: obxQHead 2.4s ease-in-out infinite; }
+@keyframes obxQHead { 50% { opacity: 0.55; } }
+.colorbar.obx-days.obx-q .qlbl { position: absolute; right: 8px; top: 1px; z-index: 3; height: 12px; padding: 0 6px; display: flex; align-items: center; background: #101010; border: 1px solid #39D98A55; font: 700 8px/1 'IBM Plex Mono', monospace; letter-spacing: 0.5px; color: #39D98A; pointer-events: none; white-space: nowrap; }
+/* the doorbell sits inside the blocker label itself: press the bell part to ring */
+#obx-people .kl .obx-ring { width: auto; height: auto; margin: 0 5px 0 -1px; padding: 0 1px; background: none; border: 0; border-radius: 0; color: inherit; font-size: 11px; line-height: 1; vertical-align: -1px; box-shadow: none; }
+#obx-people .kl .obx-ring:hover { background: none; color: #fff; transform: scale(1.25); }
+#obx-people .kl:has(.obx-ring) { cursor: pointer; }
+/* ring: the blocker line and its rows flicker */
+@keyframes obxRingFlick { 0%,100% { opacity: 1; } 8% { opacity: 0.15; } 16% { opacity: 1; } 30% { opacity: 0.25; } 38% { opacity: 1; } 55% { opacity: 0.4; } 62% { opacity: 1; } }
+#obx-people > svg.obx-bl .obx-ring-flick { opacity: 1 !important; stroke: #FFB800 !important; stroke-width: 2.2 !important; filter: drop-shadow(0 0 4px #FFB800); animation: obxRingFlick 0.65s steps(1, end) 4; }
+#obx-people li.obx-ring-flick { animation: obxRingFlick 0.65s steps(1, end) 4; box-shadow: inset 0 0 0 1px #FFB800, 0 0 14px rgba(255,184,0,0.35) !important; }

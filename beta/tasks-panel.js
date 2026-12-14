@@ -2290,7 +2290,7 @@ function renderToday() {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
       const showAll = st.expanded.has(p.email), cut = showAll ? items.length : 5;
-      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}${k === 'blocked' ? ringHTML(t) : ''}<span class="kl">${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : HEAD_LBL[k]}</span></li>${solNote(t, k)}`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
+      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}<span class="kl">${k === 'blocked' ? ringHTML(t) : ''}${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : HEAD_LBL[k]}</span></li>${solNote(t, k)}`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
@@ -3047,21 +3047,35 @@ window.OBXTasks = { onCredential: signInWithToken, signOut: () => fbSignOut(auth
   } };
 var _meetUnused = 0;
 // ---- day strip: the top edge of the page is a slim ruler of days (today lit), replacing the old colour bar ----
+// The day strip shows the current quarter of the year: every day of its three months across the full width,
+// with a green bar moving left to right as the quarter goes by (today in solid green, weekends hatched).
+function quarterInfo() {
+  const today = FMT_DAY.format(new Date()), [y, m] = today.split('-').map(Number), qm = Math.floor((m - 1) / 3) * 3;
+  const q0 = Date.UTC(y, qm, 1), q1 = Date.UTC(y, qm + 3, 1), n = Math.round((q1 - q0) / 864e5);
+  const [ty, tm, td] = today.split('-').map(Number), ti = Math.round((Date.UTC(ty, tm - 1, td) - q0) / 864e5);
+  const rn = new Date(), mins = (Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', hour12: false }).format(rn)) % 24) * 60 + rn.getMinutes();
+  return { y, q: qm / 3 + 1, q0, n, ti, prog: Math.min(1, (ti + mins / 1440) / n) };
+}
 function dayStrip() {
   const bar = document.querySelector('.colorbar'); if (!bar) return;
-  const today = FMT_DAY.format(new Date());   // Riyadh calendar date
-  const W = 28, n = Math.ceil(window.innerWidth / W) + 1;
-  const sig = today + '|' + n; if (bar.dataset.sig === sig) return; bar.dataset.sig = sig;
-  const [y, m, d] = today.split('-').map(Number), t0 = new Date(Date.UTC(y, m - 1, d));
-  const back = 7 + t0.getUTCDay();   // start on the Sunday of last week, so this week and what's ahead fill the strip
+  const Q = quarterInfo(), cw = window.innerWidth / Q.n;
   const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-  let h = '';
-  for (let i = 0; i < n; i++) {
-    const x = new Date(t0.getTime() + (i - back) * 864e5), wd = x.getUTCDay(), dd = x.getUTCDate();
-    const cls = (i === back ? ' now' : '') + (wd === 5 || wd === 6 ? ' we' : '') + (wd === 0 ? ' wk' : '') + (i < back ? ' past' : '');
-    h += `<i class="${cls.trim()}">${dd === 1 ? MON[x.getUTCMonth()] + ' 1' : dd}</i>`;
+  const sig = Q.q0 + '|' + Q.ti + '|' + Math.round(cw * 10);
+  if (bar.dataset.sig !== sig) {
+    bar.dataset.sig = sig;
+    let h = `<b class="qprog"><i class="qhead"></i><span class="qlbl"></span></b>`;
+    for (let i = 0; i < Q.n; i++) {
+      const x = new Date(Q.q0 + i * 864e5), wd = x.getUTCDay(), dd = x.getUTCDate();
+      const cls = (i === Q.ti ? ' now' : '') + (wd === 5 || wd === 6 ? ' we' : '') + (dd === 1 ? ' m1' : '') + (i < Q.ti ? ' past' : '');
+      const lbl = dd === 1 ? MON[x.getUTCMonth()] : i === Q.ti || cw >= 16 ? String(dd) : '';
+      h += `<i class="${cls.trim()}" style="width:${(100 / Q.n).toFixed(4)}%">${lbl}</i>`;
+    }
+    bar.classList.add('obx-days', 'obx-q'); bar.innerHTML = h;
   }
-  bar.classList.add('obx-days'); bar.innerHTML = h; if (typeof stripPeek === 'function') stripPeek();
+  const pb = bar.querySelector('.qprog'), lb = bar.querySelector('.qlbl');
+  if (pb) pb.style.width = (Q.prog * 100).toFixed(3) + '%';
+  if (lb) lb.textContent = `Q${Q.q} ${Q.y} · ${Math.floor(Q.prog * 100)}% · ${Q.n - Q.ti - 1}d left`;
+  if (typeof stripPeek === 'function') stripPeek();
 }
 // PAGE tab: on the right edge under LOG, opens the task page full height on the right, and closes it again
 function pageTab() {
@@ -3379,10 +3393,10 @@ function stripPeek() {   // the selected task's dates, drawn under the day strip
   const bar = document.querySelector('.colorbar.obx-days'); if (!bar) return;
   let pk = bar.querySelector('.obx-days-peek'); if (!pk) { pk = document.createElement('div'); pk.className = 'obx-days-peek'; bar.appendChild(pk); }
   const t = st.sel && find(st.sel), first = bar.querySelector('i'); if (!t || !first) { pk.innerHTML = '<span class="hint">Click to open the timeline</span>'; return; }
-  const today = tlDay(FMT_DAY.format(new Date())), back = [...bar.querySelectorAll('i')].findIndex(x => x.classList.contains('now'));
+  const Q = quarterInfo(), cw = (bar.clientWidth || window.innerWidth) / Q.n, today = tlDay(FMT_DAY.format(new Date())), back = Q.ti;
   const a0 = tlDay(startOf(t)), b0 = tlDay(t.deadline), a = a0 == null ? b0 : a0, b = b0 == null ? a : b0;
   if (a == null) { pk.innerHTML = `<span class="hint">${esc(t.name)} · no dates · click to open the timeline</span>`; return; }
-  const l = (Math.min(a, b) - today + back) * 28, w = (Math.abs(b - a) + 1) * 28, c = (PILLARS.find(p => p[0] === PILLAR_IMG(t.pillarName)) || [0, 0, '#E6E6E6'])[2];
+  const l0 = (Math.min(a, b) - today + back) * cw, w0 = (Math.abs(b - a) + 1) * cw, l = Math.max(0, l0), w = Math.max(0, Math.min(bar.clientWidth || window.innerWidth, l0 + w0) - l), c = (PILLARS.find(p => p[0] === PILLAR_IMG(t.pillarName)) || [0, 0, '#E6E6E6'])[2];
   const k = `${t.id}|${l}|${w}|${t.name}|${c}`; if (pk.dataset.k === k) return; pk.dataset.k = k;
   pk.innerHTML = `<i class="pb" style="left:${l}px;width:${Math.max(w, 10)}px;--pc:${c}"><span>${esc(t.name)}</span></i>`;
 }
@@ -8306,6 +8320,7 @@ function ringBlocker(t, btn) {
   const to = canonical(t.block.by), on = ((st.presence || {})[to] || Object.values(st.presence || {}).find(p => canonical(p.email) === to));
   update(st.myConn, { ring: { id: Math.random().toString(36).slice(2, 10), to, task: t.id, from: canonical(st.me), at: now } }).catch(() => {});
   if (btn) { btn.classList.remove('rang'); void btn.offsetWidth; btn.classList.add('rang'); }
+  ringFlicker(t.id);
   try { tone('ring-out'); } catch (e) {}
   const first = String(nameOf(to) || '').split(' ')[0];
   toast(on ? `Ringing ${first}…` : `${first} is not on the site right now. The ring reaches them when the page is open.`);
@@ -8322,6 +8337,7 @@ function ringCheck(all) {
 function ringShow(r) {
   const t = find(r.task), first = String(nameOf(r.from) || '').split(' ')[0] || 'Someone';
   try { tone('ring'); } catch (e) {}
+  ringFlicker(r.task);
   if (document.hidden && 'Notification' in window && Notification.permission === 'granted') { try { const n = new Notification(`🔔 ${first} is ringing you`, { body: t ? t.name + (t.block && t.block.why ? ' · ' + t.block.why : '') : '', tag: 'obx-ring-' + r.task, renotify: true }); n.onclick = () => { window.focus(); openFromToday(r.task, { comments: true }); n.close(); }; } catch (e) {} }
   let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); }
   let el = RING.cards.get(r.task + '|' + r.from);
@@ -8332,4 +8348,13 @@ function ringShow(r) {
   el.querySelector('.go').onclick = e => { e.stopPropagation(); openFromToday(r.task, { comments: true }); ntfClose(el); };
   el.querySelector('.no').onclick = e => { e.stopPropagation(); ntfClose(el); };
   if (typeof ntfMore === 'function') ntfMore();
+}
+
+// a ring makes the blocker's line and both its rows flicker, on the ringer's screen and on the one being rung
+function ringFlicker(taskId) {
+  const box = byId('obx-people'); if (!box || !taskId) return;
+  const E = CSS.escape(taskId), sel = `[data-bl="${E}"], [data-blg~="${E}"], li[data-ubs~="${E}"], li[data-ub="${E}"], li.k-blocked[data-id="${E}"], li.k-unblock[data-id="${E}"], .obx-flines[data-ub~="${E}"], .obx-flines[data-w~="${E}"]`;
+  const until = Date.now() + 2600; clearInterval(box._flk);
+  const on = () => { box.querySelectorAll(sel).forEach(x => x.classList.add('obx-ring-flick')); if (Date.now() > until) { clearInterval(box._flk); box.querySelectorAll('.obx-ring-flick').forEach(x => x.classList.remove('obx-ring-flick')); } };
+  on(); box._flk = setInterval(on, 200);
 }
