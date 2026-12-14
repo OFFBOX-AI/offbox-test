@@ -88,12 +88,19 @@ async function fs(env, path, opt = {}) {
 async function getDoc(env, path) { try { return docObj(await fs(env, '/' + path)); } catch (e) { if (/ 404/.test(e.message)) return null; throw e; } }
 
 let CACHE = { at: 0, tasks: null, people: null, objectives: null };
+// Open tasks are read once and shared by every connector call for a few minutes (Cloudflare's cache), so a call no longer
+// re-reads all ~300 tasks. The connector's own writes patch the shared copy in place, so it never goes stale from our side.
+const SHARED_MS = 300000, FRESH_MS = 60000, CK = 'https://offbox-ops.cache/open-tasks-v1';
+async function sharedGet() { try { const r = await caches.default.match(CK); return r ? await r.json() : null; } catch (e) { return null; } }
+async function sharedPut(at, tasks) { try { await caches.default.put(CK, new Response(JSON.stringify({ at, tasks }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=' + SHARED_MS / 1000 } })); } catch (e) {} }
 async function openTasks(env, fresh) {
-  if (!fresh && CACHE.tasks && Date.now() - CACHE.at < CACHE_MS) return CACHE.tasks;
+  const maxAge = fresh ? FRESH_MS : SHARED_MS;
+  if (CACHE.tasks && Date.now() - CACHE.at < Math.min(maxAge, CACHE_MS)) return CACHE.tasks;
+  const hit = await sharedGet(); if (hit && hit.tasks && Date.now() - hit.at < maxAge) { CACHE.tasks = hit.tasks; CACHE.at = hit.at; return CACHE.tasks; }
   const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: {
     from: [{ collectionId: 'tasks' }], where: { fieldFilter: { field: { fieldPath: 'open' }, op: 'EQUAL', value: { booleanValue: true } } } } }) });
   CACHE.tasks = rows.filter(r => r.document).map(r => docObj(r.document)).filter(t => !t.archived);
-  CACHE.at = Date.now();
+  CACHE.at = Date.now(); await sharedPut(CACHE.at, CACHE.tasks);
   return CACHE.tasks;
 }
 async function people(env) {
@@ -107,7 +114,21 @@ async function queryEq(env, field, value, coll) {
 }
 async function commit(env, writes) {
   await fs(env, ':commit', { method: 'POST', body: JSON.stringify({ writes }) });
-  CACHE.at = 0;   // next read is fresh
+  // patch the cached open tasks with what we just wrote, instead of re-reading everything
+  let list = CACHE.tasks; if (!list) { const hit = await sharedGet(); list = hit && hit.tasks; }
+  if (!list) return;
+  list = list.slice(); let touched = false;
+  writes.forEach(w => {
+    const name = (w.update && w.update.name) || w.delete || ''; const m = String(name).match(/\/documents\/tasks\/([^/]+)$/); if (!m) return;
+    const id = m[1], i = list.findIndex(t => t.id === id); touched = true;
+    if (w.delete) { if (i >= 0) list.splice(i, 1); return; }
+    const f = {}; Object.entries(w.update.fields || {}).forEach(([k, v]) => { f[k] = fromV(v); });
+    (w.updateTransforms || []).forEach(x => { if (x.setToServerValue) f[x.fieldPath] = new Date().toISOString(); if (x.appendMissingElements) { const cur = i >= 0 ? (list[i][x.fieldPath] || []) : []; f[x.fieldPath] = [...new Set([...cur, ...x.appendMissingElements.values.map(fromV)])]; } });
+    const t = w.updateMask && i >= 0 ? { ...list[i], ...f } : { id, ...f };
+    if (t.open === false || t.archived) { if (i >= 0) list.splice(i, 1); } else if (i >= 0) list[i] = t; else list.push(t);
+  });
+  if (!touched) return;
+  CACHE.tasks = list; await sharedPut(CACHE.at || Date.now(), list);
 }
 function updateWrite(env, id, fields, dirtyFields, who) {
   const all = { ...fields, updatedBy: who, dirty: true, source: 'mcp' };

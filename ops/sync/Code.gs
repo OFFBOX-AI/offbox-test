@@ -220,7 +220,7 @@ function syncTick() {
   if (!lock.tryLock(5000)) return;
   try {
     var pushed = pushDirty();
-    try { pushComments(); } catch (eC) { console.error('pushComments', eC); }
+    try { pushComments(); if (minute === 17) pushComments(true); } catch (eC) { console.error('pushComments', eC); }
     var pulled = pullChanged();
     try { pushToday(); } catch (eT) { console.error('pushToday', eT); }
     if (pushed || pulled || minute % 5 === 0) setMeta({ lastTick: new Date().toISOString(), lastPushed: pushed, lastPulled: pulled, lastError: '' });
@@ -973,18 +973,20 @@ function commentLabel(c) {
   var head = c.kind === 'unblock' ? '✅ Blocker solved' + (c.blocker ? ' (' + c.blocker + ')' : '') + ' · ' : '';
   return head + (c.byName || c.by || 'Someone') + ': ' + String(c.text || '');
 }
-function pushComments() {
-  var list = fsQueryC('comments', eq('dirty', true)), n = 0;
+// Comments that can't reach Notion yet (task not in Notion, or an error) stop retrying every minute: they are parked
+// (dirty off, retry on) and tried again once an hour, so they don't cost reads all day.
+function pushComments(retry) {
+  var list = fsQueryC('comments', eq(retry ? 'retry' : 'dirty', true)), n = 0;
   list.forEach(function (c) {
     try {
       var pid = notionIdOf(c.taskId); if (!pid) throw new Error('Waiting for the task to reach Notion');
       var res = notion('post', 'comments', { parent: { page_id: pid }, rich_text: [{ type: 'text', text: { content: commentLabel(c).slice(0, 1990) } }] });
-      fsCommit([{ path: 'comments/' + c._id, data: { dirty: false, notionCommentId: res.id, notionPageId: pid, syncedAt: new Date(), syncError: '' },
-                  mask: ['dirty', 'notionCommentId', 'notionPageId', 'syncedAt', 'syncError'], precondition: c._updateTime }]);
+      fsCommit([{ path: 'comments/' + c._id, data: { dirty: false, retry: false, notionCommentId: res.id, notionPageId: pid, syncedAt: new Date(), syncError: '' },
+                  mask: ['dirty', 'retry', 'notionCommentId', 'notionPageId', 'syncedAt', 'syncError'], precondition: c._updateTime }]);
       n++;
     } catch (e) {
       var m = String(e.message || e); if (m.indexOf('FAILED_PRECONDITION') >= 0) return;
-      try { fsCommit([{ path: 'comments/' + c._id, data: { syncError: m.slice(0, 200) }, mask: ['syncError'] }]); } catch (e2) {}
+      try { fsCommit([{ path: 'comments/' + c._id, data: { syncError: m.slice(0, 200), dirty: false, retry: true }, mask: ['syncError', 'dirty', 'retry'] }]); } catch (e2) {}
     }
   });
   return n;
