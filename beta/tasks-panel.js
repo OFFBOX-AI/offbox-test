@@ -8040,16 +8040,17 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
 const UG = { me: 'sc.kaya.mori@gmail.com', unsub: null, d: null, t: 0 };
 const UG_ROWS = [
   ['FIRESTORE READS', 'fsReads', 50000, 'today'], ['FIRESTORE WRITES', 'fsWrites', 20000, 'today'], ['FIRESTORE DELETES', 'fsDeletes', 20000, 'today'],
-  ['APPS SCRIPT · SYNC', 'syncRunMs', 90 * 60000, 'today'], ['REALTIME DB DOWNLOADS', 'rtdbBytesMonth', 10 * 1024 ** 3, 'this month'], ['CLOUDFLARE · AI CONNECTOR', 'cfReqs', 100000, 'today']];
-const ugFmt = (k, v) => k === 'syncRunMs' ? Math.round(v / 60000) + ' min' : k === 'rtdbBytesMonth' ? (v / 1024 ** 2).toFixed(0) + ' MB' : v >= 1000 ? (v / 1000).toFixed(1) + 'K' : String(v);
+  ['APPS SCRIPT · ALL TIMERS', 'gasTrig', 90 * 60000, 'today'], ['REALTIME DB DOWNLOADS', 'rtdbBytesMonth', 10 * 1024 ** 3, 'this month'], ['CLOUDFLARE · AI CONNECTOR', 'cfReqs', 100000, 'today']];
+const ugFmt = (k, v) => k === 'syncRunMs' || k === 'gasTrig' ? Math.round(v / 60000) + ' min' : k === 'rtdbBytesMonth' ? (v / 1024 ** 2).toFixed(0) + ' MB' : v >= 1000 ? (v / 1000).toFixed(1) + 'K' : String(v);
 function ugPaint() {
   const box = byId('obx-usage'); if (!box) return;
-  const d = UG.d || {}, at = tsMs(d.at), ago = at ? Math.round((Date.now() - at) / 60000) : -1;
+  const d = Object.assign({}, UG.d || {}); if (d.gas) d.gasTrig = d.gas.trigMs; else d.gasTrig = d.syncRunMs;
+  const at = tsMs(d.at), ago = at ? Math.round((Date.now() - at) / 60000) : -1;
   const row = ([n, k, lim, per]) => { const v = Number(d[k]); if (!(v >= 0)) return `<div class="ug-r"><span class="ug-n">${n}</span><span class="ug-v">not measured</span></div>`;
     const p = Math.min(100, v / lim * 100), c = p >= 70 ? 'red' : p >= 50 ? 'amb' : '';
     return `<div class="ug-r ${c}"><span class="ug-n">${n}</span><span class="ug-bar"><i style="width:${Math.max(1, p).toFixed(1)}%"></i></span><span class="ug-p">${p < 1 && v > 0 ? '<1' : Math.round(p)}%</span><span class="ug-v">${ugFmt(k, v)} / ${ugFmt(k, lim)} ${per}</span></div>`; };
   box.innerHTML = `<div class="ug-h"><span>USAGE · FREE LIMITS</span><span class="ug-x" title="Close (Ctrl+Shift+U)">✕</span></div>` +
-    (UG.d ? UG_ROWS.map(row).join('') + 
+    (UG.d ? UG_ROWS.map(row).join('') + (d.gas && d.gas.by ? `<div class="ug-by">${Object.entries(d.gas.by).sort((x, y) => y[1] - x[1]).map(([n, ms]) => `${esc(n)} ${(ms / 60000).toFixed(1)} min`).join(' · ')}</div>` : '') + 
       `<div class="ug-f">Updated ${ago < 0 ? '?' : ago < 1 ? 'just now' : ago + ' min ago'} · hourly · Firestore resets 11 AM Riyadh${d.err ? ' · ' + esc(String(d.err)).slice(0, 140) : ''}</div>`
       : `<div class="ug-f">${UG.t ? 'No usage report yet. It is written once an hour.' : 'Loading…'}</div>`);
   box.querySelector('.ug-x').onclick = ugToggle;

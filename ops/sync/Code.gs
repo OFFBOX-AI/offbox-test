@@ -277,12 +277,40 @@ function usageTick() {
     fsDeletes: get('firestore.googleapis.com/document/delete_ops_count', dayStart),
     rtdbBytesMonth: get('firebasedatabase.googleapis.com/network/sent_bytes_count', monthStart),
     syncRunMs: Number(PropertiesService.getScriptProperties().getProperty('RUNMS_' + Utilities.formatDate(now, 'Asia/Riyadh', 'yyyy-MM-dd'))) || 0,
+    gas: gasUsage(now, errs),
     cfReqs: (function () { try { var c = fsGet('meta/cfusage') || {}; return Number(c['d' + Utilities.formatDate(now, 'UTC', 'yyyyMMdd')]) || 0; } catch (e) { errs.push('cloudflare ' + e.message); return -1; } })(),
     err: errs.join(' | ').slice(0, 300)
   };
   fsCommit([{ path: 'meta/usage', data: data }]);
   return data;
 }
+// Apps Script run time for ALL of this account's scripts (sync, team log + Telegram, CEO assistant): one shared daily allowance.
+// Each hour only the last hour's runs are fetched and added to today's total, so it stays one small request.
+function gasUsage(now, errs) {
+  var pr = PropertiesService.getScriptProperties(), day = Utilities.formatDate(now, 'Asia/Riyadh', 'yyyy-MM-dd');
+  var tot = JSON.parse(pr.getProperty('GAS_' + day) || '{"trig":0,"all":0,"by":{}}');
+  var since = pr.getProperty('GAS_SINCE') || new Date(now.getTime() - 3600000).toISOString(), page = '', newest = since, guard = 0;
+  try {
+    do {
+      var url = 'https://script.googleapis.com/v1/processes?pageSize=200&userProcessFilter.startTime=' + encodeURIComponent(since) + (page ? '&pageToken=' + encodeURIComponent(page) : '');
+      var r = UF.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+      if (r.getResponseCode() !== 200) throw new Error('apps script ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 120));
+      var j = JSON.parse(r.getContentText());
+      (j.processes || []).forEach(function (p) {
+        if (!p.duration || !p.startTime || p.startTime <= since) return;
+        var ms = Math.round(parseFloat(p.duration) * 1000), name = p.projectName || '?';
+        if (Utilities.formatDate(new Date(p.startTime), 'Asia/Riyadh', 'yyyy-MM-dd') !== day) return;
+        tot.all += ms; tot.by[name] = (tot.by[name] || 0) + ms;
+        if (p.processType === 'TIME_DRIVEN') tot.trig += ms;
+        if (p.startTime > newest) newest = p.startTime;
+      });
+      page = j.nextPageToken || '';
+    } while (page && ++guard < 10);
+    pr.setProperty('GAS_' + day, JSON.stringify(tot)); pr.setProperty('GAS_SINCE', newest);
+  } catch (e) { errs.push(String(e.message || e)); }
+  return { trigMs: tot.trig, allMs: tot.all, by: tot.by };
+}
+
 function pacificOffset(d) { var z = Utilities.formatDate(d, 'America/Los_Angeles', 'Z'); return z.slice(0, 3) + ':' + z.slice(3); }
 
 function isBackupDay() { return Utilities.formatDate(new Date(), 'Asia/Riyadh', 'u') === '5'; }   // Friday in Riyadh
