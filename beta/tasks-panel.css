@@ -4248,3 +4248,6 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 /* hovered day: clear 2px cyan ring with a soft glow, raised above its neighbours */
 .colorbar.obx-days.obx-q i:hover, .colorbar.obx-days.obx-q i.we:hover { background: rgba(67,217,255,0.3) !important; color: #FFFFFF !important; box-shadow: inset 0 0 0 2px #43D9FF, 0 0 8px 1px rgba(67,217,255,0.7) !important; z-index: 6 !important; }
 .colorbar.obx-days.obx-q i.now:hover { background: #39D98A !important; color: #0E0E0E !important; box-shadow: inset 0 0 0 2px #FFFFFF, 0 0 8px 1px rgba(255,255,255,0.6) !important; }
+/* hover ring wins on every kind of day (work, past, upcoming, weekend) */
+.colorbar.obx-days.obx-q i:not(.now):not(.zz):not(.zz):hover { background: rgba(67,217,255,0.3) !important; color: #FFFFFF !important; box-shadow: inset 0 0 0 2px #43D9FF, 0 0 8px 1px rgba(67,217,255,0.7) !important; z-index: 6 !important; }
+.colorbar.obx-days.obx-q i.now:not(.zz):not(.zz):hover { background: #39D98A !important; color: #0E0E0E !important; box-shadow: inset 0 0 0 2px #FFFFFF, 0 0 8px 1px rgba(255,255,255,0.6) !important; z-index: 6 !important; }
