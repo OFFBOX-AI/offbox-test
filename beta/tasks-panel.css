@@ -4671,3 +4671,5 @@ body #obx-info-body > .obx-cmts.min.min { height: var(--cmmin, 150px); }
 #obx-info-body > .obx-cmts, body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: rgba(18,18,18,0.84) !important; -webkit-backdrop-filter: blur(6px) !important; backdrop-filter: blur(6px) !important; }
 body.obx-vt #obx-info-body > .obx-cmts { background: rgba(18,18,18,0.96) !important; }
 .obx-ce { background-color: rgba(0,0,0,0.28); }
+/* white frosted tint instead of a blue one */
+#obx-info-body > .obx-cmts, body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: linear-gradient(rgba(255,255,255,0.07), rgba(255,255,255,0.07)), rgba(20,20,20,0.8) !important; }
