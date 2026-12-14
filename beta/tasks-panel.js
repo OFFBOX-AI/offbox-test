@@ -2532,6 +2532,7 @@ async function createTask({ name, parent, status }) {
   const rnd = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
   const closed = ['DONE', 'APPROVED', 'Cancelled'].includes(status);
   st.order = ['local_' + rnd, ...st.order]; LS.set('obx_order', st.order);
+  st._lastNewId = 'local_' + rnd;
   { const nid = 'local_' + rnd, nm = name, stt = status || 'TODO', cl = ['DONE', 'APPROVED', 'Cancelled'].includes(stt);
     record({ label: `New task "${nm}"`, undo: () => write(nid, { status: 'Cancelled', open: false, closedDay: todayStr() }, ['status'], true), redo: () => write(nid, { status: stt, open: !cl, closedDay: cl ? todayStr() : '' }, ['status'], true) }); }
   if (typeof haptic === 'function') haptic(12);
@@ -2601,8 +2602,10 @@ function openSecAdd(key) {
     ev.preventDefault(); const name = inp.value.trim(); if (!name) return;
     const o = par(); if (!o) { openPicker(null, f.querySelector('.obx-pick-anchor'), () => { paintPar(); inp.focus(); }); return; }
     inp.value = '';
-    const status = key === 'blocked' ? 'BLOCKED' : SEC_STATUS[key] || 'TODO';
-    if (!(await createTask({ name, parent: o, status }))) inp.value = name;
+    // a blocker always names who it waits on: a task added under Blocked starts as To do and the Block form opens for it
+    const status = key === 'blocked' ? 'TODO' : SEC_STATUS[key] || 'TODO';
+    if (!(await createTask({ name, parent: o, status }))) { inp.value = name; return; }
+    if (key === 'blocked') { const nid = st._lastNewId; setTimeout(() => { const t = find(nid); if (t) openBlockForm(t, 'BLOCKED', null); }, 350); }
   };
   inp.onkeydown = ev => { if (ev.key === 'Escape') f.remove(); };
   inp.onblur = () => setTimeout(() => {
@@ -8243,3 +8246,21 @@ function mentionPicker(ta) {
   }, true);
   ta.addEventListener('blur', () => setTimeout(close, 150));
 }
+
+// ---- Blockers always link two people. Anything else is repaired by the task's owner page: ---------------------
+// a task in a blocked status with nobody named goes back to how it was (To do), and a parent never carries a blocker
+// (its subtasks do). Each task is repaired at most once per page load.
+const HEAL = new Set();
+function healBlockers() {
+  if (!st.user || !st.loaded || !st.loaded.open) return;
+  allTasks().forEach(t => {
+    if (!t || t.archived || HEAL.has(t.id) || !canEdit(t) || canonical(ownerOf(t)) !== canonical(st.me)) return;
+    if (bucket(t.status) === 'blocked' && !hasBlock(t)) {
+      HEAL.add(t.id); const back = t.block && t.block.prev && bucket(t.block.prev) !== 'blocked' ? t.block.prev : 'TODO';
+      write(t.id, { status: back, open: true, closedDay: '', block: null }, ['status'], true); console.info('[OBX] blocked with nobody named: back to', back, t.name);
+    } else if (isParent(t) && hasBlock(t)) {
+      HEAL.add(t.id); write(t.id, { status: 'TODO', open: true, closedDay: '', block: null }, ['status'], true); console.info('[OBX] parent carried a blocker: cleared', t.name);
+    }
+  });
+}
+setInterval(() => { try { healBlockers(); } catch (e) {} }, 15000);
