@@ -8396,8 +8396,10 @@ function ringAll(btn) {
     const d = Number(c.dataset.d), when = new Date(Number(c.dataset.ts));
     const day = when.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
     const rel = d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : d === -1 ? 'Yesterday' : d > 0 ? `in ${d} days` : `${-d} days ago`;
-    tip.innerHTML = `<b>${esc(rel)}</b> · ${esc(day)}`;
+    const qWkOf = d => { const sun = new Date(d.getTime() - d.getUTCDay() * 864e5), y = sun.getUTCFullYear(), j = new Date(Date.UTC(y, 0, 1)), first = new Date(Date.UTC(y, 0, 1 + (7 - j.getUTCDay()) % 7)); return { y, w: Math.round((sun - first) / 864e5 / 7) + 1 }; };
+    const W = qWkOf(when);
+    tip.innerHTML = `<b>${esc(rel)}</b> · ${esc(day)} · <span class="wk">W-${W.w}</span>`;
     const r = c.getBoundingClientRect(), w = tip.offsetWidth || 120;
-    tip.style.left = Math.round(Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2))) + 'px'; tip.style.top = '36px'; tip.style.opacity = '1';
+    tip.style.left = Math.round(Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2))) + 'px'; tip.style.opacity = '1';
   }, { passive: true });
 })();
