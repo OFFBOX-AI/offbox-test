@@ -239,7 +239,7 @@ function syncTick() {
     try { addRunMs(Date.now() - T0); } catch (eR) {}
   }
   try { var pr = PropertiesService.getScriptProperties(), hk = Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd HH');
-    if (pr.getProperty('USAGE_H') !== hk) { pr.setProperty('USAGE_H', hk); usageTick(); } } catch (eU) { console.error('usage', eU); }   // once an hour
+    if (pr.getProperty('USAGE_H2') !== hk) { pr.setProperty('USAGE_H2', hk); usageTick(); } } catch (eU) { console.error('usage', eU); }   // once an hour
 }
 
 function setMeta(fields) {
@@ -259,8 +259,8 @@ function monitoringSum(metric, startIso, endIso) {
   var url = 'https://monitoring.googleapis.com/v3/projects/' + USAGE_PROJECT + '/timeSeries?filter=' + encodeURIComponent('metric.type="' + metric + '"') +
     '&interval.startTime=' + encodeURIComponent(startIso) + '&interval.endTime=' + encodeURIComponent(endIso) +
     '&aggregation.alignmentPeriod=3600s&aggregation.perSeriesAligner=ALIGN_SUM&aggregation.crossSeriesReducer=REDUCE_SUM';
-  var r = UF.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': USAGE_PROJECT }, muteHttpExceptions: true });
-  if (r.getResponseCode() !== 200) throw new Error(metric.split('/').pop() + ' ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 120));
+  var r = UF.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) { var em = ''; try { em = JSON.parse(r.getContentText()).error.message; } catch (x) {} throw new Error(metric.split('/').pop() + ' ' + r.getResponseCode() + ' ' + String(em).slice(0, 70)); }
   var n = 0;
   (JSON.parse(r.getContentText()).timeSeries || []).forEach(function (ts) { (ts.points || []).forEach(function (pt) { n += Number(pt.value.int64Value || pt.value.doubleValue || 0); }); });
   return n;
@@ -280,7 +280,7 @@ function usageTick() {
     syncRunMs: Number(PropertiesService.getScriptProperties().getProperty('RUNMS_' + Utilities.formatDate(now, 'Asia/Riyadh', 'yyyy-MM-dd'))) || 0,
     gas: gasUsage(now, errs),
     cfReqs: (function () { try { var c = fsGet('meta/cfusage') || {}; return Number(c['d' + Utilities.formatDate(now, 'UTC', 'yyyyMMdd')]) || 0; } catch (e) { errs.push('cloudflare ' + e.message); return -1; } })(),
-    err: errs.join(' | ').slice(0, 300)
+    err: errs.join(' | ').slice(0, 600)
   };
   fsCommit([{ path: 'meta/usage', data: data }]);
   return data;
@@ -295,7 +295,7 @@ function gasUsage(now, errs) {
     do {
       var url = 'https://script.googleapis.com/v1/processes?pageSize=200&userProcessFilter.startTime=' + encodeURIComponent(since) + (page ? '&pageToken=' + encodeURIComponent(page) : '');
       var r = UF.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
-      if (r.getResponseCode() !== 200) throw new Error('apps script ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 120));
+      if (r.getResponseCode() !== 200) { var em = ''; try { em = JSON.parse(r.getContentText()).error.message; } catch (x) {} throw new Error('apps script ' + r.getResponseCode() + ' ' + String(em).slice(0, 70)); }
       var j = JSON.parse(r.getContentText());
       (j.processes || []).forEach(function (p) {
         if (!p.duration || !p.startTime || p.startTime <= since) return;
