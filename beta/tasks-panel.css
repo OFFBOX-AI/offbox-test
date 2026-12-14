@@ -4317,3 +4317,7 @@ body.obx-open.obx-logs-off.obx-side-on .container > .header-row { opacity: 1 !im
 ::view-transition-new(obxlog), ::view-transition-new(obxclock) { animation: obxSlideIn 0.45s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
 @keyframes obxSlideOut { to { transform: translateX(105vw); } }
 @keyframes obxSlideIn { from { transform: translateX(105vw); } }
+/* off state without an outline: a dim tint of the tab's own colour, text in that colour */
+body:not(.obx-open) #obx-tab { background: rgba(67,217,255,0.16) !important; color: #43D9FF !important; box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important; }
+body.obx-logs-off #obx-logtab { background: rgba(167,139,250,0.16) !important; color: #A78BFA !important; box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important; }
+body:not(.obx-side-on) #obx-pagetab { background: rgba(230,230,230,0.12) !important; color: #E6E6E6 !important; box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important; }
