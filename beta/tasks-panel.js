@@ -3064,13 +3064,21 @@ function dayStrip() {
   const sig = Q.q0 + '|' + Q.ti + '|' + Math.round(cw * 10);
   if (bar.dataset.sig !== sig) {
     bar.dataset.sig = sig;
-    let h = `<b class="qprog"><i class="qhead"></i></b>`; let mons = '';
+    let h = `<b class="qprog"><i class="qhead"></i></b>`; let mons = ''; const labs = [];
+    const wkNo = d => { const sun = new Date(d.getTime() - d.getUTCDay() * 864e5), j = new Date(Date.UTC(sun.getUTCFullYear(), 0, 1)), first = new Date(Date.UTC(sun.getUTCFullYear(), 0, 1 + (7 - j.getUTCDay()) % 7)); return Math.round((sun - first) / 864e5 / 7) + 1; };
     for (let i = 0; i < Q.n; i++) {
       const x = new Date(Q.q0 + i * 864e5), wd = x.getUTCDay(), dd = x.getUTCDate();
       const cls = (i === Q.ti ? ' now' : '') + (wd === 5 || wd === 6 ? ' we' : '') + (dd === 1 ? ' m1' : '') + (i < Q.ti ? ' past' : '');
       const lbl = i === Q.ti || cw >= 16 || dd === 1 ? String(dd) : '';
-      if (dd === 1) mons += `<span class="qmon" style="left:${(i / Q.n * 100).toFixed(4)}%">${MON[x.getUTCMonth()]}</span>`;   // month names sit faintly under the strip
+      if (dd === 1) labs.push({ i, t: MON[x.getUTCMonth()], m: 1 });   // month names sit faintly under the strip
+      if (wd === 0) labs.push({ i, t: 'W' + wkNo(x) });   // week numbers (Sunday weeks) under each week's first day
       h += `<i class="${cls.trim()}" data-d="${i - Q.ti}" data-ts="${Q.q0 + i * 864e5}" style="width:${(100 / Q.n).toFixed(4)}%">${lbl}</i>`;
+    }
+    labs.sort((a, b) => a.i - b.i || (b.m || 0) - (a.m || 0));
+    for (let k = 0; k < labs.length; k++) {   // a month and a week label within 2 days of each other share one label, so they never overlap
+      const a = labs[k], b = labs[k + 1];
+      if (b && b.i - a.i <= 2 && (a.m || b.m) && !(a.m && b.m)) { const mo = a.m ? a : b, wk = a.m ? b : a; mons += `<span class="qmon" style="left:${(mo.i / Q.n * 100).toFixed(4)}%">${mo.t}<em> · ${wk.t}</em></span>`; k++; continue; }
+      mons += `<span class="qmon${a.m ? '' : ' qwk'}" style="left:${(a.i / Q.n * 100).toFixed(4)}%">${a.t}</span>`;
     }
     h += mons;
     bar.classList.add('obx-days', 'obx-q'); document.body.classList.add('obx-qbar'); bar.innerHTML = h;

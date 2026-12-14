@@ -4217,3 +4217,9 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 .colorbar.obx-days.obx-q i.past:not(.we) { background: rgba(57,217,138,0.2); color: #9FE8C3; }
 .colorbar.obx-days.obx-q i.now { background: #39D98A !important; color: #0E0E0E !important; }
 .colorbar.obx-days.obx-q i.we, .colorbar.obx-days.obx-q i.we.past { background: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; color: rgba(230,230,230,0.28) !important; }
+/* week numbers under the strip: same row as the months, fainter */
+.colorbar.obx-days.obx-q .qmon.qwk { color: rgba(230,230,230,0.13); letter-spacing: 1px; }
+.colorbar.obx-days.obx-q .qmon em { font-style: normal; color: rgba(230,230,230,0.13); letter-spacing: 1px; }
+/* month divider line: white, not green */
+.colorbar.obx-days.obx-q i.m1::after { background: rgba(255,255,255,0.6) !important; }
+.colorbar.obx-days.obx-q i.m1 { color: inherit; }
