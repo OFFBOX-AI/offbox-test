@@ -4790,6 +4790,16 @@ document.addEventListener('click', e => {
   updateDoc(doc(db, 'comments', cid), { text: v.slice(0, 4000), edited: !!c.edited, editedAt: serverTimestamp() }).catch(err => { c.text = old; paintComments(); toast('Not ticked: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); });
 }, true);
 // comments float over the bottom of the page as a glass panel: the page scrolls on underneath, blurred
+// fold / unfold / full size of the comments: the same slide as the task details panel (same speed and curve, height only, no fading)
+function cmAnim(box, change) {
+  if (box._cmA) { box._cmA.cancel(); box._cmA = null; }
+  const h0 = box.getBoundingClientRect().height; change(); if (typeof cmLayout === 'function') cmLayout();
+  const h1 = box.getBoundingClientRect().height; if (Math.abs(h1 - h0) < 4 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ease = 'cubic-bezier(.2,.8,.2,1)', ms = 320; box.classList.add('cm-anim');
+  box._cmA = box.animate([{ top: 'auto', height: h0 + 'px' }, { top: 'auto', height: h1 + 'px' }], { duration: ms, easing: ease });
+  box._cmA.onfinish = box._cmA.oncancel = () => { box.classList.remove('cm-anim'); box._cmA = null; };
+  const l = box.querySelector('.obx-cmts-l'); if (l && h1 > h0) l.animate([{ transform: 'translateY(14px)' }, { transform: 'none' }], { duration: ms, easing: ease });
+}
 function cmLayout() {
   const box = byId('obx-cmts'), ds = byId('obx-docscroll'), sec = document.querySelector('#obx-info-body > .obx-ix-sec'); if (!box) return;
   box.style.setProperty('--cmtop', (sec ? sec.offsetTop : 64) + 'px');
@@ -7015,8 +7025,8 @@ function paintComments() {
     ceInit(ce, send);
     box.querySelector('.send').onclick = send; cmToolsWire(box, ce);
     box.querySelector('.obx-cmts-h').onclick = e => {
-      if (e.target.closest('[data-cmx]')) { const on = !document.body.classList.contains('obx-cm-full'); document.body.classList.toggle('obx-cm-full', on); LS.set('obx_cm_full', on); if (on && box.classList.contains('min')) { box.classList.remove('min'); LS.set('obx_cmts_min', false); } cmFullBtn(box); const l = box.querySelector('.obx-cmts-l'); if (l) l.scrollTop = l.scrollHeight; return; }
-      box.classList.toggle('min'); LS.set('obx_cmts_min', box.classList.contains('min')); if (box.classList.contains('min')) { document.body.classList.remove('obx-cm-full'); LS.set('obx_cm_full', false); cmFullBtn(box); } };
+      if (e.target.closest('[data-cmx]')) { cmAnim(box, () => { const on = !document.body.classList.contains('obx-cm-full'); document.body.classList.toggle('obx-cm-full', on); LS.set('obx_cm_full', on); if (on && box.classList.contains('min')) { box.classList.remove('min'); LS.set('obx_cmts_min', false); } cmFullBtn(box); const l = box.querySelector('.obx-cmts-l'); if (l) l.scrollTop = l.scrollHeight; }); return; }
+      cmAnim(box, () => { box.classList.toggle('min'); LS.set('obx_cmts_min', box.classList.contains('min')); if (box.classList.contains('min')) { document.body.classList.remove('obx-cm-full'); LS.set('obx_cm_full', false); cmFullBtn(box); } }); };
     { // drag the top edge to make the comments taller or shorter
       const g = box.querySelector('.obx-cmts-grip'), apply = h => { box.style.setProperty('--cmh', h ? h + 'px' : ''); cmLayout(); };
       apply(LS.get('obx_cmts_h', 0));

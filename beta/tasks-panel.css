@@ -4591,7 +4591,7 @@ body.obx-touch #obx-cemen .it { height: 40px; }
 .obx-cmts-h .cmx:hover { border-color: rgba(67,217,255,0.5); color: #fff; }
 .obx-cmts-h .cmx.on { border-color: #43D9FF; background: rgba(67,217,255,0.12); color: #43D9FF; }
 #obx-info-body > .obx-cmts { transition: height 0.42s cubic-bezier(0.22,0.61,0.36,1), top 0.42s cubic-bezier(0.22,0.61,0.36,1); }
-#obx-info-body > .obx-cmts.min { height: 33px !important; overflow: hidden; }
+body #obx-info-body > .obx-cmts.min.min { height: 39px; overflow: hidden; }
 #obx-info-body > .obx-cmts.min .obx-cmts-l, #obx-info-body > .obx-cmts.min .obx-cmts-in, #obx-info-body > .obx-cmts.min .obx-cm-tools { display: flex !important; visibility: hidden; }
 body.obx-resizing #obx-info-body > .obx-cmts { transition: none; }
 .obx-cm .x .md .cco { display: flex; gap: 8px; align-items: flex-start; background: rgba(255,255,255,0.06); border-radius: 8px; padding: 6px 10px; margin: 3px 0; }
@@ -4607,3 +4607,19 @@ body.obx-resizing #obx-info-body > .obx-cmts { transition: none; }
 .obx-ceedit button:hover { background: rgba(255,255,255,0.08); color: #fff; }
 @keyframes obxCeIn { from { transform: translateY(6px); } to { transform: none; } }
 .obx-cm.editing .b { box-shadow: 0 0 0 1.5px rgba(67,217,255,0.6); }
+#obx-info-body > .obx-cmts { transition: none !important; }
+#obx-info-body > .obx-cmts.cm-anim { overflow: hidden; }
+/* comments bar = the task details bar: same height, colour, lines, label, fold arrow and icon buttons (no blue tint) */
+#obx-info-body > .obx-cmts .obx-cmts-h { height: 37px; box-sizing: border-box; padding: 6px 12px; gap: 0; background: #131313; border-top: 1px solid rgba(230,230,230,0.06); border-bottom: 1px solid rgba(230,230,230,0.06); color: rgba(230,230,230,0.45); }
+#obx-info-body > .obx-cmts .obx-cmts-h > .ti-message-circle { display: none; }
+#obx-info-body > .obx-cmts .obx-cmts-h .cmfold { margin: 0 4px 0 0; transition: transform 0.32s cubic-bezier(.2,.8,.2,1), background 0.15s, color 0.15s; }
+#obx-info-body > .obx-cmts .obx-cmts-h .obx-ix-lbl { font: 700 10px/15px 'IBM Plex Mono', monospace; letter-spacing: 2px; text-transform: uppercase; color: rgba(230,230,230,0.45); }
+#obx-info-body > .obx-cmts .obx-cmts-h .n { margin-left: 8px; font: 700 10px/15px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.45); }
+#obx-info-body > .obx-cmts .obx-cmts-h .cmx { margin-left: auto; width: 26px; height: 18px; border: none !important; background: none !important; color: rgba(230,230,230,0.4) !important; border-radius: 3px; font-size: 13px; }
+#obx-info-body > .obx-cmts .obx-cmts-h .cmx:hover { color: #E6E6E6 !important; background: rgba(255,255,255,0.06) !important; }
+#obx-info-body > .obx-cmts .obx-cmts-h .cmx.on { color: #E6E6E6 !important; }
+/* the drag handle: a bigger handle and a much bigger area to grab */
+.obx-cmts-grip.obx-row-grip { top: -11px !important; height: 22px !important; }
+.obx-cmts-grip.obx-row-grip .obx-gh { width: 72px !important; height: 6px !important; border-radius: 3px !important; }
+.obx-cmts-grip.obx-row-grip:hover .obx-gh, body.obx-rs-y .obx-cmts-grip.obx-row-grip .obx-gh { width: 96px !important; height: 6px !important; }
+.obx-cmts-grip.obx-row-grip::after { display: none !important; }
