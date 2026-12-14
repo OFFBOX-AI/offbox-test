@@ -4163,3 +4163,18 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 .colorbar.obx-days.obx-q i.we, .colorbar.obx-days.obx-q i.we.past { background: none; box-shadow: inset -1px 0 0 #050505; opacity: 1; color: #4A4A4A; font-size: 7px; align-items: flex-end; padding-bottom: 1px; height: 14px; clip-path: inset(4px 0 0 0); }
 .colorbar.obx-days.obx-q i.we.now { background: #39D98A; color: #0E0E0E; clip-path: none; }
 .colorbar.obx-days.obx-q i.now { background: #39D98A; box-shadow: inset -1px 0 0 #050505; }
+/* weekends v3: a short low box, no number (hover still tells the day) */
+.colorbar.obx-days.obx-q i.we, .colorbar.obx-days.obx-q i.we.past { clip-path: none; background: none; box-shadow: inset -1px 0 0 #050505; color: transparent; font-size: 0; padding: 0; }
+.colorbar.obx-days.obx-q i.we::before { content: ''; position: absolute; left: 1px; right: 2px; bottom: 2px; height: 5px; background: rgba(255,255,255,0.13); }
+.colorbar.obx-days.obx-q i.we.past::before { background: rgba(57,217,138,0.35); }
+.colorbar.obx-days.obx-q i.we.now { font-size: 8px; color: #0E0E0E; }
+.colorbar.obx-days.obx-q i.we.now::before { display: none; }
+/* month names: faint, just under the strip, so every box keeps its day number */
+.colorbar.obx-days.obx-q i.m1 { color: inherit; justify-content: center; padding-left: 0; }
+.colorbar.obx-days.obx-q .qmon { position: absolute; top: 15px; margin-left: 3px; font: 700 8px/1 'IBM Plex Mono', monospace; letter-spacing: 1.5px; color: rgba(230,230,230,0.22); pointer-events: none; z-index: 0; }
+.colorbar.obx-days.obx-q:hover .qmon { opacity: 0; }
+/* clear separation between the three months: a bright divider through the strip and down to the month name, and a small gap */
+.colorbar.obx-days.obx-q i.m1 { box-shadow: inset -1px 0 0 #050505 !important; border-left: 3px solid #0A0A0A; }
+.colorbar.obx-days.obx-q i.m1::after { content: ''; position: absolute; left: -2px; top: 0; height: 26px; width: 1px; background: rgba(57,217,138,0.75); z-index: 2; }
+.colorbar.obx-days.obx-q .qmon { margin-left: 5px; top: 16px; color: rgba(230,230,230,0.3); }
+.colorbar.obx-days.obx-q:hover i.m1::after { height: 14px; }

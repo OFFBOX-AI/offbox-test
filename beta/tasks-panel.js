@@ -3064,13 +3064,15 @@ function dayStrip() {
   const sig = Q.q0 + '|' + Q.ti + '|' + Math.round(cw * 10);
   if (bar.dataset.sig !== sig) {
     bar.dataset.sig = sig;
-    let h = `<b class="qprog"><i class="qhead"></i></b>`;
+    let h = `<b class="qprog"><i class="qhead"></i></b>`; let mons = '';
     for (let i = 0; i < Q.n; i++) {
       const x = new Date(Q.q0 + i * 864e5), wd = x.getUTCDay(), dd = x.getUTCDate();
       const cls = (i === Q.ti ? ' now' : '') + (wd === 5 || wd === 6 ? ' we' : '') + (dd === 1 ? ' m1' : '') + (i < Q.ti ? ' past' : '');
-      const lbl = dd === 1 ? MON[x.getUTCMonth()] : i === Q.ti || cw >= 16 ? String(dd) : '';
+      const lbl = i === Q.ti || cw >= 16 || dd === 1 ? String(dd) : '';
+      if (dd === 1) mons += `<span class="qmon" style="left:${(i / Q.n * 100).toFixed(4)}%">${MON[x.getUTCMonth()]}</span>`;   // month names sit faintly under the strip
       h += `<i class="${cls.trim()}" data-d="${i - Q.ti}" data-ts="${Q.q0 + i * 864e5}" style="width:${(100 / Q.n).toFixed(4)}%">${lbl}</i>`;
     }
+    h += mons;
     bar.classList.add('obx-days', 'obx-q'); document.body.classList.add('obx-qbar'); bar.innerHTML = h;
   }
   const pb = bar.querySelector('.qprog'), lb = bar.querySelector('.qlbl');
