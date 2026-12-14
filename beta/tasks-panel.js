@@ -4801,13 +4801,16 @@ function cmAnim(box, change) {
   const h1 = box.getBoundingClientRect().height; if (Math.abs(h1 - h0) < 4 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const ease = 'cubic-bezier(.2,.8,.2,1)', ms = 320; box.classList.add('cm-anim');
   box._cmA = box.animate([{ top: 'auto', height: h0 + 'px' }, { top: 'auto', height: h1 + 'px' }], { duration: ms, easing: ease });
-  box._cmA.onfinish = box._cmA.oncancel = () => { box.classList.remove('cm-anim'); box._cmA = null; };
+  box._cmA.onfinish = box._cmA.oncancel = () => { box.classList.remove('cm-anim'); box._cmA = null; cmLayout(); const l2 = box.querySelector('.obx-cmts-l'); if (l2 && !box.classList.contains('min')) l2.scrollTop = l2.scrollHeight; };   // land on the newest message
   const l = box.querySelector('.obx-cmts-l'); if (l && h1 > h0) l.animate([{ transform: 'translateY(14px)' }, { transform: 'none' }], { duration: ms, easing: ease });
 }
-function cmMinH(box) { const q = s => box.querySelector(s), h = q('.obx-cmts-h'), t = q('.obx-cm-tools'), i = q('.obx-cmts-in'), e = q('.obx-ceedit'); return (h ? h.offsetHeight : 37) + (t ? t.offsetHeight : 0) + (i ? i.offsetHeight + 3 : 70) + (e ? e.offsetHeight + 6 : 0); }
+// the lowest the comments go: the bar + the message box (the formatting toolbar and the messages fold away)
+function cmMinH(box) { const q = s => box.querySelector(s), h = q('.obx-cmts-h'), i = q('.obx-cmts-in'), e = q('.obx-ceedit'); return (h ? h.offsetHeight : 37) + (i ? i.offsetHeight + 2 : 50) + (e ? e.offsetHeight + 6 : 0); }
+// close to the bottom the toolbar and the message list get out of the way, so the message box is never pushed down
+function cmTight(box) { const t = box.querySelector('.obx-cm-tools'), th = (t && t.offsetHeight) || 26; box.classList.toggle('cm-tight', box.classList.contains('min') || box.getBoundingClientRect().height < cmMinH(box) + th + 20); }
 function cmLayout() {
   const box = byId('obx-cmts'), ds = byId('obx-docscroll'), sec = document.querySelector('#obx-info-body > .obx-ix-sec'); if (!box) return;
-  const mh = cmMinH(box) + 'px'; if (box.style.getPropertyValue('--cmmin') !== mh) box.style.setProperty('--cmmin', mh);
+  const mh = cmMinH(box) + 'px'; if (box.style.getPropertyValue('--cmmin') !== mh) box.style.setProperty('--cmmin', mh); cmTight(box);
   const bar = document.querySelector('#obx-info-body > .obx-ix-bar');   // full size: right under the status row
   const ct = (bar ? bar.offsetTop + bar.offsetHeight + 6 : sec ? sec.offsetTop : 64) + 'px'; if (box.style.getPropertyValue('--cmtop') !== ct) box.style.setProperty('--cmtop', ct);
   if (ds) { const pb = Math.round(box.offsetHeight + 8) + 'px'; if (ds.style.paddingBottom !== pb) ds.style.paddingBottom = pb; }   // only write when it changes (no layout loop)

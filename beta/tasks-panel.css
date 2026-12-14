@@ -4673,3 +4673,13 @@ body.obx-vt #obx-info-body > .obx-cmts { background: rgba(18,18,18,0.96) !import
 .obx-ce { background-color: rgba(0,0,0,0.28); }
 /* white frosted tint instead of a blue one */
 #obx-info-body > .obx-cmts, body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: linear-gradient(rgba(255,255,255,0.07), rgba(255,255,255,0.07)), rgba(20,20,20,0.8) !important; }
+/* folded / dragged to the bottom: only the bar and the message box; nothing can push the box out of view */
+#obx-info-body > .obx-cmts { display: flex; flex-direction: column; }
+#obx-info-body > .obx-cmts > .obx-cmts-h, #obx-info-body > .obx-cmts > .obx-cm-tools, #obx-info-body > .obx-cmts > .obx-cmts-in, #obx-info-body > .obx-cmts > .obx-ceedit { flex: none; }
+#obx-info-body > .obx-cmts > .obx-cmts-l { flex: 1 1 0px; min-height: 0 !important; }
+#obx-info-body > .obx-cmts.cm-tight > .obx-cm-tools { display: none !important; }
+#obx-info-body > .obx-cmts.cm-tight > .obx-cmts-l { flex: 1 1 0px !important; padding-top: 0 !important; padding-bottom: 0 !important; overflow: hidden; }
+#obx-info-body > .obx-cmts.min > .obx-cmts-l { visibility: hidden; }
+#obx-info-body > .obx-cmts > .obx-cmts-in { margin-top: auto; }
+/* glass back to dark, with no colour cast (pure neutral black) */
+#obx-info-body > .obx-cmts, body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: rgba(12,12,12,0.84) !important; }
