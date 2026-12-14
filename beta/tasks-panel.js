@@ -148,7 +148,7 @@ function mount() {
     </div>
     <div class="q-content active">
       <div class="obx-cols">
-        <div class="obx-c-tree" id="obx-tree"><button type="button" class="obx-tree-rail" id="obx-tree-rail" title="Open all tasks"><span class="obx-rail-btn"><i class="ti ti-chevrons-right"></i></span><span class="obx-rail-lbl">ALL TASKS</span><span class="obx-rail-dots"><i style="--c:#FFDD43"></i><i style="--c:#FF4483"></i><i style="--c:#48FFA2"></i><i style="--c:#47D7FF"></i></span></button><div class="obx-tree-h"><button type="button" class="obx-tree-min" id="obx-tree-min" title="Minimize all tasks"><i class="ti ti-chevrons-left"></i></button><span class="obx-label">All tasks</span><span class="obx-tree-hint">drag into This week</span></div><div class="obx-tree-body" id="obx-tree-body"></div><div class="obx-tree-grip" id="obx-tree-grip" title="Drag to resize. Double-click to reset."></div></div>
+        <div class="obx-c-tree" id="obx-tree"><button type="button" class="obx-tree-rail" id="obx-tree-rail" title="Open all tasks"><span class="obx-rail-btn"><i class="ti ti-chevrons-right"></i></span><span class="obx-rail-lbl">ALL TASKS</span><span class="obx-rail-dots"><i style="--c:#FFDD43"></i><i style="--c:#FF4483"></i><i style="--c:#48FFA2"></i><i style="--c:#47D7FF"></i></span></button><div class="obx-tree-h"><button type="button" class="obx-tree-min" id="obx-tree-min" title="Minimize all tasks"><i class="ti ti-chevrons-left"></i></button><span class="obx-label">All tasks</span><span class="obx-tree-hint">drag into This week</span><button type="button" class="obx-tree-done" id="obx-tree-done" title="Show tasks finished in the last 30 days"><i class="ti ti-circle-check"></i>DONE</button></div><div class="obx-tree-body" id="obx-tree-body"></div><div class="obx-tree-grip" id="obx-tree-grip" title="Drag to resize. Double-click to reset."></div></div>
         <div class="obx-c-tasks">
       <form class="obx-add" id="obx-add" autocomplete="off">
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
@@ -500,7 +500,7 @@ const ownerOf = t => (t.assigneeEmails || [])[0] || '';
 const isOwner = t => !!ownerOf(t) && st.myEmails.includes(ownerOf(t));
 const canEdit = t => !!st.user;   // for now every founder can change every task (Abdullah's call while testing)
 const isMine = t => (t.assigneeEmails || []).some(e => st.myEmails.includes(e));
-const find = id => st.open.get(id) || st.closedToday.get(id);
+const find = id => st.open.get(id) || st.closedToday.get(id) || (st.doneOld && st.doneOld.get(id));
 
 // ---- render (keyed: rows are updated in place, so only real changes animate) ------------------------
 let _raf = 0;
@@ -650,8 +650,26 @@ const PILLARS = [['experience', 'Experiences', '#FFDD43'], ['brand', 'Brand', '#
 st.treeOpen = new Set(LS.get('obx_tree_open', []));
 let _treeSig = '';
 const stripObj = n => String(n || '').replace(/^\s*OBJ\s*[:\-]\s*/i, '');
+// Done switch: loads the last 30 days of finished tasks once, only when someone turns it on (about one read per task)
+st.doneOld = new Map(); st.showDone = false; st.doneLoaded = false;
+async function toggleDone() {
+  st.showDone = !st.showDone;
+  const b = byId('obx-tree-done'); if (b) b.classList.toggle('on', st.showDone);
+  if (st.showDone && !st.doneLoaded) {
+    if (b) b.classList.add('busy');
+    try {
+      const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+      const snap = await getDocs(query(collection(db, 'tasks'), where('closedDay', '>=', since)));
+      snap.docs.forEach(d => { const t = { id: d.id, ...d.data() }; if (!st.open.has(d.id)) st.doneOld.set(d.id, t); });
+      st.doneLoaded = true;
+    } catch (e) { toast('Could not load done tasks: ' + (e.code || e.message)); st.showDone = false; if (b) b.classList.remove('on'); }
+    if (b) b.classList.remove('busy');
+  }
+  _treeSig = ''; renderTree();
+}
 function treeData() {
   const m = new Map(st.open); st.closedToday.forEach((v, k) => m.set(k, v));
+  if (st.showDone) st.doneOld.forEach((v, k) => { if (!m.has(k)) m.set(k, v); });
   const docs = [...m.values()].filter(t => !t.archived);
   const pillars = PILLARS.map(([key, name, color]) => ({ id: 'p:' + key, key, name, color, kids: [], lvl: 0 }));
   const pBy = k => pillars.find(p => p.key === k);
@@ -663,7 +681,7 @@ function treeData() {
   docs.filter(t => Number(t.level) === 1).forEach(t => objs.set(t.id, { id: t.id, name: stripObj(t.name), pillar: t.pillarName, kids: [], lvl: 1, doc: t }));
   (st.objectives || []).forEach(o => { if (!objs.has(o.id) && !objs.has(byNid.get(o.id))) objs.set(o.id, { id: o.id, name: stripObj(o.name), pillar: o.pillar, kids: [], lvl: 1, doc: { id: o.id, name: o.name, level: 1, pillarName: o.pillar } }); });
   objs.forEach(o => nodes.set(o.id, o));
-  const tasks = docs.filter(t => (t.level === undefined || Number(t.level) >= 2) && bucket(t.status) !== 'hidden' && (bucket(t.status) !== 'done' || st.closedToday.has(t.id)));   // tasks finished today stay in the tree (at the bottom of their parent) so clicking them finds them
+  const tasks = docs.filter(t => (t.level === undefined || Number(t.level) >= 2) && bucket(t.status) !== 'hidden' && (bucket(t.status) !== 'done' || st.closedToday.has(t.id) || (st.showDone && st.doneOld.has(t.id))));   // tasks finished today stay in the tree (at the bottom of their parent) so clicking them finds them
   tasks.forEach(t => nodes.set(t.id, { id: t.id, t, doc: t, kids: [], lvl: 2 }));
   const other = { id: 'p:other', key: '', name: 'Other', color: '#8A8F98', kids: [], lvl: 0 };
   objs.forEach(o => (pBy(PILLAR_IMG(o.pillar)) || other).kids.push(o));
@@ -838,6 +856,7 @@ function initTree() {
   byId('obx-tree').classList.toggle('min', !st.treeShow);
   byId('obx-tree-rail').onclick = () => setTreeOpen(true);
   byId('obx-tree-min').onclick = () => setTreeOpen(false);
+  { const dn = byId('obx-tree-done'); if (dn) dn.onclick = e => { e.stopPropagation(); toggleDone(); }; }
   const body = byId('obx-tree-body'); if (!body) return;
   // double click a task or objective name: rename it right there (pillars keep their names)
   // (a click opens or closes a row and redraws it, so a double click is spotted by hand: two clicks on the same row)
