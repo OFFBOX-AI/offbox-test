@@ -237,7 +237,8 @@ function syncTick() {
     lock.releaseLock(); ufSave();
     try { addRunMs(Date.now() - T0); } catch (eR) {}
   }
-  if (minute === 2) { try { usageTick(); } catch (eU) { console.error('usage', eU); } }   // once an hour
+  try { var pr = PropertiesService.getScriptProperties(), hk = Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd HH');
+    if (pr.getProperty('USAGE_H') !== hk) { pr.setProperty('USAGE_H', hk); usageTick(); } } catch (eU) { console.error('usage', eU); }   // once an hour
 }
 
 function setMeta(fields) {
