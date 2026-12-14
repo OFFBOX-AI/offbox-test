@@ -4350,3 +4350,9 @@ body.obx-swapping .container > .header-row, body.obx-swapping #obx-logscroll { v
 /* during a switch the page is solid (its glass would capture a blurred copy of the log behind it) */
 body.obx-vt #obx-wide-in { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: linear-gradient(160deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.015) 38%, rgba(20,20,20,0) 100%), #0F1011 !important; }
 body.obx-keepclock .container > .header-row { visibility: visible !important; opacity: 1 !important; transition: none !important; }
+/* Today header, compact: logged-in time is small faint green text (no IN, no block); back / off are one short line */
+#obx-people .obx-st.in { background: none !important; color: rgba(57,217,138,0.7) !important; padding: 0 2px !important; font-size: 9px !important; font-weight: 600 !important; letter-spacing: 0.5px !important; }
+#obx-people .obx-tag.backw { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; flex: none; background: none !important; color: rgba(230,230,230,0.5) !important; padding: 0 2px !important; font-size: 9px !important; font-weight: 600; letter-spacing: 0.3px; line-height: 1; height: auto; }
+#obx-people .obx-tag.backw i { font-size: 11px; }
+#obx-people .obx-tag.backw .obx-ago { margin: 0 !important; opacity: 1 !important; }
+#obx-people .obx-tag.offg { background: none !important; color: rgba(230,230,230,0.55) !important; padding: 0 2px !important; height: auto !important; }

@@ -2317,10 +2317,10 @@ function renderToday() {
     // One clear status pill: time off, logged out, logged in, or not in yet.
     const pillS = off && off.kind === 'off' ? `<span class="obx-st off" title="${esc((off.reason || 'Time off') + (off.full ? '' : ', back at ' + t12(off.to)))}">${off.full ? 'OFF TODAY' : `<span class="obx-offbar" data-from="${esc(off.from || '')}" style="--p:${offPct(off.from, off.to)}"><span class="obx-offtx"><b>OFF</b> <span class="obx-cd obx-cdh" data-to="${esc(off.to)}">${cdHTML(off.to)}</span></span></span>`}</span>`
       : d.loggedOut ? `<span class="obx-st out">OUT ${esc(t12(d.logoutAt))}</span>`
-      : d.loginAt ? `<span class="obx-st in">IN ${esc(t12(d.loginAt))}</span>`
+      : d.loginAt ? `<span class="obx-st in" title="Logged in at ${esc(t12(d.loginAt))}">${esc(t12(d.loginAt))}</span>`   // just the time, small: being in is the normal case
       : workday && now.min >= WORK.start ? '<span class="obx-st none">NOT IN</span>' : '';
     const tags = [d.blocker ? `<span class="obx-tag blk" title="${esc(d.blocker)}">BLOCKED</span>` : '',
-      off && off.kind === 'back' ? `<span class="obx-tag backw">BACK <span class="obx-ago" data-at="${esc(off.to)}">${esc(agoText(off.to))}</span></span>` : off && off.kind === 'later' ? `<span class="obx-tag offg" title="${esc('Off ' + t12(off.from) + ' to ' + t12(off.to) + (off.reason ? ' · ' + off.reason : ''))}"><b>OFF</b> ${esc(t12(off.from))}</span>` : ''].join('');
+      off && off.kind === 'back' ? `<span class="obx-tag backw" title="Back from time off"><i class="ti ti-arrow-back-up"></i><span class="obx-ago" data-at="${esc(off.to)}">${esc(agoText(off.to))}</span></span>` : off && off.kind === 'later' ? `<span class="obx-tag offg" title="${esc('Off ' + t12(off.from) + ' to ' + t12(off.to) + (off.reason ? ' · ' + off.reason : ''))}"><b>OFF</b> ${esc(t12(off.from))}</span>` : ''].join('');
     if (!d.loginAt || d.loggedOut) delete active[p.email];
     const doing = '';
     if (ub.length) {
