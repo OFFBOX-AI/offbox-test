@@ -528,8 +528,7 @@ function rolledStatus(t) {
   const ks = kidsOf(t.id); if (!ks.length) return null;
   const open = ks.filter(k => st.open.has(k.id) && bucket(k.status) !== 'done'), b = open.map(k => bucket(k.status));
   if (!open.length) return ks.some(k => st.closedToday.has(k.id)) ? 'DONE' : null;
-  if (b.includes('blocked')) { const bk = open.find(k => bucket(k.status) === 'blocked'); return (BLOCK_KINDS.find(x => x.k === blockKind(bk)) || BLOCK_KINDS[4]).status; }
-  if (b.includes('active')) return 'ACTIVE';
+  if (b.includes('active') || b.includes('blocked')) return 'ACTIVE';   // a blocker lives only on the subtask that waits; its parents just show work in progress (never a second copy of the blocker)
   if (b.every(x => x === 'backlog')) return 'Backlog';
   return 'TODO';
 }
@@ -542,8 +541,7 @@ function rollupParents() {
     const want = rolledStatus(p); if (!want || bucket(want) === bucket(p.status)) return;
     if (Date.now() - (_roll.get(pid) || 0) < 15000) return; _roll.set(pid, Date.now());
     const closed = want === 'DONE', f = { status: want, open: !closed, closedDay: closed ? todayStr() : '' };
-    if (bucket(want) === 'blocked') { const bk = ks.find(k => bucket(k.status) === 'blocked'); f.block = bk && bk.block ? Object.assign({}, bk.block, { from: 'subtask', why: (bk.block.why || '') ? bk.block.why : 'A subtask is blocked: ' + bk.name }) : { by: '', why: 'A subtask is blocked: ' + (bk ? bk.name : ''), owner: '', from: 'subtask', day: todayStr(), added: false }; }
-    else if (p.block) f.block = null;
+    if (p.block) f.block = null;
     write(pid, f, ['status']);
   });
 }
@@ -4492,7 +4490,7 @@ function sendBlockers() {
 // Under the unblocker's name in Today's goals: the tasks they have to unblock for someone.
 function unblockFor(email) {
   const k = canonical(email);
-  return allTasks().filter(t => t.block && canonical(t.block.by) === k && bucket(t.status) === 'blocked' && !t.archived);
+  return allTasks().filter(t => t.block && canonical(t.block.by) === k && bucket(t.status) === 'blocked' && !t.archived && !isParent(t));   // a parent never shows as a blocker (only the subtask that waits)
 }
 window.__obxBlockForm = id => openBlockForm(find(id), 'BLOCKED', null);   // test hook: opens the Block form for a task
 window.__obxdd = () => st.dd && { x: st.dd.x, y: st.dd.y, src: st.dd.src, tgt: st.dd.tgt && (st.dd.tgt.kind + ':' + (st.dd.tgt.key || '')) };
@@ -8447,8 +8445,8 @@ function healBlockers() {
     if (bucket(t.status) === 'blocked' && !hasBlock(t)) {
       HEAL.add(t.id); const back = t.block && t.block.prev && bucket(t.block.prev) !== 'blocked' ? t.block.prev : 'TODO';
       write(t.id, { status: back, open: true, closedDay: '', block: null }, ['status'], true); console.info('[OBX] blocked with nobody named: back to', back, t.name);
-    } else if (isParent(t) && hasBlock(t)) {
-      HEAL.add(t.id); write(t.id, { status: 'TODO', open: true, closedDay: '', block: null }, ['status'], true); console.info('[OBX] parent carried a blocker: cleared', t.name);
+    } else if (isParent(t) && (hasBlock(t) || bucket(t.status) === 'blocked')) {
+      HEAL.add(t.id); write(t.id, { status: rolledStatus(t) || 'TODO', open: true, closedDay: '', block: null }, ['status'], true); console.info('[OBX] parent carried a blocker: cleared', t.name);
     }
   });
 }
