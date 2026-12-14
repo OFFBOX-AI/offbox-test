@@ -4697,6 +4697,7 @@ function cmRich(text) {
     let m;
     if ((m = l.match(/^\s*(#{1,3})\s+(.*)$/))) { out.push(`<div class="h h${m[1].length}">${cmInline(m[2])}</div>`); i++; continue; }
     if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { out.push('<hr>'); i++; continue; }
+    if ((m = l.match(/^\s*!>\s?(\S+)?\s*(.*)$/))) { const em = m[1] && !/^[\w*_~`\[]/.test(m[1]) ? m[1] : '💡', tx = m[1] && em !== m[1] ? m[1] + ' ' + m[2] : m[2]; out.push(`<div class="cco"><span class="em">${esc(em)}</span><div>${cmInline(tx)}</div></div>`); i++; continue; }
     if (/^\s*>\s?/.test(l)) { const buf = []; while (i < L.length && /^\s*>\s?/.test(L[i])) buf.push(L[i++].replace(/^\s*>\s?/, '')); out.push(`<blockquote>${buf.map(cmInline).join('<br>')}</blockquote>`); continue; }
     if (!l.trim()) { if (out.length && out[out.length - 1] !== '<div class="sp"></div>') out.push('<div class="sp"></div>'); i++; continue; }
     const buf = []; while (i < L.length && L[i].trim() && !listRe.test(L[i]) && !/^\s*(```|\||#{1,3}\s|>|(-{3,}|\*{3,})\s*$)/.test(L[i])) buf.push(L[i++]);
@@ -4805,14 +4806,31 @@ function cmNameColor(e) { const k = canonical(e || ''); let h = 0; for (let i = 
 // a small burst of confetti from an element (a checklist finished, a decision made)
 function confetti(el) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const r = el.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2, cols = ['#43D9FF', '#FF3D7F', '#48FFA2', '#FFDD43', '#A78BFA', '#FFFFFF'];
-  for (let i = 0; i < 46; i++) {
-    const d = document.createElement('i'); d.className = 'obx-cf'; d.style.cssText = `left:${x0}px;top:${y0}px;background:${cols[i % cols.length]};width:${4 + Math.random() * 5}px;height:${6 + Math.random() * 7}px;border-radius:${Math.random() < 0.35 ? '50%' : '1px'}`;
-    document.body.appendChild(d);
-    const a = Math.random() * Math.PI * 2, v = 90 + Math.random() * 170, dx = Math.cos(a) * v, dy = Math.sin(a) * v - 120, rot = (Math.random() - 0.5) * 900;
-    d.animate([{ transform: 'translate(-50%,-50%) rotate(0)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${rot / 2}deg)`, opacity: 1, offset: 0.45 }, { transform: `translate(calc(-50% + ${dx * 1.25}px), calc(-50% + ${dy + 260}px)) rotate(${rot}deg)`, opacity: 0 }],
-      { duration: 1100 + Math.random() * 500, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' }).onfinish = () => d.remove();
-  }
+  // real physics: each piece is thrown up and out, gravity pulls it back down, air slows it, and it tumbles and flutters as it falls
+  const r = el.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height * 0.4, dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cv = document.createElement('canvas'); cv.className = 'obx-cfc'; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; document.body.appendChild(cv);
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const cols = ['#43D9FF', '#FF3D7F', '#48FFA2', '#FFDD43', '#A78BFA', '#FFFFFF', '#FF8A4C'];
+  const P = Array.from({ length: 90 }, () => { const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 0.95, v = 520 + Math.random() * 620;
+    return { x: x0 + (Math.random() - 0.5) * r.width * 0.5, y: y0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, w: 6 + Math.random() * 6, h: 3 + Math.random() * 5, rot: Math.random() * Math.PI * 2, vr: (Math.random() - 0.5) * 14, tilt: Math.random() * Math.PI * 2, vt: 4 + Math.random() * 8, c: cols[(Math.random() * cols.length) | 0], round: Math.random() < 0.25, life: 2.6 + Math.random() * 1.4 }; });
+  let last = performance.now(), t = 0;
+  const step = now => {
+    const dt = Math.min(0.033, (now - last) / 1000); last = now; t += dt;
+    g.clearRect(0, 0, innerWidth, innerHeight); let alive = 0;
+    for (const p of P) {
+      if (t > p.life || p.y > innerHeight + 40) continue; alive++;
+      p.vy += 1500 * dt;                                   // gravity
+      const drag = Math.exp(-2.4 * dt); p.vx *= drag; p.vy *= p.vy > 0 ? Math.exp(-3.2 * dt) : drag;   // air: falling pieces reach a gentle top speed
+      p.tilt += p.vt * dt; p.vx += Math.sin(p.tilt) * 60 * dt;   // flutter side to side as it falls
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      const fade = Math.min(1, (p.life - t) / 0.5);
+      g.save(); g.globalAlpha = Math.max(0, fade); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(1, Math.abs(Math.cos(p.tilt)) * 0.85 + 0.15);
+      g.fillStyle = p.c; if (p.round) { g.beginPath(); g.arc(0, 0, p.h * 0.7, 0, Math.PI * 2); g.fill(); } else g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      g.restore();
+    }
+    if (alive) requestAnimationFrame(step); else cv.remove();
+  };
+  requestAnimationFrame(step);
 }
 // ---- Decisions & votes: one poll lives in polls/<id>; it can sit in the comments and in the task page at the same time (same votes)
 const POLL = { map: new Map(), unsub: null, task: '' };
@@ -4878,6 +4896,236 @@ document.addEventListener('click', e => {
   const v = e.target.closest && e.target.closest('[data-pv]'); if (v) { e.preventDefault(); e.stopPropagation(); pollVote(v.dataset.pv, +v.dataset.i); return; }
   const d = e.target.closest && e.target.closest('[data-pd]'); if (d) { e.preventDefault(); e.stopPropagation(); pollDecideMenu(d, d.dataset.pd); }
 }, true);
+// ===== The message box is a small version of the task page editor: same blocks, same drawing, same shortcuts =====
+// Lines are page blocks (text, headings, lists, to-dos, quotes, callouts, code, tables, dividers), @ tags become person chips
+// and links become link buttons as you write. Sent as the same markdown the comments draw.
+const CE = { el: null, blocks: [], send: null, slash: null, men: null };
+const CE_SLASH = ['paragraph', 'heading_1', 'heading_2', 'heading_3', 'bulleted_list_item', 'numbered_list_item', 'to_do', 'quote', 'callout', 'code', 'table', 'divider', 'poll'];
+const CE_LIST = ['bulleted_list_item', 'numbered_list_item', 'to_do'];
+function ceReset() { CE.blocks = [newBlock('paragraph')]; ceRender(CE.blocks[0].id, 0); }
+function ceInit(el, send) {
+  CE.el = el; CE.send = send; CE.blocks = [newBlock('paragraph')]; ceRender();
+  el.addEventListener('input', ceInput);
+  el.addEventListener('keydown', ceKey);
+  el.addEventListener('paste', cePaste);
+  el.addEventListener('click', e => {
+    const ck = e.target.closest('.ck'); if (ck) { e.preventDefault(); const b = ceBlk(ck); if (b) { ceSync(); b.x = !b.x; ceRender(b.id, -1); } return; }
+    const add = e.target.closest('[data-tadd]'); if (add) { e.preventDefault(); const b = ceBlk(add); if (b) { ceSync(); const w = Math.max(...b.rows.map(r => r.length)); if (add.dataset.tadd === 'row') b.rows.push(Array(w).fill('')); else b.rows.forEach(r => r.push('')); ceRender(); } }
+  });
+  el.addEventListener('blur', () => setTimeout(() => { if (!el.contains(document.activeElement)) { ceCloseMenus(); } }, 150));
+}
+const ceBlk = node => { const pb = node && node.closest && node.closest('.obx-ce .obx-pb'); return pb ? CE.blocks.find(b => b.id === pb.dataset.b) : null; };
+const ceEd = id => CE.el && CE.el.querySelector(`.obx-pb[data-b="${CSS.escape(id)}"] .tx`);
+function ceRender(focusId, pos) {
+  const el = CE.el; if (!el) return;
+  const nums = numbers(CE.blocks);
+  el.innerHTML = CE.blocks.map(b => `<div class="obx-pb k-${b.k}" data-b="${esc(b.id)}" style="--d:${b.d || 0}">${blockInner(b, nums[b.id])}</div>`).join('');
+  el.classList.toggle('empty', CE.blocks.length === 1 && CE.blocks[0].k === 'paragraph' && !plainOf(CE.blocks[0].t));
+  if (focusId) { const ed = ceEd(focusId) || el.querySelector(`.obx-pb[data-b="${CSS.escape(focusId)}"] .cell`); if (ed) { ed.focus && el.focus(); placeCaret(ed, pos === -1 ? ed.textContent.length : (pos || 0)); } }
+}
+function ceSync() {
+  if (!CE.el) return;
+  CE.el.querySelectorAll(':scope > .obx-pb').forEach(pb => {
+    const b = CE.blocks.find(x => x.id === pb.dataset.b); if (!b) return;
+    if (b.k === 'table') { b.rows = b.rows.map((r, ri) => r.map((c, ci) => { const cell = pb.querySelector(`.cell[data-r="${ri}"][data-c="${ci}"]`); return cell ? cleanHtml(cell.innerHTML) : c; })); return; }
+    const tx = pb.querySelector('.tx'); if (!tx) return;
+    b.t = b.k === 'code' ? tx.textContent : cleanHtml(tx.innerHTML);
+  });
+  // a block the browser merged or removed: keep only what is still on screen
+  const ids = new Set([...CE.el.querySelectorAll(':scope > .obx-pb')].map(x => x.dataset.b)); CE.blocks = CE.blocks.filter(b => ids.has(b.id));
+  if (!CE.blocks.length) { CE.blocks = [newBlock('paragraph')]; ceRender(CE.blocks[0].id, 0); }
+  CE.el.classList.toggle('empty', CE.blocks.length === 1 && CE.blocks[0].k === 'paragraph' && !plainOf(CE.blocks[0].t));
+}
+function ceCaretBlock() { const sel = window.getSelection(); if (!sel.rangeCount) return null; const n = sel.focusNode; const ed = n && (n.nodeType === 1 ? n : n.parentNode).closest && (n.nodeType === 1 ? n : n.parentNode).closest('.obx-ce .tx'); const b = ed && ceBlk(ed); return b ? { b, ed, off: caretOffset(ed) } : null; }
+function ceInput() {
+  ceSync();
+  const c = ceCaretBlock(); if (!c) { ceCloseMenus(); return; }
+  // the page's typing shortcuts: "- " list, "1. " numbers, "[] " to-do, "# " heading, "> " quote, "``` " code, "--- " line
+  if (c.b.k === 'paragraph') {
+    const txt = c.ed.textContent.replace(/ /g, ' ');
+    const sc = [[/^[-*•] $/, 'bulleted_list_item'], [/^1[.)] $/, 'numbered_list_item'], [/^\[\]\s?$|^\[ \] $/, 'to_do'], [/^# $/, 'heading_1'], [/^## $/, 'heading_2'], [/^### $/, 'heading_3'], [/^> $/, 'quote'], [/^```$/, 'code'], [/^---$/, 'divider'], [/^!> $/, 'callout']];
+    for (const [re, k] of sc) if (re.test(txt.slice(0, c.off)) && c.off === txt.slice(0, c.off).length) { const rest = c.ed.innerHTML.replace(/^(?:[-*•]|1[.)]|\[\s?\]|#{1,3}|>|```|---|!>)(?:\s|&nbsp;)?/, ''); ceTurn(k, rest); return; }
+  }
+  if (c.b.k !== 'code') { const sel = window.getSelection(), n = sel.focusNode, o = sel.focusOffset;
+    if (n && n.nodeType === 3 && /[\s\u00a0]$/.test(n.data.slice(0, o))) { const m = n.data.slice(0, o - 1).match(/(https?:\/\/[^\s\u00a0]+)$/);
+      if (m && !(n.parentNode.closest && n.parentNode.closest('a,.lchip'))) { const r = document.createRange(); r.setStart(n, o - 1 - m[1].length); r.setEnd(n, o - 1); r.deleteContents();
+        const tmp = document.createElement('span'); tmp.innerHTML = linkChipHtml(m[1], ''); const chip = tmp.firstElementChild; r.insertNode(chip);
+        const after = chip.nextSibling, cr = document.createRange(); if (after && after.nodeType === 3) cr.setStart(after, 1); else cr.setStartAfter(chip); cr.collapse(true); sel.removeAllRanges(); sel.addRange(cr); ceSync(); } } }
+  ceMentionCheck(c); ceSlashCheck(c);
+}
+function ceTurn(k, html) {
+  ceSync(); const c = ceCaretBlock(); let b = c ? c.b : CE.blocks[CE.blocks.length - 1];
+  if (k === 'poll') { ceCloseMenus(); pollForm(CE.el, (pid, q, opts) => addComment(CM.id, '🗳️ ' + q + '\n' + opts.map(o => '- ' + o).join('\n'), 'comment', { pollId: pid })); return; }
+  if (html !== undefined) b.t = html;
+  if (k === 'divider' || k === 'table') {
+    const blk = k === 'table' ? newBlock('table', '', { rows: [['', ''], ['', '']], hdr: true }) : newBlock('divider');
+    if (b.k === 'paragraph' && !plainOf(b.t)) { Object.assign(b, blk, { id: b.id }); } else CE.blocks.splice(CE.blocks.indexOf(b) + 1, 0, b = Object.assign(blk));
+    const nx = newBlock('paragraph'); CE.blocks.splice(CE.blocks.indexOf(b) + 1, 0, nx); ceRender(k === 'table' ? b.id : nx.id, 0); return;
+  }
+  b.k = k; if (k === 'to_do') b.x = false; if (k === 'callout') b.em = b.em || '💡'; if (k === 'code') b.t = plainOf(b.t);
+  ceRender(b.id, -1);
+}
+function ceKey(e) {
+  if (CE.men && ceMenKey(e)) return;
+  if (CE.slash && ceSlashKey(e)) return;
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ceSync(); CE.send && CE.send(); return; }
+  if (e.key === 'Tab') {   // inside a table: Tab / Shift+Tab move between cells, past the last cell adds a row
+    const sel = window.getSelection(), n = sel.focusNode, cell = n && (n.nodeType === 1 ? n : n.parentNode).closest && (n.nodeType === 1 ? n : n.parentNode).closest('.obx-ce .cell');
+    if (cell) { e.preventDefault(); ceSync(); const b = ceBlk(cell), r = +cell.dataset.r, cc = +cell.dataset.c, w = b.rows[0].length; let nr = r, nc = cc + (e.shiftKey ? -1 : 1);
+      if (nc >= w) { nc = 0; nr++; } if (nc < 0) { nc = w - 1; nr--; } if (nr < 0) return; if (nr >= b.rows.length) { b.rows.push(Array(w).fill('')); ceRender(); }
+      const t = CE.el.querySelector(`.obx-pb[data-b="${CSS.escape(b.id)}"] .cell[data-r="${nr}"][data-c="${nc}"]`); if (t) placeCaret(t, (t.textContent || '').length); return; }
+  }
+  const c = ceCaretBlock(); if (!c) return;
+  const { b, ed } = c;
+  if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); document.execCommand('insertLineBreak'); return; }
+  if (e.key === 'Enter') {
+    if (b.k === 'code') { e.preventDefault(); document.execCommand('insertText', false, '\n'); return; }
+    e.preventDefault(); ceSync();
+    if (CE_LIST.includes(b.k) && !plainOf(b.t)) { b.k = 'paragraph'; b.d = 0; ceRender(b.id, 0); return; }   // Enter on an empty list line ends the list
+    const sel = window.getSelection(), r = sel.getRangeAt(0).cloneRange(); r.setEndAfter(ed.lastChild || ed); const frag = r.extractContents(); const tmp = document.createElement('div'); tmp.appendChild(frag);
+    b.t = cleanHtml(ed.innerHTML);
+    const nb = newBlock(CE_LIST.includes(b.k) || b.k === 'quote' ? b.k : 'paragraph', cleanHtml(tmp.innerHTML), { d: CE_LIST.includes(b.k) ? (b.d || 0) : 0 });
+    if (nb.k === 'to_do') nb.x = false;
+    CE.blocks.splice(CE.blocks.indexOf(b) + 1, 0, nb); ceRender(nb.id, 0); return;
+  }
+  if (e.key === 'Backspace' && c.off === 0 && window.getSelection().isCollapsed) {
+    ceSync();
+    if (b.k !== 'paragraph') { e.preventDefault(); if ((b.d || 0) > 0) b.d--; else { b.k = 'paragraph'; } ceRender(b.id, 0); return; }
+    const i = CE.blocks.indexOf(b), pv = CE.blocks[i - 1]; if (!pv) return;
+    e.preventDefault();
+    if (pv.k === 'divider' || pv.k === 'table') { CE.blocks.splice(i - 1, 1); ceRender(b.id, 0); return; }
+    const len = (pv.k === 'code' ? pv.t : plainOf(pv.t)).length; pv.t = (pv.t || '') + (b.t || ''); CE.blocks.splice(i, 1); ceRender(pv.id, len); return;
+  }
+  if (e.key === 'Tab' && CE_LIST.includes(b.k)) { e.preventDefault(); ceSync(); b.d = Math.max(0, Math.min(4, (b.d || 0) + (e.shiftKey ? -1 : 1))); ceRender(b.id, c.off); return; }
+  if ((e.ctrlKey || e.metaKey) && ['b', 'i', 'u'].includes(e.key.toLowerCase())) { e.preventDefault(); document.execCommand({ b: 'bold', i: 'italic', u: 'underline' }[e.key.toLowerCase()]); }
+}
+function cePaste(e) {
+  const cd = e.clipboardData; if (!cd) return;
+  const h = cd.getData('text/html'), t = cd.getData('text/plain');
+  if (h && /<(table|ul|ol|h[1-6]|pre|blockquote)\b/i.test(h)) { e.preventDefault(); ceInsertMd(htmlToMd(h)); return; }
+  if (t && /^https?:\/\/\S+$/.test(t.trim())) { e.preventDefault(); document.execCommand('insertHTML', false, linkChipHtml(t.trim(), '') + '&nbsp;'); ceSync(); return; }   // a pasted address becomes a link button
+  if (t && /\n/.test(t) && /^\s*([-*•]|\d+[.)]|#{1,3}|>|\||```)/m.test(t)) { e.preventDefault(); ceInsertMd(t); return; }
+  if (t) { e.preventDefault(); document.execCommand('insertText', false, t); }
+}
+function ceInsertMd(md) { ceSync(); const c = ceCaretBlock(), add = mdToBlocks(md); if (!add.length) return; const at = c ? CE.blocks.indexOf(c.b) : CE.blocks.length - 1; const cur = CE.blocks[at];
+  if (cur && cur.k === 'paragraph' && !plainOf(cur.t)) CE.blocks.splice(at, 1, ...add); else CE.blocks.splice(at + 1, 0, ...add);
+  const last = add[add.length - 1]; ceRender(last.id, -1); }
+// markdown -> page blocks (pasting, editing a sent comment)
+function mdToBlocks(md) {
+  const out = [], L = String(md || '').replace(/\r/g, '').split('\n'); let i = 0;
+  const inl = t => mdToHtml(t).replace(/(^|\s)@([A-Za-z؀-ۿ][\w؀-ۿ]*)/g, (m, sp, nm) => { const p = (st.people || []).find(q => String(q.name || '').split(' ')[0].toLowerCase() === nm.toLowerCase()); return sp + (p ? mentionHtml(canonical(p.email), String(p.name).split(' ')[0]) : '@' + nm); });
+  while (i < L.length) {
+    const l = L[i]; let m;
+    if (/^\s*```/.test(l)) { const buf = []; i++; while (i < L.length && !/^\s*```/.test(L[i])) buf.push(L[i++]); i++; out.push(newBlock('code', buf.join('\n'))); continue; }
+    if (/^\s*\|.*\|\s*$/.test(l)) { const rows = []; while (i < L.length && /^\s*\|.*\|\s*$/.test(L[i])) { const r = L[i++]; if (/^\s*\|?\s*:?-{2,}/.test(r)) continue; rows.push(r.trim().replace(/^\||\|$/g, '').split('|').map(x => inl(x.trim()))); } out.push(newBlock('table', '', { rows, hdr: true })); continue; }
+    if ((m = l.match(/^(\s*)[-*•]\s+\[( |x|X)\]\s+(.*)$/))) { out.push(newBlock('to_do', inl(m[3]), { x: m[2] !== ' ', d: Math.floor(m[1].length / 2) })); i++; continue; }
+    if ((m = l.match(/^(\s*)[-*•]\s+(.*)$/))) { out.push(newBlock('bulleted_list_item', inl(m[2]), { d: Math.floor(m[1].length / 2) })); i++; continue; }
+    if ((m = l.match(/^(\s*)\d+[.)]\s+(.*)$/))) { out.push(newBlock('numbered_list_item', inl(m[2]), { d: Math.floor(m[1].length / 2) })); i++; continue; }
+    if ((m = l.match(/^\s*(#{1,3})\s+(.*)$/))) { out.push(newBlock('heading_' + m[1].length, inl(m[2]))); i++; continue; }
+    if ((m = l.match(/^\s*!>\s?(\S+)?\s*(.*)$/)) && /^\s*!>/.test(l)) { out.push(newBlock('callout', inl(m[2] || ''), { em: m[1] || '💡' })); i++; continue; }
+    if ((m = l.match(/^\s*>\s?(.*)$/))) { out.push(newBlock('quote', inl(m[1]))); i++; continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) { out.push(newBlock('divider')); i++; continue; }
+    out.push(newBlock('paragraph', inl(l))); i++;
+  }
+  while (out.length > 1 && out[out.length - 1].k === 'paragraph' && !plainOf(out[out.length - 1].t)) out.pop();
+  return out;
+}
+// page blocks -> the markdown the comments are stored in
+function ceInlineMd(html) {
+  const d = document.createElement('div'); d.innerHTML = html || '';
+  const walk = n => [...n.childNodes].map(c => {
+    if (c.nodeType === 3) return c.textContent.replace(/ /g, ' ');
+    if (c.nodeType !== 1) return '';
+    if (c.classList.contains('mention')) return '@' + String(c.textContent || '').replace(/^@/, '').split(' ')[0];
+    if (c.classList.contains('mchip')) return '@' + (c.dataset.m || c.textContent.trim());
+    if (c.classList.contains('lchip')) { const u = c.dataset.h || '', nm = (c.querySelector('.lnm') || {}).dataset; const n = nm && nm.n; return n && n !== linkKind(u).name ? `[${n}](${u})` : u; }
+    if (c.classList.contains('tlink')) return c.textContent;
+    const t = c.tagName, x = walk(c);
+    if (t === 'B' || t === 'STRONG') return x.trim() ? `**${x}**` : x;
+    if (t === 'I' || t === 'EM') return x.trim() ? `_${x}_` : x;
+    if (t === 'S' || t === 'STRIKE' || t === 'DEL') return `~~${x}~~`;
+    if (t === 'CODE') return '`' + x + '`';
+    if (t === 'A') { const h = c.getAttribute('href') || ''; return /^https?:/.test(h) ? (x && x !== h ? `[${x}](${h})` : h) : x; }
+    if (t === 'BR') return '\n';
+    return x;
+  }).join('');
+  return walk(d).replace(/⁠/g, '');
+}
+window.__ceToMd = () => ceToMd();
+function ceToMd() {
+  ceSync(); const nums = numbers(CE.blocks);
+  return CE.blocks.map(b => {
+    const ind = '  '.repeat(b.d || 0), t = b.k === 'code' ? b.t : ceInlineMd(b.t);
+    switch (b.k) {
+      case 'heading_1': return '# ' + t; case 'heading_2': return '## ' + t; case 'heading_3': return '### ' + t;
+      case 'bulleted_list_item': return ind + '- ' + t; case 'numbered_list_item': return ind + (nums[b.id] || 1) + '. ' + t;
+      case 'to_do': return ind + '- [' + (b.x ? 'x' : ' ') + '] ' + t;
+      case 'quote': return t.split('\n').map(x => '> ' + x).join('\n');
+      case 'callout': return '!> ' + (b.em || '💡') + ' ' + t;
+      case 'code': return '```\n' + (b.t || '') + '\n```';
+      case 'divider': return '---';
+      case 'table': { const rows = (b.rows || []).map(r => '| ' + r.map(c => ceInlineMd(c).replace(/\|/g, '/').replace(/\n/g, ' ')).join(' | ') + ' |'); if (!rows.length) return ''; return [rows[0], '|' + ' --- |'.repeat((b.rows[0] || []).length), ...rows.slice(1)].join('\n'); }
+      default: return t;
+    }
+  }).join('\n').replace(/\n{3,}/g, '\n\n');
+}
+// '/' in the message box: the page's block menu
+function ceCloseMenus() { CE.slash = null; CE.men = null; const a = byId('obx-ceslash'); if (a) a.remove(); const m = byId('obx-cemen'); if (m) m.remove(); }
+function ceSlashCheck(c) {
+  const txt = c.ed.textContent.slice(0, c.off), m = txt.match(/(?:^|\s)\/([\w ]{0,20})$/);
+  if (!m || c.b.k === 'code') { if (CE.slash) { CE.slash = null; const a = byId('obx-ceslash'); if (a) a.remove(); } return; }
+  const q = m[1].toLowerCase().trim(), items = CE_SLASH.map(k => SLASH.find(x => x[0] === k)).filter(Boolean).filter(x => !q || x[1].toLowerCase().includes(q) || x[0].includes(q.replace(/\s/g, '_')));
+  if (!items.length) { CE.slash = null; const a = byId('obx-ceslash'); if (a) a.remove(); return; }
+  CE.slash = { b: c.b.id, items, i: Math.min(CE.slash ? CE.slash.i : 0, items.length - 1), cut: m[1].length + 1 };
+  let menu = byId('obx-ceslash'); if (!menu) { menu = document.createElement('div'); menu.id = 'obx-ceslash'; menu.className = 'obx-slashlike'; document.body.appendChild(menu); menu.addEventListener('mousedown', ev => { ev.preventDefault(); const it = ev.target.closest('[data-i]'); if (it) { CE.slash.i = +it.dataset.i; ceSlashPick(); } }); }
+  menu.innerHTML = `<div class="h">Blocks</div>` + items.map((s, i) => `<div class="it${i === CE.slash.i ? ' on' : ''}" data-i="${i}"><span class="ic"><i class="ti ${s[2]}"></i></span><span class="tx"><b>${esc(s[1])}</b><small>${esc(s[3])}</small></span></div>`).join('');
+  const sel = window.getSelection(), rr = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : c.ed.getBoundingClientRect(), mh = menu.offsetHeight;
+  menu.style.left = Math.min(rr.left, innerWidth - 270) + 'px'; menu.style.top = Math.max(8, rr.top - 6 - mh) + 'px';   // the box sits at the bottom: the menu opens upwards
+  const on = menu.querySelector('.it.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+}
+function ceSlashKey(e) {
+  const s = CE.slash, menu = byId('obx-ceslash'); if (!menu) return false;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); s.i = (s.i + (e.key === 'ArrowDown' ? 1 : -1) + s.items.length) % s.items.length; menu.querySelectorAll('.it').forEach((x, i) => x.classList.toggle('on', i === s.i)); const on = menu.querySelector('.it.on'); if (on) on.scrollIntoView({ block: 'nearest' }); return true; }
+  if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); ceSlashPick(); return true; }
+  if (e.key === 'Escape') { e.preventDefault(); ceCloseMenus(); return true; }
+  return false;
+}
+function ceSlashPick() {
+  const s = CE.slash; if (!s) return; const k = s.items[s.i][0], b = CE.blocks.find(x => x.id === s.b); ceCloseMenus(); if (!b) return;
+  const ed = ceEd(b.id); if (ed) { const off = caretOffset(ed); deleteRange(ed, off - s.cut, off); b.t = cleanHtml(ed.innerHTML); placeCaret(ed, Math.max(0, off - s.cut)); }
+  ceTurn(k);
+}
+// '@' in the message box: pick a teammate, they show as a person chip right away
+function ceMentionCheck(c) {
+  const sel = window.getSelection(); const n = sel.focusNode, o = sel.focusOffset;
+  if (!n || n.nodeType !== 3) { if (CE.men) { CE.men = null; const m = byId('obx-cemen'); if (m) m.remove(); } return; }
+  const m = n.data.slice(0, o).match(/(?:^|[\s ])@([^\s @]{0,24})$/);
+  if (!m) { if (CE.men) { CE.men = null; const x = byId('obx-cemen'); if (x) x.remove(); } return; }
+  const q = m[1].toLowerCase(), seen = new Set();
+  const people = (st.people || []).map(p => canonical(p.email)).filter(e => e && e !== canonical(st.me) && !seen.has(e) && seen.add(e)).map(e => ({ e, n: nameOf(e) }));
+  const items = [{ e: '', n: 'everyone' }, ...people].filter(x => !q || x.n.toLowerCase().split(/\s+/).some(w => w.startsWith(q)) || x.n.toLowerCase().includes(q) || x.e.startsWith(q)).slice(0, 8);
+  if (!items.length) { CE.men = null; const x = byId('obx-cemen'); if (x) x.remove(); return; }
+  CE.men = { node: n, start: o - m[1].length - 1, end: o, items, i: CE.men && CE.men.node === n ? Math.min(CE.men.i, items.length - 1) : 0 };
+  let menu = byId('obx-cemen'); if (!menu) { menu = document.createElement('div'); menu.id = 'obx-cemen'; menu.className = 'obx-menlike'; document.body.appendChild(menu); menu.addEventListener('pointerdown', ev => { ev.preventDefault(); const it = ev.target.closest('[data-i]'); if (it) ceMenPick(+it.dataset.i); }); }
+  menu.innerHTML = items.map((x, i) => `<div class="it${i === CE.men.i ? ' on' : ''}" data-i="${i}">${x.e ? avatarHTML(x.e, 'mav') : '<span class="mav all"><i class="ti ti-users"></i></span>'}<span>${esc(x.e ? x.n : 'everyone')}</span></div>`).join('');
+  const r = document.createRange(); r.setStart(n, CE.men.start); r.collapse(true); const rr = r.getClientRects()[0] || n.parentNode.getBoundingClientRect();
+  menu.style.left = Math.round(Math.min(rr.left, innerWidth - 230)) + 'px'; menu.style.top = Math.round(Math.max(8, rr.top - menu.offsetHeight - 6)) + 'px';
+}
+function ceMenKey(e) {
+  const m = CE.men, menu = byId('obx-cemen'); if (!menu) return false;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); m.i = (m.i + (e.key === 'ArrowDown' ? 1 : -1) + m.items.length) % m.items.length; menu.querySelectorAll('.it').forEach((x, i) => x.classList.toggle('on', i === m.i)); return true; }
+  if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); ceMenPick(m.i); return true; }
+  if (e.key === 'Escape') { e.preventDefault(); ceCloseMenus(); return true; }
+  return false;
+}
+function ceMenPick(i) {
+  const m = CE.men; if (!m || !m.items[i] || !m.node.isConnected) { ceCloseMenus(); return; }
+  const it = m.items[i], r = document.createRange(); r.setStart(m.node, m.start); r.setEnd(m.node, m.end); r.deleteContents();
+  const tmp = document.createElement('span'); tmp.innerHTML = it.e ? mentionHtml(it.e, String(it.n).split(' ')[0]) : '<span class="mention all" data-m="" contenteditable="false">@everyone</span>';
+  const chip = tmp.firstChild, sp = document.createTextNode(' '); r.insertNode(sp); r.insertNode(chip);
+  const sel = window.getSelection(), c = document.createRange(); c.setStart(sp, 1); c.collapse(true); sel.removeAllRanges(); sel.addRange(c);
+  ceCloseMenus(); ceSync();
+}
 function cmInsert(ta, s) { ta.focus(); ta.setRangeText(s, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
 function cmToolsHtml() { return `<div class="obx-cm-tools"><button type="button" data-ins="- " title="Bullet list"><i class="ti ti-list"></i></button><button type="button" data-ins="1. " title="Numbered list"><i class="ti ti-list-numbers"></i></button><button type="button" data-ins="- [ ] " title="Checklist"><i class="ti ti-checkbox"></i></button><button type="button" data-ins="## " title="Heading"><i class="ti ti-heading"></i></button><button type="button" data-tbl="1" title="Table"><i class="ti ti-table"></i></button><button type="button" data-ins="> " title="Quote"><i class="ti ti-quote"></i></button><button type="button" data-code="1" title="Code"><i class="ti ti-code"></i></button><button type="button" data-poll="1" title="Decision / vote"><i class="ti ti-chart-bar"></i></button><span class="hint">Enter: new line · Ctrl+Enter: send</span></div>`; }
 function cmToolsWire(box, ta) {
@@ -4885,8 +5133,13 @@ function cmToolsWire(box, ta) {
   tl.addEventListener('mousedown', e => e.preventDefault());
   tl.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (ta && ta.classList && ta.classList.contains('obx-ce')) {   // the page-style editor: the button turns the current line into that block
+      if (b.dataset.poll) { pollForm(b, (pid, q, opts) => addComment(CM.id, '🗳️ ' + q + '\n' + opts.map(o => '- ' + o).join('\n'), 'comment', { pollId: pid })); return; }
+      const k = b.dataset.tbl ? 'table' : b.dataset.code ? 'code' : ({ '- ': 'bulleted_list_item', '1. ': 'numbered_list_item', '- [ ] ': 'to_do', '## ': 'heading_2', '> ': 'quote' })[b.dataset.ins];
+      if (k) ceTurn(k); return;
+    }
     const v = ta.value, p = ta.selectionStart, atStart = p === 0 || v[p - 1] === '\n', nl = atStart ? '' : '\n';
-    if (b.dataset.poll) { pollForm(b, (pid, q, opts) => addComment(CM.id, '🗳️ ' + q + '\n' + opts.map(o => '- ' + o).join('\n'), 'poll', { pollId: pid })); return; }
+    if (b.dataset.poll) { pollForm(b, (pid, q, opts) => addComment(CM.id, '🗳️ ' + q + '\n' + opts.map(o => '- ' + o).join('\n'), 'comment', { pollId: pid })); return; }
     if (b.dataset.tbl) cmInsert(ta, nl + '| Column | Column |\n| --- | --- |\n|  |  |\n');
     else if (b.dataset.code) cmInsert(ta, nl + '```\n\n```');
     else cmInsert(ta, nl + b.dataset.ins);
@@ -6036,7 +6289,7 @@ function slashPick() {
   if (k === 'image' || k === 'file') { touch(b.id); pickMedia(k === 'image' ? 'image/*' : '', b.id); return; }
   if (k === 'poll') {   // a decision in the page: the same poll is posted in the comments, so votes in either place count once
     const el = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"]`) || byId('obx-doc') || document.body;
-    pollForm(el, (pid, q, opts) => { const bb = (DOC.data && DOC.data.b[b.id]) || b; if (DOC.data && !DOC.data.b[b.id]) { DOC.data.b[b.id] = bb; if (!DOC.data.order.includes(b.id)) DOC.data.order.push(b.id); } bb.k = 'callout'; bb.em = '🗳️'; bb.t = esc('Decision: ' + q + ' (' + opts.join(' / ') + ')'); bb.poll = pid; touch(bb.id); renderDoc(); addComment(DOC.id || CM.id, '🗳️ ' + q + '\n' + opts.map(o => '- ' + o).join('\n'), 'poll', { pollId: pid }); });
+    pollForm(el, (pid, q, opts) => { const bb = (DOC.data && DOC.data.b[b.id]) || b; if (DOC.data && !DOC.data.b[b.id]) { DOC.data.b[b.id] = bb; if (!DOC.data.order.includes(b.id)) DOC.data.order.push(b.id); } bb.k = 'callout'; bb.em = '🗳️'; bb.t = esc('Decision: ' + q + ' (' + opts.join(' / ') + ')'); bb.poll = pid; touch(bb.id); renderDoc(); addComment(DOC.id || CM.id, '🗳️ ' + q + '\n' + opts.map(o => '- ' + o).join('\n'), 'comment', { pollId: pid }); });
     return;
   }
   if (k === 'divider' || k === 'table' || k === 'pagebreak') {
@@ -6730,15 +6983,12 @@ function paintComments() {
   let box = byId('obx-cmts');
   if (!box) {
     box = document.createElement('div'); box.id = 'obx-cmts'; box.className = 'obx-cmts' + (LS.get('obx_cmts_min', false) ? ' min' : '');
-    box.innerHTML = `<div class="obx-cmts-grip obx-row-grip" title="Drag to resize the comments. Double-click to reset."><i class="obx-gh"></i></div><div class="obx-cmts-h"><i class="ti ti-message-circle"></i><span class="obx-ix-lbl">Comments</span><b class="n"></b><button type="button" class="cmx" data-cmx="1" title="Comments full size (hide the page)"><i class="ti ti-arrows-maximize"></i></button><i class="ti ti-chevron-down tog"></i></div><div class="obx-cmts-l"></div>
-      ${cmToolsHtml()}<div class="obx-cmts-in">${avatarHTML(st.me, 'sm')}<textarea rows="1" maxlength="4000" placeholder="Write a comment… (Ctrl+Enter to send)"></textarea><button type="button" class="send" title="Send"><i class="ti ti-send-2"></i></button></div>`;
+    box.innerHTML = `<div class="obx-cmts-grip obx-row-grip" title="Drag to resize the comments. Double-click to reset."><i class="obx-gh"></i></div><div class="obx-cmts-h"><button type="button" class="cmfold" title="Fold the comments"><i class="ti ti-chevron-down"></i></button><i class="ti ti-message-circle"></i><span class="obx-ix-lbl">Comments</span><b class="n"></b><button type="button" class="cmx" data-cmx="1" title="Comments full size (hide the page)"><i class="ti ti-arrows-maximize"></i></button><i class="ti ti-chevron-down tog"></i></div><div class="obx-cmts-l"></div>
+      ${cmToolsHtml()}<div class="obx-cmts-in">${avatarHTML(st.me, 'sm')}<div class="obx-ce" id="obx-ce" contenteditable="true" spellcheck="true" data-ph="Write a comment… type / for blocks, @ to tag · Ctrl+Enter to send"></div><button type="button" class="send" title="Send"><i class="ti ti-send-2"></i></button></div>`;
     body.appendChild(box);
-    const ta = box.querySelector('textarea'), send = () => { const v = ta.value.trim(); if (!v) return; ta.value = ''; ta.style.height = ''; addComment(CM.id, v, 'comment'); };
-    // like writing in the page: Enter makes a new line and the box grows; Ctrl+Enter (or the send button) sends
-    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
-    ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(Math.max(220, Math.round(box.getBoundingClientRect().height * 0.6)), ta.scrollHeight + 2) + 'px'; });
-    box.querySelector('.send').onclick = send; cmComposer(ta); cmToolsWire(box, ta);
-    mentionPicker(ta);
+    const ce = box.querySelector('#obx-ce'), send = () => { const v = ceToMd().trim(); if (!v) return; ceReset(); addComment(CM.id, v, 'comment'); };
+    ceInit(ce, send);
+    box.querySelector('.send').onclick = send; cmToolsWire(box, ce);
     box.querySelector('.obx-cmts-h').onclick = e => {
       if (e.target.closest('[data-cmx]')) { const on = !document.body.classList.contains('obx-cm-full'); document.body.classList.toggle('obx-cm-full', on); LS.set('obx_cm_full', on); if (on && box.classList.contains('min')) { box.classList.remove('min'); LS.set('obx_cmts_min', false); } cmFullBtn(box); const l = box.querySelector('.obx-cmts-l'); if (l) l.scrollTop = l.scrollHeight; return; }
       box.classList.toggle('min'); LS.set('obx_cmts_min', box.classList.contains('min')); if (box.classList.contains('min')) { document.body.classList.remove('obx-cm-full'); LS.set('obx_cm_full', false); cmFullBtn(box); } };
@@ -6764,9 +7014,10 @@ function paintComments() {
     const k = c.kind === 'unblock' ? `<span class="tag ok"><i class="ti ti-circle-check"></i>Blocker solved${c.blocker ? ' · ' + esc(c.blocker) : ''}</span>` : c.kind === 'block' ? `<span class="tag bl"><i class="ti ti-hand-stop"></i>Blocked${c.blocker ? ' · ' + esc(c.blocker) : ''}${c.on ? ' · on ' + esc(String(c.on).split(/\s+/)[0]) : ''}</span>` : '';
     const sync = c._pending || c.dirty ? `<i class="sy" title="${c.syncError ? esc(c.syncError) : 'Saved here, going to Notion'}">${c.syncError ? '!' : ''}</i>` : '';
     const own = !c._pending && c.id && c.by && canonical(c.by) === canonical(st.me);
-    const acts = own ? `<span class="cma"><button type="button" data-cm="edit" data-id="${esc(c.id)}" title="Edit"><i class="ti ti-pencil"></i></button><button type="button" data-cm="del" data-id="${esc(c.id)}" title="Delete"><i class="ti ti-trash"></i></button></span>` : '';
+    const cpB = c.id && !c._pending ? `<button type="button" data-cm="copy" data-id="${esc(c.id)}" title="Copy"><i class="ti ti-copy"></i></button>` : '';
+    const acts = own ? `<span class="cma">${cpB}<button type="button" data-cm="edit" data-id="${esc(c.id)}" title="Edit"><i class="ti ti-pencil"></i></button><button type="button" data-cm="del" data-id="${esc(c.id)}" title="Delete"><i class="ti ti-trash"></i></button></span>` : cpB ? `<span class="cma">${cpB}</span>` : '';
     const ed = c.edited ? '<em class="ed">edited</em>' : '';
-    const mine = c.by && canonical(c.by) === canonical(st.me), ix = shown.indexOf(c), grp = (a, b) => a && b && a.by === b.by && (a.kind || 'comment') === 'comment' && (b.kind || 'comment') === 'comment' && Math.abs(tsMs(a.at) - tsMs(b.at)) < 5 * 60000;
+    const mine = c.by && canonical(c.by) === canonical(st.me), ix = shown.indexOf(c), grp = (a, b) => a && b && !a.pollId && !b.pollId && a.by === b.by && (a.kind || 'comment') === 'comment' && (b.kind || 'comment') === 'comment' && Math.abs(tsMs(a.at) - tsMs(b.at)) < 5 * 60000;
     const cont = grp(shown[ix - 1], c), more = grp(c, shown[ix + 1]);   // same person, a few minutes apart: one group; the photo sits by the last message
     // like Telegram: a date line when the day changes, the name on top of others' first bubble, the time inside the bubble at the bottom right
     const ms = tsMs(c.at) || Date.now(), dayK = new Date(ms + 3 * 3600e3).toISOString().slice(0, 10), pk = ix > 0 ? new Date((tsMs(shown[ix - 1].at) || Date.now()) + 3 * 3600e3).toISOString().slice(0, 10) : '';
@@ -6774,8 +7025,8 @@ function paintComments() {
     const when = new Date(ms), hm = when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }), full = when.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Riyadh' });
     const nm = !mine && !cont ? `<div class="nm" style="--nc:${cmNameColor(c.by)}">${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</div>` : '';
     const meta = `<span class="meta" title="${esc(full)}">${c.edited ? '<em>edited</em>' : ''}${esc(hm)}${sync}${mine && !c._pending ? '<i class="ti ti-checks rd"></i>' : ''}</span>`;
-    const body = c.kind === 'poll' && c.pollId ? pollHTML(c.pollId, c) : `<div class="x">${cmRich(c.text)}${meta}</div>`;
-    return `${sep}<div class="obx-cm k-${esc(c.kind || 'comment')}${mine ? ' me' : ''}${cont ? ' cont' : ''}${more ? ' more' : ''}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b">${nm}${k}${body}${c.kind === 'poll' ? meta : ''}</div>${acts}</div>`;
+    const body = c.pollId ? pollHTML(c.pollId, c) : `<div class="x">${cmRich(c.text)}${meta}</div>`;
+    return `${sep}<div class="obx-cm k-${esc(c.pollId ? 'poll' : (c.kind || 'comment'))}${mine ? ' me' : ''}${cont ? ' cont' : ''}${more ? ' more' : ''}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b">${nm}${k}${body}${c.pollId ? meta : ''}</div>${acts}</div>`;
   }).join('') : '<div class="obx-cmts-e">No comments yet.</div>';
   const l = box.querySelector('.obx-cmts-l');
   if (l.querySelector('textarea.cme')) return;   // someone is editing a comment: don't wipe it (repainted when they finish)
@@ -6785,6 +7036,7 @@ function paintComments() {
 function cmAction(e) {
   const b = e.target.closest('button[data-cm]'); if (!b) return; e.stopPropagation();
   const id = b.dataset.id, c = CM.list.find(x => x.id === id); if (!c) return;
+  if (b.dataset.cm === 'copy') { navigator.clipboard.writeText(String(c.text || '')).then(() => { b.innerHTML = '<i class="ti ti-check"></i>'; b.classList.add('ok'); setTimeout(() => { b.innerHTML = '<i class="ti ti-copy"></i>'; b.classList.remove('ok'); }, 1200); }).catch(() => toast('Could not copy')); return; }
   const row = b.closest('.obx-cm'), x = row && row.querySelector('.x'); if (!row || !x) return;
   if (b.dataset.cm === 'del') {
     if (row.querySelector('.cmq')) return;
