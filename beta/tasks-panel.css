@@ -4151,3 +4151,15 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 .colorbar.obx-days.obx-q i.we { background: linear-gradient(to top, #3A3A3A 0 50%, transparent 50%); color: #B5B5B5; box-shadow: inset 1px 0 0 #151515; }
 .colorbar.obx-days.obx-q i.we.past { background: linear-gradient(to top, #1F6B47 0 50%, transparent 50%); color: #BDEFD5; }
 .colorbar.obx-days.obx-q i.we.now { background: #39D98A; color: #0E0E0E; }
+/* weekends: faded out, so the work days stand out */
+.colorbar.obx-days.obx-q i.we, .colorbar.obx-days.obx-q i.we.past { background: none; color: #3A3A3A; box-shadow: none; opacity: 0.45; }
+.colorbar.obx-days.obx-q i.we.now { background: #39D98A; color: #0E0E0E; opacity: 1; }
+#obx-qtip { position: fixed; z-index: 9600; pointer-events: none; opacity: 0; transition: opacity 0.12s; background: #151515; border: 1px solid rgba(57,217,138,0.45); padding: 4px 8px; font: 10px 'IBM Plex Mono', monospace; color: #C8C8C8; white-space: nowrap; }
+#obx-qtip b { color: #39D98A; }
+/* each work day is a visible box with a clear line between days; weekends draw no box and sit shorter */
+.colorbar.obx-days.obx-q i { background: rgba(255,255,255,0.045); box-shadow: inset -1px 0 0 #050505, inset 1px 0 0 rgba(255,255,255,0.05); }
+.colorbar.obx-days.obx-q i.past { background: rgba(57,217,138,0.07); }
+.colorbar.obx-days.obx-q i.m1 { box-shadow: inset -1px 0 0 #050505, inset 2px 0 0 #39D98A88; }
+.colorbar.obx-days.obx-q i.we, .colorbar.obx-days.obx-q i.we.past { background: none; box-shadow: inset -1px 0 0 #050505; opacity: 1; color: #4A4A4A; font-size: 7px; align-items: flex-end; padding-bottom: 1px; height: 14px; clip-path: inset(4px 0 0 0); }
+.colorbar.obx-days.obx-q i.we.now { background: #39D98A; color: #0E0E0E; clip-path: none; }
+.colorbar.obx-days.obx-q i.now { background: #39D98A; box-shadow: inset -1px 0 0 #050505; }

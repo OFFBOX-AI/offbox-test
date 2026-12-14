@@ -3069,7 +3069,7 @@ function dayStrip() {
       const x = new Date(Q.q0 + i * 864e5), wd = x.getUTCDay(), dd = x.getUTCDate();
       const cls = (i === Q.ti ? ' now' : '') + (wd === 5 || wd === 6 ? ' we' : '') + (dd === 1 ? ' m1' : '') + (i < Q.ti ? ' past' : '');
       const lbl = dd === 1 ? MON[x.getUTCMonth()] : i === Q.ti || cw >= 16 ? String(dd) : '';
-      h += `<i class="${cls.trim()}" style="width:${(100 / Q.n).toFixed(4)}%">${lbl}</i>`;
+      h += `<i class="${cls.trim()}" data-d="${i - Q.ti}" data-ts="${Q.q0 + i * 864e5}" style="width:${(100 / Q.n).toFixed(4)}%">${lbl}</i>`;
     }
     bar.classList.add('obx-days', 'obx-q'); document.body.classList.add('obx-qbar'); bar.innerHTML = h;
   }
@@ -8383,3 +8383,19 @@ function ringAll(btn) {
   if (btn) { btn.classList.remove('rang'); void btn.offsetWidth; btn.classList.add('rang'); }
   toast('Ringing ' + [...by.keys()].map(e => String(nameOf(e) || '').split(' ')[0]).join(', ') + '…');
 }
+
+// hovering a day on the top strip says how far it is: "in 3 days", "5 days ago", "Today"
+(() => {
+  let tip = null;
+  document.addEventListener('pointermove', e => {
+    const c = e.target.closest && e.target.closest('.colorbar.obx-q i[data-d]');
+    if (!c) { if (tip) tip.style.opacity = '0'; return; }
+    if (!tip) { tip = document.createElement('div'); tip.id = 'obx-qtip'; document.body.appendChild(tip); }
+    const d = Number(c.dataset.d), when = new Date(Number(c.dataset.ts));
+    const day = when.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const rel = d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : d === -1 ? 'Yesterday' : d > 0 ? `in ${d} days` : `${-d} days ago`;
+    tip.innerHTML = `<b>${esc(rel)}</b> · ${esc(day)}`;
+    const r = c.getBoundingClientRect(), w = tip.offsetWidth || 120;
+    tip.style.left = Math.round(Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2))) + 'px'; tip.style.top = '36px'; tip.style.opacity = '1';
+  }, { passive: true });
+})();
