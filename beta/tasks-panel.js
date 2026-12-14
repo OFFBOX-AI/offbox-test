@@ -4981,7 +4981,7 @@ function ceRender(focusId, pos) {
   const nums = numbers(CE.blocks);
   el.innerHTML = CE.blocks.map(b => `<div class="obx-pb k-${b.k}" data-b="${esc(b.id)}" style="--d:${b.d || 0}">${blockInner(b, nums[b.id])}</div>`).join('');
   el.classList.toggle('empty', CE.blocks.length === 1 && CE.blocks[0].k === 'paragraph' && !plainOf(CE.blocks[0].t));
-  ceSnap(true);
+  ceSnap(true); if (typeof cmLayout === 'function') cmLayout();
   if (focusId) { const ed = ceEd(focusId) || el.querySelector(`.obx-pb[data-b="${CSS.escape(focusId)}"] .cell`); if (ed) { ed.focus && el.focus(); placeCaret(ed, pos === -1 ? ed.textContent.length : (pos || 0)); } }
 }
 function ceSync() {
@@ -4999,7 +4999,7 @@ function ceSync() {
 }
 function ceCaretBlock() { const sel = window.getSelection(); if (!sel.rangeCount) return null; const n = sel.focusNode; const ed = n && (n.nodeType === 1 ? n : n.parentNode).closest && (n.nodeType === 1 ? n : n.parentNode).closest('.obx-ce .tx'); const b = ed && ceBlk(ed); return b ? { b, ed, off: caretOffset(ed) } : null; }
 function ceInput() {
-  ceSync(); ceSnap();
+  ceSync(); ceSnap(); if (typeof cmLayout === 'function') cmLayout();   // the folded panel grows with the message box
   const c = ceCaretBlock(); if (!c) { ceCloseMenus(); return; }
   // the page's typing shortcuts: "- " list, "1. " numbers, "[] " to-do, "# " heading, "> " quote, "``` " code, "--- " line
   if (c.b.k === 'paragraph') {
