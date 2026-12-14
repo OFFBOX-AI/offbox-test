@@ -4233,3 +4233,5 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 .colorbar.obx-days.obx-q .qmon { top: 12px !important; font-size: 7px !important; }
 /* week labels in lowercase (w50), easier to read */
 .colorbar.obx-days.obx-q .qmon.qwk, .colorbar.obx-days.obx-q .qmon em { text-transform: none !important; }
+/* week labels brighter */
+.colorbar.obx-days.obx-q .qmon.qwk, .colorbar.obx-days.obx-q .qmon em { color: rgba(230,230,230,0.5) !important; }
