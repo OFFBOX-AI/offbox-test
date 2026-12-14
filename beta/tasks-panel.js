@@ -3071,7 +3071,7 @@ function dayStrip() {
       const cls = (i === Q.ti ? ' now' : '') + (wd === 5 || wd === 6 ? ' we' : '') + (dd === 1 ? ' m1' : '') + (i < Q.ti ? ' past' : '');
       const lbl = i === Q.ti || cw >= 16 || dd === 1 ? String(dd) : '';
       if (dd === 1) labs.push({ i, t: MON[x.getUTCMonth()], m: 1 });   // month names sit faintly under the strip
-      if (wd === 0) labs.push({ i: i + 2.5, t: 'w' + wkNo(x) });   // centered on the week's work days (Sun to Thu)   // week numbers (Sunday weeks) under each week's first day
+      if (wd === 0) labs.push({ i: i + 2.5, t: String(wkNo(x)) });   // centered on the week's work days (Sun to Thu)   // week numbers (Sunday weeks) under each week's first day
       h += `<i class="${cls.trim()}" data-d="${i - Q.ti}" data-ts="${Q.q0 + i * 864e5}" style="width:${(100 / Q.n).toFixed(4)}%">${lbl}</i>`;
     }
     labs.sort((a, b) => a.i - b.i || (b.m || 0) - (a.m || 0));
