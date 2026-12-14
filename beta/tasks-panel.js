@@ -154,7 +154,7 @@ function mount() {
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
         <button type="button" class="obx-pick-btn" id="obx-parent"><span class="lbl ph">Goes under...</span><small></small><i class="ti ti-chevron-down"></i></button>
       </form>
-      <div class="obx-list" id="obx-list"><div class="obx-group-h obx-week-h"><span class="obx-label">This week</span><span class="obx-hgap"></span><button type="button" class="obx-allbtn obx-hbtn" id="obx-allbtn" title="Show everyone's tasks">ALL TASKS</button><button type="button" class="obx-foldall" id="obx-week-fold" title="Fold every section"><i class="ti ti-chevrons-up"></i></button><span class="obx-count-pill" id="obx-week-count" title="Done this week / all tasks this week">-</span></div>${SECTIONS.map(s => `${s.key === 'backlog' ? '<div class="obx-group-h back">BACKLOG <small>drag a task up to plan it for this week</small></div>' : ''}<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span><span class="obx-sec-add" data-add="${s.key}" title="Add a task here"><i class="ti ti-plus"></i></span><span class="obx-sec-n" id="obx-sec-n-${s.key}"></span></button><div class="obx-secadd-slot" id="obx-secadd-${s.key}"></div><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
+      <div class="obx-list" id="obx-list"><div class="obx-group-h obx-week-h"><span class="obx-label">This week</span><span class="obx-hgap"></span><button type="button" class="obx-allbtn obx-hbtn" id="obx-allbtn" title="Show everyone's tasks">ALL TASKS</button><button type="button" class="obx-foldall" id="obx-week-fold" title="Fold every section"><i class="ti ti-chevrons-up"></i></button><span class="obx-count-pill" id="obx-week-count" title="Done this week / all tasks this week">-</span></div>${SECTIONS.map(s => `${s.key === 'backlog' ? '<div class="obx-group-h back">BACKLOG <small>drag a task up to plan it for this week</small></div>' : ''}<div class="obx-sec${st.secClosed[s.key] ? ' collapsed' : ''}" id="obx-sec-${s.key}" hidden style="--sec:${COLOR[s.key]}"><button type="button" class="obx-sec-btn" data-sec="${s.key}"><i class="ti ti-chevron-down"></i><span class="obx-sec-h obx-label" id="obx-sec-h-${s.key}"></span>${s.key === 'blocked' ? '<span class="obx-ringall" title="Ring everyone your blocked tasks wait on"><i class="ti ti-bell-ringing"></i></span>' : ''}<span class="obx-sec-add" data-add="${s.key}" title="Add a task here"><i class="ti ti-plus"></i></span><span class="obx-sec-n" id="obx-sec-n-${s.key}"></span></button><div class="obx-secadd-slot" id="obx-secadd-${s.key}"></div><div class="obx-sec-wrap"><div class="obx-sec-rows" id="obx-rows-${s.key}" data-sec="${s.key}"></div></div></div>`).join('')}<div class="obx-empty" id="obx-empty">SIGN IN TO SEE TASKS</div></div>
         </div>
         <div class="obx-c-team">
       <div class="obx-today ${st.todayCollapsed ? 'collapsed' : ''}" id="obx-today">
@@ -187,6 +187,7 @@ function mount() {
     openAssign(t, w);
   }, true);
   byId('obx-list').addEventListener('click', e => {
+    { const ra = e.target.closest('.obx-ringall'); if (ra) { e.stopPropagation(); ringAll(ra); return; } }
     const ad = e.target.closest('.obx-sec-add'); if (ad) { e.stopPropagation(); openSecAdd(ad.dataset.add); return; }
     const cr = e.target.closest('.obx-crumb');
     if (cr) {
@@ -317,8 +318,8 @@ function tone(kind) {
     g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(vol, t0 + d + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + len); o.start(t0 + d); o.stop(t0 + d + len + 0.02); };
   if (kind === 'block') { [0, 0.17, 0.34].forEach((d, i) => note(i === 2 ? 392 : 523, d, 0.13, 'square', 0.12)); }                       // blocker: three short urgent buzzes
   else if (kind === 'unblock') { [[659, 0], [880, 0.09], [1319, 0.18]].forEach(([f, d]) => note(f, d, 0.28, 'sine', 0.16)); }          // solved: bright rising ring
-  else if (kind === 'ring') { [[0, 659], [0.42, 523]].forEach(([d, f]) => { note(f, d, 1.1, 'sine', 0.28); note(f * 2, d, 0.6, 'sine', 0.07); note(f * 3, d, 0.35, 'sine', 0.03); }); }   // doorbell: ding-dong
-  else if (kind === 'ring-out') { note(659, 0, 0.16, 'sine', 0.08); }                                                                   // your own ring: a soft tick
+  else if (kind === 'ring') { [0, 0.15, 0.3, 0.45].forEach((d, i) => note(i % 2 ? 440 : 587, d, 0.12, 'square', 0.13)); }                          // rung: a quick blocker-style buzz
+  else if (kind === 'ring-out') { [0, 0.42].forEach(d => { note(440, d, 0.34, 'sine', 0.09); note(480, d, 0.34, 'sine', 0.09); }); }      // ringing someone: a phone ring-back
   else { note(988, 0, 0.09, 'triangle', 0.2, 1175); note(1319, 0.1, 0.16, 'triangle', 0.18); }                                           // message: quick double pop
 }
 document.addEventListener('pointerdown', () => unlockAudio(), { once: true, capture: true });   // browsers allow sound only after the first touch
@@ -467,7 +468,7 @@ function listen() {
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'today'), s => {
     const prev = st.today, next = s.data() || null;
     if (prev && next && prev.people && next.people) Object.keys(next.people).forEach(e => {
-      if (next.people[e].blocker && !(prev.people[e] || {}).blocker && !isMeEmail(e)) tone('block');
+      /* blocker sounds come with the blocker message, to its two people only */
     });
     st.today = next; renderToday(); scheduleRender(); try { paintDay(); } catch (e) {}
   }, () => {}));
@@ -6307,7 +6308,7 @@ function openBlockForm(t, status, anchor, kindKey) {
     closeBlockForm();
     if (typeof haptic === 'function') haptic(12);
     write(id, f, dirty);
-    addComment(id, f.block.why, 'block', { blocker: kd.k === 'waiting' ? 'WAITING' : 'NEEDS ' + kd.label.toUpperCase(), on: nameOf(who), toAlso: [who] });
+    try { tone('block'); } catch (e) {} addComment(id, f.block.why, 'block', { blocker: kd.k === 'waiting' ? 'WAITING' : 'NEEDS ' + kd.label.toUpperCase(), on: nameOf(who), toAlso: [who] });
     if (st.plan && st.plan.blk && st.plan.blk[id]) { st.plan.blk[id] = { who: canonical(who), why: f.block.why }; savePlan(); }
     scheduleRender(); renderToday();
   };
@@ -6371,7 +6372,7 @@ const CM = { id: '', unsub: null, list: [], pulled: new Map() };
 async function addComment(taskId, text, kind, extra) {
   text = String(text || '').trim(); if (!text) return;
   const also = (extra && extra.toAlso) || []; if (extra) delete extra.toAlso;
-  const to = cmRecipients(taskId, text, also);
+  const to = (kind === 'block' || kind === 'unblock') ? blockPair(taskId, also) : cmRecipients(taskId, text, also);
   const d = { taskId, text: text.slice(0, 4000), kind: kind || 'comment', by: canonical(st.me), byName: nameOf(st.me) || '', at: serverTimestamp(), dirty: true, source: 'panel', ...(extra || {}), to, toDay: to.map(e => e + '|' + todayStr()) };
   CM.list.push({ id: 'tmp' + Date.now(), ...d, at: { seconds: Date.now() / 1000 }, _pending: true }); if (CM.id === taskId) paintComments();
   try { await addDoc(collection(db, 'comments'), d); } catch (e) { toast('Comment not saved: ' + (e.code === 'permission-denied' ? 'not allowed' : (e.code || e.message)) + '. Try again.'); CM.list = CM.list.filter(x => !x._pending); paintComments(); }
@@ -8316,7 +8317,7 @@ function canRing(t) {
 function ringHTML(t) { return canRing(t) ? `<button type="button" class="obx-ring" data-id="${esc(t.id)}" title="Ring ${esc(nameOf(t.block.by))}: a doorbell on their screen"><i class="ti ti-bell-ringing"></i></button>` : ''; }
 function ringBlocker(t, btn) {
   if (!canRing(t) || !st.myConn) return;
-  const now = Date.now(); if (now - RING.last < 600) return; RING.last = now;
+  const now = Date.now(); if (now - RING.last < 120) return; RING.last = now;
   const to = canonical(t.block.by), on = ((st.presence || {})[to] || Object.values(st.presence || {}).find(p => canonical(p.email) === to));
   update(st.myConn, { ring: { id: Math.random().toString(36).slice(2, 10), to, task: t.id, from: canonical(st.me), at: now } }).catch(() => {});
   if (btn) { btn.classList.remove('rang'); void btn.offsetWidth; btn.classList.add('rang'); }
@@ -8357,4 +8358,26 @@ function ringFlicker(taskId) {
   const until = Date.now() + 2600; clearInterval(box._flk);
   const on = () => { box.querySelectorAll(sel).forEach(x => x.classList.add('obx-ring-flick')); if (Date.now() > until) { clearInterval(box._flk); box.querySelectorAll('.obx-ring-flick').forEach(x => x.classList.remove('obx-ring-flick')); } };
   on(); box._flk = setInterval(on, 200);
+}
+
+// the two people of a blocker: the one waiting (owner) and the one it waits on
+function blockPair(taskId, also) {
+  const t = find(taskId) || {}, set = new Set();
+  [ownerOf(t), t.block && t.block.by, t.block && t.block.owner, ...(also || [])].forEach(e => { if (e && String(e).includes('@')) set.add(canonical(String(e).toLowerCase())); });
+  set.delete(canonical(st.me)); (st.myEmails || []).forEach(e => set.delete(canonical(e)));
+  return [...set].slice(0, 4);
+}
+// ring everyone your blocked tasks wait on, with one press
+function ringAll(btn) {
+  const mine = allTasks().filter(t => canRing(t) && canonical(ownerOf(t)) === canonical(st.me));
+  if (!mine.length) { toast('None of your tasks is waiting on someone.'); return; }
+  const now = Date.now(); if (now - RING.last < 120) return; RING.last = now;
+  if (!st.myConn) return;
+  // one ring per person, carrying all the tasks they hold up
+  const by = new Map(); mine.forEach(t => { const k = canonical(t.block.by); if (!by.has(k)) by.set(k, t); });
+  let i = 0; by.forEach((t, to) => setTimeout(() => update(st.myConn, { ring: { id: Math.random().toString(36).slice(2, 10), to, task: t.id, from: canonical(st.me), at: Date.now() } }).catch(() => {}), i++ * 260));
+  mine.forEach(t => ringFlicker(t.id));
+  try { tone('ring-out'); } catch (e) {}
+  if (btn) { btn.classList.remove('rang'); void btn.offsetWidth; btn.classList.add('rang'); }
+  toast('Ringing ' + [...by.keys()].map(e => String(nameOf(e) || '').split(' ')[0]).join(', ') + '…');
 }

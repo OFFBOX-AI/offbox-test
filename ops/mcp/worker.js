@@ -620,7 +620,7 @@ async function callTool(env, me, name, a = {}) {
       walk(t, f.level, f.pillarName, f.level === 1 ? t.id : f.objectiveId);
     }
     if (writes.length) await commit(env, writes);
-    if (pendingComments.length) await commit(env, pendingComments.map(c => setWrite(env, 'comments/mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { ...cmTo({ ...t, ...f, block: f.block || t.block }, me, c.text, list, c.kind === 'block' && f.block ? [f.block.by] : []), taskId: t.id, text: c.text, kind: c.kind, blocker: c.blocker, on: c.on, by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])));
+    if (pendingComments.length) await commit(env, pendingComments.map(c => setWrite(env, 'comments/mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { ...((c.kind === 'block' || c.kind === 'unblock') ? cmPair(t, f, me, list) : cmTo({ ...t, ...f, block: f.block || t.block }, me, c.text, list)), taskId: t.id, text: c.text, kind: c.kind, blocker: c.blocker, on: c.on, by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])));
     if (a.context) await writeContext(env, t.id, a.context, a.context_mode, me.email);
     let tnote = '';
     if (f.status) {
@@ -843,6 +843,13 @@ function cmTo(t, me, text, list, extra) {
   (String(text || '').match(/@([A-Za-z\u0600-\u06FF]+)/g) || []).forEach(m => { const n = m.slice(1).toLowerCase(), p = list.find(q => String(q.name || '').split(' ')[0].toLowerCase() === n); if (p) set.add(p.email); });
   (me.emails || [me.email]).forEach(e => set.delete(e));
   const to = [...set].filter(e => e.includes('@')).slice(0, 10), day = riyadhDay();
+  return { to, toDay: to.map(e => e + '|' + day) };
+}
+// a blocker message goes only to its two people: the task's owner and the person it waits on
+function cmPair(t, f, me, list) {
+  const b = f.block || t.block || {}, set = new Set([((f.assigneeEmails || t.assigneeEmails || [])[0]), b.by, b.owner].filter(Boolean).map(e => { const p = personOf(list, e); return p ? p.email : String(e).toLowerCase(); }));
+  (me.emails || [me.email]).forEach(e => set.delete(e));
+  const to = [...set].filter(e => e.includes('@')), day = riyadhDay();
   return { to, toDay: to.map(e => e + '|' + day) };
 }
 // Cloudflare usage: requests are counted in memory and added to meta/cfusage in batches (one write per ~20 requests)
