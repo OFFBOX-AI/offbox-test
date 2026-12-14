@@ -6330,11 +6330,11 @@ function glideInfo(from, el) {
 }
 // One smooth change of layout: the browser photographs the screen before and after, then the tasks panel and the page
 // glide and resize between the two (instead of jumping while their insides reflow). Returns false where it isn't supported.
-function morph(update) {
+function morph(update, done, noInfo) {
   if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  const named = [['obx-col', 'obxcol'], ['obx-info', 'obxinfo']].map(([i, n]) => [byId(i), n]).filter(([e]) => e);
+  const named = [['obx-col', 'obxcol'], ['obx-info', noInfo ? '' : 'obxinfo']].filter(([i, n]) => n).map(([i, n]) => [byId(i), n]).filter(([e]) => e);
   named.forEach(([e, n]) => { e.style.viewTransitionName = n; });
-  try { const t = document.startViewTransition(() => { update(); }); t.finished.finally(() => named.forEach(([e]) => { e.style.viewTransitionName = ''; })); }
+  try { const t = document.startViewTransition(() => { update(); }); t.finished.finally(() => { named.forEach(([e]) => { e.style.viewTransitionName = ''; }); if (done) done(); }); }
   catch (e) { named.forEach(([x]) => { x.style.viewTransitionName = ''; }); update(); }
   return true;
 }
@@ -6342,13 +6342,22 @@ const logsOff = () => document.body.classList.contains('obx-open') && document.b
 const relayout = () => { try { window.__obxSyncFull && window.__obxSyncFull(); window.__obxPin && window.__obxPin(); } catch (e) {} placeInfo(); fitSide(); };
 function openSide() {
   if (!infoHome() || document.body.classList.contains('obx-side-on')) return;
-  if (logsOff() && morph(() => { document.body.classList.add('obx-side-on'); LS.set('obx_side_on', true); relayout(); })) return;   // tasks filling the screen: the panel makes room and the page slides in on the right
+  if (logsOff()) {   // tasks filling the screen: the page comes in from the right edge, the way the log does, and the panel makes room
+    const slide = () => { const ct = document.querySelector('.container'), hr = ct && ct.querySelector('.header-row'); return [[byId('obx-wide-in'), 'obxlog'], [hr, 'obxclock']].filter(([e]) => e); };
+    if (morph(() => { document.body.classList.add('obx-side-on'); LS.set('obx_side_on', true); relayout(); slide().forEach(([e, n]) => { e.style.viewTransitionName = n; }); }, () => slide().forEach(([e]) => { e.style.viewTransitionName = ''; }), true)) return;
+  }
   const info = byId('obx-info'), from = info && info.getBoundingClientRect();
   document.body.classList.add('obx-side-on'); LS.set('obx_side_on', true); placeInfo(); glideInfo(from, byId('obx-wide-in'));
 }
 function closeSide() {
   if (!document.body.classList.contains('obx-side-on')) return;
-  if (logsOff()) { try { const a = document.activeElement; if (a && byId('obx-wide') && byId('obx-wide').contains(a) && a.blur) a.blur(); } catch (e) {} if (morph(() => { document.body.classList.remove('obx-side-on'); LS.set('obx_side_on', false); relayout(); })) return; }
+  if (logsOff()) {   // the page leaves to the right edge, the way the log does
+    try { const a = document.activeElement; if (a && byId('obx-wide') && byId('obx-wide').contains(a) && a.blur) a.blur(); } catch (e) {}
+    const ct = document.querySelector('.container'), hr = ct && ct.querySelector('.header-row'), sl = [[byId('obx-wide-in'), 'obxlog'], [hr, 'obxclock']].filter(([e]) => e);
+    sl.forEach(([e, n]) => { e.style.viewTransitionName = n; });
+    if (morph(() => { sl.forEach(([e]) => { e.style.viewTransitionName = ''; }); document.body.classList.remove('obx-side-on'); LS.set('obx_side_on', false); relayout(); }, null, true)) return;
+    sl.forEach(([e]) => { e.style.viewTransitionName = ''; });
+  }
   try { const a = document.activeElement; if (a && byId('obx-wide') && byId('obx-wide').contains(a) && a.blur) a.blur(); } catch (e) {}
   const inn = byId('obx-wide-in'), from = inn && inn.getBoundingClientRect();
   document.body.classList.remove('obx-side-on'); LS.set('obx_side_on', false); placeInfo(); glideInfo(from, byId('obx-info'));
@@ -8171,7 +8180,12 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
     if (silent || !c || !b.classList.contains('obx-open') || !wideOK() || matchMedia('(prefers-reduced-motion: reduce)').matches) { b.classList.toggle('obx-logs-off', !!off); fit(); return; }
     if (b.classList.contains('obx-logs-off') === !!off) return;
     if (typeof haptic === 'function') haptic(8);
-    if (morph(() => { b.classList.remove('obx-logs-back'); b.classList.toggle('obx-logs-off', !!off); syncFull(); fit(); try { window.__obxPin && window.__obxPin(); } catch (e) {} if (typeof placeInfo === 'function') placeInfo(); })) return;
+    // the log itself slides off to the right edge (and back in from it), instead of fading out under the tasks
+    const parts = () => { const ct = document.querySelector('.container'), hr = ct && ct.querySelector('.header-row'), ls = byId('obx-logscroll'), arr = []; if (ls) arr.push([ls, 'obxlog']); if (hr && !b.classList.contains('obx-side-on')) arr.push([hr, 'obxclock']); return arr; };
+    const pp = parts(), nameAll = v => pp.forEach(([e, n]) => { e.style.viewTransitionName = v ? n : ''; });
+    if (off) nameAll(true);
+    if (morph(() => { b.classList.remove('obx-logs-back'); b.classList.toggle('obx-logs-off', !!off); syncFull(); fit(); try { window.__obxPin && window.__obxPin(); } catch (e) {} if (typeof placeInfo === 'function') placeInfo(); nameAll(!off); }, () => nameAll(false))) return;
+    nameAll(false);
     const from = c.getBoundingClientRect();
     let to;
     if (off) { b.classList.add('obx-logs-off'); fit(); to = c.getBoundingClientRect(); }
