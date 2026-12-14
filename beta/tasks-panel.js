@@ -6192,7 +6192,7 @@ function initSplitters() {
   rg.addEventListener('dblclick', () => { if (document.body.classList.contains('obx-dock-bottom')) { LS.set('obx_info_hb', 0); fitDock(); } else if (under()) { setIH(0); LS.set('obx_info_h', 0); } else { setH(0); LS.set('obx_today_h', 0); } });
   // the task page can be folded away (open by default)
   const h = info.querySelector('.obx-info-h');
-  if (h && !byId('obx-info-fold')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'obx-info-fold'; b.className = 'obx-info-fold'; b.title = 'Fold the task page'; b.innerHTML = '<i class="ti ti-chevron-down"></i>'; h.prepend(b); b.addEventListener('click', () => setInfoFold(!info.classList.contains('min'), true)); h.addEventListener('dblclick', e => { if (!e.target.closest('a,button')) setInfoFold(!info.classList.contains('min')); }); }
+  if (h && !byId('obx-info-fold')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'obx-info-fold'; b.className = 'obx-info-fold'; b.title = 'Fold the task page'; b.innerHTML = '<i class="ti ti-chevron-down"></i>'; h.prepend(b); b.addEventListener('click', () => setInfoFold(!info.classList.contains('min'), true)); }
   setInfoFold(LS.get('obx_info_min', false));
 }
 // Task details lives under the Backlog in the This week column (drag the line above it to size it).
@@ -6403,7 +6403,7 @@ function initSide() {
   // the full page stays open until you close it yourself (its tab, or its own button); a click on empty space no longer closes it
   if (LS.get('obx_side_on', false)) setTimeout(() => { if (infoHome()) openSide(); }, 300);
 }
-function setInfoFold(min, anim) { const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'); if (!info) return; const h0 = anim ? info.getBoundingClientRect().height : 0; info.classList.toggle('min', !!min); const lst = document.body.classList.contains('obx-infounder') || document.body.classList.contains('obx-dock-bottom'); if (rg) rg.hidden = !!min && !lst; if (today) today.classList.toggle('grow', !!min || lst); LS.set('obx_info_min', !!min); fitDock(); if (typeof paintSpan === 'function') paintSpan(); const b = byId('obx-info-fold'); if (b) b.title = min ? 'Open the task page' : 'Fold the task page';
+function setInfoFold(min, anim) { const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'); if (!info) return; if (document.body.classList.contains('obx-side-on')) min = false;   // the full page never folds const h0 = anim ? info.getBoundingClientRect().height : 0; info.classList.toggle('min', !!min); const lst = document.body.classList.contains('obx-infounder') || document.body.classList.contains('obx-dock-bottom'); if (rg) rg.hidden = !!min && !lst; if (today) today.classList.toggle('grow', !!min || lst); LS.set('obx_info_min', !!min); fitDock(); if (typeof paintSpan === 'function') paintSpan(); const b = byId('obx-info-fold'); if (b) b.title = min ? 'Open the task page' : 'Fold the task page';
   if (anim && h0) { const h1 = info.getBoundingClientRect().height; if (Math.abs(h1 - h0) > 4) {   // drop / bring up: slide the height, the body fades
     const body = byId('obx-info-body'), ease = 'cubic-bezier(.2,.8,.2,1)', ms = 320;
     if (info._foldA) info._foldA.cancel(); info.style.overflow = 'hidden';

@@ -4300,3 +4300,5 @@ body.obx-full #obx-wide { display: none !important; }
 .obx-pb .tblw { scrollbar-width: thin; scrollbar-color: rgba(230,230,230,0.22) transparent; }
 .obx-cm .x .md .tw { scrollbar-color: rgba(230,230,230,0.22) transparent; }
 #obx-wide *, #obx-ntf * { scrollbar-width: thin; scrollbar-color: rgba(230,230,230,0.22) transparent; }
+/* the full page has no fold button: it closes with its own tab */
+body.obx-side-on #obx-info-fold { display: none !important; }
