@@ -4063,3 +4063,44 @@ body.obx-tl-on #obx-tl { display: block; position: relative; z-index: 50; margin
 #obx-usage .ug-f { font-size: 9px; color: rgba(230,230,230,0.4); margin-top: 8px; letter-spacing: 0.5px; }
 #obx-usage .ug-by { font-size: 9px; color: rgba(230,230,230,0.45); padding: 4px 0 2px; border-top: 1px solid rgba(255,255,255,0.05); }
 body.obx-open.obx-logs-off #obx-wide { display: none !important; }
+
+/* ---- messages: bell, inbox, pop-ups, unread dots ---- */
+.obx-bell { position: relative; }
+.obx-bell.has .ti { color: #FF3D7F; animation: obxBellRing 1.2s ease-in-out 1; }
+@keyframes obxBellRing { 0%,100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-5deg); } }
+.obx-bell-n { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; background: #FF3D7F; color: #fff; font: 700 9px/16px 'IBM Plex Mono', monospace; text-align: center; border-radius: 8px; box-shadow: 0 0 0 2px #141414; }
+#obx-inbox { position: fixed; z-index: 9800; width: 360px; max-height: min(520px, 70vh); display: flex; flex-direction: column; background: #161616; border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 24px 60px rgba(0,0,0,0.6); font-family: 'IBM Plex Mono', monospace; color: #E6E6E6; animation: obxIbIn 0.18s ease-out; }
+@keyframes obxIbIn { from { opacity: 0; transform: translateY(-6px); } }
+#obx-inbox .ib-hd { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; font-size: 10px; font-weight: 700; letter-spacing: 2px; color: rgba(230,230,230,0.55); border-bottom: 1px solid rgba(255,255,255,0.06); }
+#obx-inbox .ib-all { background: none; border: 0; color: #43D9FF; font: 700 9px 'IBM Plex Mono', monospace; letter-spacing: 1px; cursor: pointer; }
+#obx-inbox .ib-l { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+#obx-inbox .ib-g { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.04); }
+#obx-inbox .ib-g:hover { background: rgba(255,255,255,0.04); }
+#obx-inbox .ib-g.un { background: rgba(255,61,127,0.06); }
+#obx-inbox .ib-h { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; } #obx-inbox .ib-h b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 12.5px; }
+#obx-inbox .ib-h span { color: rgba(230,230,230,0.4); font-size: 10px; flex: none; }
+#obx-inbox .ib-x { font: 12px/1.35 'IBM Plex Sans', system-ui, sans-serif; color: rgba(230,230,230,0.7); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#obx-inbox .ib-x em { font-style: normal; color: #E6E6E6; }
+#obx-inbox .ib-n { font-style: normal; min-width: 18px; height: 18px; border-radius: 9px; background: #FF3D7F; color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; padding: 0 5px; }
+#obx-inbox .ib-e { padding: 24px; text-align: center; font-size: 11px; color: rgba(230,230,230,0.4); }
+#obx-inbox .ib-perm { display: flex; gap: 8px; align-items: center; width: calc(100% - 24px); margin: 10px 12px; padding: 8px 10px; background: rgba(67,217,255,0.1); border: 1px solid rgba(67,217,255,0.35); color: #43D9FF; font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: 1px; cursor: pointer; }
+#obx-ntf { position: fixed; right: 20px; bottom: 20px; z-index: 9900; display: flex; flex-direction: column; gap: 10px; width: 360px; max-width: calc(100vw - 24px); pointer-events: none; }
+#obx-ntf .ntf { pointer-events: auto; position: relative; display: grid; grid-template-columns: 30px 1fr; gap: 10px; padding: 12px 14px; background: #1b1b1b; border: 1px solid rgba(255,255,255,0.1); border-left: 3px solid #43D9FF; box-shadow: 0 18px 50px rgba(0,0,0,0.55); color: #E6E6E6; cursor: pointer;
+  transform: translateX(30px) scale(0.98); opacity: 0; transition: transform 0.28s cubic-bezier(.2,.9,.25,1), opacity 0.22s ease; }
+#obx-ntf .ntf.in { transform: none; opacity: 1; } #obx-ntf .ntf.out { transform: translateX(40px); opacity: 0; }
+#obx-ntf .ntf.k-block { border-left-color: #FFB800; } #obx-ntf .ntf.k-unblock { border-left-color: #39D98A; }
+#obx-ntf .ntf-h { font: 11px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.6); } #obx-ntf .ntf-h b { color: #fff; }
+#obx-ntf .ntf-t { float: right; font-size: 9px; color: rgba(230,230,230,0.35); margin-right: 18px; }
+#obx-ntf .ntf-k { font: 700 12px 'IBM Plex Sans', system-ui, sans-serif; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#obx-ntf .ntf-x { font: 13px/1.4 'IBM Plex Sans', system-ui, sans-serif; color: rgba(230,230,230,0.85); margin-top: 4px; word-break: break-word; }
+#obx-ntf .ntf-me { font: 11px 'IBM Plex Sans', system-ui, sans-serif; color: #43D9FF; margin-top: 4px; }
+#obx-ntf .ntf-r { display: flex; gap: 6px; margin-top: 8px; } #obx-ntf .ntf-r input { flex: 1; min-width: 0; background: #111; border: 1px solid rgba(255,255,255,0.1); color: #E6E6E6; padding: 6px 8px; font: 12px 'IBM Plex Sans', system-ui, sans-serif; outline: none; }
+#obx-ntf .ntf-r input:focus { border-color: #43D9FF; } #obx-ntf .ntf-send { background: #43D9FF; border: 0; color: #0F0F0F; width: 30px; cursor: pointer; }
+#obx-ntf .ntf-c { position: absolute; top: 8px; right: 8px; background: none; border: 0; color: rgba(230,230,230,0.4); cursor: pointer; padding: 2px; } #obx-ntf .ntf-c:hover { color: #fff; }
+.obx-unread { position: relative; }
+.obx-unread::after { content: attr(data-unread); position: absolute; top: 50%; right: 6px; transform: translateY(-50%); min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: #FF3D7F; color: #fff; font: 700 9px/15px 'IBM Plex Mono', monospace; text-align: center; pointer-events: none; z-index: 3; box-shadow: 0 0 0 2px #1a1a1a; }
+.obx-cmts-in { position: relative; }
+.obx-mpick { position: absolute; left: 40px; bottom: 100%; margin-bottom: 4px; z-index: 50; background: #1b1b1b; border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 12px 30px rgba(0,0,0,0.5); min-width: 180px; }
+.obx-mpick .mp { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; font: 12px 'IBM Plex Sans', system-ui, sans-serif; color: #E6E6E6; }
+.obx-mpick .mp.on, .obx-mpick .mp:hover { background: rgba(67,217,255,0.12); }
+@media (max-width: 700px) { #obx-ntf { left: 12px; right: 12px; bottom: 12px; width: auto; } #obx-inbox { left: 8px !important; right: 8px; width: auto; } }

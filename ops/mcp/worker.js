@@ -452,7 +452,7 @@ async function callTool(env, me, name, a = {}) {
     const t = await getDoc(env, 'tasks/' + a.id); if (!t) return 'Task not found.';
     const text = String(a.text || '').trim(); if (!text) return 'Empty comment.';
     const cid = 'mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    await commit(env, [setWrite(env, 'comments/' + cid, { taskId: t.id, text: text.slice(0, 4000), kind: 'comment', by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])]);
+    await commit(env, [setWrite(env, 'comments/' + cid, { ...cmTo(t, me, text, list), taskId: t.id, text: text.slice(0, 4000), kind: 'comment', by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])]);
     return `Comment added on "${t.name}".`;
   }
   if (name === 'edit_comment' || name === 'delete_comment') {
@@ -620,7 +620,7 @@ async function callTool(env, me, name, a = {}) {
       walk(t, f.level, f.pillarName, f.level === 1 ? t.id : f.objectiveId);
     }
     if (writes.length) await commit(env, writes);
-    if (pendingComments.length) await commit(env, pendingComments.map(c => setWrite(env, 'comments/mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { taskId: t.id, text: c.text, kind: c.kind, blocker: c.blocker, on: c.on, by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])));
+    if (pendingComments.length) await commit(env, pendingComments.map(c => setWrite(env, 'comments/mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { ...cmTo({ ...t, ...f, block: f.block || t.block }, me, c.text, list, c.kind === 'block' && f.block ? [f.block.by] : []), taskId: t.id, text: c.text, kind: c.kind, blocker: c.blocker, on: c.on, by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])));
     if (a.context) await writeContext(env, t.id, a.context, a.context_mode, me.email);
     let tnote = '';
     if (f.status) {
@@ -836,6 +836,15 @@ async function rpc(env, me, m, origin) {
   }
 }
 
+// Who gets a comment notification: the task's people (owner, helpers), the blocker people, and anyone @mentioned. Never the writer.
+function cmTo(t, me, text, list, extra) {
+  const set = new Set([...(t.assigneeEmails || []), ...(t.block ? [t.block.by, t.block.owner, t.block.from] : []), ...(extra || [])].filter(Boolean).map(e => { const p = personOf(list, e); return p ? p.email : String(e).toLowerCase(); }));
+  if (/@(all|team|everyone)\b/i.test(text || '')) list.forEach(p => set.add(p.email));
+  (String(text || '').match(/@([A-Za-z\u0600-\u06FF]+)/g) || []).forEach(m => { const n = m.slice(1).toLowerCase(), p = list.find(q => String(q.name || '').split(' ')[0].toLowerCase() === n); if (p) set.add(p.email); });
+  (me.emails || [me.email]).forEach(e => set.delete(e));
+  const to = [...set].filter(e => e.includes('@')).slice(0, 10), day = riyadhDay();
+  return { to, toDay: to.map(e => e + '|' + day) };
+}
 // Cloudflare usage: requests are counted in memory and added to meta/cfusage in batches (one write per ~20 requests)
 const CFC = { n: 0, at: Date.now() };
 function cfCount(env, ctx) {

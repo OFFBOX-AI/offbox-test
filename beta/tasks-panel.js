@@ -141,6 +141,7 @@ function mount() {
       <div class="obx-undo-btns"><button type="button" class="obx-ur" id="obx-undo" title="Undo (Ctrl+Z)" disabled><i class="ti ti-arrow-back-up"></i></button><button type="button" class="obx-ur" id="obx-redo" title="Redo (Ctrl+Y)" disabled><i class="ti ti-arrow-forward-up"></i></button></div>
       <div class="obx-isl" id="obx-isl"><div class="obx-isl-cap" id="obx-isl-cap"><div class="obx-stack" id="obx-online"></div><div class="obx-isl-feed" id="obx-isl-feed"></div></div></div>
       <div class="q-actions">
+        <button type="button" class="q-act obx-bell" id="obx-bell" title="Messages"><i class="ti ti-bell"></i><b class="obx-bell-n" hidden></b></button>
         <button type="button" class="q-act q-copy-btn" id="obx-team" title="Mine / all founders"><i class="ti ti-users"></i></button>
         <button type="button" class="q-act q-paste-btn" id="obx-side" title="Move to the other side"><i class="ti ti-arrows-left-right"></i></button>
       </div>
@@ -247,7 +248,7 @@ function mount() {
     { const kl = e.target.closest('li.k-unblock .kl, li.k-blocked .kl'), li0 = kl && kl.closest('li'), tk = li0 && find(li0.dataset.ub || li0.dataset.id);
       if (tk && hasBlock(tk) && bucket(tk.status) === 'blocked') { e.stopPropagation(); openSolveForm(tk, tk.block.prev && bucket(tk.block.prev) !== 'blocked' ? tk.block.prev : 'ACTIVE', kl, (li0.dataset.ubs || '').split(' ').filter(x => x && x !== tk.id)); return; } }   // press the label to solve it: it goes back to how it was
     const li = e.target.closest('li[data-id]'); if (li) { openFromToday(li.dataset.id); return; }
-    const ubl = e.target.closest('li[data-ub]'); if (ubl) { openFromToday(ubl.dataset.ub); return; }   // a task in someone's day: show its details
+    const ubl = e.target.closest('li[data-ub]'); if (ubl) { openFromToday(ubl.dataset.ub, { comments: true }); return; }   // a task in someone's day: show its details
     // pick people: tap to add or remove (several at once); tapping empty space goes back to just you
     const cur = st.filter === 'all' ? [] : String(st.filter).split(',').filter(Boolean), me = canonical(st.me), e1 = canonical(em);
     let next = cur.includes(e1) ? cur.filter(x => x !== e1) : [...cur, e1];
@@ -441,6 +442,7 @@ function listen() {
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'objectives'), s => { st.objectives = (s.data() || {}).list || []; paintParents(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'people'), s => {
     st.people = (s.data() || {}).list || [];
+    setTimeout(startInbox, 0);
     const me = st.people.find(p => p.email === st.me || (p.alt || []).includes(st.me));
     st.myEmails = me ? [me.email, ...(me.alt || [])] : [st.me];
     scheduleRender();
@@ -1404,10 +1406,13 @@ function initUndo() {
 const AGENT_URL = 'https://script.google.com/macros/s/AKfycbx06v7atXw648aBkWbdZ35RTHWHpmLsCVyIP9zUHSVlcYz2X7eSjCQ5qjZQa7IhcvdtdQ/exec';
 const _content = new Map();   // notion id -> { at, blocks, error }
 // from Today: open that task's page, unfolding Task details if it was folded, and show it with a quick flash
-function openFromToday(id) {
+function openFromToday(id, opt) {
   selectTask(id);
+  if (sheetMode()) openSheet();   // on a phone the details always open, even for the task already selected
   const info = byId('obx-info'); if (!info) return;
   if (info.classList.contains('min')) setInfoFold(false, true);
+  if (opt && opt.comments) setTimeout(() => cmOpenBox(true), 60);
+  else if (!sheetMode()) try { info.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
   if (!sheetMode()) { info.classList.remove('obx-flash'); void info.offsetWidth; info.classList.add('obx-flash'); setTimeout(() => info.classList.remove('obx-flash'), 700); }
 }
 // Claude (OFF BOX Ops connector) can point at a task: it writes days/<me>.focus = {id, at}; the open page selects it.
@@ -6268,7 +6273,7 @@ function openBlockForm(t, status, anchor, kindKey) {
     closeBlockForm();
     if (typeof haptic === 'function') haptic(12);
     write(id, f, dirty);
-    addComment(id, f.block.why, 'block', { blocker: kd.k === 'waiting' ? 'WAITING' : 'NEEDS ' + kd.label.toUpperCase(), on: nameOf(who) });
+    addComment(id, f.block.why, 'block', { blocker: kd.k === 'waiting' ? 'WAITING' : 'NEEDS ' + kd.label.toUpperCase(), on: nameOf(who), toAlso: [who] });
     if (st.plan && st.plan.blk && st.plan.blk[id]) { st.plan.blk[id] = { who: canonical(who), why: f.block.why }; savePlan(); }
     scheduleRender(); renderToday();
   };
@@ -6331,7 +6336,9 @@ function openSolveForm(t, status, anchor, also) {
 const CM = { id: '', unsub: null, list: [], pulled: new Map() };
 async function addComment(taskId, text, kind, extra) {
   text = String(text || '').trim(); if (!text) return;
-  const d = { taskId, text: text.slice(0, 4000), kind: kind || 'comment', by: canonical(st.me), byName: nameOf(st.me) || '', at: serverTimestamp(), dirty: true, source: 'panel', ...(extra || {}) };
+  const also = (extra && extra.toAlso) || []; if (extra) delete extra.toAlso;
+  const to = cmRecipients(taskId, text, also);
+  const d = { taskId, text: text.slice(0, 4000), kind: kind || 'comment', by: canonical(st.me), byName: nameOf(st.me) || '', at: serverTimestamp(), dirty: true, source: 'panel', ...(extra || {}), to, toDay: to.map(e => e + '|' + todayStr()) };
   CM.list.push({ id: 'tmp' + Date.now(), ...d, at: { seconds: Date.now() / 1000 }, _pending: true }); if (CM.id === taskId) paintComments();
   try { await addDoc(collection(db, 'comments'), d); } catch (e) { toast('Comment not saved: ' + (e.code === 'permission-denied' ? 'not allowed' : (e.code || e.message)) + '. Try again.'); CM.list = CM.list.filter(x => !x._pending); paintComments(); }
 }
@@ -6358,12 +6365,14 @@ function paintComments() {
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
     ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(110, ta.scrollHeight) + 'px'; });
     box.querySelector('.send').onclick = send;
+    mentionPicker(ta);
     box.querySelector('.obx-cmts-h').onclick = () => { box.classList.toggle('min'); LS.set('obx_cmts_min', box.classList.contains('min')); };
     box.querySelector('.obx-cmts-l').addEventListener('click', cmAction);
   } else if (box.parentNode !== body || box.nextElementSibling) body.appendChild(box);
   const list = CM.list.filter(c => !c.deleted).sort((a, b) => ((a.at && a.at.seconds) || 0) - ((b.at && b.at.seconds) || 0));
   const real = list.filter(x => !x._pending); const seen = new Set(real.map(x => x.text + '|' + x.by)); const shown = list.filter(x => !x._pending || !seen.has(x.text + '|' + x.by));
   box.querySelector('.n').textContent = shown.length || '';
+  if (!box.classList.contains('min')) cmMarkSeen(CM.id);
   const html = shown.length ? shown.map(c => {
     const k = c.kind === 'unblock' ? `<span class="tag ok"><i class="ti ti-circle-check"></i>Blocker solved${c.blocker ? ' · ' + esc(c.blocker) : ''}</span>` : c.kind === 'block' ? `<span class="tag bl"><i class="ti ti-hand-stop"></i>Blocked${c.blocker ? ' · ' + esc(c.blocker) : ''}${c.on ? ' · on ' + esc(String(c.on).split(/\s+/)[0]) : ''}</span>` : '';
     const sync = c._pending || c.dirty ? `<i class="sy" title="${c.syncError ? esc(c.syncError) : 'Saved here, going to Notion'}">${c.syncError ? '!' : ''}</i>` : '';
@@ -8076,3 +8085,161 @@ document.addEventListener('keydown', e => {
   if (!st.user || !(st.myEmails || []).concat(st.me).includes(UG.me)) return;   // only Abdullah
   e.preventDefault(); ugToggle();
 });
+
+
+// ---- Messages: comment notifications, like a chat app -------------------------------------------------------
+// Every comment carries `to` (owner, helpers, blocker people, @mentions, people already talking on the task) and
+// `toDay` (email|day). Each page listens only to comments sent to it in the last 7 days: a handful of reads.
+const INB = { unsub: null, key: '', items: new Map(), first: true, seen: LS.get('obx_cm_seen', {}), open: false };
+function cmRecipients(taskId, text, also) {
+  const t = find(taskId) || {}, set = new Set();
+  const add = e => { if (e && String(e).includes('@')) set.add(canonical(String(e).toLowerCase())); };
+  (t.assigneeEmails || []).forEach(add);
+  if (t.block) [t.block.by, t.block.owner, t.block.from].forEach(add);
+  if (t.solved) add(t.solved.by);
+  (also || []).forEach(add);
+  if (CM.id === taskId) CM.list.forEach(c => { if (c.by && c.by !== 'notion') add(c.by); });
+  if (/@(all|team|everyone)\b/i.test(text || '')) (st.people || []).forEach(p => add(p.email));
+  (String(text || '').match(/@([A-Za-z؀-ۿ]+)/g) || []).forEach(m => { const n = m.slice(1).toLowerCase(), p = (st.people || []).find(q => String(q.name || '').split(' ')[0].toLowerCase() === n); if (p) add(p.email); });
+  set.delete(canonical(st.me)); (st.myEmails || []).forEach(e => set.delete(canonical(e)));
+  return [...set].slice(0, 10);
+}
+function inboxKeys() {
+  const me = canonical(st.me); if (!me) return [];
+  const out = []; for (let i = 0; i < 8; i++) out.push(me + '|' + FMT_DAY.format(new Date(Date.now() - 9 * 3600e3 - i * 864e5)));
+  return out;
+}
+function startInbox() {
+  if (!st.user || !(st.people || []).length) return;
+  const keys = inboxKeys(), k = keys.join(); if (!keys.length || k === INB.key) return;
+  INB.key = k; if (INB.unsub) INB.unsub(); INB.first = true;
+  INB.unsub = onSnapshot(query(collection(db, 'comments'), where('toDay', 'array-contains-any', keys)), snap => {
+    const fresh = [];
+    snap.docChanges().forEach(ch => {
+      const c = { id: ch.doc.id, ...ch.doc.data({ serverTimestamps: 'estimate' }) };
+      if (ch.type === 'removed') { INB.items.delete(c.id); return; }
+      const isNew = !INB.items.has(c.id); INB.items.set(c.id, c);
+      if (isNew && !INB.first && !c.deleted && canonical(c.by) !== canonical(st.me)) fresh.push(c);
+    });
+    INB.first = false;
+    fresh.forEach(cmNotify);
+    paintBell(); paintUnread();
+  }, e => console.warn('[OBX] inbox', e.code || e));
+  st.unsubs.push(() => { if (INB.unsub) INB.unsub(); INB.unsub = null; INB.key = ''; });
+}
+setInterval(() => { try { startInbox(); } catch (e) {} }, 10 * 60000);   // a new day: listen to the new day's messages
+const cmUnread = c => !c.deleted && canonical(c.by) !== canonical(st.me) && tsMs(c.at) > (INB.seen[c.taskId] || 0);
+function cmMarkSeen(taskId) {
+  if (!taskId) return; const now = Date.now();
+  const any = [...INB.items.values()].some(c => c.taskId === taskId && cmUnread(c));
+  if (!any && (INB.seen[taskId] || 0) > now - 60000) return;
+  INB.seen[taskId] = now;
+  const keep = {}; Object.entries(INB.seen).filter(([, v]) => v > now - 30 * 864e5).forEach(([k, v]) => { keep[k] = v; }); INB.seen = keep;
+  LS.set('obx_cm_seen', keep); paintBell(); paintUnread();
+  byId('obx-ntf') && byId('obx-ntf').querySelectorAll(`.ntf[data-task="${CSS.escape(taskId)}"]`).forEach(n => ntfClose(n));
+}
+function paintBell() {
+  const b = byId('obx-bell'); if (!b) return;
+  const n = [...INB.items.values()].filter(cmUnread).length, el = b.querySelector('.obx-bell-n');
+  el.hidden = !n; el.textContent = n > 99 ? '99+' : String(n); b.classList.toggle('has', !!n);
+  if (INB.open) paintInbox();
+}
+function paintUnread() {
+  const by = new Map(); [...INB.items.values()].filter(cmUnread).forEach(c => by.set(c.taskId, (by.get(c.taskId) || 0) + 1));
+  document.querySelectorAll('.obx-row[data-id], #obx-tree-body .obx-tn[data-id], #obx-people li[data-id], #obx-people li[data-ub]').forEach(el => {
+    const id = el.dataset.id || el.dataset.ub, n = by.get(id) || 0;
+    el.classList.toggle('obx-unread', !!n); if (n) el.dataset.unread = n; else delete el.dataset.unread;
+  });
+}
+// a new message: pop-up card, sound, and a system notification when the tab is in the background
+function cmNotify(c) {
+  if (CM.id === c.taskId && !document.hidden) { const box = byId('obx-cmts'); if (box && !box.classList.contains('min')) { cmMarkSeen(c.taskId); return; } }
+  const t = find(c.taskId), who = nameOf(c.by) || c.byName || 'Someone', first = String(who).split(' ')[0];
+  const what = c.kind === 'block' ? 'blocked a task on you' : c.kind === 'unblock' ? 'solved a blocker' : 'commented';
+  try { chime(); } catch (e) {}
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    try { const n = new Notification(first + ' ' + what + (t ? ' · ' + t.name : ''), { body: String(c.text || '').slice(0, 180), tag: 'obx-' + c.id, icon: (st.profiles[canonical(c.by)] || {}).photo || undefined });
+      n.onclick = () => { window.focus(); openFromToday(c.taskId, { comments: true }); n.close(); }; } catch (e) {}
+  }
+  let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); }
+  const el = document.createElement('div'); el.className = 'ntf k-' + esc(c.kind || 'comment'); el.dataset.task = c.taskId;
+  el.innerHTML = `${avatarHTML(c.by, 'sm')}<div class="ntf-b"><div class="ntf-h"><b>${esc(first)}</b> ${esc(what)}<span class="ntf-t">now</span></div>${t ? `<div class="ntf-k">${esc(t.name)}</div>` : ''}<div class="ntf-x">${esc(String(c.text || '').slice(0, 220))}</div>
+    <div class="ntf-r"><input type="text" maxlength="4000" placeholder="Reply…"><button type="button" class="ntf-send" title="Send"><i class="ti ti-send-2"></i></button></div></div><button type="button" class="ntf-c" title="Close"><i class="ti ti-x"></i></button>`;
+  box.prepend(el); while (box.children.length > 4) ntfClose(box.lastElementChild, true);
+  requestAnimationFrame(() => el.classList.add('in'));
+  const inp = el.querySelector('input'), send = () => { const v = inp.value.trim(); if (!v) return; addCommentTo(c.taskId, v); inp.value = ''; el.querySelector('.ntf-x').insertAdjacentHTML('afterend', `<div class="ntf-me">You: ${esc(v.slice(0, 120))}</div>`); cmMarkSeen(c.taskId); el._t = setTimeout(() => ntfClose(el), 2500); };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); send(); } if (e.key === 'Escape') ntfClose(el); });
+  inp.addEventListener('focus', () => clearTimeout(el._t));
+  el.querySelector('.ntf-send').onclick = e => { e.stopPropagation(); send(); };
+  el.querySelector('.ntf-c').onclick = e => { e.stopPropagation(); ntfClose(el); };
+  el.addEventListener('click', e => { if (e.target.closest('.ntf-r')) return; openFromToday(c.taskId, { comments: true }); ntfClose(el); });
+  const arm = () => { clearTimeout(el._t); el._t = setTimeout(() => { if (document.activeElement !== inp) ntfClose(el); }, 12000); };
+  el.addEventListener('mouseenter', () => clearTimeout(el._t)); el.addEventListener('mouseleave', arm); arm();
+}
+function ntfClose(el, now) { if (!el || el._gone) return; el._gone = 1; clearTimeout(el._t); if (now) { el.remove(); return; } el.classList.remove('in'); el.classList.add('out'); setTimeout(() => el.remove(), 260); }
+// a reply sent from a pop-up or the inbox, for a task that may not be open
+function addCommentTo(taskId, text) {
+  if (CM.id === taskId) { addComment(taskId, text, 'comment'); return; }
+  const others = [...INB.items.values()].filter(c => c.taskId === taskId).map(c => c.by);
+  addComment(taskId, text, 'comment', { toAlso: others });
+}
+function cmOpenBox(focus) {
+  const box = byId('obx-cmts'); if (!box) return;
+  if (box.classList.contains('min')) { box.classList.remove('min'); LS.set('obx_cmts_min', false); }
+  const l = box.querySelector('.obx-cmts-l'); if (l) l.scrollTop = l.scrollHeight;
+  try { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+  if (focus && !sheetMode()) { const ta = box.querySelector('textarea'); if (ta) ta.focus({ preventScroll: true }); }
+  cmMarkSeen(CM.id);
+}
+// the inbox: every message to you, newest first, grouped by task
+function paintInbox() {
+  let m = byId('obx-inbox'); if (!m) return;
+  const all = [...INB.items.values()].filter(c => !c.deleted && canonical(c.by) !== canonical(st.me)).sort((a, b) => tsMs(b.at) - tsMs(a.at));
+  const groups = []; all.forEach(c => { let g = groups.find(x => x.id === c.taskId); if (!g) groups.push(g = { id: c.taskId, list: [] }); g.list.push(c); });
+  const perm = 'Notification' in window ? Notification.permission : 'denied';
+  m.querySelector('.ib-l').innerHTML = (perm === 'default' ? '<button type="button" class="ib-perm"><i class="ti ti-bell-ringing"></i>Turn on desktop alerts</button>' : '') + (groups.length ? groups.slice(0, 30).map(g => {
+    const t = find(g.id), c = g.list[0], un = g.list.filter(cmUnread).length;
+    return `<div class="ib-g${un ? ' un' : ''}" data-task="${esc(g.id)}">${avatarHTML(c.by, 'sm')}<div class="ib-b"><div class="ib-h"><b>${esc(t ? t.name : 'A task')}</b><span>${esc(agoShort(tsMs(c.at) / 1000))}</span></div><div class="ib-x"><em>${esc(String(nameOf(c.by) || c.byName || '').split(' ')[0])}:</em> ${esc(String(c.text || '').slice(0, 140))}</div></div>${un ? `<i class="ib-n">${un}</i>` : ''}</div>`;
+  }).join('') : '<div class="ib-e">No messages in the last week.</div>');
+}
+function toggleInbox(force) {
+  let m = byId('obx-inbox'); const on = force !== undefined ? force : !m;
+  if (!on) { if (m) m.remove(); INB.open = false; document.removeEventListener('pointerdown', ibOutside, true); return; }
+  if (!m) { m = document.createElement('div'); m.id = 'obx-inbox'; m.innerHTML = '<div class="ib-hd"><span>MESSAGES</span><button type="button" class="ib-all">Mark all read</button></div><div class="ib-l"></div>'; document.body.appendChild(m); }
+  const b = byId('obx-bell'), r = b.getBoundingClientRect();
+  m.style.top = Math.round(r.bottom + 8) + 'px'; m.style.left = Math.round(Math.max(12, Math.min(innerWidth - 372, r.right - 360))) + 'px';
+  INB.open = true; paintInbox();
+  m.onclick = e => {
+    if (e.target.closest('.ib-perm')) { Notification.requestPermission().then(() => paintInbox()); return; }
+    if (e.target.closest('.ib-all')) { [...new Set([...INB.items.values()].map(c => c.taskId))].forEach(id => { INB.seen[id] = Date.now(); }); LS.set('obx_cm_seen', INB.seen); paintBell(); paintUnread(); return; }
+    const g = e.target.closest('.ib-g'); if (g) { toggleInbox(false); openFromToday(g.dataset.task, { comments: true }); }
+  };
+  setTimeout(() => document.addEventListener('pointerdown', ibOutside, true), 0);
+}
+function ibOutside(e) { if (!e.target.closest('#obx-inbox, #obx-bell')) toggleInbox(false); }
+document.addEventListener('click', e => { if (e.target.closest('#obx-bell')) { e.stopPropagation(); toggleInbox(); } }, true);
+// keep the unread dots on rows after every repaint
+new MutationObserver(() => { if (paintUnread._t || !INB.items.size) return; paintUnread._t = setTimeout(() => { paintUnread._t = 0; paintUnread(); }, 300); }).observe(document.body, { childList: true, subtree: true });
+
+// @name in a comment: pick a teammate; they get the message even if they are not on the task
+function mentionPicker(ta) {
+  let pk = null, sel = 0, list = [];
+  const close = () => { if (pk) pk.remove(); pk = null; };
+  const word = () => { const v = ta.value.slice(0, ta.selectionStart), m = v.match(/@([A-Za-z؀-ۿ]*)$/); return m ? m[1].toLowerCase() : null; };
+  const put = p => { const v = ta.value, pos = ta.selectionStart, before = v.slice(0, pos).replace(/@([A-Za-z؀-ۿ]*)$/, '@' + String(p.name).split(' ')[0] + ' '); ta.value = before + v.slice(pos); ta.selectionStart = ta.selectionEnd = before.length; close(); ta.focus(); };
+  const paint = () => { pk.innerHTML = list.map((p, i) => `<div class="mp${i === sel ? ' on' : ''}" data-i="${i}">${avatarHTML(p.email, 'sm')}<span>${esc(p.name)}</span></div>`).join(''); };
+  ta.addEventListener('input', () => {
+    const w = word(); if (w === null) { close(); return; }
+    list = [{ email: '', name: 'all' }, ...(st.people || []).filter(p => canonical(p.email) !== canonical(st.me))].filter(p => String(p.name).toLowerCase().startsWith(w) || String(p.name).toLowerCase().includes(' ' + w)).slice(0, 6);
+    if (!list.length) { close(); return; }
+    if (!pk) { pk = document.createElement('div'); pk.className = 'obx-mpick'; ta.closest('.obx-cmts-in').appendChild(pk); pk.addEventListener('mousedown', e => { const d = e.target.closest('.mp'); if (d) { e.preventDefault(); put(list[+d.dataset.i]); } }); }
+    sel = 0; paint();
+  });
+  ta.addEventListener('keydown', e => {
+    if (!pk) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation(); sel = (sel + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length; paint(); }
+    else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); put(list[sel]); }
+    else if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); }
+  }, true);
+  ta.addEventListener('blur', () => setTimeout(close, 150));
+}
