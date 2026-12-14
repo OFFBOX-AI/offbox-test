@@ -4804,8 +4804,10 @@ function cmAnim(box, change) {
   box._cmA.onfinish = box._cmA.oncancel = () => { box.classList.remove('cm-anim'); box._cmA = null; };
   const l = box.querySelector('.obx-cmts-l'); if (l && h1 > h0) l.animate([{ transform: 'translateY(14px)' }, { transform: 'none' }], { duration: ms, easing: ease });
 }
+function cmMinH(box) { const q = s => box.querySelector(s), h = q('.obx-cmts-h'), t = q('.obx-cm-tools'), i = q('.obx-cmts-in'), e = q('.obx-ceedit'); return (h ? h.offsetHeight : 37) + (t ? t.offsetHeight : 0) + (i ? i.offsetHeight + 3 : 70) + (e ? e.offsetHeight + 6 : 0); }
 function cmLayout() {
   const box = byId('obx-cmts'), ds = byId('obx-docscroll'), sec = document.querySelector('#obx-info-body > .obx-ix-sec'); if (!box) return;
+  const mh = cmMinH(box) + 'px'; if (box.style.getPropertyValue('--cmmin') !== mh) box.style.setProperty('--cmmin', mh);
   const bar = document.querySelector('#obx-info-body > .obx-ix-bar');   // full size: right under the status row
   const ct = (bar ? bar.offsetTop + bar.offsetHeight + 6 : sec ? sec.offsetTop : 64) + 'px'; if (box.style.getPropertyValue('--cmtop') !== ct) box.style.setProperty('--cmtop', ct);
   if (ds) { const pb = Math.round(box.offsetHeight + 8) + 'px'; if (ds.style.paddingBottom !== pb) ds.style.paddingBottom = pb; }   // only write when it changes (no layout loop)
@@ -7079,13 +7081,13 @@ function paintComments() {
         const mv = ev => {
           if (!moved && Math.abs(ev.clientY - y0) < 4) return;
           if (!moved) { moved = true; if (box._cmA) box._cmA.cancel(); if (full()) setFull(false); if (box.classList.contains('min')) setMin(false); document.body.classList.add('obx-resizing'); }
-          apply(Math.max(39, Math.min(par - top, r0.height + (y0 - ev.clientY))));   // all the way down to just the bar
+          apply(Math.max(cmMinH(box), Math.min(par - top, r0.height + (y0 - ev.clientY))));   // all the way down to the bar + message box
         };
         const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing');
           if (moved) { const hh = Math.round(box.getBoundingClientRect().height);
-            if (hh < 110) { const keep = LS.get('obx_cmts_h', 0); cmAnim(box, () => { box.style.setProperty('--cmh', keep ? keep + 'px' : ''); setMin(true); }); return; }   // dragged to the bottom: closed (unfolding brings back the last height)
+            if (hh < cmMinH(box) + 40) { const keep = LS.get('obx_cmts_h', 0); cmAnim(box, () => { box.style.setProperty('--cmh', keep ? keep + 'px' : ''); setMin(true); }); return; }   // dragged to the bottom: closed (unfolding brings back the last height)
             LS.set('obx_cmts_h', hh); return; }
-          cmAnim(box, () => { if (full()) { setFull(false); setMin(true); } else { setMin(false); setFull(true); const l = box.querySelector('.obx-cmts-l'); if (l) l.scrollTop = l.scrollHeight; } });
+          cmAnim(box, () => { if (full()) setFull(false); setMin(!box.classList.contains('min')); const l = box.querySelector('.obx-cmts-l'); if (l && !box.classList.contains('min')) l.scrollTop = l.scrollHeight; });   // a press: fold down / back up to the last height you dragged to
         };
         hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
       });

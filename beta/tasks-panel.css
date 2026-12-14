@@ -4655,3 +4655,10 @@ body.obx-resizing #obx-info-body > .obx-cmts .obx-cmts-h::after { width: 132px; 
 body.obx-resizing #obx-info-body > .obx-cmts .obx-cmts-h::after { background-image: radial-gradient(circle at 2.5px 2.5px, #6FE3FF 1.25px, transparent 1.75px); }
 #obx-info-body > .obx-cmts .obx-cmts-h:hover { background-color: #171717; }
 #obx-info-body > .obx-cmts .obx-cmts-h::after, #obx-info-body > .obx-cmts .obx-cmts-h:hover::after, body.obx-resizing #obx-info-body > .obx-cmts .obx-cmts-h::after { width: 60px; }
+/* lowest the comments go: the bar plus the message box (the box can't be hidden); only the messages fold away */
+body #obx-info-body > .obx-cmts.min.min { height: var(--cmmin, 150px); }
+#obx-info-body > .obx-cmts.min .obx-cm-tools, #obx-info-body > .obx-cmts.min .obx-cmts-in { visibility: visible !important; }
+#obx-info-body > .obx-cmts.min .obx-cmts-l { visibility: hidden; }
+#obx-info-body > .obx-cmts.min .obx-cmts-l { flex: 0 0 0px !important; height: 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; overflow: hidden; }
+/* a little see-through again, with a light blur (a small blur is cheap; the big one caused the lag) */
+#obx-info-body > .obx-cmts, body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: rgba(17,18,21,0.84) !important; -webkit-backdrop-filter: blur(6px) !important; backdrop-filter: blur(6px) !important; }
