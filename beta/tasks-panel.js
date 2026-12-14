@@ -9137,3 +9137,5 @@ function ringAll(btn) {
     tip.style.left = Math.round(Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2))) + 'px'; tip.style.opacity = '1';
   }, { passive: true });
 })();
+// speed: pause animations and the busy timers while the site is not visible (background tab / minimised)
+(() => { const away = () => document.body && document.body.classList.toggle('obx-away', document.hidden); document.addEventListener('visibilitychange', away); away(); })();

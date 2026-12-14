@@ -4683,3 +4683,18 @@ body.obx-vt #obx-info-body > .obx-cmts { background: rgba(18,18,18,0.96) !import
 #obx-info-body > .obx-cmts > .obx-cmts-in { margin-top: auto; }
 /* glass back to dark, with no colour cast (pure neutral black) */
 #obx-info-body > .obx-cmts, body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: rgba(12,12,12,0.84) !important; }
+/* ===== speed pass (v406): same look, far less work for the computer ===== */
+/* 1) the day strip had a live blur on every one of its ~70 day boxes; the strip sits on a plain background, so the
+      blur changed nothing you can see (checked side by side) but cost a separate GPU pass for each box */
+.colorbar.obx-days.obx-q i:not(.we), .colorbar .qhead, .obx-days-peek .pb { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* 2) priority dots: the glow used to be re-painted every frame (animated box-shadow on ~80 dots). Now the glow is
+      drawn once and only its brightness breathes, which the graphics card does on its own */
+@keyframes obxPrioGlow2 { 0%, 100% { opacity: 0.62; } 50% { opacity: 1; } }
+@keyframes obxPrioFlash2 { 0%, 55%, 100% { opacity: 0.9; } 62% { opacity: 0.25; } 70% { opacity: 1; } 78% { opacity: 0.35; } 86% { opacity: 1; } }
+.obx-prio.p3 { box-shadow: 0 0 6px 1px var(--p); animation: obxPrioGlow2 3.6s ease-in-out infinite; }
+.obx-prio.p4 { box-shadow: 0 0 8px 1.5px rgba(255,92,92,0.7); animation: obxPrioFlash2 1.4s linear infinite; }
+.obx-prio.ms.p3 { box-shadow: inset 0 0 0 1.5px #fff, 0 0 6px 1px var(--p); } .obx-prio.ms.p4 { box-shadow: inset 0 0 0 1.5px #fff, 0 0 8px 1.5px rgba(255,92,92,0.7); }
+/* 3) nothing animates while the site is in a background tab or the window is minimised */
+body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-play-state: paused !important; }
+/* 4) long lists: the browser skips laying out parts of the page that are scrolled out of view */
+#obx-cmts .obx-cmts-l > .obx-cm, #obx-isl-log .it { content-visibility: auto; contain-intrinsic-size: auto 56px; }
