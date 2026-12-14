@@ -6,7 +6,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut as fbSignOut }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where,
-  onSnapshot, doc, setDoc, getDoc, updateDoc, deleteDoc, deleteField, addDoc, serverTimestamp, arrayUnion }
+  onSnapshot, doc, setDoc, getDoc, updateDoc, deleteDoc, deleteField, addDoc, serverTimestamp, arrayUnion, getDocs, getCountFromServer }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getDatabase, ref, onValue, set, update, onDisconnect, serverTimestamp as rtNow }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
@@ -163,7 +163,7 @@ function mount() {
       <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion" aria-label="Open in Notion"><img src="notion-logo.png" alt="" width="18" height="18"></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
         </div>
       </div>
-      <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><span class="obx-ver" id="obx-ver"></span><div class="obx-trash" id="obx-trash" title="Trash: drop a task here to throw it away. Click to see and restore."><span class="obx-trash-ic"><i class="ti ti-trash"></i></span><span class="obx-trash-lb">Trash</span><span class="obx-trash-tx"><b>Drop in the trash</b><small>It leaves your lists. You can restore it.</small></span><span class="obx-trash-n" id="obx-trash-n"></span></div><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
+      <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><span class="obx-ver" id="obx-ver"></span><div class="obx-trash" id="obx-trash" title="Trash: drop a task here to throw it away. Click to see and restore."><span class="obx-trash-ic"><i class="ti ti-trash"></i></span><span class="obx-trash-lb">Trash</span><span class="obx-trash-tx"><b>Drop in the trash</b><small>It leaves your lists. You can restore it.</small></span><span class="obx-trash-n" id="obx-trash-n"></span></div><button type="button" class="snd obx-export" id="obx-export" title="Back up everything to a file"><i class="ti ti-download"></i><span></span></button><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
     </div>
   </div>`;
   const container = document.querySelector('.container') || document.body;
@@ -3330,6 +3330,30 @@ function stripPeek() {   // the selected task's dates, drawn under the day strip
   pk.innerHTML = `<i class="pb" style="left:${l}px;width:${Math.max(w, 10)}px;--pc:${c}"><span>${esc(t.name)}</span></i>`;
 }
 setInterval(stripPeek, 700);
+// ---- BACKUP: one click downloads everything (tasks with dates and statuses, pages, comments, days, logs state, the tree) as one file.
+// First click shows how many reads it will cost (counted cheaply first); second click within 6 seconds runs it.
+const BK_COLS = ['tasks', 'docs', 'comments', 'days', 'activity', 'profiles', 'meetings', 'images', 'meta', 'tree'];
+async function exportBackup(btn) {
+  const lb = btn.querySelector('span');
+  if (!btn._armed) {
+    lb.textContent = 'Counting…';
+    let n = 0, ok = 0; for (const c of BK_COLS) { try { n += (await getCountFromServer(collection(db, c))).data().count; ok++; } catch (e) {} } if (!ok) { lb.textContent = 'Can\'t reach the database now'; setTimeout(() => { lb.textContent = ''; }, 4000); return; }
+    btn._armed = n; lb.textContent = `${n.toLocaleString()} reads (${(n / 500).toFixed(1)}% of today's free limit) · click again`;
+    clearTimeout(btn._t); btn._t = setTimeout(() => { btn._armed = 0; lb.textContent = ''; }, 6000); return;
+  }
+  clearTimeout(btn._t); btn._armed = 0; lb.textContent = 'Backing up…';
+  const iso = v => (v && typeof v.toDate === 'function') ? v.toDate().toISOString() : v;
+  const clean = o => JSON.parse(JSON.stringify(o, (k, v) => iso(v)));
+  const out = { kind: 'OFF BOX operations backup', made: new Date().toISOString(), by: st.me, collections: {} };
+  out.skipped = {};
+  for (const c of BK_COLS) { try { const s = await getDocs(collection(db, c)); out.collections[c] = s.docs.map(d => ({ id: d.id, ...clean(d.data()) })); } catch (e) { out.skipped[c] = String(e.code || e.message || e); } }   // a part we can't read is noted in the file, the rest still saves
+  if (!Object.keys(out.collections).length) { lb.textContent = 'Backup failed: can\'t reach the database now'; setTimeout(() => { lb.textContent = ''; }, 6000); return; }
+  const blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `offbox-backup-${todayStr()}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  const total = Object.values(out.collections).reduce((x, l) => x + l.length, 0);
+  lb.textContent = `Saved ${total.toLocaleString()} items`; setTimeout(() => { lb.textContent = ''; }, 5000);
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#obx-export'); if (b) exportBackup(b); });
 dayStrip(); setInterval(dayStrip, 60e3); window.addEventListener('resize', () => dayStrip());
 
 mount();

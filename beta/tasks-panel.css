@@ -4043,3 +4043,8 @@ body.obx-tl-on #obx-tl { display: block; position: relative; z-index: 50; margin
 #obx-tl-hov > div.pop { animation: obxTlPlus 0.22s ease-out; }
 @keyframes obxTlPlus { 0% { transform: scale(0.4); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { #obx-tl-hov > div { transition: none; animation: none; } }
+
+/* backup button in the footer: just the icon; its note (cost, then done) appears beside it */
+#obx-export { width: auto; display: inline-flex; align-items: center; gap: 6px; }
+#obx-export span:empty { display: none; }
+#obx-export span { font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 0.5px; color: #E6E6E6; white-space: nowrap; }
