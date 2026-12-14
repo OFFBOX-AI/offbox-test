@@ -241,6 +241,7 @@ function mount() {
     };
   }
   byId('obx-people').addEventListener('click', e => {
+    { const rb = e.target.closest('.obx-ring'); if (rb) { e.stopPropagation(); ringBlocker(find(rb.dataset.id), rb); return; } }
     const row = e.target.closest('.obx-person'); if (!row) return;
     const em = row.dataset.email; if (typeof haptic === 'function') haptic(6);
     if (e.target.closest('.obx-pfold') || (e.target.closest('.who') && !e.target.closest('a, button, .obx-tag, .obx-st, .obx-av'))) { const f = new Set(LS.get('obx_pfold', [])); f.has(em) ? f.delete(em) : f.add(em); LS.set('obx_pfold', [...f]); byId('obx-people').dataset.html = ''; renderToday(); paintFoldAll(); return; }
@@ -316,6 +317,8 @@ function tone(kind) {
     g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(vol, t0 + d + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + len); o.start(t0 + d); o.stop(t0 + d + len + 0.02); };
   if (kind === 'block') { [0, 0.17, 0.34].forEach((d, i) => note(i === 2 ? 392 : 523, d, 0.13, 'square', 0.12)); }                       // blocker: three short urgent buzzes
   else if (kind === 'unblock') { [[659, 0], [880, 0.09], [1319, 0.18]].forEach(([f, d]) => note(f, d, 0.28, 'sine', 0.16)); }          // solved: bright rising ring
+  else if (kind === 'ring') { [[0, 659], [0.42, 523]].forEach(([d, f]) => { note(f, d, 1.1, 'sine', 0.28); note(f * 2, d, 0.6, 'sine', 0.07); note(f * 3, d, 0.35, 'sine', 0.03); }); }   // doorbell: ding-dong
+  else if (kind === 'ring-out') { note(659, 0, 0.16, 'sine', 0.08); }                                                                   // your own ring: a soft tick
   else { note(988, 0, 0.09, 'triangle', 0.2, 1175); note(1319, 0.1, 0.16, 'triangle', 0.18); }                                           // message: quick double pop
 }
 document.addEventListener('pointerdown', () => unlockAudio(), { once: true, capture: true });   // browsers allow sound only after the first touch
@@ -372,6 +375,7 @@ function joinPresence() {
   st.unsubs.push(onValue(ref(rtdb, 'presence'), s => {
     const byEmail = {};
     const all = s.val() || {};
+    try { ringCheck(all); } catch (e) {}
     st.lastSeen = st.lastSeen || {};
     Object.values(all).forEach(conns => Object.entries(conns || {}).forEach(([k, c]) => {
       if (!c || !c.email) return;
@@ -2286,7 +2290,7 @@ function renderToday() {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
       const showAll = st.expanded.has(p.email), cut = showAll ? items.length : 5;
-      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}<span class="kl">${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : HEAD_LBL[k]}</span></li>${solNote(t, k)}`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
+      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}${k === 'blocked' ? ringHTML(t) : ''}<span class="kl">${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : HEAD_LBL[k]}</span></li>${solNote(t, k)}`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
@@ -6388,6 +6392,7 @@ function paintComments() {
   const list = CM.list.filter(c => !c.deleted).sort((a, b) => ((a.at && a.at.seconds) || 0) - ((b.at && b.at.seconds) || 0));
   const real = list.filter(x => !x._pending); const seen = new Set(real.map(x => x.text + '|' + x.by)); const shown = list.filter(x => !x._pending || !seen.has(x.text + '|' + x.by));
   box.querySelector('.n').textContent = shown.length || '';
+  { let rb = box.querySelector('.obx-cmts-ring'); const tt = find(CM.id), h = tt && ringHTML(tt); if (h) { if (!rb) { rb = document.createElement('div'); rb.className = 'obx-cmts-ring'; box.querySelector('.obx-cmts-h').after(rb); rb.addEventListener('click', e => { const b = e.target.closest('.obx-ring'); if (b) { e.stopPropagation(); ringBlocker(find(b.dataset.id), b); } }); } if (rb.dataset.h !== h) { rb.dataset.h = h; rb.innerHTML = h + `<span>Waiting on ${esc(String(nameOf(tt.block.by) || '').split(' ')[0])} · ring to remind them</span>`; } } else if (rb) rb.remove(); }
   if (!box.classList.contains('min')) cmMarkSeen(CM.id);
   const html = shown.length ? shown.map(c => {
     const k = c.kind === 'unblock' ? `<span class="tag ok"><i class="ti ti-circle-check"></i>Blocker solved${c.blocker ? ' · ' + esc(c.blocker) : ''}</span>` : c.kind === 'block' ? `<span class="tag bl"><i class="ti ti-hand-stop"></i>Blocked${c.blocker ? ' · ' + esc(c.blocker) : ''}${c.on ? ' · on ' + esc(String(c.on).split(/\s+/)[0]) : ''}</span>` : '';
@@ -8285,3 +8290,46 @@ function healBlockers() {
   });
 }
 setInterval(() => { try { healBlockers(); } catch (e) {} }, 15000);
+
+// ---- Doorbell: the person waiting on a blocker can ring the one it waits on (only them). Rings travel on the
+// live presence line (no database reads or writes), so they arrive at once on any open page of that person.
+const RING = { done: new Set(), last: 0, cards: new Map() };
+function canRing(t) {
+  if (!t || !hasBlock(t) || bucket(t.status) !== 'blocked') return false;
+  const me = canonical(st.me), to = canonical(t.block.by);
+  return to !== me && (t.assigneeEmails || []).map(canonical).concat([canonical(t.block.owner || ''), canonical(t.block.from || '')]).includes(me);
+}
+function ringHTML(t) { return canRing(t) ? `<button type="button" class="obx-ring" data-id="${esc(t.id)}" title="Ring ${esc(nameOf(t.block.by))}: a doorbell on their screen"><i class="ti ti-bell-ringing"></i></button>` : ''; }
+function ringBlocker(t, btn) {
+  if (!canRing(t) || !st.myConn) return;
+  const now = Date.now(); if (now - RING.last < 600) return; RING.last = now;
+  const to = canonical(t.block.by), on = ((st.presence || {})[to] || Object.values(st.presence || {}).find(p => canonical(p.email) === to));
+  update(st.myConn, { ring: { id: Math.random().toString(36).slice(2, 10), to, task: t.id, from: canonical(st.me), at: now } }).catch(() => {});
+  if (btn) { btn.classList.remove('rang'); void btn.offsetWidth; btn.classList.add('rang'); }
+  try { tone('ring-out'); } catch (e) {}
+  const first = String(nameOf(to) || '').split(' ')[0];
+  toast(on ? `Ringing ${first}…` : `${first} is not on the site right now. The ring reaches them when the page is open.`);
+}
+function ringCheck(all) {
+  const me = canonical(st.me); if (!me) return;
+  Object.values(all).forEach(conns => Object.values(conns || {}).forEach(c => {
+    const r = c && c.ring; if (!r || !r.id || RING.done.has(r.id)) return;
+    RING.done.add(r.id);
+    if (canonical(r.to) !== me || Math.abs(Date.now() - Number(r.at || 0)) > 90000) return;   // only rings for me, only fresh ones
+    ringShow(r);
+  }));
+}
+function ringShow(r) {
+  const t = find(r.task), first = String(nameOf(r.from) || '').split(' ')[0] || 'Someone';
+  try { tone('ring'); } catch (e) {}
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') { try { const n = new Notification(`🔔 ${first} is ringing you`, { body: t ? t.name + (t.block && t.block.why ? ' · ' + t.block.why : '') : '', tag: 'obx-ring-' + r.task, renotify: true }); n.onclick = () => { window.focus(); openFromToday(r.task, { comments: true }); n.close(); }; } catch (e) {} }
+  let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); }
+  let el = RING.cards.get(r.task + '|' + r.from);
+  if (el && el.isConnected) { el.dataset.n = String(Number(el.dataset.n || 1) + 1); el.querySelector('.rn').textContent = '×' + el.dataset.n; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return; }
+  el = document.createElement('div'); el.className = 'ntf k-ring shake'; el.dataset.task = r.task; el.dataset.n = '1';
+  el.innerHTML = `<span class="ring-ic"><i class="ti ti-bell-ringing"></i></span><div class="ntf-b"><div class="ntf-h"><b>${esc(first)}</b> is ringing you<span class="rn"></span></div>${t ? `<div class="ntf-k">${esc(t.name)}</div>` : ''}${t && t.block && t.block.why ? `<div class="ntf-x">${esc(t.block.why)}</div>` : ''}<div class="ring-a"><button type="button" class="go">Open</button><button type="button" class="no">Dismiss</button></div></div>`;
+  box.prepend(el); RING.cards.set(r.task + '|' + r.from, el); requestAnimationFrame(() => el.classList.add('in'));
+  el.querySelector('.go').onclick = e => { e.stopPropagation(); openFromToday(r.task, { comments: true }); ntfClose(el); };
+  el.querySelector('.no').onclick = e => { e.stopPropagation(); ntfClose(el); };
+  if (typeof ntfMore === 'function') ntfMore();
+}

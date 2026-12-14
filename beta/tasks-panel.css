@@ -4106,3 +4106,17 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 @media (max-width: 700px) { #obx-ntf { left: 12px; right: 12px; bottom: 12px; width: auto; } #obx-inbox { left: 8px !important; right: 8px; width: auto; } }
 #obx-ntf .ntf.hid { display: none; }
 #obx-ntf .ntf-more { pointer-events: auto; align-self: flex-end; background: #1b1b1b; border: 1px solid rgba(255,255,255,0.12); color: #43D9FF; font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: 1px; padding: 7px 12px; cursor: pointer; }
+/* doorbell */
+.obx-ring { flex: none; width: 24px; height: 22px; margin-right: 6px; display: inline-grid; place-items: center; background: rgba(255,184,0,0.14); border: 1px solid rgba(255,184,0,0.5); color: #FFB800; cursor: pointer; border-radius: 3px; transition: background 0.15s, transform 0.1s; }
+.obx-ring:hover { background: #FFB800; color: #0F0F0F; } .obx-ring:active { transform: scale(0.9); }
+.obx-ring.rang .ti { animation: obxBellRing 0.6s ease-in-out; }
+.obx-cmts-ring { display: flex; align-items: center; gap: 8px; padding: 6px 14px; font: 10px 'IBM Plex Mono', monospace; color: rgba(255,184,0,0.85); background: rgba(255,184,0,0.06); border-bottom: 1px solid rgba(255,184,0,0.15); }
+.obx-cmts-ring .obx-ring { margin: 0; }
+#obx-ntf .ntf.k-ring { border-left-color: #FFB800; background: linear-gradient(90deg, rgba(255,184,0,0.14), rgba(255,184,0,0) 60%), #1b1b1b; }
+#obx-ntf .ring-ic { width: 30px; height: 30px; display: grid; place-items: center; background: #FFB800; color: #0F0F0F; border-radius: 50%; font-size: 17px; }
+#obx-ntf .ntf.k-ring.shake .ring-ic { animation: obxBellRing 0.9s ease-in-out 2; }
+#obx-ntf .ntf.k-ring.shake { animation: obxRingShake 0.5s cubic-bezier(.36,.07,.19,.97) 1; }
+@keyframes obxRingShake { 10%,90% { transform: translateX(-2px); } 20%,80% { transform: translateX(4px); } 30%,50%,70% { transform: translateX(-7px); } 40%,60% { transform: translateX(7px); } }
+#obx-ntf .rn { color: #FFB800; font-weight: 700; margin-left: 6px; }
+#obx-ntf .ring-a { display: flex; gap: 6px; margin-top: 8px; } #obx-ntf .ring-a button { flex: 1; padding: 6px; font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: 1px; cursor: pointer; border: 1px solid rgba(255,255,255,0.12); background: #111; color: #E6E6E6; }
+#obx-ntf .ring-a .go { background: #FFB800; color: #0F0F0F; border-color: #FFB800; }
