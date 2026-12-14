@@ -4178,3 +4178,8 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 .colorbar.obx-days.obx-q i.m1::after { content: ''; position: absolute; left: -2px; top: 0; height: 26px; width: 1px; background: rgba(57,217,138,0.75); z-index: 2; }
 .colorbar.obx-days.obx-q .qmon { margin-left: 5px; top: 16px; color: rgba(230,230,230,0.3); }
 .colorbar.obx-days.obx-q:hover i.m1::after { height: 14px; }
+/* weekends v4: no box at all - an empty gap in the strip with a faint small number */
+.colorbar.obx-days.obx-q i.we, .colorbar.obx-days.obx-q i.we.past { background: #0D0D0D !important; box-shadow: none !important; color: #4C4C4C !important; font-size: 7px !important; clip-path: none !important; }
+.colorbar.obx-days.obx-q i.we::before { display: none !important; }
+.colorbar.obx-days.obx-q i.we.now { background: #39D98A !important; color: #0E0E0E !important; font-size: 8px !important; }
+.colorbar.obx-days.obx-q .qmon { color: rgba(230,230,230,0.16); }
