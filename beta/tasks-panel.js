@@ -8441,8 +8441,10 @@ const HEAL = new Set();
 function healBlockers() {
   if (!st.user || !st.loaded || !st.loaded.open) return;
   allTasks().forEach(t => {
-    if (!t || t.archived || HEAL.has(t.id) || !canEdit(t) || canonical(ownerOf(t)) !== canonical(st.me)) return;
-    if (bucket(t.status) === 'blocked' && !hasBlock(t)) {
+    if (!t || t.archived || HEAL.has(t.id) || !canEdit(t)) return;
+    const mineOrNobody = canonical(ownerOf(t)) === canonical(st.me) || (!ownerOf(t) && isParent(t));   // a parent nobody owns is cleared by whoever sees it
+    if (!mineOrNobody) return;
+    if (bucket(t.status) === 'blocked' && !hasBlock(t) && !isParent(t)) {
       HEAL.add(t.id); const back = t.block && t.block.prev && bucket(t.block.prev) !== 'blocked' ? t.block.prev : 'TODO';
       write(t.id, { status: back, open: true, closedDay: '', block: null }, ['status'], true); console.info('[OBX] blocked with nobody named: back to', back, t.name);
     } else if (isParent(t) && (hasBlock(t) || bucket(t.status) === 'blocked')) {
