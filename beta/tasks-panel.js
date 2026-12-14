@@ -163,7 +163,7 @@ function mount() {
       <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion" aria-label="Open in Notion"><img src="notion-logo.png" alt="" width="18" height="18"></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
         </div>
       </div>
-      <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><span class="obx-ver" id="obx-ver"></span><div class="obx-trash" id="obx-trash" title="Trash: drop a task here to throw it away. Click to see and restore."><span class="obx-trash-ic"><i class="ti ti-trash"></i></span><span class="obx-trash-lb">Trash</span><span class="obx-trash-tx"><b>Drop in the trash</b><small>It leaves your lists. You can restore it.</small></span><span class="obx-trash-n" id="obx-trash-n"></span></div><button type="button" class="snd obx-export" id="obx-export" title="Back up everything to a file"><i class="ti ti-download"></i><span></span></button><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
+      <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><span class="obx-ver" id="obx-ver"></span><div class="obx-trash" id="obx-trash" title="Trash: drop a task here to throw it away. Click to see and restore."><span class="obx-trash-ic"><i class="ti ti-trash"></i></span><span class="obx-trash-lb">Trash</span><span class="obx-trash-tx"><b>Drop in the trash</b><small>It leaves your lists. You can restore it.</small></span><span class="obx-trash-n" id="obx-trash-n"></span></div><button type="button" class="snd obx-export" id="obx-backup" title="Back up everything to a file"><i class="ti ti-download"></i><span></span></button><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
     </div>
   </div>`;
   const container = document.querySelector('.container') || document.body;
@@ -3385,7 +3385,7 @@ async function exportBackup(btn) {
   const total = Object.values(out.collections).reduce((x, l) => x + l.length, 0);
   lb.textContent = `Saved ${total.toLocaleString()} items`; setTimeout(() => { lb.textContent = ''; }, 5000);
 }
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#obx-export'); if (b) exportBackup(b); });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#obx-backup'); if (b) exportBackup(b); });
 dayStrip(); setInterval(dayStrip, 60e3); window.addEventListener('resize', () => dayStrip());
 
 mount();

@@ -4045,9 +4045,9 @@ body.obx-tl-on #obx-tl { display: block; position: relative; z-index: 50; margin
 @media (prefers-reduced-motion: reduce) { #obx-tl-hov > div { transition: none; animation: none; } }
 
 /* backup button in the footer: just the icon; its note (cost, then done) appears beside it */
-#obx-export { width: auto; display: inline-flex; align-items: center; gap: 6px; }
-#obx-export span:empty { display: none; }
-#obx-export span { font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 0.5px; color: #E6E6E6; white-space: nowrap; }
+#obx-backup { width: auto; display: inline-flex; align-items: center; gap: 6px; }
+#obx-backup span:empty { display: none; }
+#obx-backup span { font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 0.5px; color: #E6E6E6; white-space: nowrap; }
 
 /* usage panel (Ctrl+Shift+U, Abdullah only) */
 #obx-usage { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 9999; width: 560px; max-width: calc(100vw - 32px); background: #141414; border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 20px 60px rgba(0,0,0,0.6); padding: 14px 16px 12px; font-family: 'IBM Plex Mono', monospace; color: #E6E6E6; }
