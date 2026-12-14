@@ -643,7 +643,7 @@ function treeData() {
   docs.filter(t => Number(t.level) === 1).forEach(t => objs.set(t.id, { id: t.id, name: stripObj(t.name), pillar: t.pillarName, kids: [], lvl: 1, doc: t }));
   (st.objectives || []).forEach(o => { if (!objs.has(o.id) && !objs.has(byNid.get(o.id))) objs.set(o.id, { id: o.id, name: stripObj(o.name), pillar: o.pillar, kids: [], lvl: 1, doc: { id: o.id, name: o.name, level: 1, pillarName: o.pillar } }); });
   objs.forEach(o => nodes.set(o.id, o));
-  const tasks = docs.filter(t => (t.level === undefined || Number(t.level) >= 2) && bucket(t.status) !== 'hidden' && bucket(t.status) !== 'done');
+  const tasks = docs.filter(t => (t.level === undefined || Number(t.level) >= 2) && bucket(t.status) !== 'hidden' && (bucket(t.status) !== 'done' || st.closedToday.has(t.id)));   // tasks finished today stay in the tree (at the bottom of their parent) so clicking them finds them
   tasks.forEach(t => nodes.set(t.id, { id: t.id, t, doc: t, kids: [], lvl: 2 }));
   const other = { id: 'p:other', key: '', name: 'Other', color: '#8A8F98', kids: [], lvl: 0 };
   objs.forEach(o => (pBy(PILLAR_IMG(o.pillar)) || other).kids.push(o));
