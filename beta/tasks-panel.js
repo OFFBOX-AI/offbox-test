@@ -8035,3 +8035,34 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
   document.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(track); }, true);
   document.addEventListener('mouseleave', () => hide());
 })();
+
+// ---- usage panel: Abdullah only, Ctrl+Shift+U. Reads one small doc, and only while the panel is open ----
+const UG = { me: 'sc.kaya.mori@gmail.com', unsub: null, d: null, t: 0 };
+const UG_ROWS = [
+  ['FIRESTORE READS', 'fsReads', 50000, 'today'], ['FIRESTORE WRITES', 'fsWrites', 20000, 'today'], ['FIRESTORE DELETES', 'fsDeletes', 20000, 'today'],
+  ['APPS SCRIPT · SYNC', 'syncRunMs', 90 * 60000, 'today'], ['REALTIME DB DOWNLOADS', 'rtdbBytesMonth', 10 * 1024 ** 3, 'this month']];
+const ugFmt = (k, v) => k === 'syncRunMs' ? Math.round(v / 60000) + ' min' : k === 'rtdbBytesMonth' ? (v / 1024 ** 2).toFixed(0) + ' MB' : v >= 1000 ? (v / 1000).toFixed(1) + 'K' : String(v);
+function ugPaint() {
+  const box = byId('obx-usage'); if (!box) return;
+  const d = UG.d || {}, at = tsMs(d.at), ago = at ? Math.round((Date.now() - at) / 60000) : -1;
+  const row = ([n, k, lim, per]) => { const v = Number(d[k]); if (!(v >= 0)) return `<div class="ug-r"><span class="ug-n">${n}</span><span class="ug-v">not measured</span></div>`;
+    const p = Math.min(100, v / lim * 100), c = p >= 70 ? 'red' : p >= 50 ? 'amb' : '';
+    return `<div class="ug-r ${c}"><span class="ug-n">${n}</span><span class="ug-bar"><i style="width:${Math.max(1, p).toFixed(1)}%"></i></span><span class="ug-p">${p < 1 && v > 0 ? '<1' : Math.round(p)}%</span><span class="ug-v">${ugFmt(k, v)} / ${ugFmt(k, lim)} ${per}</span></div>`; };
+  box.innerHTML = `<div class="ug-h"><span>USAGE · FREE LIMITS</span><span class="ug-x" title="Close (Ctrl+Shift+U)">✕</span></div>` +
+    (UG.d ? UG_ROWS.map(row).join('') + `<div class="ug-r"><span class="ug-n">CLOUDFLARE · AI CONNECTOR</span><span class="ug-v">not measured yet (well under 1%)</span></div>` +
+      `<div class="ug-f">Updated ${ago < 0 ? '?' : ago < 1 ? 'just now' : ago + ' min ago'} · hourly · Firestore resets 11 AM Riyadh${d.err ? ' · ' + esc(String(d.err)).slice(0, 140) : ''}</div>`
+      : `<div class="ug-f">${UG.t ? 'No usage report yet. It is written once an hour.' : 'Loading…'}</div>`);
+  box.querySelector('.ug-x').onclick = ugToggle;
+}
+function ugToggle() {
+  let box = byId('obx-usage');
+  if (box) { box.remove(); if (UG.unsub) UG.unsub(); UG.unsub = null; clearInterval(UG.t); UG.t = 0; return; }
+  box = document.createElement('div'); box.id = 'obx-usage'; document.body.appendChild(box); ugPaint();
+  UG.unsub = onSnapshot(doc(db, 'meta', 'usage'), s => { UG.d = s.exists() ? s.data() : null; ugPaint(); }, e => { UG.d = { err: String(e.code || e) }; ugPaint(); });
+  UG.t = setInterval(ugPaint, 60000);
+}
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.code !== 'KeyU') return;
+  if (!st.user || !(st.myEmails || []).concat(st.me).includes(UG.me)) return;   // only Abdullah
+  e.preventDefault(); ugToggle();
+});

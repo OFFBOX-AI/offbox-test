@@ -213,7 +213,7 @@ function queryNotion(filter) {
 // Every minute. A lock stops two runs overlapping.
 function syncTick() {
   if (quotaOut()) return;
-  var used = ufUsed(), minute = new Date().getMinutes();
+  var T0 = Date.now(), used = ufUsed(), minute = new Date().getMinutes();
   if (used > SYNC_STOP) return;
   if (used > SYNC_SLOW && minute % 5) return;
   // The Notion backup runs on Fridays only (every 15 minutes), when the team is off: work days stay light.
@@ -235,7 +235,9 @@ function syncTick() {
     try { setMeta({ lastTick: new Date().toISOString(), lastError: String(e.message || e).slice(0, 300) }); } catch (e2) {}
   } finally {
     lock.releaseLock(); ufSave();
+    try { addRunMs(Date.now() - T0); } catch (eR) {}
   }
+  if (minute === 2) { try { usageTick(); } catch (eU) { console.error('usage', eU); } }   // once an hour
 }
 
 function setMeta(fields) {
@@ -243,6 +245,44 @@ function setMeta(fields) {
 }
 
 // Full import + hierarchy rebuild. Run once at setup, then nightly.
+// =====================================================================================
+// USAGE: once an hour, today's use of each free limit goes to meta/usage (only Abdullah's panel reads it)
+// =====================================================================================
+var USAGE_PROJECT = 'booming-cascade-516318-b4';
+function addRunMs(ms) {
+  var pr = PropertiesService.getScriptProperties(), k = 'RUNMS_' + Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd');
+  pr.setProperty(k, String((Number(pr.getProperty(k)) || 0) + ms));
+}
+function monitoringSum(metric, startIso, endIso) {
+  var url = 'https://monitoring.googleapis.com/v3/projects/' + USAGE_PROJECT + '/timeSeries?filter=' + encodeURIComponent('metric.type="' + metric + '"') +
+    '&interval.startTime=' + encodeURIComponent(startIso) + '&interval.endTime=' + encodeURIComponent(endIso) +
+    '&aggregation.alignmentPeriod=3600s&aggregation.perSeriesAligner=ALIGN_SUM&aggregation.crossSeriesReducer=REDUCE_SUM';
+  var r = UF.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': USAGE_PROJECT }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error(metric.split('/').pop() + ' ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 120));
+  var n = 0;
+  (JSON.parse(r.getContentText()).timeSeries || []).forEach(function (ts) { (ts.points || []).forEach(function (pt) { n += Number(pt.value.int64Value || pt.value.doubleValue || 0); }); });
+  return n;
+}
+function usageTick() {
+  var now = new Date(), end = now.toISOString(), errs = [];
+  // Firestore's free limits reset at midnight Pacific (11 AM Riyadh); the Realtime Database counts per month
+  var dayStart = new Date(Utilities.formatDate(now, 'America/Los_Angeles', "yyyy-MM-dd'T'00:00:00") + pacificOffset(now)).toISOString();
+  var monthStart = new Date(Utilities.formatDate(now, 'America/Los_Angeles', "yyyy-MM-01'T'00:00:00") + pacificOffset(now)).toISOString();
+  function get(m, st) { try { return monitoringSum(m, st, end); } catch (e) { errs.push(String(e.message || e)); return -1; } }
+  var data = {
+    at: now, day: Utilities.formatDate(now, 'Asia/Riyadh', 'yyyy-MM-dd'),
+    fsReads: get('firestore.googleapis.com/document/read_ops_count', dayStart),
+    fsWrites: get('firestore.googleapis.com/document/write_ops_count', dayStart),
+    fsDeletes: get('firestore.googleapis.com/document/delete_ops_count', dayStart),
+    rtdbBytesMonth: get('firebasedatabase.googleapis.com/network/sent_bytes_count', monthStart),
+    syncRunMs: Number(PropertiesService.getScriptProperties().getProperty('RUNMS_' + Utilities.formatDate(now, 'Asia/Riyadh', 'yyyy-MM-dd'))) || 0,
+    err: errs.join(' | ').slice(0, 300)
+  };
+  fsCommit([{ path: 'meta/usage', data: data }]);
+  return data;
+}
+function pacificOffset(d) { var z = Utilities.formatDate(d, 'America/Los_Angeles', 'Z'); return z.slice(0, 3) + ':' + z.slice(3); }
+
 function isBackupDay() { return Utilities.formatDate(new Date(), 'Asia/Riyadh', 'u') === '5'; }   // Friday in Riyadh
 
 function fullReconcile() {

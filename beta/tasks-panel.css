@@ -4048,3 +4048,16 @@ body.obx-tl-on #obx-tl { display: block; position: relative; z-index: 50; margin
 #obx-export { width: auto; display: inline-flex; align-items: center; gap: 6px; }
 #obx-export span:empty { display: none; }
 #obx-export span { font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 0.5px; color: #E6E6E6; white-space: nowrap; }
+
+/* usage panel (Ctrl+Shift+U, Abdullah only) */
+#obx-usage { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 9999; width: 560px; max-width: calc(100vw - 32px); background: #141414; border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 20px 60px rgba(0,0,0,0.6); padding: 14px 16px 12px; font-family: 'IBM Plex Mono', monospace; color: #E6E6E6; }
+#obx-usage .ug-h { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; letter-spacing: 2px; color: rgba(230,230,230,0.55); margin-bottom: 10px; }
+#obx-usage .ug-x { cursor: pointer; color: rgba(230,230,230,0.5); } #obx-usage .ug-x:hover { color: #fff; }
+#obx-usage .ug-r { display: grid; grid-template-columns: 170px 1fr 40px 150px; align-items: center; gap: 10px; font-size: 10px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,0.05); }
+#obx-usage .ug-n { font-weight: 700; letter-spacing: 1px; }
+#obx-usage .ug-bar { height: 6px; background: rgba(255,255,255,0.07); } #obx-usage .ug-bar i { display: block; height: 100%; background: #39D98A; }
+#obx-usage .ug-p { text-align: right; font-weight: 700; } #obx-usage .ug-v { color: rgba(230,230,230,0.5); text-align: right; }
+#obx-usage .ug-r > .ug-v:nth-child(2) { grid-column: 2 / -1; text-align: left; }
+#obx-usage .amb .ug-bar i { background: #F5A524; } #obx-usage .amb .ug-p { color: #F5A524; }
+#obx-usage .red .ug-bar i { background: #FF4D4F; } #obx-usage .red .ug-p { color: #FF4D4F; }
+#obx-usage .ug-f { font-size: 9px; color: rgba(230,230,230,0.4); margin-top: 8px; letter-spacing: 0.5px; }
