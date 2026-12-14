@@ -216,12 +216,18 @@ function syncTick() {
   var used = ufUsed(), minute = new Date().getMinutes();
   if (used > SYNC_STOP) return;
   if (used > SYNC_SLOW && minute % 5) return;
+  // Outside work hours (Sun to Thu, 8 AM to 6 PM Riyadh) the Notion backup runs every 10 minutes. Today's log-ins still update every minute.
+  var rh = Utilities.formatDate(new Date(), 'Asia/Riyadh', 'u H').split(' '), dow = +rh[0], hr = +rh[1];
+  var notionNow = ((dow === 7 || dow <= 4) && hr >= 8 && hr < 18) || minute % 10 === 0;
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return;
   try {
-    var pushed = pushDirty();
-    try { pushComments(); if (minute === 17) pushComments(true); } catch (eC) { console.error('pushComments', eC); }
-    var pulled = pullChanged();
+    var pushed = 0, pulled = 0;
+    if (notionNow) {
+      pushed = pushDirty();
+      try { pushComments(); if (minute === 17) pushComments(true); } catch (eC) { console.error('pushComments', eC); }
+      pulled = pullChanged();
+    }
     try { pushToday(); } catch (eT) { console.error('pushToday', eT); }
     if (pushed || pulled || minute % 5 === 0) setMeta({ lastTick: new Date().toISOString(), lastPushed: pushed, lastPulled: pulled, lastError: '' });
   } catch (e) {
@@ -297,7 +303,7 @@ function taskDoc(t, cur) {
     blockedByIds: t.blockedByIds, department: t.department, details: t.details,
     notionId: t.notionId, notionUrl: t.notionUrl, notionEditedAt: t.notionEditedAt,
     closedDay: closedDay,
-    updatedAt: (cur && cur.updatedAt) ? new Date(cur.updatedAt) : new Date(t.notionEditedAt),
+    updatedAt: (cur && cur.updatedAt && String(cur.notionEditedAt || '') === String(t.notionEditedAt || '')) ? new Date(cur.updatedAt) : new Date(),   // a real Notion edit counts as a change, so the site and the AI see it at once
     updatedBy: (cur && cur.updatedBy) || 'notion',
     source: (cur && cur.source) || 'notion',
     dirty: false, dirtyFields: [], syncedAt: new Date(), syncError: ''

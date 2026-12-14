@@ -6,7 +6,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut as fbSignOut }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where,
-  onSnapshot, doc, setDoc, getDoc, updateDoc, deleteDoc, deleteField, addDoc, serverTimestamp, arrayUnion, getDocs, getCountFromServer }
+  onSnapshot, doc, setDoc, getDoc, updateDoc, deleteDoc, deleteField, addDoc, serverTimestamp, arrayUnion, getDocs, getCountFromServer, getDocsFromCache, Timestamp }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getDatabase, ref, onValue, set, update, onDisconnect, serverTimestamp as rtNow }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
@@ -388,6 +388,38 @@ function setFocus(id) {
 }
 
 // ---- data -----------------------------------------------------------------------------------------
+// Open tasks: one full read per device per day. After that the page opens from this device's copy and the
+// database only sends the tasks that changed since the last visit (live, same as before).
+const tsMs = v => !v ? 0 : v.toMillis ? v.toMillis() : v.seconds ? v.seconds * 1000 : (Date.parse(v) || 0);
+function listenTasks(opts, apply, onErr) {
+  const SK = 'obx_tsk_since', FK = 'obx_tsk_full', qOpen = query(collection(db, 'tasks'), where('open', '==', true));
+  let since = Number(LS.get(SK, 0)) || 0, unsub = null, rot = 0;
+  const seen = x => { const m = tsMs(x.updatedAt); if (m > since) since = m; };
+  const seed = s => s.docs.forEach(d => { const x = d.data(); seen(x); st.open.set(d.id, { id: d.id, ...x, _pending: false }); });
+  const fallback = () => { clearInterval(rot); if (unsub) unsub(); unsub = onSnapshot(qOpen, opts, apply(st.open, 'open'), onErr); };
+  const delta = () => {
+    const old = unsub, from = Timestamp.fromMillis(Math.max(0, since - 120000));
+    unsub = onSnapshot(query(collection(db, 'tasks'), where('updatedAt', '>', from)), opts, snap => {
+      st.fromCache = snap.metadata.fromCache;
+      if (!snap.metadata.fromCache) st.loaded.open = true;
+      snap.docChanges().forEach(ch => {
+        if (ch.type === 'removed') return;                    // only happens when the window moves on
+        const x = ch.doc.data(); seen(x);
+        if (x.open === true) st.open.set(ch.doc.id, { id: ch.doc.id, ...x, _pending: ch.doc.metadata.hasPendingWrites });
+        else st.open.delete(ch.doc.id);
+      });
+      if (!snap.metadata.fromCache) LS.set(SK, since);
+      scheduleRender();
+    }, e => { console.warn('[OBX] tasks delta', e.code || e); fallback(); });
+    if (old) old();
+  };
+  st.unsubs.push(() => { clearInterval(rot); if (unsub) unsub(); });
+  const start = () => { delta(); rot = setInterval(delta, 30 * 60000); };   // moving the window keeps reconnects cheap
+  const full = () => getDocs(qOpen).then(s => { st.open.clear(); seed(s); st.loaded.open = true; st.fromCache = false;
+    LS.set(FK, todayStr()); LS.set(SK, since); scheduleRender(); start(); }).catch(e => { console.warn('[OBX] tasks full', e.code || e); fallback(); });
+  if (!since || LS.get(FK, '') !== todayStr()) { full(); return; }
+  getDocsFromCache(qOpen).then(s => { if (!s.size) return full(); seed(s); scheduleRender(); start(); }).catch(full);
+}
 function listen() {
   const opts = { includeMetadataChanges: true };
   const onErr = e => { console.warn('[OBX]', e); showEmpty(e.code === 'permission-denied' ? 'FOUNDERS ONLY' : 'CONNECTION PROBLEM, RETRYING'); };
@@ -401,7 +433,7 @@ function listen() {
     snap.docs.forEach(d => { const t = map.get(d.id); if (t) t._pending = d.metadata.hasPendingWrites; });
     scheduleRender();
   };
-  st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('open', '==', true)), opts, apply(st.open, 'open'), onErr));
+  listenTasks(opts, apply, onErr);
   st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('closedDay', '==', todayStr())), opts, apply(st.closedToday, 'closed'), onErr));
   st.unsubs.push(onSnapshot(collection(db, 'activity'), s => { s.forEach(d => { st.activity[d.id] = d.data(); }); renderToday(); }, () => {}));
   st.unsubs.push(onSnapshot(collection(db, 'days'), s => { st.days = st.days || {}; s.docChanges().forEach(c => { if (c.type === 'removed') delete st.days[c.doc.id]; else st.days[c.doc.id] = c.doc.data(); }); syncMyDay(); renderToday(); aiFocus(); }, e => console.warn('[OBX] days', e.code || e)));
