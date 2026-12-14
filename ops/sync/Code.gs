@@ -229,10 +229,11 @@ function syncTick() {
       pulled = pullChanged();
     }
     try { pushToday(); } catch (eT) { console.error('pushToday', eT); }
-    if (pushed || pulled) setMeta({ lastTick: new Date().toISOString(), lastPushed: pushed, lastPulled: pulled, lastError: '' });
+    var prE = PropertiesService.getScriptProperties();
+    if (pushed || pulled || prE.getProperty('HAD_ERR') !== 'no') { setMeta({ lastTick: new Date().toISOString(), lastPushed: pushed, lastPulled: pulled, lastError: '' }); prE.setProperty('HAD_ERR', 'no'); }   // an old error is cleared on the next good run
   } catch (e) {
     console.error(e); noteQuota(e);
-    try { setMeta({ lastTick: new Date().toISOString(), lastError: String(e.message || e).slice(0, 300) }); } catch (e2) {}
+    try { setMeta({ lastTick: new Date().toISOString(), lastError: String(e.message || e).slice(0, 300) }); PropertiesService.getScriptProperties().setProperty('HAD_ERR', '1'); } catch (e2) {}
   } finally {
     lock.releaseLock(); ufSave();
     try { addRunMs(Date.now() - T0); } catch (eR) {}

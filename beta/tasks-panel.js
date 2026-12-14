@@ -6129,7 +6129,7 @@ function placeInfo() {
   const info = byId('obx-info'), rg = byId('obx-row-grip'), today = byId('obx-today'), tasks = document.querySelector('.obx-c-tasks'), list = byId('obx-list'); if (!info) return;
   if (!info._home) { info._home = document.createComment('obx-info'); info.parentNode.insertBefore(info._home, info); }
   if (document.body.classList.contains('obx-sheet')) return;
-  const under = infoHome(), wide = under && document.body.classList.contains('obx-side-on'), place = infoPlace(), cols = document.querySelector('.obx-cols');
+  const bc = document.body.classList, under = infoHome(), wide = under && bc.contains('obx-side-on') && !(bc.contains('obx-open') && bc.contains('obx-logs-off')), place = infoPlace(), cols = document.querySelector('.obx-cols');
   document.body.classList.toggle('obx-infounder', under && place === 'week' && !wide);
   document.body.classList.toggle('obx-dock-bottom', under && place === 'bottom' && !wide);
   const keepMin = () => info.classList.toggle('min', !!LS.get('obx_info_min', false));
@@ -6156,6 +6156,7 @@ function placeInfo() {
 }
 // the box glides from where it is to where it goes, so you can see it move
 function glideInfo(from, el) {
+  ['obx-wide-in', 'obx-info'].forEach(i => { const x = byId(i); if (x && x.getAnimations) x.getAnimations().forEach(a => { if (a.effect && a.effect.getKeyframes && String(a.effect.getKeyframes()[0].transform || '').startsWith('translate')) a.cancel(); }); });   // fast toggling: drop the glide still running
   if (!from || !el || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const to = el.getBoundingClientRect(); if (!to.width || !to.height) return;
   el.animate([{ transformOrigin: 'top left', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`, opacity: 0.6 },
@@ -6179,7 +6180,9 @@ function fitSide() {
   const hr = c.querySelector('.header-row'), cr = c.getBoundingClientRect(), hb = hr ? hr.getBoundingClientRect().bottom - cr.top : 0;
   if (!c.scrollTop || !sd.style.top) sd.style.top = (hr ? Math.round(hb + c.scrollTop + 24) : 20) + 'px';
   if (hr && document.documentElement.classList.contains('obx-fixedpage')) inn.style.top = Math.round(hb + 24) + 'px';
-  const top0 = sd.getBoundingClientRect().top, bottom = Math.min(innerHeight - 20, card.getBoundingClientRect().bottom); inn.style.height = Math.max(240, Math.round(bottom - Math.max(parseFloat(inn.style.top) || 20, top0))) + 'px';   // measured from the untransformed holder, so a running glide can't skew it
+  // tasks panel closed (or still sliding): the page runs to the bottom of the screen instead of shrinking to a closed card
+  const kr = card.getBoundingClientRect(), cardOk = document.body.classList.contains('obx-open') && kr.height > 200 && kr.bottom > 300 && kr.right > 0 && kr.left < innerWidth;
+  const top0 = sd.getBoundingClientRect().top, bottom = Math.min(innerHeight - 20, cardOk ? kr.bottom : innerHeight - 20); inn.style.height = Math.max(240, Math.round(bottom - Math.max(parseFloat(inn.style.top) || 20, top0))) + 'px';   // measured from the untransformed holder, so a running glide can't skew it
 }
 // The page itself never scrolls (on a computer): the log card scrolls on its own and the tasks card stays put,
 // so dragging near the bottom can't drag the whole page down. To undo: LS obx_fixed_page = false.
@@ -6213,6 +6216,8 @@ function initSide() {
   window.addEventListener('resize', () => { if (!infoHome()) document.body.classList.remove('obx-side-on'); placeInfo(); });
   { let r = 0; document.addEventListener('scroll', () => { if (!r && document.body.classList.contains('obx-side-on')) r = requestAnimationFrame(() => { r = 0; fitSide(); }); }, { passive: true, capture: true }); }
   initFixedPage();
+  // opening or closing the tasks panel, the log or the timeline: the full page measures itself again once things settle
+  { let t1 = 0, t2 = 0; let lastK = ''; new MutationObserver(() => { const bc = document.body.classList; if (!bc.contains('obx-side-on')) { lastK = ''; return; } const k = [bc.contains('obx-open'), bc.contains('obx-logs-off')].join(); cancelAnimationFrame(t1); clearTimeout(t2); t1 = requestAnimationFrame(() => { if (k !== lastK) { lastK = k; placeInfo(); } else fitSide(); }); t2 = setTimeout(fitSide, 650); }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
   // the full page stays open until you close it yourself (its tab, or its own button); a click on empty space no longer closes it
   if (LS.get('obx_side_on', false)) setTimeout(() => { if (infoHome()) openSide(); }, 300);
 }

@@ -4062,3 +4062,4 @@ body.obx-tl-on #obx-tl { display: block; position: relative; z-index: 50; margin
 #obx-usage .red .ug-bar i { background: #FF4D4F; } #obx-usage .red .ug-p { color: #FF4D4F; }
 #obx-usage .ug-f { font-size: 9px; color: rgba(230,230,230,0.4); margin-top: 8px; letter-spacing: 0.5px; }
 #obx-usage .ug-by { font-size: 9px; color: rgba(230,230,230,0.45); padding: 4px 0 2px; border-top: 1px solid rgba(255,255,255,0.05); }
+body.obx-open.obx-logs-off #obx-wide { display: none !important; }
