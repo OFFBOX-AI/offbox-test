@@ -4243,3 +4243,5 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 .colorbar.obx-days.obx-q .qmon.qwk { margin-left: 0 !important; transform: translateX(-50%); }
 /* labels readable: month and week labels brighter and a touch bigger */
 .colorbar.obx-days.obx-q .qmon, .colorbar.obx-days.obx-q .qmon.qwk, .colorbar.obx-days.obx-q .qmon em { color: rgba(235,235,235,0.78) !important; font-size: 8px !important; }
+/* labels fainter again (between too faint and too bright) */
+.colorbar.obx-days.obx-q .qmon, .colorbar.obx-days.obx-q .qmon.qwk, .colorbar.obx-days.obx-q .qmon em { color: rgba(235,235,235,0.45) !important; }
