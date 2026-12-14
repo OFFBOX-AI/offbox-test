@@ -4623,3 +4623,6 @@ body.obx-resizing #obx-info-body > .obx-cmts { transition: none; }
 .obx-cmts-grip.obx-row-grip .obx-gh { width: 72px !important; height: 6px !important; border-radius: 3px !important; }
 .obx-cmts-grip.obx-row-grip:hover .obx-gh, body.obx-rs-y .obx-cmts-grip.obx-row-grip .obx-gh { width: 96px !important; height: 6px !important; }
 .obx-cmts-grip.obx-row-grip::after { display: none !important; }
+.obx-cmts-grip.obx-row-grip { top: -14px !important; height: 28px !important; }
+.obx-cmts-grip.obx-row-grip .obx-gh { width: 80px !important; height: 10px !important; border-radius: 5px !important; }
+.obx-cmts-grip.obx-row-grip:hover .obx-gh, body.obx-rs-y .obx-cmts-grip.obx-row-grip .obx-gh { width: 104px !important; height: 10px !important; }
