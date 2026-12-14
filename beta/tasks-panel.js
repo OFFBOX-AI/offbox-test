@@ -6036,7 +6036,7 @@ function slashPick() {
   if (k === 'image' || k === 'file') { touch(b.id); pickMedia(k === 'image' ? 'image/*' : '', b.id); return; }
   if (k === 'poll') {   // a decision in the page: the same poll is posted in the comments, so votes in either place count once
     const el = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"]`) || byId('obx-doc') || document.body;
-    pollForm(el, (pid, q, opts) => { b.k = 'callout'; b.em = '🗳️'; b.t = esc('Decision: ' + q + ' (' + opts.join(' / ') + ')'); b.poll = pid; touch(b.id); renderDoc(); addComment(DOC.id || CM.id, '🗳️ ' + q + '\n' + opts.map(o => '- ' + o).join('\n'), 'poll', { pollId: pid }); });
+    pollForm(el, (pid, q, opts) => { const bb = (DOC.data && DOC.data.b[b.id]) || b; if (DOC.data && !DOC.data.b[b.id]) { DOC.data.b[b.id] = bb; if (!DOC.data.order.includes(b.id)) DOC.data.order.push(b.id); } bb.k = 'callout'; bb.em = '🗳️'; bb.t = esc('Decision: ' + q + ' (' + opts.join(' / ') + ')'); bb.poll = pid; touch(bb.id); renderDoc(); addComment(DOC.id || CM.id, '🗳️ ' + q + '\n' + opts.map(o => '- ' + o).join('\n'), 'poll', { pollId: pid }); });
     return;
   }
   if (k === 'divider' || k === 'table' || k === 'pagebreak') {

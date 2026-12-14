@@ -4547,3 +4547,5 @@ body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: rgba(16,17,2
 .obx-pform .cn { background: rgba(255,255,255,0.07); color: rgba(230,230,230,0.8); } .obx-pform .ok { background: #FFC83C; color: #141414; }
 /* confetti */
 .obx-cf { position: fixed; z-index: 100005; pointer-events: none; }
+#obx-info-body > .obx-cmts { background: rgba(15,16,19,0.9) !important; -webkit-backdrop-filter: blur(32px) saturate(140%); backdrop-filter: blur(32px) saturate(140%); }
+body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: rgba(15,16,19,0.95) !important; }
