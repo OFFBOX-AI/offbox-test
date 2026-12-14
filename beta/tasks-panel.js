@@ -4778,18 +4778,20 @@ new MutationObserver(recs => { if (hlCode._t || !recs.some(r => [...r.addedNodes
 document.addEventListener('click', e => {
   const cp = e.target.closest && e.target.closest('.cbcp');
   if (cp) { e.stopPropagation(); const code = cp.closest('.cbw').querySelector('code'); navigator.clipboard.writeText(code ? code.textContent : '').then(() => { cp.classList.add('ok'); cp.innerHTML = '<i class="ti ti-check"></i>Copied'; setTimeout(() => { cp.classList.remove('ok'); cp.innerHTML = '<i class="ti ti-copy"></i>Copy'; }, 1400); }).catch(() => toast('Could not copy')); return; }
-  // tick a checkbox inside a comment: the comment's text is saved with the box ticked (anyone on the team can tick)
+  // tick a checkbox inside a comment: anyone on the team can tick any message's checklist. Ticks are kept beside the
+  // text (ticks: {line: true/false}) so nobody has to be allowed to change someone else's words
   const li = e.target.closest && e.target.closest('.obx-cm .x .li.ck[data-ln]'); if (!li) return;
   e.stopPropagation();
   const cid = (li.closest('.obx-cm') || {}).dataset && li.closest('.obx-cm').dataset.cid, c = cid && CM.list.find(x => x.id === cid); if (!c || c._pending) return;
-  const lines = String(c.text || '').split('\n'), n = +li.dataset.ln; if (!lines[n]) return;
-  const nl = /\[( )\]/.test(lines[n]) ? lines[n].replace(/\[ \]/, '[x]') : lines[n].replace(/\[(x|X)\]/, '[ ]'); if (nl === lines[n]) return;
-  lines[n] = nl; const old = c.text, v = lines.join('\n'); c.text = v;
-  const allDone = /\[ \]/.test(old) && !/^\s*[-*•]\s+\[ \]/m.test(v) && /^\s*[-*•]\s+\[(x|X)\]/m.test(v), bub = li.closest('.obx-cm');
+  const n = +li.dataset.ln, before = cmEff(c), lines = before.split('\n'); if (!lines[n] || !/\[( |x|X)\]/.test(lines[n])) return;
+  const on = /\[( )\]/.test(lines[n]), oldTicks = Object.assign({}, c.ticks || {}), ticks = Object.assign({}, oldTicks, { [n]: on });
+  c.ticks = ticks; const after = cmEff(c);
+  const allDone = /^\s*[-*•]\s+\[ \]/m.test(before) && !/^\s*[-*•]\s+\[ \]/m.test(after) && /^\s*[-*•]\s+\[(x|X)\]/m.test(after), bub = li.closest('.obx-cm');
   paintComments();
   if (allDone) { const b2 = document.querySelector(`#obx-cmts .obx-cm[data-cid="${CSS.escape(cid)}"] .b`) || bub; if (b2) confetti(b2); }   // the whole checklist is done
-  record({ label: 'Checklist tick', undo: () => cmWrite(cid, { text: old }), redo: () => cmWrite(cid, { text: v.slice(0, 4000) }) });
-  updateDoc(doc(db, 'comments', cid), { text: v.slice(0, 4000), edited: !!c.edited, editedAt: serverTimestamp() }).catch(err => { c.text = old; paintComments(); toast('Not ticked: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); });
+  const setT = t => { const x = CM.list.find(y => y.id === cid); if (x) { x.ticks = t; paintComments(); } return updateDoc(doc(db, 'comments', cid), { ticks: t, ticksAt: serverTimestamp() }).catch(err => toast('Not ticked: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message)))); };
+  record({ label: 'Checklist tick', undo: () => setT(oldTicks), redo: () => setT(ticks) });
+  updateDoc(doc(db, 'comments', cid), { ticks, ticksAt: serverTimestamp() }).catch(err => { c.ticks = oldTicks; paintComments(); toast('Not ticked: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); });
 }, true);
 // comments float over the bottom of the page as a glass panel: the page scrolls on underneath, blurred
 // fold / unfold / full size of the comments: the same slide as the task details panel (same speed and curve, height only, no fading)
@@ -4923,10 +4925,10 @@ function ceEditStart(id, c, row) {
   CE.edit = { id, c, draft: CE.blocks.slice() };
   document.querySelectorAll('#obx-cmts .obx-cm.editing').forEach(r => r.classList.remove('editing')); row && row.classList.add('editing');
   const inn = CE.el.closest('.obx-cmts-in'), bar = document.createElement('div'); bar.className = 'obx-ceedit';
-  bar.innerHTML = `<i class="ti ti-pencil"></i><div class="t"><b>Editing message</b><span>${esc((() => { const d = document.createElement('div'); d.innerHTML = cmRich(c.text || ''); d.querySelectorAll('.lchip').forEach(x => x.textContent = ' ' + ((x.querySelector('.lnm') || {}).dataset || {}).n + ' '); return d.textContent.replace(/[\u2060]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90); })())}</span></div><button type="button" title="Cancel (Esc)"><i class="ti ti-x"></i></button>`;
+  bar.innerHTML = `<i class="ti ti-pencil"></i><div class="t"><b>Editing message</b><span>${esc((() => { const d = document.createElement('div'); d.innerHTML = cmRich(cmEff(c)); d.querySelectorAll('.lchip').forEach(x => x.textContent = ' ' + ((x.querySelector('.lnm') || {}).dataset || {}).n + ' '); return d.textContent.replace(/[\u2060]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90); })())}</span></div><button type="button" title="Cancel (Esc)"><i class="ti ti-x"></i></button>`;
   bar.querySelector('button').onclick = ev => { ev.stopPropagation(); ceEditEnd(); };
   inn.parentNode.insertBefore(bar, inn);
-  CE.blocks = mdToBlocks(c.text || ''); if (!CE.blocks.length) CE.blocks = [newBlock('paragraph')];
+  CE.blocks = mdToBlocks(cmEff(c)); if (!CE.blocks.length) CE.blocks = [newBlock('paragraph')];
   ceHistReset(); ceRender(CE.blocks[CE.blocks.length - 1].id, -1); CE.el.classList.add('editing');
 }
 function ceEditEnd(keep) {
@@ -4937,8 +4939,9 @@ function ceEditEnd(keep) {
 }
 async function ceEditSave(v) {
   const { id, c } = CE.edit || {}; if (!id) return;
-  if (!v || v === c.text) { ceEditEnd(); return; }
-  const old = c.text; c.text = v; c.edited = true; ceEditEnd();
+  if (!v || v === cmEff(c)) { ceEditEnd(); return; }
+  const old = c.text; c.text = v; c.edited = true; const hadT = c.ticks && Object.keys(c.ticks).length; c.ticks = {}; ceEditEnd();
+  if (hadT) updateDoc(doc(db, 'comments', id), { ticks: {}, ticksAt: serverTimestamp() }).catch(() => {});   // the ticks are now part of the edited text
   try { await updateDoc(doc(db, 'comments', id), { text: v.slice(0, 4000), edited: true, editedAt: serverTimestamp() });
     record({ label: 'Comment edited', undo: () => cmWrite(id, { text: old, edited: true, editedAt: serverTimestamp() }), redo: () => cmWrite(id, { text: v.slice(0, 4000), edited: true, editedAt: serverTimestamp() }) }); }
   catch (err) { c.text = old; paintComments(); toast('Not saved: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); }
@@ -7016,6 +7019,11 @@ function openSolveForm(t, status, anchor, also) {
 // ---------- Comments (live layer first, then Notion) ----------
 const CM = { id: '', unsub: null, list: [], pulled: new Map() };
 // one place to change a comment (used by undo / redo too): updates the screen first, then the database
+// a comment's text with everyone's checklist ticks applied
+function cmEff(c) {
+  const t = String((c && c.text) || ''), k = c && c.ticks; if (!k || !Object.keys(k).length) return t;
+  return t.split('\n').map((l, i) => (i in k) && /\[( |x|X)\]/.test(l) ? l.replace(/\[( |x|X)\]/, k[i] ? '[x]' : '[ ]') : l).join('\n');
+}
 function cmWrite(id, fields) {
   const c = CM.list.find(x => x.id === id); if (c) { Object.assign(c, fields.deleted === false ? { deleted: false } : {}, fields.deleted ? { deleted: true } : {}, 'text' in fields ? { text: fields.text } : {}); paintComments(); }
   return updateDoc(doc(db, 'comments', id), fields).catch(err => toast('Not saved: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))));
@@ -7091,7 +7099,7 @@ function paintComments() {
     const when = new Date(ms), hm = when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }), full = when.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Riyadh' });
     const nm = !mine && !cont ? `<div class="nm" style="--nc:${cmNameColor(c.by)}">${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</div>` : '';
     const meta = `<span class="meta" title="${esc(full)}">${c.edited ? '<em>edited</em>' : ''}${esc(hm)}${sync}${mine && !c._pending ? '<i class="ti ti-checks rd"></i>' : ''}</span>`;
-    const body = c.pollId ? pollHTML(c.pollId, c) : `<div class="x">${cmRich(c.text)}${meta}</div>`;
+    const body = c.pollId ? pollHTML(c.pollId, c) : `<div class="x">${cmRich(cmEff(c))}${meta}</div>`;
     return `${sep}<div class="obx-cm k-${esc(c.pollId ? 'poll' : (c.kind || 'comment'))}${mine ? ' me' : ''}${cont ? ' cont' : ''}${more ? ' more' : ''}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b">${nm}${k}${body}${c.pollId ? meta : ''}</div>${acts}</div>`;
   }).join('') : '<div class="obx-cmts-e">No comments yet.</div>';
   const l = box.querySelector('.obx-cmts-l');
@@ -7102,7 +7110,7 @@ function paintComments() {
 function cmAction(e) {
   const b = e.target.closest('button[data-cm]'); if (!b) return; e.stopPropagation();
   const id = b.dataset.id, c = CM.list.find(x => x.id === id); if (!c) return;
-  if (b.dataset.cm === 'copy') { navigator.clipboard.writeText(String(c.text || '')).then(() => { b.innerHTML = '<i class="ti ti-check"></i>'; b.classList.add('ok'); setTimeout(() => { b.innerHTML = '<i class="ti ti-copy"></i>'; b.classList.remove('ok'); }, 1200); }).catch(() => toast('Could not copy')); return; }
+  if (b.dataset.cm === 'copy') { navigator.clipboard.writeText(cmEff(c)).then(() => { b.innerHTML = '<i class="ti ti-check"></i>'; b.classList.add('ok'); setTimeout(() => { b.innerHTML = '<i class="ti ti-copy"></i>'; b.classList.remove('ok'); }, 1200); }).catch(() => toast('Could not copy')); return; }
   const row = b.closest('.obx-cm'), x = row && row.querySelector('.x'); if (!row || !x) return;
   if (b.dataset.cm === 'del') {
     if (row.querySelector('.cmq')) return;
