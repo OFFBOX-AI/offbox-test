@@ -2535,7 +2535,7 @@ async function createTask({ name, parent, status }) {
       name: name.slice(0, 200), status: status || 'TODO', open: !closed, parentId: pid, parentName: parent.name,
       pillarName: plevel === 0 ? parent.name : (parent.pillarName || parent.pillar || ''),
       objectiveId: plevel === 1 ? pid : (parent.objectiveId || ''), level, assigneeEmails: [me ? me.email : st.me], assigneeNames: [me ? me.name : (st.user.displayName || '')],
-      deadline: todayStr(), priority: '', source: 'panel', start: todayStr(), createdBy: st.me, createdAt: serverTimestamp(),
+      deadline: todayStr(), priority: '', source: 'panel', createdBy: st.me, createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: ['name', 'status', 'deadline'], notionId: null, closedDay: closed ? todayStr() : ''
     });
     w.catch(e => { toast('Not added: ' + (e.code || e.message)); console.warn(e); });
@@ -3816,7 +3816,7 @@ async function createActionTask(a, parent, meetingTitle) {
     name: capName(String(a.what)).slice(0, 200), status: 'TODO', open: true, parentId: pid, parentName: parent.name || '',
     pillarName: plevel === 0 ? parent.name : (parent.pillarName || parent.pillar || ''),
     objectiveId: plevel === 1 ? pid : (parent.objectiveId || ''), level: plevel + 1, assigneeEmails: [me ? me.email : st.me], assigneeNames: [me ? me.name : (st.user.displayName || '')],
-    deadline: a.due || todayStr(), priority: '', source: 'meeting', start: todayStr(), createdBy: st.me, createdAt: serverTimestamp(),
+    deadline: a.due || todayStr(), priority: '', source: 'meeting', createdBy: st.me, createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(), updatedBy: st.me, dirty: true, dirtyFields: ['name', 'status', 'deadline'], notionId: null, closedDay: ''
   });
   const who = canonical(a.who || '');
