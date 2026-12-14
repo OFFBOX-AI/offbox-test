@@ -8046,7 +8046,8 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
     const was = document.body.classList.contains('obx-logs-off'); if (!was) return;
     const z = c.getBoundingClientRect(), cs = getComputedStyle(c), vh = window.innerHeight;
     const bx = z.left - (parseFloat(cs.left) || 0), by = z.top - (parseFloat(cs.top) || 0);   // where its containing box sits on screen
-    c.style.setProperty('--lx', (46 - bx) + 'px'); c.style.setProperty('--ly', (20 - by) + 'px');
+    const tl = document.body.classList.contains('obx-tl-on') && byId('obx-tl'), top = tl && tl.offsetHeight ? tl.getBoundingClientRect().bottom + 20 : 20;   // with the timeline open, sit under it, never on top of it
+    c.style.setProperty('--lx', (46 - bx) + 'px'); c.style.setProperty('--ly', (top - by) + 'px');
     c.style.setProperty('--lw', (window.innerWidth - 92) + 'px'); c.style.setProperty('--lh', (vh - 40) + 'px');
   }
   window.addEventListener('resize', () => fit());
