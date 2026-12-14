@@ -4225,3 +4225,9 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 .colorbar.obx-days.obx-q i.m1 { color: inherit; }
 /* upcoming work days: brighter glass so they read clearly ahead of today */
 .colorbar.obx-days.obx-q i:not(.we):not(.past):not(.now) { background: rgba(255,255,255,0.13); color: #EDEDED; box-shadow: inset -1px 0 0 rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.18); }
+/* compact strip: shorter boxes and tighter labels; the strip is fixed on top, so nothing below moves */
+.colorbar.obx-days.obx-q, .colorbar.obx-days.obx-q i { height: 11px !important; }
+.colorbar.obx-days.obx-q i { font-size: 7px !important; line-height: 11px !important; }
+.colorbar.obx-days.obx-q i.m1::after { height: 18px !important; }
+.colorbar.obx-days.obx-q:hover i.m1::after { height: 11px !important; }
+.colorbar.obx-days.obx-q .qmon { top: 12px !important; font-size: 7px !important; }
