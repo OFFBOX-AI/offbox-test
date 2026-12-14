@@ -4434,3 +4434,5 @@ body.obx-cm-full .obx-cmts { max-height: none !important; height: auto !importan
 body.obx-cm-full .obx-cmts-grip { display: none; }
 body.obx-cm-full #obx-info-body > .obx-ix-sec, body.obx-cm-full #obx-info-body > #obx-docscroll { display: none !important; }
 body.obx-cm-full #obx-info-body > .obx-cmts { margin-top: 6px; }
+body.obx-cm-full .obx-cmts { flex: 1 1 0 !important; min-height: 0 !important; }
+.obx-cmts .obx-cmts-l { min-height: 0; }
