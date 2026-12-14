@@ -4296,3 +4296,7 @@ body.obx-full #obx-wide { display: none !important; }
 .obx-cm .x .md .tw { overflow-y: hidden; scrollbar-width: thin; }
 /* pop-up message cards draw the same rich text, kept short */
 .ntf-x.obx-cm { display: block; max-height: 180px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
+/* page tables: no bright white scrollbar under a table (Windows draws one by default); a thin dark one only when the table is wider than the page */
+.obx-pb .tblw { scrollbar-width: thin; scrollbar-color: rgba(230,230,230,0.22) transparent; }
+.obx-cm .x .md .tw { scrollbar-color: rgba(230,230,230,0.22) transparent; }
+#obx-wide *, #obx-ntf * { scrollbar-width: thin; scrollbar-color: rgba(230,230,230,0.22) transparent; }
