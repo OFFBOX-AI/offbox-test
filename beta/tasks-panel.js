@@ -8155,9 +8155,11 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
     const was = document.body.classList.contains('obx-logs-off'); if (!was) return;
     const z = c.getBoundingClientRect(), cs = getComputedStyle(c), vh = window.innerHeight;
     const bx = z.left - (parseFloat(cs.left) || 0), by = z.top - (parseFloat(cs.top) || 0);   // where its containing box sits on screen
-    const tl = document.body.classList.contains('obx-tl-on') && byId('obx-tl'), top = tl && tl.offsetHeight ? tl.getBoundingClientRect().bottom + 20 : 20;   // with the timeline open, sit under it, never on top of it
-    c.style.setProperty('--lx', (46 - bx) + 'px'); c.style.setProperty('--ly', (top - by) + 'px');
-    c.style.setProperty('--lw', (window.innerWidth - 92) + 'px'); c.style.setProperty('--lh', (vh - 40) + 'px');
+    // same top and height as with the log showing (level with the clock row), so it only grows sideways
+    const ct = document.querySelector('.container'), cr = ct ? ct.getBoundingClientRect() : { top: 0 }, hr = ct && ct.querySelector('.header-row'), tlOn = document.body.classList.contains('obx-tl-on');
+    const top = Math.round(hr ? hr.getBoundingClientRect().top : 20), h = Math.max(300, vh - (tlOn ? top - cr.top : top) - 20);
+    c.style.setProperty('--lx', (44 - bx) + 'px'); c.style.setProperty('--ly', (top - by) + 'px');
+    c.style.setProperty('--lw', (window.innerWidth - 88) + 'px'); c.style.setProperty('--lh', h + 'px');
   }
   window.addEventListener('resize', () => fit());
   // obx-full: the tasks panel fills the screen (tasks open, log off, and no full page beside it)
