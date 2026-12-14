@@ -4773,7 +4773,8 @@ function hlCode(root) {
     } catch (e) { if (lab && !lab.textContent) lab.textContent = 'Code'; }
   }));
 }
-new MutationObserver(() => { if (hlCode._t) return; hlCode._t = setTimeout(() => { hlCode._t = 0; hlCode(); }, 120); }).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(recs => { if (hlCode._t || !recs.some(r => [...r.addedNodes].some(n => n.nodeType === 1 && (n.matches('.cbw, .obx-cm, .md') || n.querySelector('.cbw'))))) return;   // only when code blocks were added (the clock ticking used to wake this every second)
+  if (hlCode._t) return; hlCode._t = setTimeout(() => { hlCode._t = 0; hlCode(); }, 120); }).observe(document.body, { childList: true, subtree: true });
 document.addEventListener('click', e => {
   const cp = e.target.closest && e.target.closest('.cbcp');
   if (cp) { e.stopPropagation(); const code = cp.closest('.cbw').querySelector('code'); navigator.clipboard.writeText(code ? code.textContent : '').then(() => { cp.classList.add('ok'); cp.innerHTML = '<i class="ti ti-check"></i>Copied'; setTimeout(() => { cp.classList.remove('ok'); cp.innerHTML = '<i class="ti ti-copy"></i>Copy'; }, 1400); }).catch(() => toast('Could not copy')); return; }
@@ -4787,6 +4788,7 @@ document.addEventListener('click', e => {
   const allDone = /\[ \]/.test(old) && !/^\s*[-*•]\s+\[ \]/m.test(v) && /^\s*[-*•]\s+\[(x|X)\]/m.test(v), bub = li.closest('.obx-cm');
   paintComments();
   if (allDone) { const b2 = document.querySelector(`#obx-cmts .obx-cm[data-cid="${CSS.escape(cid)}"] .b`) || bub; if (b2) confetti(b2); }   // the whole checklist is done
+  record({ label: 'Checklist tick', undo: () => cmWrite(cid, { text: old }), redo: () => cmWrite(cid, { text: v.slice(0, 4000) }) });
   updateDoc(doc(db, 'comments', cid), { text: v.slice(0, 4000), edited: !!c.edited, editedAt: serverTimestamp() }).catch(err => { c.text = old; paintComments(); toast('Not ticked: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); });
 }, true);
 // comments float over the bottom of the page as a glass panel: the page scrolls on underneath, blurred
@@ -4803,8 +4805,8 @@ function cmAnim(box, change) {
 function cmLayout() {
   const box = byId('obx-cmts'), ds = byId('obx-docscroll'), sec = document.querySelector('#obx-info-body > .obx-ix-sec'); if (!box) return;
   const bar = document.querySelector('#obx-info-body > .obx-ix-bar');   // full size: right under the status row
-  box.style.setProperty('--cmtop', (bar ? bar.offsetTop + bar.offsetHeight + 6 : sec ? sec.offsetTop : 64) + 'px');
-  if (ds) ds.style.paddingBottom = Math.round(box.getBoundingClientRect().height + 8) + 'px';
+  const ct = (bar ? bar.offsetTop + bar.offsetHeight + 6 : sec ? sec.offsetTop : 64) + 'px'; if (box.style.getPropertyValue('--cmtop') !== ct) box.style.setProperty('--cmtop', ct);
+  if (ds) { const pb = Math.round(box.offsetHeight + 8) + 'px'; if (ds.style.paddingBottom !== pb) ds.style.paddingBottom = pb; }   // only write when it changes (no layout loop)
 }
 function cmFullBtn(box) { const b = box && box.querySelector('[data-cmx]'); if (!b) return; const on = document.body.classList.contains('obx-cm-full'); b.classList.toggle('on', on); b.title = on ? 'Show the page again' : 'Comments full size (hide the page)'; b.innerHTML = `<i class="ti ${on ? 'ti-arrows-minimize' : 'ti-arrows-maximize'}"></i>`; }
 function cmDayLabel(ms) {
@@ -4864,8 +4866,11 @@ function paintPolls() {
 async function pollVote(pid, i) {
   const p = POLL.map.get(pid); if (!p || p.closed) return;
   const key = canonical(st.me).replace(/\./g, ','), votes = Object.assign({}, p.votes || {});
+  const before = Object.assign({}, p.votes || {});
   if (votes[key] === i) delete votes[key]; else votes[key] = i;
   p.votes = votes; paintPolls();
+  const setV = v => { const q = POLL.map.get(pid); if (q) { q.votes = v; paintPolls(); } return updateDoc(doc(db, 'polls', pid), { votes: v, updatedAt: serverTimestamp() }).catch(e => toast('Vote not saved: ' + (e.code || e.message))); };
+  record({ label: 'Vote', undo: () => setV(before), redo: () => setV(votes) });
   try { await updateDoc(doc(db, 'polls', pid), { votes, updatedAt: serverTimestamp() }); } catch (e) { toast('Vote not saved: ' + (e.code || e.message)); }
 }
 function pollDecideMenu(btn, pid) {
@@ -4922,24 +4927,39 @@ function ceEditStart(id, c, row) {
   bar.querySelector('button').onclick = ev => { ev.stopPropagation(); ceEditEnd(); };
   inn.parentNode.insertBefore(bar, inn);
   CE.blocks = mdToBlocks(c.text || ''); if (!CE.blocks.length) CE.blocks = [newBlock('paragraph')];
-  ceRender(CE.blocks[CE.blocks.length - 1].id, -1); CE.el.classList.add('editing');
+  ceHistReset(); ceRender(CE.blocks[CE.blocks.length - 1].id, -1); CE.el.classList.add('editing');
 }
 function ceEditEnd(keep) {
   if (!CE.edit) return; const d = CE.edit.draft; CE.edit = null;
   document.querySelectorAll('.obx-ceedit').forEach(x => x.remove()); document.querySelectorAll('#obx-cmts .obx-cm.editing').forEach(r => r.classList.remove('editing'));
-  if (CE.el) { CE.el.classList.remove('editing'); if (!keep) { CE.blocks = d && d.length ? d : [newBlock('paragraph')]; ceRender(); } }
+  if (CE.el) { CE.el.classList.remove('editing'); if (!keep) { CE.blocks = d && d.length ? d : [newBlock('paragraph')]; ceHistReset(); ceRender(); } }
   setTimeout(paintComments, 0);
 }
 async function ceEditSave(v) {
   const { id, c } = CE.edit || {}; if (!id) return;
   if (!v || v === c.text) { ceEditEnd(); return; }
   const old = c.text; c.text = v; c.edited = true; ceEditEnd();
-  try { await updateDoc(doc(db, 'comments', id), { text: v.slice(0, 4000), edited: true, editedAt: serverTimestamp() }); }
+  try { await updateDoc(doc(db, 'comments', id), { text: v.slice(0, 4000), edited: true, editedAt: serverTimestamp() });
+    record({ label: 'Comment edited', undo: () => cmWrite(id, { text: old, edited: true, editedAt: serverTimestamp() }), redo: () => cmWrite(id, { text: v.slice(0, 4000), edited: true, editedAt: serverTimestamp() }) }); }
   catch (err) { c.text = old; paintComments(); toast('Not saved: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); }
 }
-function ceReset() { CE.blocks = [newBlock('paragraph')]; ceRender(CE.blocks[0].id, 0); }
+function ceReset() { CE.blocks = [newBlock('paragraph')]; ceHistReset(); ceRender(CE.blocks[0].id, 0); }
+// undo / redo inside the message box (its own history, like the task page): Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y
+function ceHistReset() { CE.hist = []; CE.fut = []; CE.cur = JSON.stringify(CE.blocks); CE.ts = 0; }
+function ceSnap(force) {
+  if (CE.restoring || !CE.hist) return; const s = JSON.stringify(CE.blocks); if (s === CE.cur) return;
+  const now = Date.now(); if (force || now - CE.ts > 700) { CE.hist.push(CE.cur); if (CE.hist.length > 200) CE.hist.shift(); }
+  CE.fut = []; CE.cur = s; CE.ts = force ? 0 : now;
+}
+function ceUndo(dir) {
+  ceSync(); ceSnap(true);
+  const from = dir < 0 ? CE.hist : CE.fut, to = dir < 0 ? CE.fut : CE.hist; if (!from || !from.length) return false;
+  to.push(CE.cur); CE.cur = from.pop(); CE.ts = 0;
+  CE.restoring = true; try { CE.blocks = JSON.parse(CE.cur); const last = CE.blocks[CE.blocks.length - 1]; ceRender(last && last.id, -1); } finally { CE.restoring = false; }
+  return true;
+}
 function ceInit(el, send) {
-  CE.el = el; CE.send = send; CE.blocks = [newBlock('paragraph')]; ceRender();
+  CE.el = el; CE.send = send; CE.blocks = [newBlock('paragraph')]; ceHistReset(); ceRender();
   el.addEventListener('input', ceInput);
   el.addEventListener('keydown', ceKey);
   el.addEventListener('paste', cePaste);
@@ -4956,6 +4976,7 @@ function ceRender(focusId, pos) {
   const nums = numbers(CE.blocks);
   el.innerHTML = CE.blocks.map(b => `<div class="obx-pb k-${b.k}" data-b="${esc(b.id)}" style="--d:${b.d || 0}">${blockInner(b, nums[b.id])}</div>`).join('');
   el.classList.toggle('empty', CE.blocks.length === 1 && CE.blocks[0].k === 'paragraph' && !plainOf(CE.blocks[0].t));
+  ceSnap(true);
   if (focusId) { const ed = ceEd(focusId) || el.querySelector(`.obx-pb[data-b="${CSS.escape(focusId)}"] .cell`); if (ed) { ed.focus && el.focus(); placeCaret(ed, pos === -1 ? ed.textContent.length : (pos || 0)); } }
 }
 function ceSync() {
@@ -4973,7 +4994,7 @@ function ceSync() {
 }
 function ceCaretBlock() { const sel = window.getSelection(); if (!sel.rangeCount) return null; const n = sel.focusNode; const ed = n && (n.nodeType === 1 ? n : n.parentNode).closest && (n.nodeType === 1 ? n : n.parentNode).closest('.obx-ce .tx'); const b = ed && ceBlk(ed); return b ? { b, ed, off: caretOffset(ed) } : null; }
 function ceInput() {
-  ceSync();
+  ceSync(); ceSnap();
   const c = ceCaretBlock(); if (!c) { ceCloseMenus(); return; }
   // the page's typing shortcuts: "- " list, "1. " numbers, "[] " to-do, "# " heading, "> " quote, "``` " code, "--- " line
   if (c.b.k === 'paragraph') {
@@ -5003,6 +5024,7 @@ function ceTurn(k, html) {
 function ceKey(e) {
   if (CE.men && ceMenKey(e)) return;
   if (CE.slash && ceSlashKey(e)) return;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && ['z', 'y'].includes(e.key.toLowerCase())) { e.preventDefault(); ceCloseMenus(); const k = e.key.toLowerCase(); const dir = k === 'y' || e.shiftKey ? 1 : -1; if (!ceUndo(dir) && typeof undoRedo === 'function') undoRedo(dir); return; }   // nothing left in the box: undo the last change on the site (a sent comment, a tick, a vote...)
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ceSync(); CE.send && CE.send(); return; }
   if (e.key === 'Escape' && CE.edit) { e.preventDefault(); ceEditEnd(); return; }
   if (e.key === 'Tab') {   // inside a table: Tab / Shift+Tab move between cells, past the last cell adds a row
@@ -6993,13 +7015,20 @@ function openSolveForm(t, status, anchor, also) {
 }
 // ---------- Comments (live layer first, then Notion) ----------
 const CM = { id: '', unsub: null, list: [], pulled: new Map() };
+// one place to change a comment (used by undo / redo too): updates the screen first, then the database
+function cmWrite(id, fields) {
+  const c = CM.list.find(x => x.id === id); if (c) { Object.assign(c, fields.deleted === false ? { deleted: false } : {}, fields.deleted ? { deleted: true } : {}, 'text' in fields ? { text: fields.text } : {}); paintComments(); }
+  return updateDoc(doc(db, 'comments', id), fields).catch(err => toast('Not saved: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))));
+}
 async function addComment(taskId, text, kind, extra) {
   text = String(text || '').trim(); if (!text) return;
   const also = (extra && extra.toAlso) || []; if (extra) delete extra.toAlso;
   const to = (kind === 'block' || kind === 'unblock') ? blockPair(taskId, also) : cmRecipients(taskId, text, also);
   const d = { taskId, text: text.slice(0, 4000), kind: kind || 'comment', by: canonical(st.me), byName: nameOf(st.me) || '', at: serverTimestamp(), dirty: true, source: 'panel', ...(extra || {}), to, toDay: to.map(e => e + '|' + todayStr()) };
   CM.list.push({ id: 'tmp' + Date.now(), ...d, at: { seconds: Date.now() / 1000 }, _pending: true }); if (CM.id === taskId) paintComments();
-  try { await addDoc(collection(db, 'comments'), d); } catch (e) { toast('Comment not saved: ' + (e.code === 'permission-denied' ? 'not allowed' : (e.code || e.message)) + '. Try again.'); CM.list = CM.list.filter(x => !x._pending); paintComments(); }
+  try { const ref = await addDoc(collection(db, 'comments'), d);
+    if (!kind || kind === 'comment') { const cid = ref.id, txt = d.text; record({ label: 'Comment sent', undo: () => cmWrite(cid, { deleted: true, text: '', deletedAt: serverTimestamp(), deletedBy: canonical(st.me) }), redo: () => cmWrite(cid, { deleted: false, text: txt }) }); }
+  } catch (e) { toast('Comment not saved: ' + (e.code === 'permission-denied' ? 'not allowed' : (e.code || e.message)) + '. Try again.'); CM.list = CM.list.filter(x => !x._pending); paintComments(); }
 }
 function watchComments(t) {
   if (!t) { if (CM.unsub) CM.unsub(); CM.unsub = null; CM.id = ''; CM.list = []; return; }
@@ -7030,10 +7059,10 @@ function paintComments() {
  cmFullBtn(box); const l = box.querySelector('.obx-cmts-l'); if (l) l.scrollTop = l.scrollHeight; }); return; }
       cmAnim(box, () => { box.classList.toggle('min'); LS.set('obx_cmts_min', box.classList.contains('min')); if (box.classList.contains('min')) { document.body.classList.remove('obx-cm-full'); LS.set('obx_cm_full', false); cmFullBtn(box); } }); };
     { // drag the top edge to make the comments taller or shorter
-      const g = box.querySelector('.obx-cmts-grip'), apply = h => { box.style.setProperty('--cmh', h ? h + 'px' : ''); cmLayout(); };
+      const g = box.querySelector('.obx-cmts-grip'), apply = h => { cmLayout(); const par = box.parentElement.getBoundingClientRect().height, top = parseFloat(box.style.getPropertyValue('--cmtop')) || 64; if (h && par > 200) h = Math.min(h, par - top); box.style.setProperty('--cmh', h ? h + 'px' : ''); cmLayout(); };
       apply(LS.get('obx_cmts_h', 0));
       g.addEventListener('pointerdown', e => { e.preventDefault(); g.setPointerCapture(e.pointerId); const y0 = e.clientY, h0 = box.getBoundingClientRect().height, par = box.parentElement.getBoundingClientRect().height;
-        const mv = ev => { const h = Math.max(120, Math.min(par - 60, h0 + (y0 - ev.clientY))); apply(h); };
+        const top = parseFloat(box.style.getPropertyValue('--cmtop')) || 64, mv = ev => { const h = Math.max(120, Math.min(par - top, h0 + (y0 - ev.clientY))); apply(h); };   // the highest it goes: right under the status row, like full size
         const up = () => { g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); document.body.classList.remove('obx-resizing'); LS.set('obx_cmts_h', Math.round(box.getBoundingClientRect().height)); };
         document.body.classList.add('obx-resizing'); g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); });
       if (window.ResizeObserver) new ResizeObserver(() => cmLayout()).observe(box);
@@ -7081,7 +7110,9 @@ function cmAction(e) {
     x.after(q);
     q.querySelector('.n').onclick = ev => { ev.stopPropagation(); q.remove(); };
     q.querySelector('.y').onclick = async ev => { ev.stopPropagation(); q.remove(); c.deleted = true; paintComments();
-      try { await updateDoc(doc(db, 'comments', id), { deleted: true, text: '', deletedAt: serverTimestamp(), deletedBy: canonical(st.me) }); toast('Comment deleted.'); }
+      const oldT = c.text || '';
+      try { await updateDoc(doc(db, 'comments', id), { deleted: true, text: '', deletedAt: serverTimestamp(), deletedBy: canonical(st.me) }); toast('Comment deleted (Ctrl+Z brings it back).');
+        record({ label: 'Comment deleted', undo: () => cmWrite(id, { deleted: false, text: oldT }), redo: () => cmWrite(id, { deleted: true, text: '', deletedAt: serverTimestamp(), deletedBy: canonical(st.me) }) }); }
       catch (err) { c.deleted = false; paintComments(); toast('Not deleted: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); } };
     return;
   }
@@ -8939,7 +8970,7 @@ function toggleInbox(force) {
 function ibOutside(e) { if (!e.target.closest('#obx-inbox, #obx-bell')) toggleInbox(false); }
 document.addEventListener('click', e => { if (e.target.closest('#obx-bell')) { e.stopPropagation(); toggleInbox(); } }, true);
 // keep the unread dots on rows after every repaint
-new MutationObserver(() => { if (paintUnread._t || !INB.items.size) return; paintUnread._t = setTimeout(() => { paintUnread._t = 0; paintUnread(); }, 300); }).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(recs => { if (paintUnread._t || !INB.items.size || !recs.some(r => [...r.addedNodes].some(n => n.nodeType === 1 && (n.matches('.obx-row, .obx-tn, li') || n.querySelector('.obx-row, .obx-tn, li'))))) return; paintUnread._t = setTimeout(() => { paintUnread._t = 0; paintUnread(); }, 300); }).observe(document.body, { childList: true, subtree: true });
 
 // @name in a comment: pick a teammate; they get the message even if they are not on the task
 function mentionPicker(ta) {

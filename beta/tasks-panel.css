@@ -4626,3 +4626,10 @@ body.obx-resizing #obx-info-body > .obx-cmts { transition: none; }
 .obx-cmts-grip.obx-row-grip { top: -14px !important; height: 28px !important; }
 .obx-cmts-grip.obx-row-grip .obx-gh { width: 80px !important; height: 10px !important; border-radius: 5px !important; }
 .obx-cmts-grip.obx-row-grip:hover .obx-gh, body.obx-rs-y .obx-cmts-grip.obx-row-grip .obx-gh { width: 104px !important; height: 10px !important; }
+#obx-info-body > .obx-cmts:not(.min) { max-height: calc(100% - var(--cmtop, 64px)); }
+/* speed: the big live blur behind the comments was redrawn on every change and made the site lag.
+   A nearly solid dark panel reads the same (the page behind doesn't distract) at a fraction of the cost. */
+#obx-info-body > .obx-cmts, body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(17,18,21,0.97) !important; }
+#obx-info-body > .obx-cmts { contain: layout paint; }
+#obx-cmts .obx-cmts-l { contain: content; overscroll-behavior: contain; }
+#obx-cmts .obx-cmts-l > .obx-cm { content-visibility: auto; contain-intrinsic-size: auto 64px; }
