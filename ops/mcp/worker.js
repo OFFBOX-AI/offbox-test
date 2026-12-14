@@ -582,9 +582,10 @@ async function callTool(env, me, name, a = {}) {
       dirty.push('parent'); moved = np;
     }
     if (a.status) {
-      if (hasKids(ix, t)) return `"${t.name}" is a parent task; its status follows its subtasks. Change a subtask instead.`;
       const s = a.status;
       const wasBlocked = bucket(t.status) === 'blocked' && t.block && t.block.by;
+      if (hasKids(ix, t) && s === 'blocked') return `"${t.name}" is a parent task; it can't be blocked itself. Block the subtask that is waiting instead.`;
+      if (hasKids(ix, t) && !wasBlocked) return `"${t.name}" is a parent task; its status follows its subtasks. Change a subtask instead.`;   // a parent that still carries an old blocker can always have it solved
       if (s === 'blocked') {
         // a blocker always names a team member who can unblock it (never the blocked person themself) and how to unblock it, same as the site's Block form
         const by = personOf(list, a.blocked_by), why = String(a.why || '').trim(), blockedWho = ownerOf(t) || me.email;
