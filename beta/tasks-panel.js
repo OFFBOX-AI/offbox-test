@@ -4730,7 +4730,7 @@ function htmlToMd(html) {
   walk(d, 0);
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
-// the comment box: Shift+Enter keeps a list going, pasted tables and lists stay tables and lists, small buttons add a block
+// the comment box: Enter keeps a list going, pasted tables and lists stay tables and lists, small buttons add a block
 function cmComposer(ta) {
   if (ta._rich) return; ta._rich = 1;
   ta.addEventListener('paste', e => {
@@ -4738,7 +4738,7 @@ function cmComposer(ta) {
     const md = htmlToMd(h); if (!md) return; e.preventDefault(); cmInsert(ta, md);
   });
   ta.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' || !e.shiftKey) return;
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || (ta.classList.contains('cme') ? !e.shiftKey : e.shiftKey)) return;   // the message box: Enter continues a list; while editing: Shift+Enter
     const v = ta.value, p = ta.selectionStart, ls = v.lastIndexOf('\n', p - 1) + 1, line = v.slice(ls, p), m = line.match(/^(\s*)([-*•]|(\d+)[.)])\s+(\[( |x|X)\]\s+)?(.*)$/);
     if (!m) return; e.preventDefault();
     if (!m[6].trim()) { ta.setRangeText('', ls, p, 'end'); ta.dispatchEvent(new Event('input')); return; }   // an empty item ends the list
@@ -4879,7 +4879,7 @@ document.addEventListener('click', e => {
   const d = e.target.closest && e.target.closest('[data-pd]'); if (d) { e.preventDefault(); e.stopPropagation(); pollDecideMenu(d, d.dataset.pd); }
 }, true);
 function cmInsert(ta, s) { ta.focus(); ta.setRangeText(s, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
-function cmToolsHtml() { return `<div class="obx-cm-tools"><button type="button" data-ins="- " title="Bullet list"><i class="ti ti-list"></i></button><button type="button" data-ins="1. " title="Numbered list"><i class="ti ti-list-numbers"></i></button><button type="button" data-ins="- [ ] " title="Checklist"><i class="ti ti-checkbox"></i></button><button type="button" data-ins="## " title="Heading"><i class="ti ti-heading"></i></button><button type="button" data-tbl="1" title="Table"><i class="ti ti-table"></i></button><button type="button" data-ins="> " title="Quote"><i class="ti ti-quote"></i></button><button type="button" data-code="1" title="Code"><i class="ti ti-code"></i></button><button type="button" data-poll="1" title="Decision / vote"><i class="ti ti-chart-bar"></i></button><span class="hint">Shift+Enter: new line</span></div>`; }
+function cmToolsHtml() { return `<div class="obx-cm-tools"><button type="button" data-ins="- " title="Bullet list"><i class="ti ti-list"></i></button><button type="button" data-ins="1. " title="Numbered list"><i class="ti ti-list-numbers"></i></button><button type="button" data-ins="- [ ] " title="Checklist"><i class="ti ti-checkbox"></i></button><button type="button" data-ins="## " title="Heading"><i class="ti ti-heading"></i></button><button type="button" data-tbl="1" title="Table"><i class="ti ti-table"></i></button><button type="button" data-ins="> " title="Quote"><i class="ti ti-quote"></i></button><button type="button" data-code="1" title="Code"><i class="ti ti-code"></i></button><button type="button" data-poll="1" title="Decision / vote"><i class="ti ti-chart-bar"></i></button><span class="hint">Enter: new line · Ctrl+Enter: send</span></div>`; }
 function cmToolsWire(box, ta) {
   const tl = box.querySelector('.obx-cm-tools'); if (!tl || tl._w) return; tl._w = 1;
   tl.addEventListener('mousedown', e => e.preventDefault());
@@ -6731,11 +6731,12 @@ function paintComments() {
   if (!box) {
     box = document.createElement('div'); box.id = 'obx-cmts'; box.className = 'obx-cmts' + (LS.get('obx_cmts_min', false) ? ' min' : '');
     box.innerHTML = `<div class="obx-cmts-grip obx-row-grip" title="Drag to resize the comments. Double-click to reset."><i class="obx-gh"></i></div><div class="obx-cmts-h"><i class="ti ti-message-circle"></i><span class="obx-ix-lbl">Comments</span><b class="n"></b><button type="button" class="cmx" data-cmx="1" title="Comments full size (hide the page)"><i class="ti ti-arrows-maximize"></i></button><i class="ti ti-chevron-down tog"></i></div><div class="obx-cmts-l"></div>
-      ${cmToolsHtml()}<div class="obx-cmts-in">${avatarHTML(st.me, 'sm')}<textarea rows="1" maxlength="4000" placeholder="Write a comment… (Enter to send)"></textarea><button type="button" class="send" title="Send"><i class="ti ti-send-2"></i></button></div>`;
+      ${cmToolsHtml()}<div class="obx-cmts-in">${avatarHTML(st.me, 'sm')}<textarea rows="1" maxlength="4000" placeholder="Write a comment… (Ctrl+Enter to send)"></textarea><button type="button" class="send" title="Send"><i class="ti ti-send-2"></i></button></div>`;
     body.appendChild(box);
     const ta = box.querySelector('textarea'), send = () => { const v = ta.value.trim(); if (!v) return; ta.value = ''; ta.style.height = ''; addComment(CM.id, v, 'comment'); };
-    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
-    ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(220, ta.scrollHeight) + 'px'; });
+    // like writing in the page: Enter makes a new line and the box grows; Ctrl+Enter (or the send button) sends
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
+    ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(Math.max(220, Math.round(box.getBoundingClientRect().height * 0.6)), ta.scrollHeight + 2) + 'px'; });
     box.querySelector('.send').onclick = send; cmComposer(ta); cmToolsWire(box, ta);
     mentionPicker(ta);
     box.querySelector('.obx-cmts-h').onclick = e => {
