@@ -4696,7 +4696,10 @@ function mergeIncoming0(inc) {
   else order.forEach(id => { const nb = b[id], ob = prev.b && prev.b[id]; if (nb && JSON.stringify(nb) !== JSON.stringify(ob) && id !== (editing ? DOC.cur : '')) renderBlockAt(id); });
   paintDocPeople();
 }
+// Notion is the weekly backup: page and comment syncing with Notion happens on Fridays only (Riyadh), so work days stay light.
+const notionDay = () => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', weekday: 'short' }).format(new Date()) === 'Fri';
 async function pullNotion(id) {
+  if (!notionDay()) return;
   const t = find(id); if (!t || DOC.id !== id) return;
   const nid = t.notionId || (/^local_/.test(t.id) ? '' : t.id); if (!nid) { schedulePush(); return; }
   const v = await loadContent(t, true); if (v.error || DOC.id !== id || !DOC.data) return;
@@ -4730,6 +4733,7 @@ async function flushDoc() {
 }
 function schedulePush() { clearTimeout(DOC.pushT); const id = DOC.id; DOC.pushT = setTimeout(() => pushNotion(id), 3500); }
 async function pushNotion(id) {
+  if (id && !notionDay()) { pendingPush(id, true); return; }   // kept, sent on Friday
   if (!id || DOC.pushing) { if (id) schedulePush(); return; }
   const t = find(id); if (!t) return;
   const nid = t.notionId || (/^local_/.test(t.id) ? '' : t.id);
@@ -6334,7 +6338,7 @@ function watchComments(t) {
   }
   // comments written in Notion come in when the task is opened (at most once a minute)
   const nid = t.notionId || (/^local_/.test(t.id) ? '' : t.id), last = CM.pulled.get(t.id) || 0;
-  if (nid && Date.now() - last > 60000) { CM.pulled.set(t.id, Date.now()); (async () => { try { const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : ''; await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'comments', id: nid, taskId: t.id, idToken }) }); } catch (e) {} })(); }
+  if (nid && notionDay() && Date.now() - last > 60000) { CM.pulled.set(t.id, Date.now()); (async () => { try { const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : ''; await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'comments', id: nid, taskId: t.id, idToken }) }); } catch (e) {} })(); }
 }
 const agoShort = s => { if (!s) return 'now'; const d = Math.max(0, Date.now() / 1000 - s); return d < 60 ? 'now' : d < 3600 ? Math.floor(d / 60) + 'm' : d < 86400 ? Math.floor(d / 3600) + 'h' : Math.floor(d / 86400) + 'd'; };
 function paintComments() {
