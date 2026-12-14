@@ -4633,3 +4633,9 @@ body.obx-resizing #obx-info-body > .obx-cmts { transition: none; }
 #obx-info-body > .obx-cmts { contain: layout paint; }
 #obx-cmts .obx-cmts-l { contain: content; overscroll-behavior: contain; }
 #obx-cmts .obx-cmts-l > .obx-cm { content-visibility: auto; contain-intrinsic-size: auto 64px; }
+/* the whole bar is the drag handle; no thin grip and no expand button */
+#obx-cmts .obx-cmts-grip, #obx-cmts .obx-cmts-h .cmx { display: none !important; }
+#obx-info-body > .obx-cmts .obx-cmts-h { cursor: ns-resize; touch-action: none; user-select: none; }
+#obx-info-body > .obx-cmts .obx-cmts-h:hover { background: #171717; }
+body.obx-resizing #obx-info-body > .obx-cmts .obx-cmts-h { background: #1a1a1a; }
+#obx-info-body > .obx-cmts .obx-cmts-h .cmfold { cursor: pointer; }

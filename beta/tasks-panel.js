@@ -7062,19 +7062,33 @@ function paintComments() {
     const ce = box.querySelector('#obx-ce'), send = () => { const v = ceToMd().trim(); if (CE.edit) { ceEditSave(v); return; } if (!v) return; ceReset(); addComment(CM.id, v, 'comment'); };
     ceInit(ce, send);
     box.querySelector('.send').onclick = send; cmToolsWire(box, ce);
-    box.querySelector('.obx-cmts-h').onclick = e => {
-      if (e.target.closest('[data-cmx]')) { cmAnim(box, () => { const on = !document.body.classList.contains('obx-cm-full'); document.body.classList.toggle('obx-cm-full', on); LS.set('obx_cm_full', on); if (on && box.classList.contains('min')) { box.classList.remove('min'); LS.set('obx_cmts_min', false); } if (!on) { box.classList.add('min'); LS.set('obx_cmts_min', true); }   // leaving full size drops the comments all the way down (closed)
- cmFullBtn(box); const l = box.querySelector('.obx-cmts-l'); if (l) l.scrollTop = l.scrollHeight; }); return; }
-      cmAnim(box, () => { box.classList.toggle('min'); LS.set('obx_cmts_min', box.classList.contains('min')); if (box.classList.contains('min')) { document.body.classList.remove('obx-cm-full'); LS.set('obx_cm_full', false); cmFullBtn(box); } }); };
-    { // drag the top edge to make the comments taller or shorter
-      const g = box.querySelector('.obx-cmts-grip'), apply = h => { cmLayout(); const par = box.parentElement.getBoundingClientRect().height, top = parseFloat(box.style.getPropertyValue('--cmtop')) || 64; if (h && par > 200) h = Math.min(h, par - top); box.style.setProperty('--cmh', h ? h + 'px' : ''); cmLayout(); };
+    // The whole comments bar is the handle: drag it up or down to resize; a press (no drag) sends the comments all the way
+    // up (under the status row) or, if they are up, all the way down (closed). The arrow on the left folds / unfolds to
+    // the height you dragged to.
+    const hd = box.querySelector('.obx-cmts-h'), full = () => document.body.classList.contains('obx-cm-full');
+    const setFull = on => { document.body.classList.toggle('obx-cm-full', on); LS.set('obx_cm_full', on); cmFullBtn(box); };
+    const setMin = on => { box.classList.toggle('min', on); LS.set('obx_cmts_min', on); };
+    hd.onclick = e => { const f = e.target.closest('.cmfold'); if (!f) return; e.stopPropagation();
+      cmAnim(box, () => { const m = !box.classList.contains('min'); setMin(m); if (full()) setFull(false); }); };
+    {
+      const apply = h => { cmLayout(); const par = box.parentElement.getBoundingClientRect().height, top = parseFloat(box.style.getPropertyValue('--cmtop')) || 64; if (h && par > 200) h = Math.min(h, par - top); box.style.setProperty('--cmh', h ? h + 'px' : ''); cmLayout(); };
       apply(LS.get('obx_cmts_h', 0));
-      g.addEventListener('pointerdown', e => { e.preventDefault(); g.setPointerCapture(e.pointerId); const y0 = e.clientY, h0 = box.getBoundingClientRect().height, par = box.parentElement.getBoundingClientRect().height;
-        const top = parseFloat(box.style.getPropertyValue('--cmtop')) || 64, mv = ev => { const h = Math.max(120, Math.min(par - top, h0 + (y0 - ev.clientY))); apply(h); };   // the highest it goes: right under the status row, like full size
-        const up = () => { g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); document.body.classList.remove('obx-resizing'); LS.set('obx_cmts_h', Math.round(box.getBoundingClientRect().height)); };
-        document.body.classList.add('obx-resizing'); g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); });
+      hd.addEventListener('pointerdown', e => {
+        if (e.button !== 0 || e.target.closest('button')) return; e.preventDefault(); hd.setPointerCapture(e.pointerId);
+        const y0 = e.clientY, r0 = box.getBoundingClientRect(), par = box.parentElement.getBoundingClientRect().height, top = parseFloat(box.style.getPropertyValue('--cmtop')) || 64; let moved = false;
+        const mv = ev => {
+          if (!moved && Math.abs(ev.clientY - y0) < 4) return;
+          if (!moved) { moved = true; if (box._cmA) box._cmA.cancel(); if (full()) setFull(false); if (box.classList.contains('min')) setMin(false); document.body.classList.add('obx-resizing'); }
+          apply(Math.max(120, Math.min(par - top, r0.height + (y0 - ev.clientY))));
+        };
+        const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing');
+          if (moved) { LS.set('obx_cmts_h', Math.round(box.getBoundingClientRect().height)); return; }
+          cmAnim(box, () => { if (full()) { setFull(false); setMin(true); } else { setMin(false); setFull(true); const l = box.querySelector('.obx-cmts-l'); if (l) l.scrollTop = l.scrollHeight; } });
+        };
+        hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+      });
       if (window.ResizeObserver) new ResizeObserver(() => cmLayout()).observe(box);
-      g.addEventListener('dblclick', () => { LS.set('obx_cmts_h', 0); apply(0); });
+      hd.addEventListener('dblclick', e => { if (!e.target.closest('button')) { LS.set('obx_cmts_h', 0); apply(0); } });
     }
     document.body.classList.toggle('obx-cm-full', !!LS.get('obx_cm_full', false)); cmFullBtn(box);
     box.querySelector('.obx-cmts-l').addEventListener('click', cmAction);
