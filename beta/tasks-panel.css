@@ -4235,3 +4235,5 @@ body.obx-open.obx-logs-off #obx-wide { display: none !important; }
 .colorbar.obx-days.obx-q .qmon.qwk, .colorbar.obx-days.obx-q .qmon em { text-transform: none !important; }
 /* week labels brighter */
 .colorbar.obx-days.obx-q .qmon.qwk, .colorbar.obx-days.obx-q .qmon em { color: rgba(230,230,230,0.5) !important; }
+/* month line as light as the week labels */
+.colorbar.obx-days.obx-q i.m1::after { background: rgba(230,230,230,0.5) !important; }
