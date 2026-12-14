@@ -4619,6 +4619,103 @@ function chipify(html) {
 function cmText(t) {
   return String(t || '').split(/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]])/g).map((part, i) => i % 2 ? linkChipHtml(part, '') : esc(part)).join('');
 }
+// Comments draw like the task page: headings, bullets (nested), numbered lists, checkboxes, tables, quotes,
+// code blocks, dividers, and bold / italic / strike / code / links inside the text. Written as plain markdown.
+function cmInline(t) {
+  return String(t || '').split(/(https?:\/\/[^\s<>"|]+[^\s<>".,;:!?)\]|])/g).map((part, i) => {
+    if (i % 2) return linkChipHtml(part, '');
+    let h = esc(part);
+    const keep = []; h = h.replace(/`([^`]+)`/g, (m, c) => { keep.push('<code>' + c + '</code>'); return '\u0000' + (keep.length - 1) + '\u0000'; });
+    h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/~~([^~]+)~~/g, '<s>$1</s>').replace(/(^|[^\w*])\*([^*\s][^*]*)\*(?=[^\w*]|$)/g, '$1<i>$2</i>').replace(/(^|[^\w])_([^_\s][^_]*)_(?=[^\w]|$)/g, '$1<i>$2</i>');
+    h = h.replace(/(^|\s)@([A-Za-z؀-ۿ][\w؀-ۿ]*)/g, '$1<span class="mention">@$2</span>');
+    return h.replace(/\u0000(\d+)\u0000/g, (m, n) => keep[+n]);
+  }).join('');
+}
+function cmRich(text) {
+  const L = String(text || '').replace(/\r/g, '').split('\n'), out = []; let i = 0;
+  const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  const listRe = /^(\s*)([-*•]|\d+[.)])\s+(\[( |x|X)\]\s+)?(.*)$/;
+  while (i < L.length) {
+    const l = L[i];
+    if (/^\s*```/.test(l)) { const buf = []; i++; while (i < L.length && !/^\s*```/.test(L[i])) buf.push(L[i++]); i++; out.push(`<pre class="cb">${esc(buf.join('\n'))}</pre>`); continue; }
+    if (/^\s*\|.*\|\s*$/.test(l)) {
+      const rows = []; while (i < L.length && /^\s*\|.*\|\s*$/.test(L[i])) rows.push(L[i++]);
+      const isSep = r => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(r);
+      const head = rows.length > 1 && isSep(rows[1]) ? cells(rows[0]) : null, body = rows.filter((r, k) => !(head && k <= 1));
+      const n = Math.max(head ? head.length : 0, ...body.map(r => cells(r).length));
+      const tr = (cs, tag) => '<tr>' + Array.from({ length: n }, (_, k) => `<${tag}>${cmInline(cs[k] || '')}</${tag}>`).join('') + '</tr>';
+      out.push(`<div class="tw"><table>${head ? '<thead>' + tr(head, 'th') + '</thead>' : ''}<tbody>${body.map(r => tr(cells(r), 'td')).join('')}</tbody></table></div>`); continue;
+    }
+    if (listRe.test(l)) {
+      const items = []; while (i < L.length && listRe.test(L[i])) { const m = L[i].match(listRe); items.push({ d: Math.min(6, Math.floor(m[1].replace(/\t/g, '  ').length / 2)), ol: /\d/.test(m[2]), num: parseInt(m[2], 10), ck: m[3] ? (m[4].toLowerCase() === 'x' ? 2 : 1) : 0, t: m[5] }); i++; }
+      out.push('<div class="ls">' + items.map(it => `<div class="li${it.ck ? ' ck' : it.ol ? ' ol' : ''}${it.ck === 2 ? ' on' : ''}" style="--d:${it.d}">${it.ck ? `<i class="ti ${it.ck === 2 ? 'ti-square-check-filled' : 'ti-square'}"></i>` : it.ol ? `<em>${it.num}.</em>` : '<i class="dot"></i>'}<span>${cmInline(it.t)}</span></div>`).join('') + '</div>'); continue;
+    }
+    let m;
+    if ((m = l.match(/^\s*(#{1,3})\s+(.*)$/))) { out.push(`<div class="h h${m[1].length}">${cmInline(m[2])}</div>`); i++; continue; }
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { out.push('<hr>'); i++; continue; }
+    if (/^\s*>\s?/.test(l)) { const buf = []; while (i < L.length && /^\s*>\s?/.test(L[i])) buf.push(L[i++].replace(/^\s*>\s?/, '')); out.push(`<blockquote>${buf.map(cmInline).join('<br>')}</blockquote>`); continue; }
+    if (!l.trim()) { if (out.length && out[out.length - 1] !== '<div class="sp"></div>') out.push('<div class="sp"></div>'); i++; continue; }
+    const buf = []; while (i < L.length && L[i].trim() && !listRe.test(L[i]) && !/^\s*(```|\||#{1,3}\s|>|(-{3,}|\*{3,})\s*$)/.test(L[i])) buf.push(L[i++]);
+    if (!buf.length) { buf.push(L[i++]); }
+    out.push(`<p>${buf.map(cmInline).join('<br>')}</p>`);
+  }
+  while (out.length && out[out.length - 1] === '<div class="sp"></div>') out.pop();
+  return `<div class="md">${out.join('')}</div>`;
+}
+// Pasting from a page, Sheets, Notion or Docs: tables and lists come in as the same markdown, so they draw the same way
+function htmlToMd(html) {
+  const d = document.createElement('div'); d.innerHTML = html;
+  const txt = n => (n.textContent || '').replace(/\s+/g, ' ').trim();
+  const inl = n => { let o = ''; n.childNodes.forEach(c => { if (c.nodeType === 3) o += c.textContent.replace(/\s+/g, ' '); else if (c.nodeType === 1) { const t = c.tagName, x = inl(c); if (t === 'B' || t === 'STRONG' || (c.style && +c.style.fontWeight >= 600)) o += x.trim() ? `**${x.trim()}**` : x; else if (t === 'I' || t === 'EM') o += x.trim() ? `_${x.trim()}_` : x; else if (t === 'S' || t === 'DEL' || t === 'STRIKE') o += `~~${x}~~`; else if (t === 'CODE') o += '`' + x + '`'; else if (t === 'A' && /^https?:/.test(c.getAttribute('href') || '')) o += c.getAttribute('href'); else if (t === 'BR') o += ' '; else o += x; } }); return o; };
+  const lines = [];
+  const walk = (n, depth) => {
+    n.childNodes.forEach(c => {
+      if (c.nodeType === 3) { const t = c.textContent.trim(); if (t) lines.push(t); return; }
+      if (c.nodeType !== 1) return; const t = c.tagName;
+      if (t === 'TABLE') { const rows = [...c.querySelectorAll('tr')].map(r => [...r.children].map(x => inl(x).trim().replace(/\|/g, '/'))); if (!rows.length) return; const n2 = Math.max(...rows.map(r => r.length)); const fix = r => '| ' + Array.from({ length: n2 }, (_, k) => r[k] || '').join(' | ') + ' |'; lines.push(fix(rows[0]), '|' + ' --- |'.repeat(n2), ...rows.slice(1).map(fix)); lines.push(''); return; }
+      if (t === 'UL' || t === 'OL') { let k = 1; [...c.children].forEach(li => { if (li.tagName !== 'LI') return; const sub = [...li.children].filter(x => x.tagName === 'UL' || x.tagName === 'OL'); const clone = li.cloneNode(true); clone.querySelectorAll('ul,ol').forEach(x => x.remove()); const cb = li.querySelector('input[type=checkbox]'); lines.push('  '.repeat(depth) + (cb ? (cb.checked ? '- [x] ' : '- [ ] ') : t === 'OL' ? (k++) + '. ' : '- ') + inl(clone).trim()); sub.forEach(s2 => walk({ childNodes: [s2] }, depth + 1)); }); return; }
+      if (/^H[1-6]$/.test(t)) { lines.push('#'.repeat(Math.min(3, +t[1])) + ' ' + inl(c).trim()); return; }
+      if (t === 'HR') { lines.push('---'); return; }
+      if (t === 'PRE') { lines.push('```', c.textContent.replace(/\n$/, ''), '```'); return; }
+      if (t === 'BLOCKQUOTE') { inl(c).trim().split('\n').forEach(x => lines.push('> ' + x)); return; }
+      if (t === 'BR') { lines.push(''); return; }
+      if (c.querySelector && c.querySelector('table,ul,ol,h1,h2,h3,h4,pre,blockquote,hr,p,div')) { walk(c, depth); return; }
+      const x = inl(c).trim(); if (x) lines.push(x);
+    });
+  };
+  walk(d, 0);
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+// the comment box: Shift+Enter keeps a list going, pasted tables and lists stay tables and lists, small buttons add a block
+function cmComposer(ta) {
+  if (ta._rich) return; ta._rich = 1;
+  ta.addEventListener('paste', e => {
+    const h = e.clipboardData && e.clipboardData.getData('text/html'); if (!h || !/<(table|ul|ol|h[1-6]|pre|blockquote)\b/i.test(h)) return;
+    const md = htmlToMd(h); if (!md) return; e.preventDefault(); cmInsert(ta, md);
+  });
+  ta.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !e.shiftKey) return;
+    const v = ta.value, p = ta.selectionStart, ls = v.lastIndexOf('\n', p - 1) + 1, line = v.slice(ls, p), m = line.match(/^(\s*)([-*•]|(\d+)[.)])\s+(\[( |x|X)\]\s+)?(.*)$/);
+    if (!m) return; e.preventDefault();
+    if (!m[6].trim()) { ta.setRangeText('', ls, p, 'end'); ta.dispatchEvent(new Event('input')); return; }   // an empty item ends the list
+    const next = m[3] ? (parseInt(m[3], 10) + 1) + m[2].slice(-1) : m[2];
+    cmInsert(ta, '\n' + m[1] + next + ' ' + (m[4] ? '[ ] ' : ''));
+  });
+}
+function cmInsert(ta, s) { ta.focus(); ta.setRangeText(s, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
+function cmToolsHtml() { return `<div class="obx-cm-tools"><button type="button" data-ins="- " title="Bullet list"><i class="ti ti-list"></i></button><button type="button" data-ins="1. " title="Numbered list"><i class="ti ti-list-numbers"></i></button><button type="button" data-ins="- [ ] " title="Checklist"><i class="ti ti-checkbox"></i></button><button type="button" data-ins="## " title="Heading"><i class="ti ti-heading"></i></button><button type="button" data-tbl="1" title="Table"><i class="ti ti-table"></i></button><button type="button" data-ins="> " title="Quote"><i class="ti ti-quote"></i></button><button type="button" data-code="1" title="Code"><i class="ti ti-code"></i></button><span class="hint">Shift+Enter: new line</span></div>`; }
+function cmToolsWire(box, ta) {
+  const tl = box.querySelector('.obx-cm-tools'); if (!tl || tl._w) return; tl._w = 1;
+  tl.addEventListener('mousedown', e => e.preventDefault());
+  tl.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const v = ta.value, p = ta.selectionStart, atStart = p === 0 || v[p - 1] === '\n', nl = atStart ? '' : '\n';
+    if (b.dataset.tbl) cmInsert(ta, nl + '| Column | Column |\n| --- | --- |\n|  |  |\n');
+    else if (b.dataset.code) cmInsert(ta, nl + '```\n\n```');
+    else cmInsert(ta, nl + b.dataset.ins);
+    ta.style.height = ''; ta.style.height = Math.min(220, ta.scrollHeight) + 'px';
+  });
+}
 function linkChipHtml(url, name) {
   const L = linkKind(url), nm = String(name || '').trim() && String(name).trim() !== url ? String(name).trim() : L.name;
   return `\u2060<span class="lchip k-${L.k}${L.g ? ' g' : ''}" data-h="${esc(url)}" contenteditable="false" title="${esc(url)}">`
@@ -6439,12 +6536,12 @@ function paintComments() {
   if (!box) {
     box = document.createElement('div'); box.id = 'obx-cmts'; box.className = 'obx-cmts' + (LS.get('obx_cmts_min', false) ? ' min' : '');
     box.innerHTML = `<div class="obx-cmts-h"><i class="ti ti-message-circle"></i><span class="obx-ix-lbl">Comments</span><b class="n"></b><i class="ti ti-chevron-down tog"></i></div><div class="obx-cmts-l"></div>
-      <div class="obx-cmts-in">${avatarHTML(st.me, 'sm')}<textarea rows="1" maxlength="4000" placeholder="Write a comment… (Enter to send)"></textarea><button type="button" class="send" title="Send"><i class="ti ti-send-2"></i></button></div>`;
+      ${cmToolsHtml()}<div class="obx-cmts-in">${avatarHTML(st.me, 'sm')}<textarea rows="1" maxlength="4000" placeholder="Write a comment… (Enter to send)"></textarea><button type="button" class="send" title="Send"><i class="ti ti-send-2"></i></button></div>`;
     body.appendChild(box);
     const ta = box.querySelector('textarea'), send = () => { const v = ta.value.trim(); if (!v) return; ta.value = ''; ta.style.height = ''; addComment(CM.id, v, 'comment'); };
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
-    ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(110, ta.scrollHeight) + 'px'; });
-    box.querySelector('.send').onclick = send;
+    ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(220, ta.scrollHeight) + 'px'; });
+    box.querySelector('.send').onclick = send; cmComposer(ta); cmToolsWire(box, ta);
     mentionPicker(ta);
     box.querySelector('.obx-cmts-h').onclick = () => { box.classList.toggle('min'); LS.set('obx_cmts_min', box.classList.contains('min')); };
     box.querySelector('.obx-cmts-l').addEventListener('click', cmAction);
@@ -6460,7 +6557,7 @@ function paintComments() {
     const own = !c._pending && c.id && c.by && canonical(c.by) === canonical(st.me);
     const acts = own ? `<span class="cma"><button type="button" data-cm="edit" data-id="${esc(c.id)}" title="Edit"><i class="ti ti-pencil"></i></button><button type="button" data-cm="del" data-id="${esc(c.id)}" title="Delete"><i class="ti ti-trash"></i></button></span>` : '';
     const ed = c.edited ? '<em class="ed">edited</em>' : '';
-    return `<div class="obx-cm k-${esc(c.kind || 'comment')}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b"><div class="t"><b>${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</b><span>${agoShort(c.at && c.at.seconds)}</span>${ed}${sync}${acts}</div>${k}<div class="x">${cmText(c.text)}</div></div></div>`;
+    return `<div class="obx-cm k-${esc(c.kind || 'comment')}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b"><div class="t"><b>${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</b><span>${agoShort(c.at && c.at.seconds)}</span>${ed}${sync}${acts}</div>${k}<div class="x">${cmRich(c.text)}</div></div></div>`;
   }).join('') : '<div class="obx-cmts-e">No comments yet.</div>';
   const l = box.querySelector('.obx-cmts-l');
   if (l.dataset.h !== html) { const atEnd = l.scrollHeight - l.scrollTop - l.clientHeight < 30; l.dataset.h = html; l.innerHTML = html; if (atEnd || !l.dataset.once) { l.scrollTop = l.scrollHeight; l.dataset.once = 1; } }
@@ -6483,7 +6580,7 @@ function cmAction(e) {
   if (row.querySelector('textarea.cme')) return;
   const ta = document.createElement('textarea'); ta.className = 'cme'; ta.maxLength = 4000; ta.value = c.text || ''; ta.rows = 2;
   x.style.display = 'none'; x.after(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
-  const fit = () => { ta.style.height = ''; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; }; fit(); ta.addEventListener('input', fit);
+  const fit = () => { ta.style.height = ''; ta.style.height = Math.min(260, ta.scrollHeight) + 'px'; }; fit(); ta.addEventListener('input', fit); cmComposer(ta);
   const close = () => { ta.remove(); x.style.display = ''; };
   const save = async () => { const v = ta.value.trim(); if (!v || v === c.text) { close(); return; } const old = c.text; c.text = v; c.edited = true; close(); paintComments();
     try { await updateDoc(doc(db, 'comments', id), { text: v.slice(0, 4000), edited: true, editedAt: serverTimestamp() }); }
@@ -8252,7 +8349,7 @@ function cmNotify(c, quiet) {
   let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); }
   if (document.querySelector(`#obx-ntf .ntf[data-cid="${CSS.escape(c.id)}"]`)) return;
   const el = document.createElement('div'); el.className = 'ntf k-' + esc(c.kind || 'comment'); el.dataset.task = c.taskId; el.dataset.cid = c.id;
-  el.innerHTML = `${avatarHTML(c.by, 'sm')}<div class="ntf-b"><div class="ntf-h"><b>${esc(first)}</b> ${esc(what)}<span class="ntf-t">now</span></div>${t ? `<div class="ntf-k">${esc(t.name)}</div>` : ''}<div class="ntf-x">${esc(String(c.text || '').slice(0, 220))}</div>
+  el.innerHTML = `${avatarHTML(c.by, 'sm')}<div class="ntf-b"><div class="ntf-h"><b>${esc(first)}</b> ${esc(what)}<span class="ntf-t">now</span></div>${t ? `<div class="ntf-k">${esc(t.name)}</div>` : ''}<div class="ntf-x obx-cm"><div class="x">${cmRich(String(c.text || '').slice(0, 900))}</div></div>
     <div class="ntf-r"><input type="text" maxlength="4000" placeholder="Reply…"><button type="button" class="ntf-send" title="Send"><i class="ti ti-send-2"></i></button></div></div><button type="button" class="ntf-c" title="Close"><i class="ti ti-x"></i></button>`;
   box.prepend(el);
   requestAnimationFrame(() => el.classList.add('in'));

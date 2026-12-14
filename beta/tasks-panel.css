@@ -4268,3 +4268,31 @@ body.obx-full #obx-wide { display: none !important; }
 ::view-transition-new(obxcol), ::view-transition-new(obxinfo) { animation: obxVtIn 0.28s ease 0.04s both; }
 @keyframes obxVtOut { to { opacity: 0; } }
 @keyframes obxVtIn { from { opacity: 0; } }
+/* rich comments: same building blocks as the task page, sized for a chat bubble */
+.obx-cm .x .md { display: flex; flex-direction: column; gap: 4px; white-space: normal; }
+.obx-cm .x .md p { margin: 0; }
+.obx-cm .x .md .sp { height: 2px; }
+.obx-cm .x .md .h { font-weight: 700; color: #F2F2F2; margin: 4px 0 0; }
+.obx-cm .x .md .h1 { font-size: 15px; } .obx-cm .x .md .h2 { font-size: 13.5px; } .obx-cm .x .md .h3 { font-size: 12.5px; color: rgba(230,230,230,0.8); }
+.obx-cm .x .md .ls { display: flex; flex-direction: column; gap: 2px; }
+.obx-cm .x .md .li { display: flex; align-items: flex-start; gap: 7px; padding-left: calc(var(--d, 0) * 16px); }
+.obx-cm .x .md .li > .dot { flex: none; width: 5px; height: 5px; margin-top: 0.62em; background: rgba(230,230,230,0.6); border-radius: 50%; }
+.obx-cm .x .md .li > em { flex: none; font-style: normal; color: rgba(230,230,230,0.55); min-width: 14px; font-variant-numeric: tabular-nums; }
+.obx-cm .x .md .li > i.ti { flex: none; font-size: 14px; margin-top: 1px; color: rgba(230,230,230,0.55); }
+.obx-cm .x .md .li.on > i.ti { color: #39D98A; } .obx-cm .x .md .li.on > span { color: rgba(230,230,230,0.5); text-decoration: line-through; }
+.obx-cm .x .md .tw { overflow-x: auto; max-width: 100%; margin: 2px 0; }
+.obx-cm .x .md table { border-collapse: collapse; font-size: 12px; min-width: 60%; }
+.obx-cm .x .md th, .obx-cm .x .md td { border: 1px solid rgba(255,255,255,0.12); padding: 4px 8px; text-align: left; vertical-align: top; }
+.obx-cm .x .md th { background: rgba(255,255,255,0.06); font-weight: 600; color: #F2F2F2; }
+.obx-cm .x .md blockquote { margin: 0; padding: 2px 0 2px 10px; border-left: 2px solid rgba(230,230,230,0.3); color: rgba(230,230,230,0.75); }
+.obx-cm .x .md pre.cb { margin: 0; padding: 7px 9px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.08); font: 11.5px/1.45 'JetBrains Mono', monospace; white-space: pre-wrap; overflow-x: auto; }
+.obx-cm .x .md code { font: 11.5px 'JetBrains Mono', monospace; background: rgba(255,255,255,0.08); padding: 1px 4px; }
+.obx-cm .x .md hr { border: 0; border-top: 1px solid rgba(255,255,255,0.12); margin: 4px 0; width: 100%; }
+.obx-cm .x .md .mention { color: #47D7FF; font-weight: 600; }
+.obx-cm-tools { display: flex; align-items: center; gap: 2px; padding: 4px 10px 0; }
+.obx-cm-tools button { background: none; border: 0; color: rgba(230,230,230,0.45); width: 24px; height: 22px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 14px; }
+.obx-cm-tools button:hover { color: #FFFFFF; background: rgba(255,255,255,0.07); }
+.obx-cm-tools .hint { margin-left: auto; font: 9px 'IBM Plex Mono', monospace; letter-spacing: 0.5px; color: rgba(230,230,230,0.3); text-transform: uppercase; }
+.obx-cm .x .md .tw { overflow-y: hidden; scrollbar-width: thin; }
+/* pop-up message cards draw the same rich text, kept short */
+.ntf-x.obx-cm { display: block; max-height: 180px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
