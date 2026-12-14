@@ -4661,9 +4661,17 @@ function cmInline(t) {
     let h = esc(part);
     const keep = []; h = h.replace(/`([^`]+)`/g, (m, c) => { keep.push('<code>' + c + '</code>'); return '\u0000' + (keep.length - 1) + '\u0000'; });
     h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/~~([^~]+)~~/g, '<s>$1</s>').replace(/(^|[^\w*])\*([^*\s][^*]*)\*(?=[^\w*]|$)/g, '$1<i>$2</i>').replace(/(^|[^\w])_([^_\s][^_]*)_(?=[^\w]|$)/g, '$1<i>$2</i>');
-    h = h.replace(/(^|\s)@([A-Za-z؀-ۿ][\w؀-ۿ]*)/g, '$1<span class="mention">@$2</span>');
+    h = h.replace(/(^|\s)@([A-Za-z؀-ۿ][\w؀-ۿ]*)/g, (m, sp, nm) => sp + mentionChip(nm));
     return h.replace(/\u0000(\d+)\u0000/g, (m, n) => keep[+n]);
   }).join('');
+}
+// @name shows as a small button with the person's photo (like link buttons); @everyone / @all / @team with a group icon
+function mentionChip(nm) {
+  const n = String(nm).toLowerCase();
+  if (['everyone', 'all', 'team'].includes(n)) return `<span class="mchip all" title="Everyone on the team"><i class="ti ti-users"></i>everyone</span>`;
+  const p = (st.people || []).find(q => String(q.name || '').split(' ')[0].toLowerCase() === n);
+  if (!p) return '@' + esc(nm);
+  return `<span class="mchip" title="${esc(p.name)}">${avatarHTML(p.email, 'sm')}${esc(String(p.name).split(' ')[0])}</span>`;
 }
 function cmRich(text) {
   const L = String(text || '').replace(/\r/g, '').split('\n'), out = []; let i = 0;
@@ -4776,6 +4784,12 @@ document.addEventListener('click', e => {
   lines[n] = nl; const old = c.text, v = lines.join('\n'); c.text = v; paintComments();
   updateDoc(doc(db, 'comments', cid), { text: v.slice(0, 4000), edited: !!c.edited, editedAt: serverTimestamp() }).catch(err => { c.text = old; paintComments(); toast('Not ticked: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); });
 }, true);
+// comments float over the bottom of the page as a glass panel: the page scrolls on underneath, blurred
+function cmLayout() {
+  const box = byId('obx-cmts'), ds = byId('obx-docscroll'), sec = document.querySelector('#obx-info-body > .obx-ix-sec'); if (!box) return;
+  box.style.setProperty('--cmtop', (sec ? sec.offsetTop : 64) + 'px');
+  if (ds) ds.style.paddingBottom = Math.round(box.getBoundingClientRect().height + 8) + 'px';
+}
 function cmFullBtn(box) { const b = box && box.querySelector('[data-cmx]'); if (!b) return; const on = document.body.classList.contains('obx-cm-full'); b.classList.toggle('on', on); b.title = on ? 'Show the page again' : 'Comments full size (hide the page)'; b.innerHTML = `<i class="ti ${on ? 'ti-arrows-minimize' : 'ti-arrows-maximize'}"></i>`; }
 function cmInsert(ta, s) { ta.focus(); ta.setRangeText(s, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
 function cmToolsHtml() { return `<div class="obx-cm-tools"><button type="button" data-ins="- " title="Bullet list"><i class="ti ti-list"></i></button><button type="button" data-ins="1. " title="Numbered list"><i class="ti ti-list-numbers"></i></button><button type="button" data-ins="- [ ] " title="Checklist"><i class="ti ti-checkbox"></i></button><button type="button" data-ins="## " title="Heading"><i class="ti ti-heading"></i></button><button type="button" data-tbl="1" title="Table"><i class="ti ti-table"></i></button><button type="button" data-ins="> " title="Quote"><i class="ti ti-quote"></i></button><button type="button" data-code="1" title="Code"><i class="ti ti-code"></i></button><span class="hint">Shift+Enter: new line</span></div>`; }
@@ -6621,7 +6635,7 @@ function paintComments() {
   let box = byId('obx-cmts');
   if (!box) {
     box = document.createElement('div'); box.id = 'obx-cmts'; box.className = 'obx-cmts' + (LS.get('obx_cmts_min', false) ? ' min' : '');
-    box.innerHTML = `<div class="obx-cmts-grip" title="Drag to resize the comments. Double-click to reset."></div><div class="obx-cmts-h"><i class="ti ti-message-circle"></i><span class="obx-ix-lbl">Comments</span><b class="n"></b><button type="button" class="cmx" data-cmx="1" title="Comments full size (hide the page)"><i class="ti ti-arrows-maximize"></i></button><i class="ti ti-chevron-down tog"></i></div><div class="obx-cmts-l"></div>
+    box.innerHTML = `<div class="obx-cmts-grip obx-row-grip" title="Drag to resize the comments. Double-click to reset."><i class="obx-gh"></i></div><div class="obx-cmts-h"><i class="ti ti-message-circle"></i><span class="obx-ix-lbl">Comments</span><b class="n"></b><button type="button" class="cmx" data-cmx="1" title="Comments full size (hide the page)"><i class="ti ti-arrows-maximize"></i></button><i class="ti ti-chevron-down tog"></i></div><div class="obx-cmts-l"></div>
       ${cmToolsHtml()}<div class="obx-cmts-in">${avatarHTML(st.me, 'sm')}<textarea rows="1" maxlength="4000" placeholder="Write a comment… (Enter to send)"></textarea><button type="button" class="send" title="Send"><i class="ti ti-send-2"></i></button></div>`;
     body.appendChild(box);
     const ta = box.querySelector('textarea'), send = () => { const v = ta.value.trim(); if (!v) return; ta.value = ''; ta.style.height = ''; addComment(CM.id, v, 'comment'); };
@@ -6633,12 +6647,13 @@ function paintComments() {
       if (e.target.closest('[data-cmx]')) { const on = !document.body.classList.contains('obx-cm-full'); document.body.classList.toggle('obx-cm-full', on); LS.set('obx_cm_full', on); if (on && box.classList.contains('min')) { box.classList.remove('min'); LS.set('obx_cmts_min', false); } cmFullBtn(box); const l = box.querySelector('.obx-cmts-l'); if (l) l.scrollTop = l.scrollHeight; return; }
       box.classList.toggle('min'); LS.set('obx_cmts_min', box.classList.contains('min')); if (box.classList.contains('min')) { document.body.classList.remove('obx-cm-full'); LS.set('obx_cm_full', false); cmFullBtn(box); } };
     { // drag the top edge to make the comments taller or shorter
-      const g = box.querySelector('.obx-cmts-grip'), apply = h => { box.style.maxHeight = h ? 'none' : ''; box.style.height = h ? h + 'px' : ''; };
+      const g = box.querySelector('.obx-cmts-grip'), apply = h => { box.style.setProperty('--cmh', h ? h + 'px' : ''); cmLayout(); };
       apply(LS.get('obx_cmts_h', 0));
       g.addEventListener('pointerdown', e => { e.preventDefault(); g.setPointerCapture(e.pointerId); const y0 = e.clientY, h0 = box.getBoundingClientRect().height, par = box.parentElement.getBoundingClientRect().height;
         const mv = ev => { const h = Math.max(120, Math.min(par - 60, h0 + (y0 - ev.clientY))); apply(h); };
-        const up = () => { g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); LS.set('obx_cmts_h', Math.round(box.getBoundingClientRect().height)); };
-        g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); });
+        const up = () => { g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); document.body.classList.remove('obx-resizing'); LS.set('obx_cmts_h', Math.round(box.getBoundingClientRect().height)); };
+        document.body.classList.add('obx-resizing'); g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); });
+      if (window.ResizeObserver) new ResizeObserver(() => cmLayout()).observe(box);
       g.addEventListener('dblclick', () => { LS.set('obx_cmts_h', 0); apply(0); });
     }
     document.body.classList.toggle('obx-cm-full', !!LS.get('obx_cm_full', false)); cmFullBtn(box);
@@ -6655,10 +6670,12 @@ function paintComments() {
     const own = !c._pending && c.id && c.by && canonical(c.by) === canonical(st.me);
     const acts = own ? `<span class="cma"><button type="button" data-cm="edit" data-id="${esc(c.id)}" title="Edit"><i class="ti ti-pencil"></i></button><button type="button" data-cm="del" data-id="${esc(c.id)}" title="Delete"><i class="ti ti-trash"></i></button></span>` : '';
     const ed = c.edited ? '<em class="ed">edited</em>' : '';
-    const mine = c.by && canonical(c.by) === canonical(st.me), prev = shown[shown.indexOf(c) - 1], cont = prev && prev.by === c.by && (prev.kind || 'comment') === 'comment' && (c.kind || 'comment') === 'comment' && Math.abs(tsMs(c.at) - tsMs(prev.at)) < 5 * 60000;   // same person, a few minutes apart: one group
-    return `<div class="obx-cm k-${esc(c.kind || 'comment')}${mine ? ' me' : ''}${cont ? ' cont' : ''}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b"><div class="t"><b>${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</b><span>${agoShort(c.at && c.at.seconds)}</span>${ed}${sync}${acts}</div>${k}<div class="x">${cmRich(c.text)}</div></div></div>`;
+    const mine = c.by && canonical(c.by) === canonical(st.me), ix = shown.indexOf(c), grp = (a, b) => a && b && a.by === b.by && (a.kind || 'comment') === 'comment' && (b.kind || 'comment') === 'comment' && Math.abs(tsMs(a.at) - tsMs(b.at)) < 5 * 60000;
+    const cont = grp(shown[ix - 1], c), more = grp(c, shown[ix + 1]);   // same person, a few minutes apart: one group; the photo sits by the last message
+    return `<div class="obx-cm k-${esc(c.kind || 'comment')}${mine ? ' me' : ''}${cont ? ' cont' : ''}${more ? ' more' : ''}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b"><div class="t"><b>${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</b><span>${agoShort(c.at && c.at.seconds)}</span>${ed}${sync}${acts}</div>${k}<div class="x">${cmRich(c.text)}</div></div></div>`;
   }).join('') : '<div class="obx-cmts-e">No comments yet.</div>';
   const l = box.querySelector('.obx-cmts-l');
+  if (l.querySelector('textarea.cme')) return;   // someone is editing a comment: don't wipe it (repainted when they finish)
   if (l.dataset.h !== html) { const atEnd = l.scrollHeight - l.scrollTop - l.clientHeight < 30; l.dataset.h = html; l.innerHTML = html; if (atEnd || !l.dataset.once) { l.scrollTop = l.scrollHeight; l.dataset.once = 1; } }
 }
 // Your own comments can be edited or deleted, like a chat. Deleting keeps a hidden marker so Notion's copy never comes back.
@@ -6677,15 +6694,21 @@ function cmAction(e) {
     return;
   }
   if (row.querySelector('textarea.cme')) return;
+  // edit in place: the bubble widens, the text becomes editable, Save / Cancel underneath; nothing repaints under you while you type
   const ta = document.createElement('textarea'); ta.className = 'cme'; ta.maxLength = 4000; ta.value = c.text || ''; ta.rows = 2;
-  x.style.display = 'none'; x.after(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
-  const fit = () => { ta.style.height = ''; ta.style.height = Math.min(260, ta.scrollHeight) + 'px'; }; fit(); ta.addEventListener('input', fit); cmComposer(ta);
-  const close = () => { ta.remove(); x.style.display = ''; };
+  const bar = document.createElement('div'); bar.className = 'cmeb'; bar.innerHTML = '<span>Enter to save · Esc to cancel · Shift+Enter new line</span><button type="button" class="cn">Cancel</button><button type="button" class="ok">Save</button>';
+  row.classList.add('editing'); x.style.display = 'none'; x.after(ta); ta.after(bar); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  const fit = () => { ta.style.height = ''; ta.style.height = Math.min(320, ta.scrollHeight + 2) + 'px'; }; fit(); ta.addEventListener('input', fit); cmComposer(ta);
+  let done = false;
+  const close = () => { if (done) return; done = true; ta.remove(); bar.remove(); x.style.display = ''; row.classList.remove('editing'); setTimeout(paintComments, 0); };
+  bar.addEventListener('mousedown', ev => ev.preventDefault());
+  bar.querySelector('.cn').onclick = ev => { ev.stopPropagation(); close(); };
+  bar.querySelector('.ok').onclick = ev => { ev.stopPropagation(); save(); };
   const save = async () => { const v = ta.value.trim(); if (!v || v === c.text) { close(); return; } const old = c.text; c.text = v; c.edited = true; close(); paintComments();
     try { await updateDoc(doc(db, 'comments', id), { text: v.slice(0, 4000), edited: true, editedAt: serverTimestamp() }); }
     catch (err) { c.text = old; paintComments(); toast('Not saved: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); } };
   ta.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); save(); } if (ev.key === 'Escape') close(); });
-  ta.addEventListener('blur', () => setTimeout(() => { if (ta.isConnected) save(); }, 120));
+  ta.addEventListener('blur', () => setTimeout(() => { if (ta.isConnected && document.activeElement !== ta) save(); }, 160));
 }
 function closeBlockForm() { const m = byId('obx-bform'); if (m) m.remove(); document.removeEventListener('pointerdown', _bfOutside, true); }
 
@@ -8548,7 +8571,7 @@ function mentionPicker(ta) {
   const paint = () => { pk.innerHTML = list.map((p, i) => `<div class="mp${i === sel ? ' on' : ''}" data-i="${i}">${avatarHTML(p.email, 'sm')}<span>${esc(p.name)}</span></div>`).join(''); };
   ta.addEventListener('input', () => {
     const w = word(); if (w === null) { close(); return; }
-    list = [{ email: '', name: 'all' }, ...(st.people || []).filter(p => canonical(p.email) !== canonical(st.me))].filter(p => String(p.name).toLowerCase().startsWith(w) || String(p.name).toLowerCase().includes(' ' + w)).slice(0, 6);
+    list = [{ email: '', name: 'everyone' }, ...(st.people || []).filter(p => canonical(p.email) !== canonical(st.me))].filter(p => String(p.name).toLowerCase().startsWith(w) || String(p.name).toLowerCase().includes(' ' + w)).slice(0, 6);
     if (!list.length) { close(); return; }
     if (!pk) { pk = document.createElement('div'); pk.className = 'obx-mpick'; ta.closest('.obx-cmts-in').appendChild(pk); pk.addEventListener('mousedown', e => { const d = e.target.closest('.mp'); if (d) { e.preventDefault(); put(list[+d.dataset.i]); } }); }
     sel = 0; paint();
