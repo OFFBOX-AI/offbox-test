@@ -216,20 +216,20 @@ function syncTick() {
   var used = ufUsed(), minute = new Date().getMinutes();
   if (used > SYNC_STOP) return;
   if (used > SYNC_SLOW && minute % 5) return;
-  // Outside work hours (Sun to Thu, 8 AM to 6 PM Riyadh) the Notion backup runs every 10 minutes. Today's log-ins still update every minute.
-  var rh = Utilities.formatDate(new Date(), 'Asia/Riyadh', 'u H').split(' '), dow = +rh[0], hr = +rh[1];
-  var notionNow = ((dow === 7 || dow <= 4) && hr >= 8 && hr < 18) || minute % 10 === 0;
+  // The Notion backup runs on Fridays only (every 15 minutes), when the team is off: work days stay light.
+  // Today's log-ins still update every minute, every day.
+  var notionNow = isBackupDay() && minute % 15 === 0;
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return;
   try {
     var pushed = 0, pulled = 0;
     if (notionNow) {
       pushed = pushDirty();
-      try { pushComments(); if (minute === 17) pushComments(true); } catch (eC) { console.error('pushComments', eC); }
+      try { pushComments(); if (minute === 15) pushComments(true); } catch (eC) { console.error('pushComments', eC); }
       pulled = pullChanged();
     }
     try { pushToday(); } catch (eT) { console.error('pushToday', eT); }
-    if (pushed || pulled || minute % 5 === 0) setMeta({ lastTick: new Date().toISOString(), lastPushed: pushed, lastPulled: pulled, lastError: '' });
+    if (pushed || pulled) setMeta({ lastTick: new Date().toISOString(), lastPushed: pushed, lastPulled: pulled, lastError: '' });
   } catch (e) {
     console.error(e); noteQuota(e);
     try { setMeta({ lastTick: new Date().toISOString(), lastError: String(e.message || e).slice(0, 300) }); } catch (e2) {}
@@ -243,7 +243,10 @@ function setMeta(fields) {
 }
 
 // Full import + hierarchy rebuild. Run once at setup, then nightly.
+function isBackupDay() { return Utilities.formatDate(new Date(), 'Asia/Riyadh', 'u') === '5'; }   // Friday in Riyadh
+
 function fullReconcile() {
+  if (!isBackupDay()) return;                              // the full Notion check runs on Fridays only (3 AM)
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
