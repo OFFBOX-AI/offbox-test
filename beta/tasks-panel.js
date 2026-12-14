@@ -7079,10 +7079,12 @@ function paintComments() {
         const mv = ev => {
           if (!moved && Math.abs(ev.clientY - y0) < 4) return;
           if (!moved) { moved = true; if (box._cmA) box._cmA.cancel(); if (full()) setFull(false); if (box.classList.contains('min')) setMin(false); document.body.classList.add('obx-resizing'); }
-          apply(Math.max(120, Math.min(par - top, r0.height + (y0 - ev.clientY))));
+          apply(Math.max(39, Math.min(par - top, r0.height + (y0 - ev.clientY))));   // all the way down to just the bar
         };
         const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing');
-          if (moved) { LS.set('obx_cmts_h', Math.round(box.getBoundingClientRect().height)); return; }
+          if (moved) { const hh = Math.round(box.getBoundingClientRect().height);
+            if (hh < 110) { const keep = LS.get('obx_cmts_h', 0); cmAnim(box, () => { box.style.setProperty('--cmh', keep ? keep + 'px' : ''); setMin(true); }); return; }   // dragged to the bottom: closed (unfolding brings back the last height)
+            LS.set('obx_cmts_h', hh); return; }
           cmAnim(box, () => { if (full()) { setFull(false); setMin(true); } else { setMin(false); setFull(true); const l = box.querySelector('.obx-cmts-l'); if (l) l.scrollTop = l.scrollHeight; } });
         };
         hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
