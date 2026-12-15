@@ -595,9 +595,12 @@ function render() {
     const rows = tasks.filter(t => bk(t) === s.key && !isParent(t)).sort((a, b) => { const ka = s.key === 'backlog' ? bkey(a) : key(a), kb = s.key === 'backlog' ? bkey(b) : key(b); return ka < kb ? -1 : 1; });
     const box = st.sections[s.key];
     box.sec.hidden = false; box.sec.classList.toggle('empty', !rows.length);
-    const head = s.title, cnt = `${rows.length} ${rows.length === 1 ? 'TASK' : 'TASKS'}`;
+    const nMine = s.key === 'active' ? rows.filter(t => isOwner(t)).length : 0;
+    const head = s.title, cnt = s.key === 'active' ? `${nMine} / ${ACT_MAX} MAX` : `${rows.length} ${rows.length === 1 ? 'TASK' : 'TASKS'}`;   /* Active shows your own count against the cap */
+    if (s.key === 'active') { box.num.classList.toggle('obx-cap-full', nMine >= ACT_MAX); box.num.title = `You can have up to ${ACT_MAX} Active tasks. A ${ACT_MAX + 1}th pauses the oldest one.`; }
     if (box.head.textContent !== head) box.head.textContent = head;
-    if (box.num.textContent !== cnt) { const had = box.num.textContent; box.num.textContent = cnt; if (had && st.ready) { box.num.classList.remove('pop'); void box.num.offsetWidth; box.num.classList.add('pop'); } }
+    if (s.key === 'active') { const sig = nMine + '/' + ACT_MAX; if (box.num.dataset.cap !== sig) { box.num.dataset.cap = sig; box.num.innerHTML = `<span class="obx-capbar">${Array.from({ length: ACT_MAX }, (_, i) => `<i class="${i < nMine ? 'on' : ''}"></i>`).join('')}</span><span class="obx-capn">${Math.min(nMine, ACT_MAX)}/${ACT_MAX}</span>`; if (st.ready) { box.num.classList.remove('pop'); void box.num.offsetWidth; box.num.classList.add('pop'); } } }
+    else if (box.num.textContent !== cnt) { const had = box.num.textContent; box.num.textContent = cnt; if (had && st.ready) { box.num.classList.remove('pop'); void box.num.offsetWidth; box.num.classList.add('pop'); } }
     const kids = () => [...box.rows.children].filter(c => !c.classList.contains('obx-leaving'));
     rows.forEach((t, i) => {
       let el = st.rows.get(t.id);
@@ -9447,7 +9450,7 @@ function pollArmPaint() {
   ['focusin', 'pointerup', 'keyup', 'resize'].forEach(ev => addEventListener(ev, () => { requestAnimationFrame(refit); setTimeout(refit, 350); }, { passive: true, capture: true })); }
 // ---- Time on tasks. Each task records, per person, how long it was Active (owner's time) and how long it sat
 // Blocked waiting on someone (that person's time). Only working hours count: Sun-Thu, 9-1 and 2-5 Riyadh time,
-// so breaks, evenings and weekends never inflate it. The owner's page books the time; one Active task per person,
+// so breaks, evenings and weekends never inflate it. The owner's page books the time; up to ACT_MAX Active tasks per person,
 // starting another parks the first. Idle for 30 minutes on the site: "Still on this task?"; no answer in 5 -> parked.
 const tsMs2 = x => x && (x.toMillis ? x.toMillis() : x.seconds ? x.seconds * 1000 : 0);
 var WK_SEGS = [[9 * 60, 13 * 60], [14 * 60, 17 * 60]], WK_DAYS = [0, 1, 2, 3, 4], RIY = 3 * 3600e3;
@@ -9482,6 +9485,7 @@ function parkTask(t, end, why) {
   setStatus(t, 'TODO', null, true);
   if (why) toast(`Paused: ${t.name} · ${why}`);
 }
+const ACT_MAX = 3;   /* Active tasks per person at once */
 function actTrack() {
   if (!st.user) return;
   const mine = [];
@@ -9502,8 +9506,8 @@ function actTrack() {
   // logged out or on time off: the Active task is parked so its timer stops
   { const dm = st.today && st.today.day === todayStr() && st.today.people && st.today.people[canonical(st.me)], off = typeof offState === 'function' ? offState(st.me) : null;
     if (mine.length && ((dm && dm.loggedOut) || (off && off.kind === 'off'))) { mine.forEach(t => parkTask(t, Date.now(), dm && dm.loggedOut ? 'logged out' : 'time off')); return; } }
-  // one Active task per person: the newest stays Active, the others are parked
-  if (mine.length > 1) { mine.sort((a, b) => (Number(b.actAt) || Date.now()) - (Number(a.actAt) || Date.now())); mine.slice(1).forEach(t => parkTask(t, Date.now(), 'one Active task at a time')); }
+  // up to ACT_MAX Active tasks per person (AI work runs in parallel): past that, the oldest are paused
+  if (mine.length > ACT_MAX) { mine.sort((a, b) => (Number(b.actAt) || Date.now()) - (Number(a.actAt) || Date.now())); mine.slice(ACT_MAX).forEach(t => parkTask(t, Date.now(), `max ${ACT_MAX} Active at a time`)); }
 }
 // "Still on this task?": 30 minutes with no input on the site while a task is Active, in working hours
 var IDLE_ASK = null;
