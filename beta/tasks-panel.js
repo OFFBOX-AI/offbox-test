@@ -2832,7 +2832,43 @@ function paintFoot() {
   }
   f.className = 'obx-foot ' + cls; txt.textContent = msg;
 }
-function toast(msg) { if (typeof showFormToast === 'function') showFormToast(msg); else console.log('[OBX]', msg); }
+function toast(msg) { obxToast(msg); }
+// ---- the message bar at the bottom: coloured by what happened, with an icon, a little animation and a Copy button
+// (Copy puts the message + version + time + page + who into the clipboard, ready to send to Abdullah) ----
+const TOASTS = { box: null };
+function toastKind(m) {
+  m = String(m || '').toLowerCase();
+  if (/updating|new version|newest version/.test(m)) return 'update';
+  if (/not saved|not allowed|could not|couldn't|cannot|can't|failed|error|denied|not found|wrong|missing|not ticked|not sent/.test(m)) return 'err';
+  if (/saved|copied|added|done|deleted|sent|moved|created|updated|restored|ticked|voted|decided|back\b|logged/.test(m)) return 'ok';
+  if (/wait|careful|make the window|only|first/.test(m)) return 'warn';
+  return 'info';
+}
+function obxToast(msg, o = {}) {
+  const kind = o.kind || toastKind(msg), ICONS = { err: 'ti-alert-triangle', ok: 'ti-circle-check', update: 'ti-refresh', warn: 'ti-alert-circle', info: 'ti-info-circle' };
+  if (!TOASTS.box) { TOASTS.box = document.createElement('div'); TOASTS.box.id = 'obx-toasts'; document.body.appendChild(TOASTS.box); }
+  const box = TOASTS.box, same = [...box.children].find(x => x.dataset.msg === String(msg) && !x.classList.contains('out'));
+  if (same) { same.classList.remove('bump'); void same.offsetWidth; same.classList.add('bump'); clearTimeout(same._t); same._t = setTimeout(() => toastOut(same), same._ms); return same; }
+  const el = document.createElement('div'), ms = o.ms || (kind === 'err' ? 9000 : kind === 'update' ? 2600 : 4200);
+  el.className = 'obx-toast k-' + kind; el.dataset.msg = String(msg); el._ms = ms; el.style.setProperty('--ms', ms + 'ms');
+  const ver = kind === 'update' && o.to ? `<span class="ver"><b>v${esc(o.from || PANEL_V)}</b><i class="ti ti-arrow-right"></i><b class="to">v${esc(o.to)}</b></span>` : '';
+  el.innerHTML = `<i class="ti ${ICONS[kind]} ic"></i><div class="tx">${esc(msg)}${ver}</div>`
+    + `<button type="button" class="cp" title="Copy this message to send it"><i class="ti ti-copy"></i></button><button type="button" class="x" title="Close"><i class="ti ti-x"></i></button><i class="bar"></i>`;
+  el.querySelector('.x').onclick = () => toastOut(el);
+  el.querySelector('.cp').onclick = () => {
+    const t = find(st.sel), info = [`OFF BOX site message: ${msg}`, `Version: v${PANEL_V}${o.to ? ' (updating to v' + o.to + ')' : ''}`, `When: ${new Date().toLocaleString()}`, `Who: ${String(nameOf(st.me) || '-').split(' ')[0]}`, `Page: ${location.href.split('?')[0]}`, t ? `Open task: ${t.name}` : '', `Browser: ${navigator.userAgent.replace(/\s*\(.*?\)\s*/, ' ').slice(0, 120)}`].filter(Boolean).join('\n');
+    navigator.clipboard.writeText(info).then(() => { const b = el.querySelector('.cp'); b.innerHTML = '<i class="ti ti-check"></i>'; b.classList.add('ok'); el.classList.add('hold'); clearTimeout(el._t); el._t = setTimeout(() => toastOut(el), 2500); }).catch(() => {});
+  };
+  el.addEventListener('pointerenter', () => { clearTimeout(el._t); el.classList.add('hold'); });
+  el.addEventListener('pointerleave', () => { el.classList.remove('hold'); el._t = setTimeout(() => toastOut(el), 1800); });
+  box.appendChild(el); const live = [...box.children].filter(x => !x.classList.contains('out')); live.slice(0, Math.max(0, live.length - 3)).forEach(x => toastOut(x));   // at most 3 on screen
+  requestAnimationFrame(() => el.classList.add('in'));
+  el._t = setTimeout(() => toastOut(el), ms);
+  return el;
+}
+function toastOut(el, now) { if (!el || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), now ? 0 : 260); }
+try { window.showFormToast = m => obxToast(m); window.obxToast = obxToast; } catch (e) {}
+window.addEventListener('error', e => { if (e && e.message && !/ResizeObserver|Script error/.test(e.message)) obxToast('Something went wrong: ' + String(e.message).slice(0, 120), { kind: 'err' }); });
 
 
 // ---- name filter: opens on my own name every time; chips switch to any founder or All -------------
@@ -3475,18 +3511,19 @@ function initSelfUpdate() {
   PANEL_V = (new URL(import.meta.url).searchParams.get('v')) || '?';
   const v = byId('obx-ver'); if (v) v.textContent = 'v' + PANEL_V;
   let pending = false;
+  let nextV = '';
   const check = async () => {
     try {
       const t = await fetch(location.pathname.replace(/[^/]*$/, '') + 'index.html?x=' + Date.now(), { cache: 'no-store' }).then(r => r.text());
       const m = t.match(/tasks-panel\.js\?v=(\d+)/); if (!m || m[1] === PANEL_V) return;
-      pending = true; tryReload();
+      pending = true; nextV = m[1]; tryReload();
     } catch (e) {}
   };
   const busy = () => st.dd || st.editing || (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) || (document.activeElement && document.activeElement.isContentEditable);
   const tryReload = () => {
     if (!pending) return;
     if (busy()) { setTimeout(tryReload, 4000); return; }
-    toast('Updating to the newest version…');
+    obxToast(`Updating to version ${nextV || 'new'}…`, { kind: 'update', from: PANEL_V, to: nextV, ms: 2600 });
     try { if (typeof window.saveDraft === 'function') window.saveDraft(); } catch (e) {}   // your answers are kept and come back after the reload
     setTimeout(() => { if (!busy()) { window.__obxUpdating = true; location.reload(); } else setTimeout(tryReload, 4000); }, 1200);
   };

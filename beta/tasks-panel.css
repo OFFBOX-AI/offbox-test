@@ -4704,3 +4704,26 @@ body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-pla
 @keyframes obxCmHl { 0%, 30% { box-shadow: 0 0 0 2px rgba(255,221,67,0.9), 0 0 18px rgba(255,221,67,0.35); background-color: rgba(255,221,67,0.08); } 100% { box-shadow: 0 0 0 2px rgba(255,221,67,0), 0 0 18px rgba(255,221,67,0); background-color: transparent; } }
 .obx-cm.cm-hl .b { animation: obxCmHl 3.2s ease-out; border-radius: 10px; }
 .lchip.k-msg { background: rgba(255,221,67,0.1); border-color: rgba(255,221,67,0.35); } .lchip.k-msg .lic { color: #FFE98A; font-size: 14px; }
+/* ===== the message bar at the bottom ===== */
+#form-toast { display: none !important; }
+#obx-toasts { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 100010; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: min(440px, calc(100vw - 32px)); }
+.obx-toast { --c: #A0A6B0; --bg: rgba(22,22,24,0.96); pointer-events: auto; position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 10px 8px 10px 12px;
+  background: var(--bg); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-left: 3px solid var(--c); border-radius: 10px; color: #F2F2F2;
+  font: 12px/1.45 'IBM Plex Mono', monospace; box-shadow: 0 12px 36px rgba(0,0,0,0.55), 0 0 0 1px rgba(0,0,0,0.3);
+  opacity: 0; transform: translateY(18px) scale(0.96); transition: opacity 0.26s ease, transform 0.34s cubic-bezier(0.2,1.4,0.4,1); }
+.obx-toast.in { opacity: 1; transform: none; }
+.obx-toast.out { opacity: 0; transform: translateY(10px) scale(0.97); transition: opacity 0.22s ease, transform 0.22s ease; }
+.obx-toast.bump { animation: obxToastBump 0.35s cubic-bezier(0.2,1.4,0.4,1); }
+@keyframes obxToastBump { 40% { transform: scale(1.03); } }
+.obx-toast.k-err { --c: #FF5C7A; --bg: rgba(38,16,22,0.97); } .obx-toast.k-ok { --c: #39D98A; --bg: rgba(14,32,24,0.97); }
+.obx-toast.k-update { --c: #43D9FF; --bg: rgba(12,28,36,0.97); } .obx-toast.k-warn { --c: #FFB547; --bg: rgba(38,28,12,0.97); }
+.obx-toast .ic { flex: none; font-size: 18px; color: var(--c); }
+.obx-toast.k-update .ic { animation: obxSpin 1s linear infinite; } @keyframes obxSpin { to { transform: rotate(360deg); } }
+.obx-toast.k-err .ic { animation: obxShake 0.5s ease 1; } @keyframes obxShake { 20%, 60% { transform: translateX(-2px); } 40%, 80% { transform: translateX(2px); } }
+.obx-toast .tx { flex: 1; min-width: 0; word-break: break-word; }
+.obx-toast .ver { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 11px; color: rgba(230,230,230,0.6); } .obx-toast .ver b { color: rgba(230,230,230,0.8); font-weight: 600; } .obx-toast .ver b.to { color: #43D9FF; }
+.obx-toast button { flex: none; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: rgba(230,230,230,0.55); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+.obx-toast button:hover { background: rgba(255,255,255,0.08); color: #fff; } .obx-toast button.ok { color: #39D98A; }
+.obx-toast .bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--c); opacity: 0.6; transform-origin: left; animation: obxToastBar var(--ms, 4200ms) linear forwards; }
+.obx-toast.hold .bar { animation-play-state: paused; }
+@keyframes obxToastBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
