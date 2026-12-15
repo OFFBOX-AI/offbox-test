@@ -142,8 +142,9 @@ async function commit(env, writes) {
   if (!touched) return;
   CACHE.tasks = list; if (CACHE.full) await sharedPut({ at: CACHE.full, since: CACHE.since || CACHE.full, tasks: list });
 }
+const viaAI = t => { const u = Date.parse(t.updatedAt || '') || 0, x = Number(t.aiAt) || 0; return !!x && Math.abs(u - x) < 15000; };   // the last change came from the connector
 function updateWrite(env, id, fields, dirtyFields, who) {
-  const all = { ...fields, updatedBy: who, dirty: true, source: 'mcp' };
+  const all = { ...fields, updatedBy: who, dirty: true, source: 'mcp', aiAt: Date.now() };   // aiAt: when the AI last wrote it (so "by X via Claude" can be told apart from X's own clicks)
   const w = { update: { name: `projects/${env.PROJECT || PROJECT_DEFAULT}/databases/(default)/documents/tasks/${id}`, fields: Object.fromEntries(Object.entries(all).map(([k, v]) => [k, toV(v)])) },
     updateMask: { fieldPaths: Object.keys(all) }, currentDocument: { exists: true },
     updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }] };
@@ -194,7 +195,7 @@ function line(ix, list, t, opt = {}) {
   const who = opt.who ? ' · ' + (t.assigneeEmails || []).map(e => nameOfEmail(list, e)).join('+') : '';
   const blk = bucket(t.status) === 'blocked' ? (t.block && t.block.by ? ` · ${blockLabelOf(t)} · ${nameOfEmail(list, t.block.by)}: ${String(t.block.why || '').slice(0, 80)}` : ' · NO BLOCKER SET') : '';
   const hrs = t.hours || t.estimate ? ` · ${t.hours || 0}h${t.estimate ? '/' + t.estimate + 'h est' : ''}` : '', pr = t.priority ? ' ' + t.priority : '', act = actTotalW(t, !!hasKids(ix, t)), tim = act >= 60e3 ? ` · ${fmtMs(act)} worked` : '';
-  return `- ${t.name} [${LABEL[b]}${pr}${due ? ' · due ' + due : ''}${late}${hrs}${tim}${who}${blk}] ${opt.path === false ? '' : '(' + path(ix, t) + ') '}id:${t.id}`;
+  return `- ${t.name}${opt.par && opt.ix0 && hasKids(opt.ix0, t) ? ' (PARENT: status follows its subtasks)' : ''} [${LABEL[b]}${pr}${due ? ' · due ' + due : ''}${late}${hrs}${tim}${who}${blk}] ${opt.path === false ? '' : '(' + path(ix, t) + ') '}id:${t.id}`;
 }
 
 // ---------- context (the task's page: docs/<taskId>, the same live page the panel shows) ----------
@@ -379,18 +380,20 @@ Rules:
 async function rollUp(env, me, id) {
   const tasks = await openTasks(env), ix = index(tasks); let t = ix.by.get(id) || await getDoc(env, 'tasks/' + id); const writes = [];
   for (let n = 0; t && t.parentId && n < 6; n++) {
-    const p = ix.by.get(t.parentId); if (!p || Number(p.level) < 1) break;
+    let p = ix.by.get(t.parentId);
+    if (!p && t.parentId) { const pd = await getDoc(env, 'tasks/' + t.parentId); if (pd && !pd.deleted && !pd.archived && pd.status !== 'Archived') p = { ...pd, id: t.parentId }; }   // parent closed while a subtask is still open: reopened below
+    if (!p || Number(p.level) < 1) break;
     const ks = [...(ix.kids.get(p.id) || []), ...(p.notionId && p.notionId !== p.id ? ix.kids.get(p.notionId) || [] : [])].filter(k => !k.archived && bucket(k.status) !== 'done' && bucket(k.status) !== 'cancelled');
     if (!ks.length) break; const b = ks.map(k => bucket(k.status));
     const want = b.includes('active') || b.includes('blocked') ? 'ACTIVE' : b.every(x => x === 'backlog') ? 'Backlog' : 'TODO';
-    if (bucket(want) !== bucket(p.status) || p.parked) writes.push(updateWrite(env, p.id, { status: want, open: true, closedDay: '', parked: false, ...(p.block ? { block: null } : {}) }, ['status'], me.email));
+    if (bucket(want) !== bucket(p.status) || p.parked || p.open === false) writes.push(updateWrite(env, p.id, { status: want, open: true, closedDay: '', parked: false, ...(p.block ? { block: null } : {}) }, ['status'], me.email));
     t = p;
   }
   if (writes.length) await commit(env, writes);
 }
 async function callTool(env, me, name, a = {}) {
   const out = await callTool0(env, me, name, a);
-  if (['update_task', 'add_task', 'trash_task', 'restore_task'].includes(name) && /^(Updated|Created|Moved|Restored|Timer stopped)/.test(String(out))) {
+  if (['update_task', 'add_task', 'trash_task', 'restore_task'].includes(name) && (name !== 'update_task' || a.status || a.parent_id || a.roll) && /^(Updated|Created|Moved|Restored|Timer stopped)/.test(String(out))) {
     let id = a.id; if (name === 'add_task') { const m = String(out).match(/id:(\S+?)\./); id = m && m[1]; }
     if (id) await rollUp(env, me, id).catch(e => console.log('rollUp', e.message));
   }
@@ -417,7 +420,8 @@ async function callTool0(env, me, name, a = {}) {
     const teamBlocked = leaf.filter(realBlock).length, teamBroken = leaf.filter(t => bucket(t.status) === 'blocked' && !realBlock(t)).length;
     const sec = (title, arr, opt) => arr.length ? `${title} (${arr.length})\n` + arr.slice(0, 12).map(t => line(ix, list, t, opt)).join('\n') + (arr.length > 12 ? `\n…${arr.length - 12} more` : '') : `${title}: none`;
     return [`${tgt.name || tgt.email} · ${today} (Riyadh)`, sec('ACTIVE (today)', by('active')), sec('BLOCKED', by('blocked')),
-      sec('YOU MUST UNBLOCK', unblock, { who: true }), sec('OVERDUE', late), sec('TO DO (this week)', by('todo').filter(t => !late.includes(t))),
+      sec('YOU MUST UNBLOCK', unblock, { who: true }), sec('OVERDUE', late), sec('PAUSED', own.filter(t => t.parked && bucket(t.status) === 'todo')), sec('TO DO (this week)', by('todo').filter(t => !late.includes(t) && !t.parked)),
+      ...(() => { const par = tasks.filter(t => Number(t.level) >= 2 && hasKids(ix, t) && isOwn(t) && bucket(t.status) === 'active'); return par.length ? ['IN PROGRESS through subtasks (parent tasks; their status follows the subtasks): ' + par.map(t => t.name + ' id:' + t.id).join('; ')] : []; })(),
       ...(broken.length ? [sec('BROKEN: marked blocked with no person or reason (fix: block properly with who + why, or set its real status)', broken)] : []),
       ...(helping.length ? [sec('HELPING ON (owned by others)', helping, { who: true })] : []),
       `Team: ${teamBlocked} blocked task(s) across the studio${teamBroken ? `, ${teamBroken} broken blocker entr${teamBroken === 1 ? 'y' : 'ies'} (no person or reason)` : ''}.`].join('\n\n');
@@ -449,7 +453,7 @@ async function callTool0(env, me, name, a = {}) {
       let grew = true; while (grew) { grew = false; tasks.forEach(t => { if (ids.has(t.parentId) && !ids.has(t.id)) { ids.add(t.id); if (t.notionId) ids.add(t.notionId); grew = true; } }); }
       arr = arr.filter(t => ids.has(t.parentId)); }
     arr.sort((x, y) => String(x.deadline).localeCompare(String(y.deadline)));
-    return arr.length ? arr.slice(0, 40).map(t => line(ix, list, t, { who: true })).join('\n') + (arr.length > 40 ? `\n…${arr.length - 40} more` : '') : 'None.';
+    return arr.length ? arr.slice(0, 40).map(t => line(ix, list, t, { who: true, par: 1, ix0: ix })).join('\n') + (arr.length > 40 ? `\n…${arr.length - 40} more` : '') : 'None.';
   }
   if (name === 'add_task') {
     const tasks = await openTasks(env, true), ix = index(tasks), parent = ix.by.get(String(a.parent_id || ''));
@@ -596,7 +600,9 @@ async function callTool0(env, me, name, a = {}) {
   }
   if (name === 'tick') {
     if (!a.cid) return 'Give cid (a comment checklist) or id (the task page checklist).';
-    const c = await getDoc(env, 'comments/' + a.cid); if (!c || c.deleted) return 'Comment not found.';
+    const c = await getDoc(env, 'comments/' + a.cid);
+    if (!c && await getDoc(env, 'docs/' + a.cid)) return await callTool0(env, me, 'tick', { ...a, id: a.cid, cid: '' });   // a task id given as cid: tick that task's page
+    if (!c || c.deleted) return 'Comment not found. For a checkbox on the task page, pass the task id as id (not cid).';
     const lines = cmEff(c).split('\n'), boxes = lines.map((l, i) => /^\s*[-*•]\s+\[( |x|X)\]/.test(l) ? i : -1).filter(i => i >= 0);
     if (!boxes.length) return 'That comment has no checklist.';
     const it = String(a.item || '').trim(); let n = /^\d+$/.test(it) ? boxes[+it - 1] : boxes.find(i => lines[i].toLowerCase().includes(it.toLowerCase()));
@@ -663,7 +669,7 @@ async function callTool0(env, me, name, a = {}) {
       `Time: ${t.estimate ? 'estimate ' + t.estimate + 'h · ' : ''}${Number(t.hours) || 0}h logged${tm && tm.task === t.id ? ' · timer ' + (tm.paused ? 'paused' : 'running') : ''}`,
       (() => { const pp = tmPeopleW(t, kids.length > 0); return pp.length ? 'Time worked (Active counts all the time, Blocked only in work hours): ' + fmtMs(actTotalW(t, kids.length > 0)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
       t.block && t.block.by ? `Blocked by ${nameOfEmail(list, t.block.by)} since ${t.block.day || '?'}: ${t.block.why}` : '',
-      `Created ${String(t.createdAt || '').slice(0, 10) || '?'} by ${nameOfEmail(list, t.createdBy) || '?'} · Last change ${String(t.updatedAt || '').slice(0, 16).replace('T', ' ')} UTC by ${nameOfEmail(list, t.updatedBy) || '?'}${t.closedDay ? ' · Closed ' + t.closedDay : ''}`,
+      `Created ${String(t.createdAt || '').slice(0, 10) || '?'} by ${nameOfEmail(list, t.createdBy) || '?'} · Last change ${String(t.updatedAt || '').slice(0, 16).replace('T', ' ')} UTC by ${nameOfEmail(list, t.updatedBy) || '?'}${viaAI(t) ? ' via Claude' : ''}${t.closedDay ? ' · Closed ' + t.closedDay + (viaAI(t) && CLOSED.includes(t.status) ? ' via Claude' : '') : ''}`,
       kids.length ? 'Subtasks:\n' + kids.map(k => line(ix, list, k, { path: false, who: true })).join('\n') : '',
       'Context:\n' + (ctx || '(empty)'),
       ...(await (async () => { const cm = (await queryEq(env, 'taskId', t.id, 'comments')).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at)));
