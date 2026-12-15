@@ -9399,3 +9399,7 @@ function pollArmPaint() {
   const RO = new ResizeObserver(es => es.forEach(e => fit(e.target)));
   new MutationObserver(ms => ms.forEach(mu => mu.addedNodes.forEach(n => { if (n.nodeType !== 1 || n.id === 'obx-ntf' || /obx-toast/.test(n.className)) return; requestAnimationFrame(() => { fit(n); try { if (getComputedStyle(n).position === 'fixed') RO.observe(n); } catch (e) {} }); }))).observe(document.body, { childList: true });
   addEventListener('resize', () => document.querySelectorAll('body > .obx-pform, body > .obx-pmenu').forEach(fit)); }
+// the task page must always end level with the tasks card: re-check after anything that could have nudged it
+{ const refit = () => { try { if (document.body.classList.contains('obx-side-on')) fitSide(); } catch (e) {} };
+  setInterval(refit, 1200);
+  ['focusin', 'pointerup', 'keyup', 'resize'].forEach(ev => addEventListener(ev, () => { requestAnimationFrame(refit); setTimeout(refit, 350); }, { passive: true, capture: true })); }
