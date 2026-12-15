@@ -574,7 +574,9 @@ async function callTool0(env, me, name, a = {}) {
       rows.filter(r => r.document).map(r => docObj(r.document)).forEach(c => seen.set(c.id, c)); }
     const items = [...seen.values()].filter(c => !c.deleted && !mine.has(String(c.by || '').toLowerCase()) && Date.parse(c.at || 0) >= since).sort((x, y) => String(y.at).localeCompare(String(x.at))).slice(0, 30);
     if (!items.length) return `Nothing for you in the last ${days} days.`;
-    const all = await openTasks(env), nameOf = id => (all.find(t => t.id === id) || {}).name || id;
+    const all = await openTasks(env), names = new Map(all.map(t => [t.id, t.name]));
+    for (const id of [...new Set(items.map(c => c.taskId))].filter(id => id && !names.has(id)).slice(0, 15)) { const t = await getDoc(env, 'tasks/' + id).catch(() => null); names.set(id, t && !t.deleted ? t.name : '(deleted task)'); }   // closed tasks are not in the open list
+    const nameOf = id => names.get(id) || id;
     return `For you (last ${days} days, newest first):\n` + items.map(c => `- ${nameOf(c.taskId)} · ${c.byName || nameOfEmail(list, c.by)} · ${ago(c.at)}${c.kind === 'block' ? ' · BLOCKER' : c.kind === 'unblock' ? ' · SOLVED' : ''}${/@/.test(c.text || '') ? '' : ''}: ${cmEff(c).replace(/\s+/g, ' ').slice(0, 160)} (task id:${c.taskId} cid:${c.id})`).join('\n');
   }
   if (name === 'edit_comment' || name === 'delete_comment') {
