@@ -5043,3 +5043,6 @@ body > .container { height: calc(100vh - 24px) !important; }
 .obx-ix-bar > .obx-ix-prog i:not(.d):hover { transform: scaleY(2); }
 /* v450: no Notion sync dot on task rows (only a failed sync still shows) */
 .obx-mark:not(.err):not(.error):not(.fail) { display: none !important; }
+/* v452: the strip IS the row's bottom line (no second line), edge to edge with the boxes above */
+.obx-ix-bar:has(> .obx-ix-prog) { border-bottom-color: transparent !important; }
+.obx-ix-bar > .obx-ix-prog { left: 0; right: 0; bottom: -2px; }
