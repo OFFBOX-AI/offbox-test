@@ -9597,7 +9597,10 @@ setInterval(() => { try { actTrack(); } catch (e) {} try { idleCheck(); } catch 
   document.querySelectorAll('.obx-act.on').forEach(el => { const r = el.closest('[data-id]'), t = r && find(r.dataset.id); if (!t) return; const s = actFmt(actTotal(t)), tx = el.lastChild; if (tx && tx.nodeType === 3 && tx.textContent !== s) tx.textContent = s; }); }, 20000);
 setTimeout(() => { try { actTrack(); } catch (e) {} try { tmPaint(); } catch (e) {} }, 4000);
 setTimeout(() => { try { startAsk(); } catch (e) {} }, 9000);
-{ let q = 0; new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; try { tmPaint(); } catch (e) {} }); }).observe(byId('obx-info-body') || document.body, { childList: true }); }
+// the time and progress boxes appear as soon as the task page or its comments arrive (not on the next 20s tick)
+{ let q = 0; const kick = () => { if (q) return; q = setTimeout(() => { q = 0; try { tmPaint(); } catch (e) {} }, 60); };
+  const hook = () => { const tg = byId('obx-info') || byId('obx-info-body'); if (!tg) return setTimeout(hook, 500); new MutationObserver(ms => { if (ms.every(m => m.target.closest && m.target.closest('.obx-ix-right, .obx-ix-prog'))) return; kick(); }).observe(tg, { childList: true, subtree: true }); kick(); };
+  hook(); }
 // Today: on each person's Active task, the live time takes the place of the word ACTIVE
 function personTimers() {
   document.querySelectorAll('.obx-ptm').forEach(x => x.remove());
