@@ -4979,3 +4979,8 @@ body > .container { height: calc(100vh - 24px) !important; }
   #obx-logtab > span, #obx-pagetab > span { opacity: 1 !important; font-size: 10px; letter-spacing: 1.6px; }
   #obx-logtab > i, #obx-pagetab > i { display: none !important; }
 }
+/* v442: Paused texture: fine horizontal scanlines, like a paused screen. Still; only the ⏸ blinks */
+.obx-row[style*="7D93A8"] .obx-chip, .obx-chip[style*="7D93A8"], .obx-chip-s[style*="7D93A8"], .obx-ix-pill[style*="7D93A8"], .obx-zchip[style*="7D93A8"] .obx-chip {
+  background-image: repeating-linear-gradient(180deg, rgba(14,19,24,0) 0 2px, rgba(14,19,24,0.16) 2px 3px),
+    linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0) 60%) !important;
+  background-size: auto, auto !important; }
