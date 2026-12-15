@@ -9676,6 +9676,7 @@ function personTimers() {
 setInterval(() => { try { personTimers(); } catch (e) {} }, 20000);
 { let q = 0; const tg = byId('obx-today') || document.body; new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; try { personTimers(); } catch (e) {} }); }).observe(tg, { childList: true, subtree: true }); }
 
+window.__obxShow = (tid, hl) => { selectTask(tid); if (hl && hl.cm) { aiShowOpen('cm'); cmGo(tid, hl.cm); return; } aiShowOpen('page'); aiHighlight(tid, hl || { page: true }); };   /* debug: the same path the connector's show uses */
 window.__obxTime = () => allTasks().map(t => ({ n: t.name, s: t.status, own: isOwner(t), p: !!t._pending, busy: ACT_BUSY.has(t.id), a: t.actAt || 0, pk: !!t.parked }));
 // running timers tick every second, so it's clear they're moving
 setInterval(() => { if (document.hidden) return;
