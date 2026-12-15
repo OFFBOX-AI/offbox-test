@@ -607,7 +607,7 @@ function render() {
     });
     shown += rows.length;
   });
-  const keep = new Set(tasks.map(t => t.id));
+  const keep = new Set(tasks.filter(t => !isParent(t)).map(t => t.id));   // a task that just got subtasks leaves its row too
   st.rows.forEach((el, id) => {
     if (keep.has(id)) return;
     st.rows.delete(id);
@@ -9482,7 +9482,7 @@ function actTrack() {
   if (!st.user) return;
   const mine = [];
   for (const t of allTasks()) {
-    if (!isOwner(t) || ACT_BUSY.has(t.id) || t._pending) continue;
+    if (!isOwner(t) || ACT_BUSY.has(t.id) || t._pending || (typeof isParent === 'function' && isParent(t))) continue;   // parents take their status from subtasks: no clock of their own
     const b = bucket(t.status), end = Math.max(0, Math.min(Date.now(), tsMs2(t.updatedAt) || Date.now()));
     let patch = null; const m = tmOf(t);
     if (b === 'active' && !t.actAt) patch = { actAt: end || Date.now(), actBy: (t.assigneeEmails || [ownerOf(t)]).slice(0, 4).map(canonical), parked: false };
