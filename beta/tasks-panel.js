@@ -4993,16 +4993,25 @@ function pollDecideMenu(btn, pid) {
 function pollForm(anchor, onDone) {
   document.querySelectorAll('.obx-pform').forEach(x => x.remove());
   const f = document.createElement('div'); f.className = 'obx-pform';
-  f.innerHTML = `<div class="h"><i class="ti ti-chart-bar"></i>New decision</div><input class="q" maxlength="200" placeholder="What do we need to decide?"><div class="os"><input class="o" maxlength="80" placeholder="Choice 1"><input class="o" maxlength="80" placeholder="Choice 2"></div><button type="button" class="add"><i class="ti ti-plus"></i>Add a choice</button><div class="wl">Who decides</div><div class="whos"></div><div class="ft"><button type="button" class="cn">Cancel</button><button type="button" class="ok">Post</button></div>`;
+  f.innerHTML = `<div class="h"><i class="ti ti-chart-bar"></i>New decision</div><div class="wl">Question</div><textarea class="q" maxlength="200" rows="2" placeholder="What do we need to decide?"></textarea><div class="wl">Choices <span class="wlh">drag <i class="ti ti-grip-vertical"></i> to reorder</span></div><div class="os"></div><button type="button" class="add"><i class="ti ti-plus"></i>Add a choice</button><div class="wl">Who decides</div><div class="whos"></div><div class="ft"><button type="button" class="cn">Cancel</button><button type="button" class="ok">Post</button></div>`;
+  const osBox = f.querySelector('.os'), renum = () => [...osBox.children].forEach((r, k) => { r.querySelector('.onum').textContent = k + 1; r.querySelector('.o').placeholder = 'Choice ' + (k + 1); r.querySelector('.ox').disabled = osBox.children.length <= 2; });
+  const addRow = () => { if (osBox.children.length >= 6) return null; const row = document.createElement('div'); row.className = 'orow'; row.innerHTML = `<span class="og" title="Drag to reorder"><i class="ti ti-grip-vertical"></i></span><span class="onum"></span><input class="o" maxlength="80"><button type="button" class="ox" title="Remove"><i class="ti ti-x"></i></button>`; osBox.appendChild(row); renum(); return row; };
+  addRow(); addRow();
+  osBox.addEventListener('click', e => { const x = e.target.closest('.ox'); if (x && osBox.children.length > 2) { x.closest('.orow').remove(); renum(); } });
+  osBox.addEventListener('keydown', e => { if (!e.altKey || !/^Arrow(Up|Down)$/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); const row = e.target.closest('.orow'); if (!row) return; if (e.key === 'ArrowUp' && row.previousElementSibling) osBox.insertBefore(row, row.previousElementSibling); else if (e.key === 'ArrowDown' && row.nextElementSibling) osBox.insertBefore(row.nextElementSibling, row); renum(); row.querySelector('.o').focus(); });
+  osBox.addEventListener('pointerdown', e => { const g = e.target.closest('.og'); if (!g) return; e.preventDefault(); const row = g.closest('.orow'); row.classList.add('drag'); g.setPointerCapture(e.pointerId);
+    const mv = ev => { const sib = [...osBox.children].filter(x => x !== row); const after = sib.find(x => { const b = x.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; }); if (after) { if (after !== row.nextElementSibling) osBox.insertBefore(row, after); } else if (row !== osBox.lastElementChild) osBox.appendChild(row); renum(); };
+    const up = () => { row.classList.remove('drag'); g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); };
+    g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up); });
   document.body.appendChild(f);
-  const r = anchor.getBoundingClientRect(), h = 300; f.style.left = Math.max(8, Math.min(innerWidth - 340, r.left)) + 'px'; f.style.top = (r.top - h - 8 > 8 ? r.top - h - 8 : r.bottom + 8) + 'px';
+  const r = anchor.getBoundingClientRect(), h = Math.max(300, f.offsetHeight); f.style.left = Math.max(8, Math.min(innerWidth - 420, r.left)) + 'px'; f.style.top = (r.top - h - 8 > 8 ? r.top - h - 8 : r.bottom + 8) + 'px';
   const q = f.querySelector('.q'); q.focus();
   // pick the people who should vote: they get tagged (a notification) and the box shows who still has to answer
   { const tk0 = find(CM.id || st.sel), pre = new Set(tk0 ? [ownerOf(tk0), ...((tk0.assigneeEmails || []).slice(1))].filter(Boolean).map(canonical) : []), seen = new Set();
     const ppl = (st.people || []).map(x => canonical(x.email)).filter(e => e && !seen.has(e) && seen.add(e));
     f.querySelector('.whos').innerHTML = ppl.map(e => `<button type="button" class="wp${pre.has(e) ? ' on' : ''}" data-e="${esc(e)}" title="${esc(nameOf(e) || e)}">${avatarHTML(e, 'sm')}<span>${esc(String(nameOf(e) || e).split(' ')[0])}</span></button>`).join('');
     f.querySelector('.whos').onclick = e => { const b = e.target.closest('.wp'); if (b) b.classList.toggle('on'); }; }
-  f.querySelector('.add').onclick = () => { const os = f.querySelector('.os'); if (os.children.length >= 6) return; const i = document.createElement('input'); i.className = 'o'; i.maxLength = 80; i.placeholder = 'Choice ' + (os.children.length + 1); os.appendChild(i); i.focus(); };
+  f.querySelector('.add').onclick = () => { const row = addRow(); if (row) row.querySelector('.o').focus(); };
   const close = () => f.remove();
   f.querySelector('.cn').onclick = close;
   f.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key === 'Enter') { e.preventDefault(); f.querySelector('.ok').click(); } });

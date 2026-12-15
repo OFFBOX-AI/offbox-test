@@ -4883,3 +4883,21 @@ body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-pla
 .obx-poll.v3 .po3.arm .pv3::before { animation: obxArmIn 0.35s cubic-bezier(0.2,1.6,0.4,1) both, obxArmBob 1.2s ease-in-out 0.35s infinite; }
 @keyframes obxArmIn { from { opacity: 0; transform: translateY(-50%) translateX(10px) scale(0.6); } to { opacity: 1; transform: translateY(-50%) scale(1); } }
 @keyframes obxArmBob { 50% { transform: translateY(-50%) scale(1.06); } }
+/* v427: clearer decision form: big question, numbered choices you can drag to reorder */
+.obx-pform { width: 400px; gap: 8px; padding: 14px; }
+.obx-pform .wl { font: 700 9.5px 'IBM Plex Mono', monospace; letter-spacing: 1.2px; text-transform: uppercase; color: rgba(230,230,230,0.55); margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+.obx-pform .wlh { margin-left: auto; text-transform: none; letter-spacing: 0; font: 400 10.5px 'IBM Plex Sans', system-ui, sans-serif; color: rgba(230,230,230,0.4); display: inline-flex; align-items: center; gap: 2px; }
+.obx-pform textarea.q { resize: none; background: #0f1013; border: 1px solid rgba(255,200,60,0.35); border-radius: 9px; color: #fff; padding: 9px 11px; font: 600 15px/1.35 'IBM Plex Sans', system-ui, sans-serif; outline: none; }
+.obx-pform textarea.q:focus { border-color: #FFC83C; box-shadow: 0 0 0 3px rgba(255,200,60,0.15); }
+.obx-pform textarea.q::placeholder { color: rgba(255,255,255,0.35); font-weight: 500; }
+.obx-pform .orow { display: flex; align-items: center; gap: 6px; background: #1f2126; border: 1px solid rgba(255,255,255,0.08); border-radius: 9px; padding: 3px 4px 3px 2px; transition: box-shadow 0.12s, transform 0.12s; }
+.obx-pform .orow.drag { transform: scale(1.02); box-shadow: 0 8px 20px rgba(0,0,0,0.5); border-color: rgba(67,217,255,0.6); z-index: 1; position: relative; }
+.obx-pform .og { cursor: grab; color: rgba(255,255,255,0.35); display: inline-flex; padding: 4px 1px; touch-action: none; }
+.obx-pform .og:hover { color: #43D9FF; } .obx-pform .orow.drag .og { cursor: grabbing; }
+.obx-pform .onum { flex: none; width: 20px; height: 20px; border-radius: 6px; background: rgba(67,217,255,0.15); color: #43D9FF; font: 700 11px/20px 'IBM Plex Mono', monospace; text-align: center; }
+.obx-pform .orow input.o { flex: 1; min-width: 0; background: transparent; border: 0; padding: 7px 4px; font-size: 13.5px; }
+.obx-pform .ox { flex: none; border: 0; background: transparent; color: rgba(255,255,255,0.35); cursor: pointer; padding: 4px; border-radius: 6px; display: inline-flex; }
+.obx-pform .ox:hover:not(:disabled) { color: #FF6B6B; background: rgba(255,107,107,0.12); } .obx-pform .ox:disabled { opacity: 0.2; cursor: default; }
+/* fix: the decide prompt shows at once (no fade from invisible) */
+@keyframes obxArmIn { from { transform: translateY(-50%) translateX(10px) scale(0.6); } to { transform: translateY(-50%) scale(1); } }
+.obx-poll.v3 .po3.arm .pv3::before { opacity: 1; }
