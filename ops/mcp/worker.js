@@ -352,7 +352,29 @@ Rules:
 - Fast paths: "check" / "what's going on today" = ONE call to now (it already includes brief, team and For me). "make me a task" = find (or map) for the parent, then one add_task with context. "What's on me" = brief. "Did anyone tag me / what do I need to answer" = for_me. Reading one task (comments, votes, ticks included) = get_task.
 - Keep replies short. Ids are for tool calls; do not read them out.`;
 
+// Parents take their status from their open subtasks. The site does this on the owner's page; the connector does it
+// right after its own change so a parent never shows To do while a subtask is Active (Done is left to the site).
+async function rollUp(env, me, id) {
+  const tasks = await openTasks(env), ix = index(tasks); let t = ix.by.get(id) || await getDoc(env, 'tasks/' + id); const writes = [];
+  for (let n = 0; t && t.parentId && n < 6; n++) {
+    const p = ix.by.get(t.parentId); if (!p || Number(p.level) < 1) break;
+    const ks = [...(ix.kids.get(p.id) || []), ...(p.notionId && p.notionId !== p.id ? ix.kids.get(p.notionId) || [] : [])].filter(k => !k.archived && bucket(k.status) !== 'done' && bucket(k.status) !== 'cancelled');
+    if (!ks.length) break; const b = ks.map(k => bucket(k.status));
+    const want = b.includes('active') || b.includes('blocked') ? 'ACTIVE' : b.every(x => x === 'backlog') ? 'Backlog' : 'TODO';
+    if (bucket(want) !== bucket(p.status) || p.parked) writes.push(updateWrite(env, p.id, { status: want, open: true, closedDay: '', parked: false, ...(p.block ? { block: null } : {}) }, ['status'], me.email));
+    t = p;
+  }
+  if (writes.length) await commit(env, writes);
+}
 async function callTool(env, me, name, a = {}) {
+  const out = await callTool0(env, me, name, a);
+  if (['update_task', 'add_task', 'trash_task', 'restore_task'].includes(name) && /^(Updated|Created|Moved|Restored|Timer stopped)/.test(String(out))) {
+    let id = a.id; if (name === 'add_task') { const m = String(out).match(/id:(\S+?)\./); id = m && m[1]; }
+    if (id) await rollUp(env, me, id).catch(e => console.log('rollUp', e.message));
+  }
+  return out;
+}
+async function callTool0(env, me, name, a = {}) {
   const list = await people(env);
   if (a.founder) { const f = personOf(list, a.founder); if (!f) return 'Unknown founder "' + a.founder + '". Founders: ' + list.map(p => String(p.name).split(' ')[0]).join(', ') + '.';
     me = { email: f.email, emails: [f.email, ...(f.alt || [])], name: f.name }; }
@@ -400,7 +422,7 @@ async function callTool(env, me, name, a = {}) {
     const tasks = await openTasks(env), ix = index(tasks);
     let arr = tasks.filter(t => Number(t.level) >= 2);
     if (a.person && a.person !== 'all') { const p = a.person === 'me' ? me : personOf(list, a.person); if (!p) return 'Unknown person.'; const em = p.emails || [p.email, ...(p.alt || [])]; arr = arr.filter(t => (t.assigneeEmails || []).some(e => em.includes(e))); }
-    if (a.status) arr = arr.filter(t => bucket(t.status) === String(a.status).toLowerCase());
+    if (a.status) { const want = String(a.status).toLowerCase(), bk = t => (t.parked && bucket(t.status) === 'todo') ? 'paused' : bucket(t.status); arr = arr.filter(t => bk(t) === want); }
     if (a.under) { const root = ix.by.get(a.under); if (!root) return 'No open task with that id.'; const ids = new Set([root.id, root.notionId].filter(Boolean));
       let grew = true; while (grew) { grew = false; tasks.forEach(t => { if (ids.has(t.parentId) && !ids.has(t.id)) { ids.add(t.id); if (t.notionId) ids.add(t.notionId); grew = true; } }); }
       arr = arr.filter(t => ids.has(t.parentId)); }
@@ -469,14 +491,21 @@ async function callTool(env, me, name, a = {}) {
     const em = who ? who.email : me.email, day = riyadhDay(), d = await getDoc(env, 'days/' + em);
     let ids = d && d.day === day ? (d.ids || []).slice() : [];
     const nm = async id => { const t = await getDoc(env, 'tasks/' + id); return t ? t : null; };
-    if (a.action === 'list') { const rows = []; for (const id of ids) { const t = await nm(id); if (t) rows.push(`- ${t.name} [${LABEL[bucket(t.status)]}] id:${t.id}`); } return `${who ? who.name : me.name}'s today:\n` + (rows.join('\n') || '(empty)'); }
+    const lab = t => LABEL[(t.parked && bucket(t.status) === 'todo') ? 'paused' : bucket(t.status)];
+    if (a.action === 'list') { const rows = [], seen = new Set(); for (const id of ids) { const t = await nm(id); if (t && !seen.has(t.id)) { seen.add(t.id); rows.push(`- ${t.name} [${lab(t)}] id:${t.id}`); } }
+      const mine = who ? [who.email, ...(who.alt || [])] : (me.emails || [me.email]);
+      const ot = await openTasks(env), oix = index(ot);
+      ot.forEach(t => { const b = bucket(t.status); if (seen.has(t.id) || t.archived || !mine.includes((t.assigneeEmails || [])[0]) || !(b === 'active' || b === 'blocked' || (t.parked && b === 'todo'))) return;
+        if (hasKids(oix, t)) return; seen.add(t.id); rows.push(`- ${t.name} [${lab(t)}] id:${t.id}`); });
+      return `${who ? who.name : me.name}'s today:\n` + (rows.join('\n') || '(empty)'); }
     const t = await nm(String(a.id || '')); if (!t) return 'Task not found.';
     let note = '';
     if (a.action === 'add') {
       if (!['todo', 'active', 'blocked', 'backlog'].includes(bucket(t.status))) return 'Only To do, Active, Blocked or Backlog tasks can go into today.';
       if (!ids.includes(t.id)) ids.push(t.id);
       if (['todo', 'backlog'].includes(bucket(t.status))) note = '\n' + await callTool(env, who ? { email: who.email, emails: [who.email, ...(who.alt || [])], name: who.name } : me, 'update_task', { id: t.id, status: 'active' });
-    } else ids = ids.filter(x => x !== t.id);
+    } else { ids = ids.filter(x => x !== t.id);
+      if (bucket(t.status) === 'active' || t.parked) note = '\n' + await callTool(env, who ? { email: who.email, emails: [who.email, ...(who.alt || [])], name: who.name } : me, 'update_task', { id: t.id, status: 'todo' }); }
     await commit(env, [setWrite(env, 'days/' + em, { day, ids: ids.slice(0, 40), by: who && who.email !== me.email ? me.email : 'AI' }, ['updatedAt'])]);
     return `${a.action === 'add' ? 'Added' : 'Removed'} "${t.name}" ${a.action === 'add' ? 'to' : 'from'} ${who ? who.name + "'s" : 'your'} today.` + note;
   }
@@ -627,13 +656,16 @@ async function callTool(env, me, name, a = {}) {
       if (t.status === 'Archived') return 'Already in the trash.';
       const tasks = await openTasks(env, true); if (hasKids(index(tasks), t)) return `"${t.name}" has subtasks. Move or trash those first.`;
       const tm = await getTimer(env, me.email), note = tm && tm.task === t.id ? await stopTimer(env, me.email) : '';
-      await commit(env, [updateWrite(env, t.id, { status: 'Archived', open: false, closedDay: '', trashPrev: t.status || 'TODO', trashedBy: me.email, trashedAt: Date.now() }, ['status'], me.email)]);
+      const clk = {}; if (bucket(t.status) === 'active' && t.actAt) { const m = { act: { ...((t.tm && t.tm.act) || {}) }, blk: { ...((t.tm && t.tm.blk) || {}) } }, w = workMs(Number(t.actAt), Date.now());   // close its Active stretch so trash time is never counted
+        (Array.isArray(t.actBy) && t.actBy.length ? t.actBy : (t.assigneeEmails || []).slice(0, 4)).forEach(e => { const k = tKey(e); m.act[k] = (Number(m.act[k]) || 0) + w; }); Object.assign(clk, { tm: m, actAt: 0 }); }
+      await commit(env, [updateWrite(env, t.id, { status: 'Archived', open: false, closedDay: '', trashPrev: t.status || 'TODO', trashedBy: me.email, trashedAt: Date.now(), ...clk }, ['status'], me.email)]);
       return (note ? note + ' ' : '') + `Moved "${t.name}" to the trash. restore_task brings it back.`;
     }
     if (t.status !== 'Archived') return `"${t.name}" is not in the trash.`;
     if (name === 'restore_task') {
       const back = t.trashPrev && t.trashPrev !== 'Archived' ? t.trashPrev : 'TODO', closed = CLOSED.includes(back);
-      await commit(env, [updateWrite(env, t.id, { status: back, open: !closed, closedDay: closed ? riyadhDay() : '', trashPrev: '' }, ['status'], me.email)]);
+      await commit(env, [updateWrite(env, t.id, { status: bucket(back) === 'active' ? 'TODO' : back, open: !closed, closedDay: closed ? riyadhDay() : '', trashPrev: '' }, ['status'], me.email)]);
+      if (bucket(back) === 'active') return `Restored "${t.name}".\n` + await callTool(env, me, 'update_task', { id: t.id, status: 'active' });   // through update_task: one Active rule and its timer
       return `Restored "${t.name}" as ${LABEL[bucket(back)]}.`;
     }
     if (a.confirm !== true) return 'Not deleted. Ask the founder, then call again with confirm=true.';
