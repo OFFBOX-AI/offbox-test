@@ -5028,3 +5028,11 @@ body > .container { height: calc(100vh - 24px) !important; }
 .obx-ix-prog i.d { background: #39D98A; box-shadow: 0 0 6px rgba(57,217,138,0.35); }
 .obx-ix-prog i:not(.d):hover { background: rgba(57,217,138,0.4); transform: scaleY(1.6); }
 .obx-ix-prog i.c:not(.d) { background: rgba(255,255,255,0.07); }
+/* v448: one system: the time and progress boxes match the date and owner boxes (square, thin line, same height and type) */
+.obx-ixc { height: 22px; border-radius: 0; border: 1px solid rgba(230,230,230,0.1); background: transparent; padding: 0 7px; font: 600 11.5px/18px 'IBM Plex Mono', monospace; gap: 5px; }
+.obx-ixc:hover { background: rgba(255,255,255,0.05); }
+.obx-ixc.tm.on { border-color: rgba(67,217,255,0.45); }
+.obx-ixc .fc .obx-avatar { width: 15px !important; height: 15px !important; }
+.obx-ix-prog { gap: 2px; } .obx-ix-prog i { height: 4px; border-radius: 0; }
+.obx-ixpop { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+.obx-act { border-radius: 2px; }

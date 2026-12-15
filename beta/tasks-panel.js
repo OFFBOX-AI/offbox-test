@@ -1597,7 +1597,7 @@ async function paintInfo(fresh) {
       <div class="obx-ix-bar">
         <button type="button" class="obx-ix-pill" data-act="status" style="--s:${COLOR[b]}" title="Status">${esc(lbl)}<i class="ti ti-chevron-down"></i></button>
         <label class="obx-ix-date${late ? ' late' : due ? ' today' : ''}${t.deadline ? '' : ' empty'}" title="Due date"><i class="ti ti-calendar"></i><span>${esc(due0)}</span><input type="date" data-act="date" value="${esc(t.deadline || '')}"></label>
-        <button type="button" class="obx-ix-pick" data-act="owner" title="Owner">${owner ? `${avatarHTML(owner, 'sm')}<span>${esc(nameOf(owner))}</span>` : '<span class="ph">Owner</span>'}</button>
+        <button type="button" class="obx-ix-pick" data-act="owner" title="Owner">${owner ? `${avatarHTML(canonical(owner), 'sm')}<span>${esc(String(nameOf(canonical(owner)) || '').split(/\s+-\s+|\s+/)[0] || 'Owner')}</span>` : '<span class="ph">Owner</span>'}</button>
         <span class="obx-ix-helpers" title="Helpers">${helpers.map(h => `<button type="button" class="obx-ix-h" data-act="rmhelper" data-email="${esc(h)}" title="${esc(nameOf(h))} (click to remove)">${avatarHTML(h, 'sm')}</button>`).join('')}<button type="button" class="obx-ix-add" data-act="addhelper" title="Add a helper"><i class="ti ti-user-plus"></i></button></span>
       </div>
       <div class="obx-ix-sec"><span class="obx-ix-lbl">Page</span><span class="obx-doc-who" id="obx-doc-who"></span><span class="obx-ix-save" id="obx-ix-save"></span></div>
