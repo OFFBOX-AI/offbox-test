@@ -4917,3 +4917,7 @@ body > .container { height: calc(100vh - 24px) !important; }
 .obx-pform .og, .obx-pform .og:hover { background: none !important; }
 /* no dark square behind the photos in the header */
 .obx-pres .obx-avatar { background: transparent !important; }
+/* active-time chip on task rows */
+.obx-act { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 999px; font: 600 10.5px/1.5 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.55); background: rgba(255,255,255,0.05); white-space: nowrap; }
+.obx-act .ti { font-size: 11px; }
+.obx-act.on { color: #43D9FF; background: rgba(67,217,255,0.12); }

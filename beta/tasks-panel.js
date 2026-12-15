@@ -561,6 +561,7 @@ function healGoals() {
 function render() {
   paintFoot();
   if (!st.user) return;
+  try { actTrack(); } catch (e) {}   // book Active time on my own tasks
   setTimeout(leafPlan, 0); setTimeout(healGoals, 0); setTimeout(rollupParents, 0);
   purgeBacklogFromToday();
   const all = allTasks();
@@ -2014,7 +2015,8 @@ function paintRow(el, t) {
   el.classList.toggle('helper', !canEdit(t) && isMine(t));
   el.style.setProperty('--s', COLOR[b]);
   let due = '';
-  if (b !== 'done' && t.deadline && t.deadline <= today) due = `<span class="obx-due ${t.deadline < today ? 'late' : ''}">${t.deadline < today ? 'LATE' : 'TODAY'}</span>`;
+  if (b !== 'done' && t.deadline && t.deadline === today) due = `<span class="obx-due">TODAY</span>`;   // no LATE label (asked to drop it)
+  { const ms = actTotal(t); if (ms >= 60e3 || b === 'active') due = `<span class="obx-act${b === 'active' ? ' on' : ''}" data-am="${Number(t.actMs) || 0}" data-aa="${b === 'active' ? (Number(t.actAt) || 0) : 0}" title="Time this task has been Active"><i class="ti ti-clock"></i>${actFmt(ms)}</span>` + due; }
   let mark = '';
   if (t._pending) mark = '<i class="obx-mark pending" title="Saving"></i>';
   else if (t.syncError) mark = `<i class="obx-mark err" title="${esc('Notion: ' + t.syncError + ' (retrying)')}"></i>`;
@@ -9428,3 +9430,25 @@ function pollArmPaint() {
 { const refit = () => { try { if (document.body.classList.contains('obx-side-on')) fitSide(); } catch (e) {} };
   setInterval(refit, 1200);
   ['focusin', 'pointerup', 'keyup', 'resize'].forEach(ev => addEventListener(ev, () => { requestAnimationFrame(refit); setTimeout(refit, 350); }, { passive: true, capture: true })); }
+// ---- Active time: each task records how long it has been Active. The owner's page books it:
+// going Active stamps actAt; leaving Active adds the stretch to actMs. Rows show it, ticking while Active.
+function actTotal(t) { const a = Number(t.actAt) || 0; return (Number(t.actMs) || 0) + (bucket(t.status) === 'active' && a ? Math.max(0, Date.now() - a) : 0); }
+function actFmt(ms) { const m = Math.floor(ms / 60e3); if (m < 1) return '0m'; const h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m}m`; }
+var ACT_BUSY = new Set();
+function actTrack() {
+  if (!st.user) return;
+  const tsMs = x => x && (x.toMillis ? x.toMillis() : x.seconds ? x.seconds * 1000 : 0);
+  for (const t of st.open.values()) {
+    if (!isOwner(t) || ACT_BUSY.has(t.id) || t._pending) continue;
+    const on = bucket(t.status) === 'active', at = Number(t.actAt) || 0;
+    let patch = null;
+    if (on && !at) patch = { actAt: Math.min(Date.now(), tsMs(t.updatedAt) || Date.now()) };
+    else if (!on && at) { const end = Math.max(at, Math.min(Date.now(), tsMs(t.updatedAt) || Date.now())); patch = { actAt: 0, actMs: (Number(t.actMs) || 0) + (end - at) }; }
+    if (!patch) continue;
+    ACT_BUSY.add(t.id); Object.assign(t, patch);
+    updateDoc(doc(db, 'tasks', t.id), { ...patch, updatedAt: serverTimestamp() }).catch(() => {}).finally(() => setTimeout(() => ACT_BUSY.delete(t.id), 3000));
+  }
+}
+setInterval(() => { try { actTrack(); } catch (e) {}
+  document.querySelectorAll('.obx-act.on').forEach(el => { const a = Number(el.dataset.aa) || 0, ms = (Number(el.dataset.am) || 0) + (a ? Math.max(0, Date.now() - a) : 0); const s = actFmt(ms), tx = el.lastChild; if (tx && tx.nodeType === 3 && tx.textContent !== s) tx.textContent = s; }); }, 20000);
+setTimeout(() => { try { actTrack(); } catch (e) {} }, 4000);
