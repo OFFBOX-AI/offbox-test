@@ -28,7 +28,7 @@ const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\
 const b64uStr = s => b64u(enc.encode(s));
 const riyadhDay = (d = new Date()) => new Date(d.getTime() + 3 * 3600e3).toISOString().slice(0, 10);
 const bucket = s => s === 'Cancelled' ? 'cancelled' : s === 'Archived' ? 'trash' : !s || s === 'Backlog' ? 'backlog' : s === 'TODO' ? 'todo' : s === 'ACTIVE' ? 'active' : CLOSED.includes(s) ? 'done' : BLOCKED.includes(s) ? 'blocked' : 'todo';
-const LABEL = { todo: 'To do', active: 'Active', blocked: 'Blocked', done: 'Done', backlog: 'Backlog', cancelled: 'Cancelled', trash: 'In trash' };
+const LABEL = { todo: 'To do', paused: 'Paused', active: 'Active', blocked: 'Blocked', done: 'Done', backlog: 'Backlog', cancelled: 'Cancelled', trash: 'In trash' };
 const stripObj = n => String(n || '').replace(/^\s*OBJ\s*[:\-]\s*/i, '');
 const capName = n => { n = String(n || '').trim().replace(/\s+/g, ' '); return n ? n[0].toUpperCase() + n.slice(1) : n; };
 
@@ -165,13 +165,28 @@ function index(tasks) { const by = new Map(), kids = new Map(); tasks.forEach(t 
   tasks.forEach(t => { const p = t.parentId || ''; if (!kids.has(p)) kids.set(p, []); kids.get(p).push(t); }); return { by, kids }; }
 function hasKids(ix, t) { return (ix.kids.get(t.id) || []).length || (t.notionId && (ix.kids.get(t.notionId) || []).length); }
 function path(ix, t) { const out = []; let p = ix.by.get(t.parentId), n = 0; while (p && n++ < 6) { out.unshift(stripObj(p.name)); p = ix.by.get(p.parentId); } if (!out.length && t.pillarName) out.push(t.pillarName); return out.join(' › '); }
+const WK_SEGS = [[9 * 60, 13 * 60], [14 * 60, 17 * 60]], WK_DAYS = [0, 1, 2, 3, 4], RIY = 3 * 3600e3;
+function workMs(a, b) { if (!(b > a)) return 0; a = Math.max(a, b - 120 * 864e5); let tot = 0;
+  for (let d = Math.floor((a + RIY) / 864e5) * 864e5 - RIY; d < b; d += 864e5) { if (!WK_DAYS.includes(new Date(d + RIY).getUTCDay())) continue;
+    for (const [s, e] of WK_SEGS) { const x = Math.max(a, d + s * 60e3), y = Math.min(b, d + e * 60e3); if (y > x) tot += y - x; } }
+  return tot; }
+const tKey = e => String(e || 'unknown').replace(/\./g, ',');
+function tmPeopleW(t) { const m = t.tm || {}, out = {}, add = (k, f, v) => { if (!v) return; const e = String(k).replace(/,/g, '.'); (out[e] = out[e] || { email: e, act: 0, blk: 0 })[f] += v; };
+  Object.entries(m.act || {}).forEach(([k, v]) => add(k, 'act', Number(v) || 0)); Object.entries(m.blk || {}).forEach(([k, v]) => add(k, 'blk', Number(v) || 0));
+  if (t.actMs) add(tKey((t.assigneeEmails || [])[0]), 'act', Number(t.actMs));
+  if (bucket(t.status) === 'active') { const a0 = Number(t.actAt) || Date.parse(t.updatedAt || '') || 0; if (a0) { const w = workMs(a0, Date.now()); (Array.isArray(t.actBy) ? t.actBy : t.actBy ? [t.actBy] : (t.assigneeEmails || []).slice(0, 4)).forEach(e => add(tKey(e), 'act', w)); } }
+  if (bucket(t.status) === 'blocked' && t.blkAt) add(tKey(t.blkBy || (t.block && t.block.by)), 'blk', workMs(Number(t.blkAt), Date.now()));
+  return Object.values(out).sort((x, y) => (y.act + y.blk) - (x.act + x.blk)); }
+function actTotalW(t) { const own = tKey((t.assigneeEmails || [])[0]), m = (t.tm && t.tm.act) || {}; let s = (Number(m[own]) || 0) + (Number(t.actMs) || 0);
+  if (bucket(t.status) === 'active') { const a0 = Number(t.actAt) || Date.parse(t.updatedAt || '') || 0; if (a0) s += workMs(a0, Date.now()); } return s; }
+const fmtMs = ms => { const m = Math.floor(ms / 60e3), h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m}m`; };
 function line(ix, list, t, opt = {}) {
-  const b = bucket(t.status), due = t.deadline ? t.deadline.slice(5) : '', today = riyadhDay();
+  const b = (t.parked && bucket(t.status) === 'todo') ? 'paused' : bucket(t.status), due = t.deadline ? t.deadline.slice(5) : '', today = riyadhDay();
   const late = t.deadline && t.deadline < today && !['done', 'cancelled', 'trash'].includes(b) ? ' LATE' : '';
   const who = opt.who ? ' · ' + (t.assigneeEmails || []).map(e => nameOfEmail(list, e)).join('+') : '';
   const blk = bucket(t.status) === 'blocked' ? (t.block && t.block.by ? ` · ${blockLabelOf(t)} · ${nameOfEmail(list, t.block.by)}: ${String(t.block.why || '').slice(0, 80)}` : ' · NO BLOCKER SET') : '';
-  const hrs = t.hours || t.estimate ? ` · ${t.hours || 0}h${t.estimate ? '/' + t.estimate + 'h est' : ''}` : '', pr = t.priority ? ' ' + t.priority : '';
-  return `- ${t.name} [${LABEL[b]}${pr}${due ? ' · due ' + due : ''}${late}${hrs}${who}${blk}] ${opt.path === false ? '' : '(' + path(ix, t) + ') '}id:${t.id}`;
+  const hrs = t.hours || t.estimate ? ` · ${t.hours || 0}h${t.estimate ? '/' + t.estimate + 'h est' : ''}` : '', pr = t.priority ? ' ' + t.priority : '', act = actTotalW(t), tim = act >= 60e3 ? ` · ${fmtMs(act)} worked` : '';
+  return `- ${t.name} [${LABEL[b]}${pr}${due ? ' · due ' + due : ''}${late}${hrs}${tim}${who}${blk}] ${opt.path === false ? '' : '(' + path(ix, t) + ') '}id:${t.id}`;
 }
 
 // ---------- context (the task's page: docs/<taskId>, the same live page the panel shows) ----------
@@ -281,7 +296,7 @@ const TOOLS = [
   { name: 'find', description: 'Search open tasks by words in the name. Returns path, status and id.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, text: { type: 'string' } }, required: ['text'] } },
   { name: 'tasks', description: 'List open tasks, filtered. person: name/email/"me"/"all"; status: todo|active|blocked|backlog; under: parent id (whole branch).', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, person: { type: 'string' }, status: { type: 'string' }, under: { type: 'string' } } } },
   { name: 'add_task', description: 'Create a task under the right parent (use map/find first). Owner defaults to you. status: todo (this week) or active (working on it now; starts its timer). Always give a short context (what it is, why, what done looks like). Deadline YYYY-MM-DD (default today). Priority P0-P4. estimate_hours = expected time. Refuses an exact duplicate under the same parent.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, name: { type: 'string' }, parent_id: { type: 'string' }, context: { type: 'string', description: 'Page syntax, one block per line: # ## ### headings, - bullets, 1. numbered, - [ ] to-do, > quote, !> 💡 callout, + toggle (+## toggle heading; indent 2 spaces to put lines inside), --- divider, ``` code ```, | a | b | tables (|---| under the first row = header). Inline: **bold** *italic* __underline__ ~~strike~~ `code` [text](url) {blue}colour{/} {yellow_background}highlight{/} @Name mention, [[task:<id>|name]] task button. Make pages clean and well organised: a short summary line, then headings, lists, a table when comparing, a callout for the key point.' }, status: { type: 'string', enum: ['todo', 'active', 'backlog'] }, deadline: { type: 'string' }, priority: { type: 'string', enum: ['P0', 'P1', 'P2', 'P3', 'P4'] }, estimate_hours: { type: 'number' }, owner: { type: 'string' }, helpers: { type: 'array', items: { type: 'string' } } }, required: ['name', 'parent_id', 'context'] } },
-  { name: 'update_task', description: 'Change a task: status (todo|active|done|backlog|cancelled), name, deadline, priority, owner (first assignee), add_helpers / remove_helpers (other assignees), estimate_hours, context (added to the task page; context_mode=replace rewrites it), parent_id (move it under another parent). Setting active starts its timer and stops the timer on whatever you were doing before; leaving active stops it and books the time. To block: status=blocked with blocked_by, why and kind. To solve a blocker use solve_blocker (a note on how it was solved is required). Parent tasks take their status from their subtasks.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' }, status: { type: 'string', enum: ['todo', 'active', 'blocked', 'done', 'backlog', 'cancelled'] }, name: { type: 'string' }, deadline: { type: 'string' }, priority: { type: 'string', enum: ['P0', 'P1', 'P2', 'P3', 'P4', ''] }, owner: { type: 'string' }, add_helpers: { type: 'array', items: { type: 'string' } }, remove_helpers: { type: 'array', items: { type: 'string' } }, estimate_hours: { type: 'number' }, context: { type: 'string', description: 'Added to the task page (same syntax as add_task context).' }, context_mode: { type: 'string', enum: ['append', 'replace'] }, parent_id: { type: 'string' }, blocked_by: { type: 'string' }, why: { type: 'string' }, kind: { type: 'string', enum: ['review', 'changes', 'decision', 'dependency', 'waiting'], description: 'Blocker type: review (someone checks/tests it), changes (sent back to fix), decision (waiting on someone to decide), dependency (another task first), waiting (outside the team, money, a tool or file)' }, solved_how: { type: 'string', description: 'Required when the task is blocked and you move it out of blocked: how the blocker was solved.' } }, required: ['id'] } },
+  { name: 'update_task', description: 'Change a task: status (todo|active|paused|done|backlog|cancelled), name, deadline, priority, owner (first assignee), add_helpers / remove_helpers (other assignees), estimate_hours, context (added to the task page; context_mode=replace rewrites it), parent_id (move it under another parent). Setting active starts its timer and stops the timer on whatever you were doing before; leaving active stops it and books the time. To block: status=blocked with blocked_by, why and kind. To solve a blocker use solve_blocker (a note on how it was solved is required). Parent tasks take their status from their subtasks.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' }, status: { type: 'string', enum: ['todo', 'active', 'paused', 'blocked', 'done', 'backlog', 'cancelled'], description: 'paused = set aside for now (keeps its time, shows under Paused); only one Active task per person, so setting one Active pauses the owner\'s other Active task' }, name: { type: 'string' }, deadline: { type: 'string' }, priority: { type: 'string', enum: ['P0', 'P1', 'P2', 'P3', 'P4', ''] }, owner: { type: 'string' }, add_helpers: { type: 'array', items: { type: 'string' } }, remove_helpers: { type: 'array', items: { type: 'string' } }, estimate_hours: { type: 'number' }, context: { type: 'string', description: 'Added to the task page (same syntax as add_task context).' }, context_mode: { type: 'string', enum: ['append', 'replace'] }, parent_id: { type: 'string' }, blocked_by: { type: 'string' }, why: { type: 'string' }, kind: { type: 'string', enum: ['review', 'changes', 'decision', 'dependency', 'waiting'], description: 'Blocker type: review (someone checks/tests it), changes (sent back to fix), decision (waiting on someone to decide), dependency (another task first), waiting (outside the team, money, a tool or file)' }, solved_how: { type: 'string', description: 'Required when the task is blocked and you move it out of blocked: how the blocker was solved.' } }, required: ['id'] } },
   { name: 'show', description: 'Show a task to the founder on their open ops site: it selects the task, opens its details and page, expands it in All tasks and scrolls to it. Use whenever you mention a task they should look at (after a change, a blocker, a comment). Works on the site tab they have open (beta v288+). Add cid to open the comments, scroll to that message and highlight it.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' }, cid: { type: 'string', description: 'Optional: a message (cid from get_task or for_me) to jump to and highlight' } }, required: ['id'] } },
   { name: 'solve_blocker', description: 'Solve a blocker the way the site does: a written note on how it was solved is required (ask the person; never make it up). The task goes back to the status it had before it was blocked (or status). Logged as a SOLVED note on the task.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' }, how: { type: 'string' }, status: { type: 'string', enum: ['todo', 'active', 'done', 'backlog'] } }, required: ['id', 'how'] } },
   { name: 'log_hours', description: 'Add hours worked to a task (e.g. 1.5). Use at the end of a work session or at logout.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' }, hours: { type: 'number' } }, required: ['id', 'hours'] } },
@@ -313,7 +328,7 @@ Tool map: now (today, everything) · brief / team (one person / the team) · fin
 Rules:
 - Before you add or change tasks, make sure you know the current priorities and blockers (from now or brief).
 - Hierarchy: Pillar > Objective (OBJ:) > Task > Subtask. Every new task needs the right parent: use map or find first; never create at a pillar's root unless it is a new objective.
-- Status meaning: Active = being worked on today. To do = planned this week, not today. Blocked = waiting on a named person, with a reason. Done = finished.
+- Status meaning: Active = being worked on right now (one per person; setting one Active pauses their other Active task). Paused = set aside, keeps its time (update_task status=paused). To do = planned this week, not today. Blocked = waiting on a named person, with a reason. Done = finished.\n- Time: tasks record working-hours time per person (owner and helpers while Active, the blocker while Blocked; breaks and after-hours never count). get_task shows it, plus the checklist progress (page then comments); tick comment checklist items with tick.
 - A parent's status comes from its subtasks; change subtasks, not the parent.
 - Owner is the first assignee; helpers follow. Never repeat the parent's name in a subtask name.
 - When the founder is clearly working on something that has no task, create it (Active) in the right place, then tell them where you put it.
@@ -565,10 +580,17 @@ async function callTool(env, me, name, a = {}) {
       `Status: ${t.status}${t.status === 'Archived' ? ' (in the trash)' : ''} · Priority: ${t.priority || '-'} · Deadline: ${t.deadline || '-'}`,
       `Owner: ${who[0] || '-'}${who.length > 1 ? ' · Helpers: ' + who.slice(1).join(', ') : ''}`,
       `Time: ${t.estimate ? 'estimate ' + t.estimate + 'h · ' : ''}${Number(t.hours) || 0}h logged${tm && tm.task === t.id ? ' · timer ' + (tm.paused ? 'paused' : 'running') : ''}`,
+      (() => { const pp = tmPeopleW(t); return pp.length ? 'Time worked (working hours): ' + fmtMs(actTotalW(t)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
       t.block && t.block.by ? `Blocked by ${nameOfEmail(list, t.block.by)} since ${t.block.day || '?'}: ${t.block.why}` : '',
       `Created ${String(t.createdAt || '').slice(0, 10) || '?'} by ${nameOfEmail(list, t.createdBy) || '?'} · Last change ${String(t.updatedAt || '').slice(0, 16).replace('T', ' ')} UTC by ${nameOfEmail(list, t.updatedBy) || '?'}${t.closedDay ? ' · Closed ' + t.closedDay : ''}`,
       kids.length ? 'Subtasks:\n' + kids.map(k => line(ix, list, k, { path: false, who: true })).join('\n') : '',
       'Context:\n' + (ctx || '(empty)'),
+      ...(await (async () => { const cm = (await queryEq(env, 'taskId', t.id, 'comments')).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at)));
+        const items = []; String(ctx || '').split('\n').forEach(l => { const m = l.match(/^\s*[-*]\s+\[( |x|X)\]\s*(.*)$/); if (m) items.push({ d: m[1] !== ' ', tx: m[2], w: 'page' }); });
+        cm.forEach(c => cmEff(c).split('\n').forEach((l, n) => { const m = l.match(/^\s*[-*•]\s+\[( |x|X)\]\s*(.*)$/); if (m) items.push({ d: m[1] !== ' ', tx: m[2], w: 'comment', cid: c.id, n }); }));
+        if (!items.length) return [];
+        const d = items.filter(x => x.d).length;
+        return [`Checklist: ${d}/${items.length} done (${Math.round(d / items.length * 100)}%), page first then comments:\n` + items.map(x => `- [${x.d ? 'x' : ' '}] ${x.tx} (${x.w}${x.cid ? ' cid:' + x.cid + ' item ' + (x.n + 1) : ''})`).join('\n')]; })()),
       ...(await (async () => { const cm = (await queryEq(env, 'taskId', t.id, 'comments')).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at))).slice(-15);
         return cm.length ? ['Comments:\n' + cm.map(c => `- ${c.byName || nameOfEmail(list, c.by)} (${String(c.at || '').slice(0, 10)}${c.edited ? ', edited' : ''}${c.kind === 'unblock' ? ', SOLVED' : c.kind === 'block' ? ', BLOCKED' : ''}${c.pollId ? ', VOTE pid:' + c.pollId : ''}): ${cmEff(c).slice(0, 400)} cid:${c.id}`).join('\n')] : []; })()),
       ...(await (async () => { const ps = await queryEq(env, 'taskId', t.id, 'polls'); return ps.length ? ['Votes:\n' + ps.map(p => pollText(p, list)).join('\n')] : []; })())].filter(Boolean).join('\n');
@@ -673,7 +695,8 @@ async function callTool(env, me, name, a = {}) {
           f.solved = { text: how.slice(0, 600), why: t.block.why || '', by: me.email, day: riyadhDay(), kind: kl, on };
           pendingComments.push({ text: how.slice(0, 1500), kind: 'unblock', blocker: kl, on });
         }
-        f.status = { todo: 'TODO', active: 'ACTIVE', done: 'DONE', backlog: 'Backlog', cancelled: 'Cancelled' }[s];
+        f.status = { todo: 'TODO', paused: 'TODO', active: 'ACTIVE', done: 'DONE', backlog: 'Backlog', cancelled: 'Cancelled' }[s];
+        f.parked = s === 'paused';   // Paused = To do in Notion, flagged here
         if (t.block && t.block.by) { f.block = null; if (t.block.added) { f.assigneeEmails = (t.assigneeEmails || []).filter(e => e !== t.block.by); f.assigneeNames = f.assigneeEmails.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee'); } }
       }
       const closed = CLOSED.includes(f.status); f.open = !closed; f.closedDay = closed ? riyadhDay() : ''; dirty.push('status');
@@ -687,6 +710,10 @@ async function callTool(env, me, name, a = {}) {
         writes.push(updateWrite(env, k.id, kf, [], me.email)); walk(k, lvl + 1, pillar, kf.objectiveId); });
       walk(t, f.level, f.pillarName, f.level === 1 ? t.id : f.objectiveId);
     }
+    let paused = [];
+    if (f.status === 'ACTIVE') { const own = (f.assigneeEmails || t.assigneeEmails || [])[0] || '';
+      paused = tasks.filter(x => x.id !== t.id && bucket(x.status) === 'active' && (x.assigneeEmails || [])[0] === own && !hasKids(ix, x) && Number(x.level) >= 2);
+      paused.forEach(x => writes.push(updateWrite(env, x.id, { status: 'TODO', parked: true, open: true, closedDay: '' }, ['status'], me.email))); }
     if (writes.length) await commit(env, writes);
     if (pendingComments.length) await commit(env, pendingComments.map(c => setWrite(env, 'comments/mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { ...((c.kind === 'block' || c.kind === 'unblock') ? cmPair(t, f, me, list) : cmTo({ ...t, ...f, block: f.block || t.block }, me, c.text, list)), taskId: t.id, text: c.text, kind: c.kind, blocker: c.blocker, on: c.on, by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])));
     if (a.context) await writeContext(env, t.id, a.context, a.context_mode, me.email);
@@ -697,7 +724,7 @@ async function callTool(env, me, name, a = {}) {
       else { const tm = await getTimer(env, me.email); if (tm && tm.task === t.id) tnote = await stopTimer(env, me.email); }
     }
     const after = { ...t, ...f };
-    return 'Updated: ' + line(index([...tasks.filter(x => x.id !== t.id), after]), list, after) + (a.context ? ' · context written' : '') + (tnote ? '\n' + tnote : '');
+    return 'Updated: ' + line(index([...tasks.filter(x => x.id !== t.id), after]), list, after) + (a.context ? ' · context written' : '') + (paused.length ? '\nPaused (one Active at a time): ' + paused.map(x => x.name).join(', ') : '') + (tnote ? '\n' + tnote : '');
   }
   if (name === 'logout') return doLogout(env, me, list, a);
   throw new Error('Unknown tool ' + name);
