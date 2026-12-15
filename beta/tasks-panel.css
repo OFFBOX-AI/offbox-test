@@ -4854,3 +4854,9 @@ body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-pla
 .obx-pform .wp.on { opacity: 1; color: #fff; border-color: rgba(255,200,60,0.6); background: rgba(255,200,60,0.12); }
 /* the people still to answer glow softly */
 .obx-poll.v3 .pst .obx-avatar { box-shadow: 0 0 0 1.5px rgba(255,200,60,0.7); }
+/* v422: no gavel. Double-click an answer to decide; a big stamp pops on the row so it is obvious */
+.obx-poll.v3 .pg { display: none !important; }
+.obx-poll.v3 .po3.stamp .pv3::after { content: "DECIDED"; position: absolute; right: 10px; top: 50%; padding: 2px 8px; border: 2px solid #39D98A; border-radius: 6px; color: #39D98A; font: 800 11px/1.2 inherit; letter-spacing: 0.12em; background: rgba(10,20,14,0.85); pointer-events: none; animation: obxStampIn 0.9s cubic-bezier(0.2,1.5,0.4,1) forwards; }
+.obx-poll.v3 .po3.stamp:not(.win) .pv3::after { content: "UNDONE"; border-color: #FFB020; color: #FFB020; }
+@keyframes obxStampIn { 0% { opacity: 0; transform: translateY(-50%) scale(2.2) rotate(-14deg); } 35% { opacity: 1; transform: translateY(-50%) scale(0.92) rotate(-8deg); } 55% { transform: translateY(-50%) scale(1.05) rotate(-8deg); } 80% { opacity: 1; transform: translateY(-50%) scale(1) rotate(-8deg); } 100% { opacity: 0; transform: translateY(-50%) scale(1) rotate(-8deg); } }
+.obx-poll.v3 .po3.win .pv3 { cursor: pointer; }

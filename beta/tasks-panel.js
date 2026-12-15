@@ -4935,7 +4935,7 @@ function pollHTML(pid, c) {
   const p = POLL.map.get(pid); if (!p) return `<div class="obx-poll ld"><i class="ti ti-chart-bar"></i>${esc(String((c && c.text) || 'Decision').split('\n')[0].replace(/^🗳️?\s*/, ''))}</div>`;
   const votes = p.votes || {}, tot = Object.keys(votes).length, me = canonical(st.me), mineV = votes[me.replace(/\./g, ',')];
   const by = (p.opts || []).map((o, i) => Object.entries(votes).filter(([, v]) => v === i).map(([e]) => e.replace(/,/g, '.')));
-  const canDecide = canonical(p.by) === me || (find(p.taskId) && canonical(ownerOf(find(p.taskId)) || '') === me);
+  const canDecide = canonical(p.by) === me || (Array.isArray(p.who) && p.who.some(w => canonical(w) === me)) || (find(p.taskId) && canonical(ownerOf(find(p.taskId)) || '') === me);
   // clean v3: click an answer to vote (click another to change, click yours again to take it back);
   // whoever asked or owns the task presses the gavel on an answer to decide, and can press another gavel to change it
   const tk = find(p.taskId), people = (p.who && p.who.length) ? p.who.map(canonical) : [...new Set([...(tk ? [ownerOf(tk), ...((tk.assigneeEmails || []).slice(1))] : []), p.by].filter(Boolean).map(canonical))];
@@ -4943,10 +4943,10 @@ function pollHTML(pid, c) {
   const cols = (p.opts || []).length >= 2 && (p.opts || []).every(o => String(o).length <= 22) ? ' two' : '';
   const decided = p.closed && p.decided != null;
   const rows = (p.opts || []).map((o, i) => { const n = by[i].length, pct = tot ? Math.round(n / tot * 100) : 0, win = p.decided === i && decided, lose = decided && !win;
-    return `<div class="po3${mineV === i ? ' mine' : ''}${win ? ' win' : ''}${lose ? ' lose' : ''}" style="--p:${pct}%"><button type="button" class="pv3" data-pv="${esc(pid)}" data-i="${i}" ${decided ? 'disabled' : ''} title="${decided ? '' : mineV === i ? 'Your vote (click to take it back)' : 'Vote for this'}"><span class="pf"></span>`
+    return `<div class="po3${mineV === i ? ' mine' : ''}${win ? ' win' : ''}${lose ? ' lose' : ''}" style="--p:${pct}%"><button type="button" class="pv3" data-pv="${esc(pid)}" data-i="${i}" ${decided && !canDecide ? 'disabled' : ''} title="${canDecide ? (win ? 'Double-click to undo the decision' : decided ? 'Double-click to make this the decision' : (mineV === i ? 'Your vote' : 'Click to vote') + ' · double-click to decide') : decided ? '' : mineV === i ? 'Your vote (click to take it back)' : 'Vote for this'}"><span class="pf"></span>`
       + `<span class="pc">${win ? '<i class="ti ti-circle-check-filled"></i>' : mineV === i ? '<i class="ti ti-circle-dot-filled"></i>' : '<i class="ti ti-circle"></i>'}</span><span class="pt">${esc(o)}</span>`
       + `<span class="pa">${by[i].slice(0, 4).map(e => avatarHTML(e, 'sm')).join('')}</span><span class="pn">${n || ''}</span></button>`
-      + (canDecide ? `<button type="button" class="pg${win ? ' on' : ''}" data-pdi="${esc(pid)}" data-i="${i}" title="${win ? 'Undo the decision' : 'Make this the decision'}"><i class="ti ti-gavel"></i></button>` : '') + `</div>`; }).join('');
+      + `</div>`; /* no gavel: deciders double-click the answer itself */ }).join('');
   const state = decided ? '<span class="pst ok">Decided</span>' : waiting.length ? `<span class="pst">${waiting.slice(0, 5).map(e => avatarHTML(e, 'sm')).join('')}<em>to vote</em></span>` : (tot ? '<span class="pst ok2"><i class="ti ti-checks"></i></span>' : '');
   return `<div class="obx-poll v3${decided ? ' decided' : ''}" data-pid="${esc(pid)}"><div class="ph3"><i class="ti ti-chart-bar"></i><span class="pq">${esc(p.q || '')}</span>${state}</div><div class="pl${cols}">${rows}</div></div>`;
 }
@@ -4968,7 +4968,7 @@ async function pollVote(pid, i) {
 let pollClickT = 0;
 async function pollDecideNow(pid, i) {
   const p = POLL.map.get(pid); if (!p) return;
-  const me = canonical(st.me), canDecide = canonical(p.by) === me || (find(p.taskId) && canonical(ownerOf(find(p.taskId)) || '') === me);
+  const me = canonical(st.me), canDecide = canonical(p.by) === me || (Array.isArray(p.who) && p.who.some(w => canonical(w) === me)) || (find(p.taskId) && canonical(ownerOf(find(p.taskId)) || '') === me);
   if (!canDecide) { toast('Only the person who asked or the task owner can decide.'); return; }
   const undo = p.closed && p.decided === i;   // pressing the decided answer again takes the decision back
   const f = undo ? { closed: false, decided: null, updatedAt: serverTimestamp() } : { closed: true, decided: i, decidedBy: me, decidedAt: serverTimestamp(), updatedAt: serverTimestamp() };
@@ -5022,7 +5022,9 @@ document.addEventListener('click', e => {
   const v = e.target.closest && e.target.closest('[data-pv]'); if (v) { e.preventDefault(); e.stopPropagation();
     // one click = vote; a double click = make it the decision (for whoever asked or owns the task)
     const pid = v.dataset.pv, i = +v.dataset.i; const row = v.closest('.po3');
-    if (e.detail >= 2) { const p = POLL.map.get(pid), me = canonical(st.me); if (p && (canonical(p.by) === me || (find(p.taskId) && canonical(ownerOf(find(p.taskId)) || '') === me))) { if (row) { row.classList.remove('stamp'); void row.offsetWidth; row.classList.add('stamp'); } pollDecideNow(pid, i); } return; }   // double click = decide
+    const pp = POLL.map.get(pid), meC = canonical(st.me), mayDecide = !!pp && (canonical(pp.by) === meC || (Array.isArray(pp.who) && pp.who.some(w => canonical(w) === meC)) || (find(pp.taskId) && canonical(ownerOf(find(pp.taskId)) || '') === meC));
+    if (pp && pp.closed && pp.decided != null && e.detail < 2) return;   // decided: single clicks do nothing, a double click changes or undoes it
+    if (e.detail >= 2) { const p = pp; if (mayDecide) { if (row) { row.classList.remove('stamp'); void row.offsetWidth; row.classList.add('stamp'); } pollDecideNow(pid, i); } return; }   // double click = decide
     if (row) { row.classList.remove('tap'); void row.offsetWidth; row.classList.add('tap'); }   // instant press feedback
     pollVote(pid, i); return; }
   const g = e.target.closest && e.target.closest('[data-pdi]'); if (g) { e.preventDefault(); e.stopPropagation(); const row = g.closest('.po3'); if (row) { row.classList.remove('stamp'); void row.offsetWidth; row.classList.add('stamp'); } pollDecideNow(g.dataset.pdi, +g.dataset.i); return; }
