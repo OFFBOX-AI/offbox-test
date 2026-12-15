@@ -2022,8 +2022,8 @@ function paintRow(el, t) {
   el.classList.toggle('helper', !canEdit(t) && isMine(t));
   el.style.setProperty('--s', COLOR[b]);
   let due = '';
-  if (b !== 'done' && t.deadline && t.deadline === today) due = `<span class="obx-due">TODAY</span>`;   // no LATE label (asked to drop it)
-  { const ms = actTotal(t); if (ms >= 60e3 || b === 'active') due = `<span class="obx-act${b === 'active' ? ' on' : b === 'parked' ? ' pz' : ''}" data-am="${Number(t.actMs) || 0}" data-aa="${b === 'active' ? (Number(t.actAt) || 0) : 0}" title="Time on this task (working hours)">${b === 'active' ? '<i class="sp"></i>' : b === 'parked' ? '<i class="pzb"></i>' : '<i class="ti ti-clock"></i>'}<span class="v">${actFmt(ms)}</span>${b === 'active' ? `<small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small>` : ''}</span>` + due; }
+  /* no TODAY / LATE labels on rows (asked to drop them: clutter) */
+  { const ms = actTotal(t); if (ms >= 60e3 || b === 'active') due = `<span class="obx-act${b === 'active' ? ' on' : b === 'parked' ? ' pz' : b === 'done' ? ' dn' : ''}" data-am="${Number(t.actMs) || 0}" data-aa="${b === 'active' ? (Number(t.actAt) || 0) : 0}" title="${b === 'done' ? 'Finished: total time on this task (working hours)' : 'Time on this task (working hours)'}">${b === 'active' ? '<i class="sp"></i>' : b === 'parked' ? '<i class="pzb"></i>' : b === 'done' ? '<i class="ti ti-flag-check"></i>' : '<i class="ti ti-clock"></i>'}<span class="v">${actFmt(ms)}</span>${b === 'active' ? `<small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small>` : ''}</span>` + due; }
   let mark = '';
   if (t._pending) mark = '<i class="obx-mark pending" title="Saving"></i>';
   else if (t.syncError) mark = `<i class="obx-mark err" title="${esc('Notion: ' + t.syncError + ' (retrying)')}"></i>`;

@@ -5134,3 +5134,6 @@ body:not(.obx-backpick) .obx-bp { display: none; }
 .obx-capn { font-size: 10px; letter-spacing: 1px; }
 #obx-list .obx-sec-n.obx-cap-full .obx-capbar i.on { animation: obxCapFull 2.4s ease-in-out infinite; }
 @keyframes obxCapFull { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
+/* Done: the timer stays, frozen and green, with a finish flag */
+.obx-act.dn { color: #39D98A; background: rgba(57,217,138,0.14); box-shadow: 0 0 0 1px rgba(57,217,138,0.5); }
+.obx-act.dn .ti { color: #39D98A; font-size: 11.5px; }
