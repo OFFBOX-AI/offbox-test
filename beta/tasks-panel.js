@@ -596,11 +596,13 @@ function render() {
     const box = st.sections[s.key];
     box.sec.hidden = false; box.sec.classList.toggle('empty', !rows.length);
     const nMine = s.key === 'active' ? rows.filter(t => isOwner(t)).length : 0;
-    const head = s.title, cnt = `${rows.length} ${rows.length === 1 ? 'TASK' : 'TASKS'}`;
+    const nMineC = s.key === 'active' ? rows.filter(t => isOwner(t)).length : 0;
+    const head = s.title, cnt = s.key === 'active' ? `${Math.min(nMineC, ACT_MAX)} / ${ACT_MAX}` : `${rows.length} ${rows.length === 1 ? 'TASK' : 'TASKS'}`;   /* Active counts your slots: 1 / 3 */
+    if (s.key === 'active') { box.num.classList.add('obx-capcnt'); box.num.title = `${Math.min(nMineC, ACT_MAX)} of ${ACT_MAX} Active slots in use`; }
     if (box.head.textContent !== head) box.head.textContent = head;
     if (s.key === 'active') { const cw = byId('obx-cap-active'), sig = nMine + '/' + ACT_MAX;   /* your Active slots, centred in the Active header */
       if (cw && cw.dataset.cap !== sig) { cw.dataset.cap = sig; cw.classList.toggle('full', nMine >= ACT_MAX); cw.title = `Active slots: ${Math.min(nMine, ACT_MAX)} of ${ACT_MAX} in use. A ${ACT_MAX + 1}th Active task pauses your oldest one.`;
-        cw.innerHTML = `<span class="obx-capbar">${Array.from({ length: ACT_MAX }, (_, i) => `<i class="${i < nMine ? 'on' : ''}"></i>`).join('')}</span><span class="obx-capn"><b>${Math.min(nMine, ACT_MAX)}</b>/${ACT_MAX}</span>`;
+        cw.innerHTML = `<span class="obx-capbar">${Array.from({ length: ACT_MAX }, (_, i) => `<i class="${i < nMine ? 'on' : ''}"></i>`).join('')}</span>`;
         if (st.ready) { cw.classList.remove('pop'); void cw.offsetWidth; cw.classList.add('pop'); } } }
     if (box.num.textContent !== cnt) { const had = box.num.textContent; box.num.textContent = cnt; if (had && st.ready) { box.num.classList.remove('pop'); void box.num.offsetWidth; box.num.classList.add('pop'); } }
     const kids = () => [...box.rows.children].filter(c => !c.classList.contains('obx-leaving'));
@@ -2025,7 +2027,8 @@ function paintRow(el, t) {
   el.style.setProperty('--s', COLOR[b]);
   let due = '';
   /* no TODAY / LATE labels on rows (asked to drop them: clutter) */
-  { const ms = actTotal(t); if (ms >= 60e3 || b === 'active') due = `<span class="obx-act${b === 'active' ? ' on' : b === 'parked' ? ' pz' : b === 'done' ? ' dn' : ''}" data-am="${Number(t.actMs) || 0}" data-aa="${b === 'active' ? (Number(t.actAt) || 0) : 0}" title="${b === 'done' ? 'Finished: total time on this task (working hours)' : 'Time on this task (working hours)'}">${b === 'active' ? '<i class="sp"></i>' : b === 'parked' ? '<i class="pzb"></i>' : b === 'done' ? '<i class="ti ti-circle-check-filled"></i>' : '<i class="ti ti-clock"></i>'}<span class="v">${actFmt(ms)}</span>${b === 'active' ? `<small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small>` : ''}</span>` + due; }
+  if (b === 'blocked') { const ms = blkTotal(t); due = `<span class="obx-act bk" title="Time blocked (working hours only: Sun-Thu, 9-1 and 2-5)"><i class="ti ti-hourglass-high"></i><span class="v">${actFmt(ms)}</span><small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small></span>`; }
+  else { const ms = actTotal(t); if (ms >= 60e3 || b === 'active') due = `<span class="obx-act${b === 'active' ? ' on' : b === 'parked' ? ' pz' : b === 'done' ? ' dn' : ''}" data-am="${Number(t.actMs) || 0}" data-aa="${b === 'active' ? (Number(t.actAt) || 0) : 0}" title="${b === 'done' ? 'Finished: total time on this task (working hours)' : 'Time on this task (working hours)'}">${b === 'active' ? '<i class="sp"></i>' : b === 'parked' ? '<i class="pzb"></i>' : b === 'done' ? '<i class="ti ti-circle-check-filled"></i>' : '<i class="ti ti-clock"></i>'}<span class="v">${actFmt(ms)}</span>${b === 'active' ? `<small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small>` : ''}</span>` + due; }
   let mark = '';
   if (t._pending) mark = '<i class="obx-mark pending" title="Saving"></i>';
   else if (t.syncError) mark = `<i class="obx-mark err" title="${esc('Notion: ' + t.syncError + ' (retrying)')}"></i>`;
@@ -9635,9 +9638,9 @@ setInterval(() => { try { personTimers(); } catch (e) {} }, 20000);
 window.__obxTime = () => allTasks().map(t => ({ n: t.name, s: t.status, own: isOwner(t), p: !!t._pending, busy: ACT_BUSY.has(t.id), a: t.actAt || 0, pk: !!t.parked }));
 // running timers tick every second, so it's clear they're moving
 setInterval(() => { if (document.hidden || document.body.classList.contains('obx-break')) return;
-  document.querySelectorAll('.obx-act.on, .obx-kt, .obx-ixc.tm.on').forEach(el => { const r = el.closest('[data-id]'); let t = r && find(r.dataset.id); if (el.classList.contains('obx-ixc')) { const ib = byId('obx-info-body'); t = ib && find(ib.dataset.task); }
+  document.querySelectorAll('.obx-act.on, .obx-act.bk, .obx-kt, .obx-ixc.tm.on').forEach(el => { const r = el.closest('[data-id]'); let t = r && find(r.dataset.id); if (el.classList.contains('obx-ixc')) { const ib = byId('obx-info-body'); t = ib && find(ib.dataset.task); }
     if (!t && el.classList.contains('obx-ptm')) { const pe = el.closest('.obx-person'); const em = pe && canonical(pe.dataset.email); t = em && allTasks().find(x => canonical(ownerOf(x)) === em && bucket(x.status) === 'active'); }
-    if (!t) return; const ms = actTotal(t), v = el.querySelector('.v'), sx = el.querySelector('.s'), a = actFmt(ms), b = String(Math.floor(ms / 1000) % 60).padStart(2, '0') + 's';
+    if (!t) return; const ms = el.classList.contains('bk') ? blkTotal(t) : actTotal(t), v = el.querySelector('.v'), sx = el.querySelector('.s'), a = actFmt(ms), b = String(Math.floor(ms / 1000) % 60).padStart(2, '0') + 's';
     if (v && v.textContent !== a) v.textContent = a; if (sx && sx.textContent !== b) { sx.textContent = b; sx.classList.remove('tk'); void sx.offsetWidth; sx.classList.add('tk'); } }); }, 1000);
 // ticking a box on the page or in a comment updates the progress chip
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#obx-doc, .obx-cmts')) { setTimeout(() => { try { tmPaint(); } catch (x) {} }, 350); setTimeout(() => { try { tmPaint(); } catch (x) {} }, 1500); } }, true);

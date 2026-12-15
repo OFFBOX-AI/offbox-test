@@ -5149,3 +5149,14 @@ body:not(.obx-backpick) .obx-bp { display: none; }
 .obx-ringall::after { content: 'RING ALL'; font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 1.2px; }
 .obx-ringall:hover { background: #FFB800; color: #0F0F0F; box-shadow: 0 0 12px rgba(255,184,0,0.45); }
 .obx-ringall:active { transform: translateY(1px); }
+/* Blocked: its own timer, amber, counting work hours only */
+.obx-act.bk { color: #FFB800; background: rgba(255,184,0,0.12); box-shadow: 0 0 0 1px rgba(255,184,0,0.5); }
+.obx-act.bk .ti { color: #FFB800; font-size: 12px; animation: obxHourglass 3s ease-in-out infinite; }
+@keyframes obxHourglass { 0%,40% { transform: rotate(0); } 50%,90% { transform: rotate(180deg); } 100% { transform: rotate(360deg); } }
+
+/* Active count box reads "1 / 3" */
+#obx-list .obx-sec-n.obx-capcnt { font-size: 12px; font-weight: 700; letter-spacing: 2px; text-shadow: 0 0 8px color-mix(in srgb, var(--sec) 55%, transparent); }
+/* centred header buttons: the capacity bars and RING ALL sit dead centre of their header */
+.obx-capw { gap: 0; padding: 0 9px; }
+.obx-ringall { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0 !important; }
+.obx-ringall:active { transform: translate(-50%, calc(-50% + 1px)); }
