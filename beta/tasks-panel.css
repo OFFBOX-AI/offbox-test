@@ -5036,3 +5036,8 @@ body > .container { height: calc(100vh - 24px) !important; }
 .obx-ix-prog { gap: 2px; } .obx-ix-prog i { height: 4px; border-radius: 0; }
 .obx-ixpop { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
 .obx-act { border-radius: 2px; }
+/* v449: the progress strip takes no space: it lies on the row's bottom line */
+.obx-ix-bar { position: relative; }
+.obx-ix-bar > .obx-ix-prog { position: absolute; left: 14px; right: 14px; bottom: -2px; padding: 0; height: 3px; pointer-events: auto; z-index: 1; }
+.obx-ix-bar > .obx-ix-prog i { height: 3px; }
+.obx-ix-bar > .obx-ix-prog i:not(.d):hover { transform: scaleY(2); }

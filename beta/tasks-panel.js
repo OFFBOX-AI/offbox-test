@@ -9574,7 +9574,7 @@ function tmPaint() {
   const it = ckItems(t); let strip = body.querySelector('.obx-ix-prog');
   if (!it.length) { if (strip) strip.remove(); return; }
   const sh = `<div class="obx-ix-prog" title="${it.filter(x => x.done).length} of ${it.length} done">` + it.slice(0, 60).map((x, k) => `<i class="${x.done ? 'd' : ''}${x.where === 'cm' ? ' c' : ''}" data-ck="${k}"></i>`).join('') + `</div>`;
-  if (!strip) { bar.insertAdjacentHTML('afterend', sh); } else if (strip.outerHTML !== sh) strip.outerHTML = sh;
+  if (!strip) { bar.insertAdjacentHTML('beforeend', sh); } else if (strip.outerHTML !== sh) strip.outerHTML = sh;
 }
 document.addEventListener('click', e => {
   let c = e.target.closest && e.target.closest('[data-ixc]'); const sg = !c && e.target.closest && e.target.closest('.obx-ix-prog i[data-ck]'); if (sg) c = { dataset: { ixc: 'seg', k: sg.dataset.ck } }; const pop = document.querySelector('.obx-ixpop-w');
