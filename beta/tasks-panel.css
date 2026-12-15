@@ -5201,3 +5201,8 @@ body.obx-break .obx-act.on .s, body.obx-off .obx-act.on .s { display: inline-blo
 body.obx-break .obx-act.on::after, body.obx-off .obx-act.on::after, body.obx-break .obx-kt:not(.pz):not(.bk)::after, body.obx-off .obx-kt:not(.pz):not(.bk)::after { content: none; }
 body.obx-break .obx-kt.bk::after { content: '\23F8 break'; margin-left: 4px; font-size: 9px; color: #B4C3D1; }
 body.obx-off .obx-kt.bk::after { content: '\23F8 off hours'; margin-left: 4px; font-size: 9px; color: #B4C3D1; }
+
+/* Today: the blocked timer replaces the amber label, so the label box goes clear and the timer is the amber pill */
+#obx-people .obx-dlist li .kl:has(.obx-kt.bk), .obx-fold1 li .kl:has(.obx-kt.bk) { background: none !important; padding: 0 !important; color: inherit !important; animation: none !important; display: inline-flex; align-items: center; gap: 4px; }
+.obx-dlist .obx-kt.bk { padding: 1px 6px 1px 2px; border-radius: 2px; color: #FFB800 !important; background: rgba(255,184,0,0.12); box-shadow: 0 0 0 1px rgba(255,184,0,0.5); font: 600 10px/1.5 'IBM Plex Mono', monospace; white-space: nowrap; }
+body.obx-break .obx-dlist .obx-kt.bk::after, body.obx-off .obx-dlist .obx-kt.bk::after { content: '\23F8'; margin-left: 2px; font-size: 9px; }
