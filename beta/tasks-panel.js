@@ -7168,7 +7168,7 @@ function cmGo(tid, cid, n = 0) {
   const look = k => { const box = byId('obx-cmts'), el = box && box.querySelector(`.obx-cm[data-cid="${CSS.escape(cid)}"]`);
     if (!el) { if (k < 30) return setTimeout(() => look(k + 1), 250); toast('That message was deleted or is not loaded.'); return; }
     if (box.classList.contains('min')) { const f = box.querySelector('.cmfold'); if (f) f.click(); }
-    setTimeout(() => { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('cm-hl'); void el.offsetWidth; el.classList.add('cm-hl'); setTimeout(() => el.classList.remove('cm-hl'), 3200); }, 380); };
+    setTimeout(() => { const lst = el.closest('.obx-cmts-l'); if (lst) { const d = el.getBoundingClientRect().top - lst.getBoundingClientRect().top - (lst.clientHeight - el.offsetHeight) / 2; lst.scrollTo({ top: lst.scrollTop + d, behavior: 'smooth' }); } /* scroll only the message list, never the page */ el.classList.remove('cm-hl'); void el.offsetWidth; el.classList.add('cm-hl'); setTimeout(() => el.classList.remove('cm-hl'), 3200); }, 380); };
   setTimeout(() => look(0), 300);
 }
 (() => { const q = new URLSearchParams(location.search), t = q.get('t'), cid = q.get('cm');
@@ -9334,3 +9334,16 @@ document.addEventListener('scroll', e => {
   window.addEventListener('scroll', pin, { passive: true }); document.addEventListener('scroll', e => { if (e.target === document || e.target === document.body) pin(); }, true);
   const _siv2 = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function (o) { const r = _siv2.call(this, o); pin(); setTimeout(pin, 120); setTimeout(pin, 700); return r; };
   setTimeout(pin, 800); setInterval(pin, 3000); }
+// "scroll into view" done our way: only the nearest list that really scrolls moves (smoothly); the page never does
+{ const _siv3 = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (o) {
+    const opt = typeof o === 'object' && o ? o : { block: o === false ? 'end' : 'start' };
+    let sc = this.parentElement; while (sc && sc !== document.body) { const c = getComputedStyle(sc); if (/(auto|scroll)/.test(c.overflowY) && sc.scrollHeight > sc.clientHeight + 1) break; sc = sc.parentElement; }
+    if (!sc || sc === document.body) return;   // nothing scrollable around it: leave the page alone
+    const r = this.getBoundingClientRect(), s = sc.getBoundingClientRect(), blk = opt.block || 'start'; let d;
+    if (blk === 'center') d = r.top - s.top - (sc.clientHeight - r.height) / 2;
+    else if (blk === 'end') d = r.bottom - s.bottom;
+    else if (blk === 'nearest') d = r.top < s.top ? r.top - s.top : r.bottom > s.bottom ? r.bottom - s.bottom : 0;
+    else d = r.top - s.top;
+    if (Math.abs(d) > 1) sc.scrollTo({ top: sc.scrollTop + d, behavior: opt.behavior === 'smooth' ? 'smooth' : 'auto' });
+  }; }
