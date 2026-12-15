@@ -9709,7 +9709,7 @@ setInterval(() => { try {
   const br = inBreak(), w = wtbGet(); document.body.classList.toggle('obx-break', br && !w);
   wtbBook();
   { const n = new Date(Date.now() + RIY), m = n.getUTCHours() * 60 + n.getUTCMinutes(), wd = [0, 1, 2, 3, 4].includes(n.getUTCDay());   /* outside 9-5 on work days, or a weekend: timers stand still */
-    document.body.classList.toggle('obx-off', !br && !(wd && m >= 540 && m < 1020)); }
+    document.body.classList.toggle('obx-offhrs', !br && !(wd && m >= 540 && m < 1020)); }
 } catch (e) {} }, 1000);
 
 // back from break (2 PM, work days): no pop-up. In Today, your own Active and Paused tasks glow softly with a small
