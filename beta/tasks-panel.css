@@ -4953,3 +4953,8 @@ body > .container { height: calc(100vh - 24px) !important; }
   background-size: auto, 4px 4px !important; animation: none !important; }
 .obx-idle .pk em { color: #7D93A8; }
 .obx-ix-tm .tp small { margin-left: 4px; font: 600 9px "IBM Plex Mono", monospace; letter-spacing: 0.5px; text-transform: uppercase; color: rgba(230,230,230,0.4); }
+/* v439: Paused = Active, frozen. The same diagonal light lines as Active, in slate, standing still. Clean, no grain. */
+.obx-row[style*="7D93A8"] .obx-chip, .obx-chip[style*="7D93A8"], .obx-chip-s[style*="7D93A8"], .obx-ix-pill[style*="7D93A8"], .obx-zchip[style*="7D93A8"] .obx-chip {
+  background-color: #7D93A8 !important; color: #0E1318 !important;
+  background-image: repeating-linear-gradient(45deg, transparent 0 7.2px, rgba(255,255,255,0.2) 7.2px 8.485px) !important;
+  background-size: 12px 12px !important; animation: none !important; }
