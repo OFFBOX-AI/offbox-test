@@ -3542,7 +3542,9 @@ function initSelfUpdate() {
       pending = true; nextV = m[1]; tryReload();
     } catch (e) {}
   };
-  const busy = () => st.dd || st.editing || (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) || (document.activeElement && document.activeElement.isContentEditable);
+  // never yank the page from someone using it: update by itself only when the tab is in the background or nobody touched it for 5 minutes
+  if (!initSelfUpdate._act) { initSelfUpdate._act = Date.now(); ['pointerdown', 'keydown', 'wheel'].forEach(ev => addEventListener(ev, () => { initSelfUpdate._act = Date.now(); }, { passive: true, capture: true })); }
+  const busy = () => st.dd || st.editing || (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) || (document.activeElement && document.activeElement.isContentEditable) || (!document.hidden && Date.now() - initSelfUpdate._act < 5 * 60e3);
   const tryReload = () => {
     if (!pending) return;
     if (busy()) {   // you're in the middle of something: tell you, and let you update when you're ready
@@ -3553,7 +3555,7 @@ function initSelfUpdate() {
     try { if (sessionStorage.getItem('obx_upd_to') === nextV) { obxToast(`Old version v${PANEL_V} · newest v${nextV}`, { kind: 'warn', sticky: true, refresh: true, action: { label: 'Refresh', fn: hardRefresh } }); pending = false; return; } sessionStorage.setItem('obx_upd_to', nextV); } catch (e) {}
     obxToast(`Updating to version ${nextV || 'new'}…`, { kind: 'update', from: PANEL_V, to: nextV, ms: 2600 });
     try { if (typeof window.saveDraft === 'function') window.saveDraft(); } catch (e) {}   // your answers are kept and come back after the reload
-    setTimeout(() => { if (!busy()) { window.__obxUpdating = true; location.reload(); } else setTimeout(tryReload, 4000); }, 1200);
+    setTimeout(() => { if (!busy()) { window.__obxUpdating = true; hardRefresh(); } else setTimeout(tryReload, 4000); }, 1200);   // a fresh fetch, so it never lands on the old copy and asks again
   };
   setTimeout(check, 5000); setInterval(check, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
@@ -6996,6 +6998,7 @@ function closeSide() {
 }
 // the full page starts under the clock row and ends level with the tasks card
 function fitSide() {
+  if (document.documentElement.classList.contains('obx-fixedpage')) { if (document.body.scrollTop) document.body.scrollTop = 0; if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0; }   // a page nudged by a focus or jump made the measure short: put it back first
   const card = byId('obx-card'), sd = byId('obx-wide'), inn = byId('obx-wide-in'), c = document.querySelector('.container'); if (!card || !sd || !inn || !c) return;
   // measured on screen: the clock is pinned, so its offsetTop drifts with scrolling and can't be trusted
   const hr = c.querySelector('.header-row'), cr = c.getBoundingClientRect(), hb = hr ? hr.getBoundingClientRect().bottom - cr.top : 0;
