@@ -4938,8 +4938,9 @@ function pollHTML(pid, c) {
   const canDecide = canonical(p.by) === me || (find(p.taskId) && canonical(ownerOf(find(p.taskId)) || '') === me);
   // clean v3: click an answer to vote (click another to change, click yours again to take it back);
   // whoever asked or owns the task presses the gavel on an answer to decide, and can press another gavel to change it
-  const tk = find(p.taskId), people = [...new Set([...(tk ? [ownerOf(tk), ...((tk.assigneeEmails || []).slice(1))] : []), p.by].filter(Boolean).map(canonical))];
+  const tk = find(p.taskId), people = (p.who && p.who.length) ? p.who.map(canonical) : [...new Set([...(tk ? [ownerOf(tk), ...((tk.assigneeEmails || []).slice(1))] : []), p.by].filter(Boolean).map(canonical))];
   const voted = new Set(Object.keys(votes).map(k => canonical(k.replace(/,/g, '.')))), waiting = p.closed ? [] : people.filter(e => !voted.has(e));
+  const cols = (p.opts || []).length >= 2 && (p.opts || []).every(o => String(o).length <= 22) ? ' two' : '';
   const decided = p.closed && p.decided != null;
   const rows = (p.opts || []).map((o, i) => { const n = by[i].length, pct = tot ? Math.round(n / tot * 100) : 0, win = p.decided === i && decided, lose = decided && !win;
     return `<div class="po3${mineV === i ? ' mine' : ''}${win ? ' win' : ''}${lose ? ' lose' : ''}" style="--p:${pct}%"><button type="button" class="pv3" data-pv="${esc(pid)}" data-i="${i}" ${decided ? 'disabled' : ''} title="${decided ? '' : mineV === i ? 'Your vote (click to take it back)' : 'Vote for this'}"><span class="pf"></span>`
@@ -4947,7 +4948,7 @@ function pollHTML(pid, c) {
       + `<span class="pa">${by[i].slice(0, 4).map(e => avatarHTML(e, 'sm')).join('')}</span><span class="pn">${n || ''}</span></button>`
       + (canDecide ? `<button type="button" class="pg${win ? ' on' : ''}" data-pdi="${esc(pid)}" data-i="${i}" title="${win ? 'Undo the decision' : 'Make this the decision'}"><i class="ti ti-gavel"></i></button>` : '') + `</div>`; }).join('');
   const state = decided ? '<span class="pst ok">Decided</span>' : waiting.length ? `<span class="pst">${waiting.slice(0, 5).map(e => avatarHTML(e, 'sm')).join('')}<em>to vote</em></span>` : (tot ? '<span class="pst ok2"><i class="ti ti-checks"></i></span>' : '');
-  return `<div class="obx-poll v3${decided ? ' decided' : ''}" data-pid="${esc(pid)}"><div class="ph3"><i class="ti ti-chart-bar"></i><span class="pq">${esc(p.q || '')}</span>${state}</div><div class="pl">${rows}</div></div>`;
+  return `<div class="obx-poll v3${decided ? ' decided' : ''}" data-pid="${esc(pid)}"><div class="ph3"><i class="ti ti-chart-bar"></i><span class="pq">${esc(p.q || '')}</span>${state}</div><div class="pl${cols}">${rows}</div></div>`;
 }
 function paintPolls() {
   document.querySelectorAll('.obx-poll[data-pid], .obx-poll.ld').forEach(el => { const pid = el.dataset.pid || (el.closest('[data-poll]') || {}).dataset && el.closest('[data-poll]').dataset.poll; if (!pid) return; const h = pollHTML(pid); const w = document.createElement('div'); w.innerHTML = h; const n = w.firstElementChild; if (n && el.outerHTML !== n.outerHTML) el.replaceWith(n); });
@@ -4992,10 +4993,15 @@ function pollDecideMenu(btn, pid) {
 function pollForm(anchor, onDone) {
   document.querySelectorAll('.obx-pform').forEach(x => x.remove());
   const f = document.createElement('div'); f.className = 'obx-pform';
-  f.innerHTML = `<div class="h"><i class="ti ti-chart-bar"></i>New decision</div><input class="q" maxlength="200" placeholder="What do we need to decide?"><div class="os"><input class="o" maxlength="80" placeholder="Choice 1"><input class="o" maxlength="80" placeholder="Choice 2"></div><button type="button" class="add"><i class="ti ti-plus"></i>Add a choice</button><div class="ft"><button type="button" class="cn">Cancel</button><button type="button" class="ok">Post</button></div>`;
+  f.innerHTML = `<div class="h"><i class="ti ti-chart-bar"></i>New decision</div><input class="q" maxlength="200" placeholder="What do we need to decide?"><div class="os"><input class="o" maxlength="80" placeholder="Choice 1"><input class="o" maxlength="80" placeholder="Choice 2"></div><button type="button" class="add"><i class="ti ti-plus"></i>Add a choice</button><div class="wl">Who decides</div><div class="whos"></div><div class="ft"><button type="button" class="cn">Cancel</button><button type="button" class="ok">Post</button></div>`;
   document.body.appendChild(f);
   const r = anchor.getBoundingClientRect(), h = 300; f.style.left = Math.max(8, Math.min(innerWidth - 340, r.left)) + 'px'; f.style.top = (r.top - h - 8 > 8 ? r.top - h - 8 : r.bottom + 8) + 'px';
   const q = f.querySelector('.q'); q.focus();
+  // pick the people who should vote: they get tagged (a notification) and the box shows who still has to answer
+  { const tk0 = find(CM.id || st.sel), pre = new Set(tk0 ? [ownerOf(tk0), ...((tk0.assigneeEmails || []).slice(1))].filter(Boolean).map(canonical) : []), seen = new Set();
+    const ppl = (st.people || []).map(x => canonical(x.email)).filter(e => e && !seen.has(e) && seen.add(e));
+    f.querySelector('.whos').innerHTML = ppl.map(e => `<button type="button" class="wp${pre.has(e) ? ' on' : ''}" data-e="${esc(e)}" title="${esc(nameOf(e) || e)}">${avatarHTML(e, 'sm')}<span>${esc(String(nameOf(e) || e).split(' ')[0])}</span></button>`).join('');
+    f.querySelector('.whos').onclick = e => { const b = e.target.closest('.wp'); if (b) b.classList.toggle('on'); }; }
   f.querySelector('.add').onclick = () => { const os = f.querySelector('.os'); if (os.children.length >= 6) return; const i = document.createElement('input'); i.className = 'o'; i.maxLength = 80; i.placeholder = 'Choice ' + (os.children.length + 1); os.appendChild(i); i.focus(); };
   const close = () => f.remove();
   f.querySelector('.cn').onclick = close;
@@ -5005,8 +5011,9 @@ function pollForm(anchor, onDone) {
     if (!qq || opts.length < 2) { toast('Write the question and at least 2 choices.'); return; }
     const tid = CM.id || st.sel; if (!tid) return; close();
     try {
-      const ref = await addDoc(collection(db, 'polls'), { taskId: tid, q: qq.slice(0, 200), opts: opts.slice(0, 6), votes: {}, closed: false, decided: null, by: canonical(st.me), byName: nameOf(st.me) || '', at: serverTimestamp(), updatedAt: serverTimestamp() });
-      POLL.map.set(ref.id, { id: ref.id, taskId: tid, q: qq, opts, votes: {}, closed: false, decided: null, by: canonical(st.me) });
+      const who = [...f.querySelectorAll('.wp.on')].map(b => b.dataset.e);
+      const ref = await addDoc(collection(db, 'polls'), { taskId: tid, q: qq.slice(0, 200), opts: opts.slice(0, 6), votes: {}, closed: false, decided: null, who, by: canonical(st.me), byName: nameOf(st.me) || '', at: serverTimestamp(), updatedAt: serverTimestamp() });
+      POLL.map.set(ref.id, { id: ref.id, taskId: tid, q: qq, opts, votes: {}, closed: false, decided: null, who, by: canonical(st.me) });
       onDone(ref.id, qq, opts);
     } catch (e) { toast('Not created: ' + (e.code || e.message)); }
   };
@@ -7181,7 +7188,8 @@ function cmWrite(id, fields) {
 }
 async function addComment(taskId, text, kind, extra) {
   text = String(text || '').trim(); if (!text) return;
-  const also = (extra && extra.toAlso) || []; if (extra) delete extra.toAlso;
+  const pw = extra && extra.pollId && POLL.map.get(extra.pollId);   // a new decision tags the people picked to decide
+  const also = [...((extra && extra.toAlso) || []), ...((pw && pw.who) || [])]; if (extra) delete extra.toAlso;
   const to = (kind === 'block' || kind === 'unblock') ? blockPair(taskId, also) : cmRecipients(taskId, text, also);
   const d = { taskId, text: text.slice(0, 4000), kind: kind || 'comment', by: canonical(st.me), byName: nameOf(st.me) || '', at: serverTimestamp(), dirty: true, source: 'panel', ...(extra || {}), to, toDay: to.map(e => e + '|' + todayStr()) };
   CM.list.push({ id: 'tmp' + Date.now(), ...d, at: { seconds: Date.now() / 1000 }, _pending: true }); if (CM.id === taskId) paintComments();
@@ -9318,3 +9326,11 @@ document.addEventListener('scroll', e => {
   Element.prototype.scrollIntoView = function (o) { const r = _siv.call(this, o); try { fixUp(this); setTimeout(() => fixUp(this), 120); setTimeout(() => fixUp(this), 700); } catch (e) {} return r; };
   // and once on load, in case it already happened
   setTimeout(() => { ['obx-qbar', 'obx-info-body'].forEach(id => { const x = byId(id); if (x && x.scrollTop && getComputedStyle(x).overflowY === 'hidden') x.scrollTop = 0; }); }, 1500); }
+// the real culprit: the page itself (body) can't scroll, but jumping to something used to push it up, hiding the
+// tasks bar and cutting the clock. Keep it at the top, always.
+{ const pin = () => { const b = document.body, h = document.documentElement;
+    if (b && b.scrollTop && getComputedStyle(b).overflowY === 'hidden') b.scrollTop = 0;
+    if (h && h.scrollTop && (getComputedStyle(h).overflowY === 'hidden' || (b && getComputedStyle(b).overflowY === 'hidden'))) h.scrollTop = 0; };
+  window.addEventListener('scroll', pin, { passive: true }); document.addEventListener('scroll', e => { if (e.target === document || e.target === document.body) pin(); }, true);
+  const _siv2 = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function (o) { const r = _siv2.call(this, o); pin(); setTimeout(pin, 120); setTimeout(pin, 700); return r; };
+  setTimeout(pin, 800); setInterval(pin, 3000); }

@@ -4843,3 +4843,14 @@ body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-pla
 .obx-poll.v3 .po3.stamp .pg i { animation: obxGavel 0.5s ease-out; }
 @keyframes obxPollStamp { 0% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(57,217,138,0.7); } 60% { transform: scale(1.02); } 100% { transform: none; box-shadow: 0 0 0 10px rgba(57,217,138,0); } }
 @keyframes obxGavel { 0% { transform: rotate(0); } 35% { transform: rotate(-35deg); } 60% { transform: rotate(12deg); } 100% { transform: rotate(0); } }
+/* short answers sit side by side (Yes | No, or 2 x 2) */
+.obx-poll.v3 .pl.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.obx-poll.v3 .pl.two .po3:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* "who decides" picker in the new-decision card */
+.obx-pform .wl { margin: 8px 0 4px; font: 700 9.5px 'IBM Plex Mono', monospace; letter-spacing: 1px; text-transform: uppercase; color: rgba(230,230,230,0.5); }
+.obx-pform .whos { display: flex; flex-wrap: wrap; gap: 5px; }
+.obx-pform .wp { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 3px; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; background: transparent; color: rgba(230,230,230,0.6); cursor: pointer; font: 500 11px 'IBM Plex Sans', system-ui, sans-serif; opacity: 0.6; }
+.obx-pform .wp .obx-avatar { width: 18px !important; height: 18px !important; }
+.obx-pform .wp.on { opacity: 1; color: #fff; border-color: rgba(255,200,60,0.6); background: rgba(255,200,60,0.12); }
+/* the people still to answer glow softly */
+.obx-poll.v3 .pst .obx-avatar { box-shadow: 0 0 0 1.5px rgba(255,200,60,0.7); }
