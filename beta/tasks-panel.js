@@ -9693,3 +9693,22 @@ setInterval(() => { try {
   if (br && !w) document.querySelectorAll('.obx-act.on .v, .obx-kt:not(.pz) .v, .obx-ixc.tm.on .v').forEach(v => { if (v.textContent !== 'break') v.textContent = 'break'; });
 } catch (e) {} }, 1000);
 
+// back from break (2 PM, work days): everyone picks what they're on now, so the team sees it straight away
+function backAsk() {
+  if (!st.user || document.querySelector('.obx-idle')) return;
+  const n = new Date(Date.now() + RIY), m = n.getUTCHours() * 60 + n.getUTCMinutes(), day = n.toISOString().slice(0, 10);
+  if (!WK_DAYS.includes(n.getUTCDay()) || m < 14 * 60 || m >= 15 * 60 || LS.get('obx_backask', '') === day) return;
+  const me = allTasks().filter(x => isOwner(x) && !(typeof isParent === 'function' && isParent(x)));
+  const cur = me.find(x => bucket(x.status) === 'active'), pick = me.filter(x => x !== cur && (bk(x) === 'parked' || bucket(x.status) === 'todo')).sort((a, b) => (b.parked ? 1 : 0) - (a.parked ? 1 : 0)).slice(0, 5);
+  if (!cur && !pick.length) return;
+  LS.set('obx_backask', day);
+  const box = document.createElement('div'); box.className = 'obx-idle start';
+  box.innerHTML = `<div class="ic"><i class="ti ti-coffee"></i></div><div class="tx"><b>Back from break: what are you on now?</b><small>Your pick goes Active so the team sees it.</small><div class="pk">${cur ? `<button type="button" data-id="${esc(cur.id)}" class="keep"><em>KEEP</em>${esc(cur.name)}</button>` : ''}${pick.map(x => `<button type="button" data-id="${esc(x.id)}">${x.parked ? '<em>PAUSED</em>' : ''}${esc(x.name)}</button>`).join('')}</div><div class="bt"><button type="button" class="n">Later</button></div></div>`;
+  document.body.appendChild(box); requestAnimationFrame(() => box.classList.add('in'));
+  try { tone('comment'); } catch (e) {}
+  const close = () => { box.classList.remove('in'); setTimeout(() => box.remove(), 250); };
+  box.querySelector('.n').onclick = close;
+  box.querySelectorAll('.pk button').forEach(b => { b.onclick = () => { const t = find(b.dataset.id); close(); if (t && bucket(t.status) !== 'active') setStatus(t, 'ACTIVE'); else if (t) toast('Still on ' + t.name); }; });
+}
+setInterval(() => { try { backAsk(); } catch (e) {} }, 20000);
+setTimeout(() => { try { backAsk(); } catch (e) {} }, 10000);

@@ -5109,3 +5109,4 @@ body.obx-break .obx-act.on, body.obx-break .obx-ixc.tm.on { color: #B4C3D1 !impo
 body.obx-break .obx-kt:not(.pz) { color: #B4C3D1; }
 body.obx-break .obx-act.on .sp, body.obx-break .obx-kt .sp, body.obx-break .obx-ixc .sp { animation: none; border-color: rgba(125,147,168,0.5); }
 body.obx-break .obx-act.on .s { display: none; }
+.obx-idle .pk .keep { background: rgba(67,217,255,0.14); } .obx-idle .pk .keep em { color: #43D9FF; }
