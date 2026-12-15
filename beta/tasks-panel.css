@@ -5063,3 +5063,16 @@ body > .container { height: calc(100vh - 24px) !important; }
 @keyframes obxCmHl3 { 0%, 30% { box-shadow: 0 0 0 2px rgba(255,221,67,0.95), 0 0 16px rgba(255,221,67,0.35); } 42% { box-shadow: 0 0 0 2px rgba(255,221,67,0.45), 0 0 8px rgba(255,221,67,0.15); } 54% { box-shadow: 0 0 0 2px rgba(255,221,67,0.9), 0 0 16px rgba(255,221,67,0.3); } 100% { box-shadow: 0 0 0 2px rgba(255,221,67,0), 0 1px 2px rgba(0,0,0,0.45); } }
 .obx-cm.cm-hl .b { animation: obxCmHl3 2.4s ease-out !important; }
 .obx-cknext { animation-duration: 1.4s !important; }
+/* v460: instant highlight with a quick flicker on arrival; checklist list */
+@keyframes obxCmHl4 { 0% { box-shadow: 0 0 0 2px rgba(255,221,67,1), 0 0 18px rgba(255,221,67,0.45); } 6% { box-shadow: 0 0 0 2px rgba(255,221,67,0.15), 0 0 0 rgba(255,221,67,0); } 12% { box-shadow: 0 0 0 2px rgba(255,221,67,1), 0 0 18px rgba(255,221,67,0.45); } 18% { box-shadow: 0 0 0 2px rgba(255,221,67,0.2), 0 0 0 rgba(255,221,67,0); } 24%, 55% { box-shadow: 0 0 0 2px rgba(255,221,67,0.95), 0 0 16px rgba(255,221,67,0.35); } 100% { box-shadow: 0 0 0 2px rgba(255,221,67,0), 0 1px 2px rgba(0,0,0,0.45); } }
+.obx-cm.cm-hl .b { animation: obxCmHl4 2.4s linear !important; }
+@keyframes obxCkNext2 { 0% { background: rgba(57,217,138,0.35); } 6% { background: transparent; } 12% { background: rgba(57,217,138,0.35); } 18% { background: transparent; } 24%, 50% { background: rgba(57,217,138,0.28); box-shadow: 0 0 0 2px rgba(57,217,138,0.6); } 100% { background: transparent; box-shadow: none; } }
+.obx-cknext { animation: obxCkNext2 1.6s linear !important; }
+.obx-ixpop.ckl { width: 340px; max-height: 60vh; overflow: auto; gap: 2px; }
+.obx-ixpop .g { margin-top: 6px; font: 700 9.5px 'IBM Plex Mono', monospace; letter-spacing: 1px; text-transform: uppercase; color: rgba(230,230,230,0.4); }
+.obx-ixpop .ck-r { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; border: 0; background: none; color: #e8e8e8; font: 13px 'IBM Plex Sans', system-ui, sans-serif; text-align: left; cursor: pointer; }
+.obx-ixpop .ck-r:hover { background: rgba(255,255,255,0.06); }
+.obx-ixpop .ck-r span { flex: 1; min-width: 0; }
+.obx-ixpop .ck-r .bx { flex: none; width: 14px; height: 14px; border: 1.5px solid rgba(230,230,230,0.4); display: grid; place-items: center; font-size: 10px; font-style: normal; }
+.obx-ixpop .ck-r.d .bx { background: #39D98A; border-color: #39D98A; color: #06220f; }
+.obx-ixpop .ck-r.d span { color: rgba(230,230,230,0.45); text-decoration: line-through; }

@@ -7143,10 +7143,10 @@ document.addEventListener('click', e => {
   try { selectTask(id); } catch (x) {}
   let n = 0; const look = () => { n++;
     const list = (typeof CM !== 'undefined' && CM.id === id && Array.isArray(CM.list)) ? CM.list : null;
-    if (!list) { if (n < 20) setTimeout(look, 200); return; }
+    if (!list) { if (n < 60) setTimeout(look, 50); return; }
     const c = [...list].reverse().find(x => x.kind === 'unblock' || /^\s*(✅\s*)?solved\b/i.test(String(x.text || '')));
-    if (c) cmGo(id, c.id); else if (n < 20) setTimeout(look, 200); };
-  setTimeout(look, 150);
+    if (c) cmGo(id, c.id); else if (n < 60) setTimeout(look, 50); };
+  look();
 }, true);
 function blkNote(t, k) {
   if (k === 'unblock' || k === 'blocked') return '';
@@ -7221,10 +7221,10 @@ function cmGo(tid, cid, n = 0) {
   if (!document.body.classList.contains('obx-open')) { const tab = byId('obx-tab'); if (tab) tab.click(); }
   selectTask(tid); try { revealInTree(tid, true); } catch (e) {}
   const look = k => { const box = byId('obx-cmts'), el = box && box.querySelector(`.obx-cm[data-cid="${CSS.escape(cid)}"]`);
-    if (!el) { if (k < 30) return setTimeout(() => look(k + 1), 250); toast('That message was deleted or is not loaded.'); return; }
+    if (!el) { if (k < 60) return setTimeout(() => look(k + 1), k < 20 ? 40 : 250); toast('That message was deleted or is not loaded.'); return; }
     if (box.classList.contains('min')) { const f = box.querySelector('.cmfold'); if (f) f.click(); }
-    setTimeout(() => { const lst = el.closest('.obx-cmts-l'); if (lst) { const d = el.getBoundingClientRect().top - lst.getBoundingClientRect().top - (lst.clientHeight - el.offsetHeight) / 2; lst.scrollTo({ top: lst.scrollTop + d, behavior: 'smooth' }); } /* scroll only the message list, never the page */ el.classList.remove('cm-hl'); void el.offsetWidth; el.classList.add('cm-hl'); setTimeout(() => el.classList.remove('cm-hl'), 3200); }, 380); };
-  setTimeout(() => look(0), 300);
+    setTimeout(() => { const lst = el.closest('.obx-cmts-l'); if (lst) { const d = el.getBoundingClientRect().top - lst.getBoundingClientRect().top - (lst.clientHeight - el.offsetHeight) / 2; lst.scrollTo({ top: lst.scrollTop + d, behavior: 'smooth' }); } /* scroll only the message list, never the page */ el.classList.remove('cm-hl'); void el.offsetWidth; el.classList.add('cm-hl'); setTimeout(() => el.classList.remove('cm-hl'), 2400); }, 0); };
+  look(0);
 }
 (() => { const q = new URLSearchParams(location.search), t = q.get('t'), cid = q.get('cm');
   if (t && cid) { const u = new URL(location.href); u.searchParams.delete('t'); u.searchParams.delete('cm'); history.replaceState(null, '', u.toString()); setTimeout(() => cmGo(t, cid), 1200); } })();
@@ -9550,10 +9550,10 @@ function tmPopHTML(t) {
 // checklist items: the page's to-dos, then every comment's - [ ] lines
 function ckItems(t) {
   const out = [];
-  document.querySelectorAll('#obx-doc .obx-pb.k-to_do').forEach(el => { const b = el.querySelector('.ck'); if (b) out.push({ where: 'page', el, done: b.classList.contains('on') }); });
+  document.querySelectorAll('#obx-doc .obx-pb.k-to_do').forEach(el => { const b = el.querySelector('.ck'); if (b) out.push({ where: 'page', el, done: b.classList.contains('on'), text: ((el.querySelector('.tx') || el).textContent || '').trim() }); });
   let list = (typeof CM !== 'undefined' && CM.id === t.id && Array.isArray(CM.list) && CM.list.length) ? CM.list : null;
   if (list) (window.__ckc = window.__ckc || {})[t.id] = list; else list = (window.__ckc || {})[t.id] || [];
-  list.filter(c => !c.deleted && !c.del).forEach(c => { const txt = typeof cmEff === 'function' ? cmEff(c) : String(c.text || ''); (txt.match(/^\s*[-*•]\s+\[( |x|X)\]/gm) || []).forEach((m, i) => out.push({ where: 'cm', cid: c.id, i, done: /\[(x|X)\]/.test(m) })); });
+  list.filter(c => !c.deleted && !c.del).forEach(c => { const txt = typeof cmEff === 'function' ? cmEff(c) : String(c.text || ''); (txt.match(/^\s*[-*•]\s+\[( |x|X)\].*$/gm) || []).forEach((m, i) => out.push({ where: 'cm', cid: c.id, i, done: /\[(x|X)\]/.test(m), text: m.replace(/^\s*[-*•]\s+\[( |x|X)\]\s*/, '').replace(/[*_`~]/g, '').trim(), by: c.by })); });
   return out;
 }
 function ckChipHTML(t) {
@@ -9573,7 +9573,7 @@ function ckNext(t) {
   else { if (cbox && cbox.classList.contains('min')) fold(); setFull(true); }
   if (x.where === 'page') { const sc = byId('obx-docscroll'); if (sc && x.el.isConnected) setTimeout(() => { const d = x.el.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight / 3; sc.scrollTo({ top: sc.scrollTop + d, behavior: 'smooth' }); }, 260); flash(x.el); return; }
   if (typeof cmGo === 'function') cmGo(t.id, x.cid);
-  setTimeout(() => { const b = document.querySelector(`.obx-cm[data-cid="${CSS.escape(x.cid)}"]`) || document.querySelector(`[data-cid="${CSS.escape(x.cid)}"]`); const lis = b ? [...b.querySelectorAll('li')].filter(li => /\[ \]|ckb|input/.test(li.innerHTML) || li.querySelector('.ckb, input')) : []; flash(lis[x.i] || b); }, 700);
+  const hl = (k = 0) => { const b = document.querySelector(`.obx-cm[data-cid="${CSS.escape(x.cid)}"]`) || document.querySelector(`[data-cid="${CSS.escape(x.cid)}"]`); const lis = b ? [...b.querySelectorAll('li')].filter(li => /\[ \]|ckb|input/.test(li.innerHTML) || li.querySelector('.ckb, input')) : []; if (!b && k < 40) return setTimeout(() => hl(k + 1), 40); flash(lis[x.i] || b); }; hl();
 }
 function tmPaint() {
   const body = byId('obx-info-body'), tid = body && body.dataset.task, bar = body && body.querySelector('.obx-ix-bar'); if (!tid || !bar) return;
@@ -9593,7 +9593,14 @@ document.addEventListener('click', e => {
   let c = e.target.closest && e.target.closest('[data-ixc]'); const sg = !c && e.target.closest && e.target.closest('.obx-ix-prog i[data-ck]'); if (sg) c = { dataset: { ixc: 'seg', k: sg.dataset.ck } }; const pop = document.querySelector('.obx-ixpop-w');
   if (!c) { if (pop && !e.target.closest('.obx-ixpop-w')) pop.remove(); return; }
   e.preventDefault(); e.stopPropagation(); const body = byId('obx-info-body'), t = body && find(body.dataset.task); if (!t) return;
-  if (c.dataset.ixc === 'ck') { ckNext(t); return; }
+  if (c.dataset.ixc === 'ck') { if (pop) { pop.remove(); return; }
+    const it = ckItems(t), d = it.filter(x => x.done).length, row = (x, k) => `<button type="button" class="ck-r${x.done ? ' d' : ''}" data-ck="${k}"><i class="bx">${x.done ? '<i class="ti ti-check"></i>' : ''}</i><span>${esc(x.text || 'Item')}</span>${x.where === 'cm' && x.by ? avatarHTML(x.by, 'sm') : ''}</button>`;
+    const pg = it.map((x, k) => [x, k]).filter(([x]) => x.where === 'page'), cm = it.map((x, k) => [x, k]).filter(([x]) => x.where === 'cm');
+    const w = document.createElement('div'); w.className = 'obx-ixpop-w';
+    w.innerHTML = `<div class="obx-ixpop ckl"><div class="h">Checklist <small>${d}/${it.length} done</small></div>` + (pg.length ? `<div class="g">Page</div>` + pg.map(([x, k]) => row(x, k)).join('') : '') + (cm.length ? `<div class="g">Comments</div>` + cm.map(([x, k]) => row(x, k)).join('') : '') + (it.length ? '' : '<div class="e">No checklist yet.</div>') + `</div>`;
+    document.body.appendChild(w); const r = c.getBoundingClientRect(); w.style.top = Math.round(r.bottom + 6) + 'px'; w.style.left = Math.round(Math.max(8, Math.min(innerWidth - w.offsetWidth - 8, r.right - w.offsetWidth))) + 'px';
+    w.addEventListener('click', ev => { const b = ev.target.closest('.ck-r'); if (!b) return; ev.stopPropagation(); w.remove(); CK_AT = Number(b.dataset.ck) - 1; ckNext(t); });
+    return; }
   if (c.dataset.ixc === 'seg') { CK_AT = Number(c.dataset.k) - 1; ckNext(t); return; }
   if (pop) { pop.remove(); return; }
   const w = document.createElement('div'); w.className = 'obx-ixpop-w'; w.innerHTML = tmPopHTML(t); document.body.appendChild(w);
