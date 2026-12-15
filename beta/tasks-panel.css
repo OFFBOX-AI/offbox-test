@@ -5104,3 +5104,8 @@ body > .container { height: calc(100vh - 24px) !important; }
 /* v465: Paused stripes 3x wider */
 .obx-row[style*="7D93A8"] .obx-chip, .obx-chip[style*="7D93A8"], .obx-chip-s[style*="7D93A8"], .obx-ix-pill[style*="7D93A8"], .obx-zchip[style*="7D93A8"] .obx-chip {
   background-image: repeating-linear-gradient(-45deg, rgba(14,19,24,0.24) 0 12px, rgba(14,19,24,0) 12px 24px) !important; }
+/* v466: during the break every running timer rests: slate, still, says "break" */
+body.obx-break .obx-act.on, body.obx-break .obx-ixc.tm.on { color: #B4C3D1 !important; background: rgba(125,147,168,0.16) !important; border-color: rgba(125,147,168,0.45) !important; box-shadow: 0 0 0 1px rgba(125,147,168,0.45) !important; animation: none !important; }
+body.obx-break .obx-kt:not(.pz) { color: #B4C3D1; }
+body.obx-break .obx-act.on .sp, body.obx-break .obx-kt .sp, body.obx-break .obx-ixc .sp { animation: none; border-color: rgba(125,147,168,0.5); }
+body.obx-break .obx-act.on .s { display: none; }

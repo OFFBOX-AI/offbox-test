@@ -9455,7 +9455,7 @@ const tmKey = e => String(canonical(e || '') || 'unknown').replace(/\./g, ',');
 const tmEmail = k => String(k).replace(/,/g, '.');
 const actWho = t => { const w = Array.isArray(t.actBy) ? t.actBy : t.actBy ? [t.actBy] : (t.assigneeEmails || []).slice(0, 4); return w.length ? w : [ownerOf(t)]; };
 function tmOf(t) { const m = t.tm || {}; return { act: { ...(m.act || {}) }, blk: { ...(m.blk || {}) } }; }
-function actTotal(t) { const m = tmOf(t), ok = tmKey(ownerOf(t)); let s = (Number(m.act[ok]) || 0) + (Number(t.actMs) || 0); if (bucket(t.status) === 'active') { const a0 = Number(t.actAt) || tsMs2(t.updatedAt); if (a0) s += workMs(a0, Date.now()); } return s; }
+function actTotal(t) { const m = tmOf(t), ok = tmKey(ownerOf(t)); let s = (Number(m.act[ok]) || 0) + (Number(t.actMs) || 0) + wtbLive(t); if (bucket(t.status) === 'active') { const a0 = Number(t.actAt) || tsMs2(t.updatedAt); if (a0) s += workMs(a0, Date.now()); } return s; }
 function blkTotal(t) { const m = tmOf(t); let s = Object.values(m.blk).reduce((x, y) => x + (Number(y) || 0), 0); if (bucket(t.status) === 'blocked' && t.blkAt) s += workMs(Number(t.blkAt), Date.now()); return s; }
 function tmPeople(t) {   // [{email, act, blk}] with live time added
   const m = tmOf(t), out = {}; const add = (k, f, v) => { if (!v) return; const e = tmEmail(k); (out[e] = out[e] || { email: e, act: 0, blk: 0 })[f] += v; };
@@ -9616,7 +9616,7 @@ function personTimers() {
     const t = find(li.dataset.id), kl = li.querySelector('.kl'); if (!t || !kl) return;
     let kt = kl.querySelector('.obx-kt'); const txt = actFmt(actTotal(t));
     if (!kt) { kl.innerHTML = `<span class="obx-kt" title="Active for ${txt} (working hours)"><i class="sp"></i><span class="v">${txt}</span></span>`; }
-    else { const v = kt.querySelector('.v'); if (v && v.textContent !== txt) v.textContent = txt; }
+    else { const v = kt.querySelector('.v'); if (v && !document.body.classList.contains('obx-break') && v.textContent !== txt) v.textContent = txt; }
   });
 }
 setInterval(() => { try { personTimers(); } catch (e) {} }, 20000);
@@ -9624,7 +9624,7 @@ setInterval(() => { try { personTimers(); } catch (e) {} }, 20000);
 
 window.__obxTime = () => allTasks().map(t => ({ n: t.name, s: t.status, own: isOwner(t), p: !!t._pending, busy: ACT_BUSY.has(t.id), a: t.actAt || 0, pk: !!t.parked }));
 // running timers tick every second, so it's clear they're moving
-setInterval(() => { if (document.hidden) return;
+setInterval(() => { if (document.hidden || document.body.classList.contains('obx-break')) return;
   document.querySelectorAll('.obx-act.on, .obx-kt, .obx-ixc.tm.on').forEach(el => { const r = el.closest('[data-id]'); let t = r && find(r.dataset.id); if (el.classList.contains('obx-ixc')) { const ib = byId('obx-info-body'); t = ib && find(ib.dataset.task); }
     if (!t && el.classList.contains('obx-ptm')) { const pe = el.closest('.obx-person'); const em = pe && canonical(pe.dataset.email); t = em && allTasks().find(x => canonical(ownerOf(x)) === em && bucket(x.status) === 'active'); }
     if (!t) return; const ms = actTotal(t), v = el.querySelector('.v'), sx = el.querySelector('.s'), a = actFmt(ms), b = String(Math.floor(ms / 1000) % 60).padStart(2, '0') + 's';
@@ -9666,5 +9666,30 @@ function breakJingle() {
 }
 setInterval(() => { try {
   const n = new Date(Date.now() + RIY), day = n.getUTCDay(), min = n.getUTCHours() * 60 + n.getUTCMinutes(), key = n.toISOString().slice(0, 10);
-  if (WK_DAYS.includes(day) && min >= 13 * 60 && min < 13 * 60 + 2 && LS.get('obx_breakjingle', '') !== key) { LS.set('obx_breakjingle', key); breakJingle(); toast('Break time ☕ back at 2 PM'); }
+  if (WK_DAYS.includes(day) && min >= 13 * 60 && min < 13 * 60 + 2 && LS.get('obx_breakjingle', '') !== key) { LS.set('obx_breakjingle', key); breakJingle(); obxToast('Break time ☕ timers stop until 2 PM', { kind: 'info', sticky: true, action: { label: 'Working through break', fn: wtbStart } }); }
 } catch (e) {} }, 15000);
+// ---- Break: 1-2 PM Riyadh on work days the clocks stop (only working hours count). Active timers show "break".
+// "Working through break" (from the 1 PM note) keeps your Active task's clock running until 2 PM: the stretch is
+// remembered on your page and added to the task when the break ends or the task leaves Active.
+const inBreak = (ms = Date.now()) => { const n = new Date(ms + RIY), m = n.getUTCHours() * 60 + n.getUTCMinutes(); return WK_DAYS.includes(n.getUTCDay()) && m >= 13 * 60 && m < 14 * 60; };
+const breakEnd = (ms = Date.now()) => { const n = new Date(ms + RIY); return Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 14, 0) - RIY; };
+function wtbGet() { const w = LS.get('obx_wtb', null); return w && w.tid && w.at ? w : null; }
+function wtbLive(t) { const w = wtbGet(); if (!w || w.tid !== t.id || bucket(t.status) !== 'active') return 0; return Math.max(0, Math.min(Date.now(), breakEnd(w.at)) - w.at); }
+function wtbStart() {
+  const t = allTasks().find(x => isOwner(x) && bucket(x.status) === 'active' && !(typeof isParent === 'function' && isParent(x)));
+  if (!t) { toast('Set a task Active first, then press Working through break.'); return; }
+  LS.set('obx_wtb', { tid: t.id, at: Date.now() }); document.body.classList.remove('obx-break'); toast('Got it: ' + t.name + ' keeps counting through the break.');
+}
+function wtbBook() {   // the break ended or the task left Active: add the stretch once
+  const w = wtbGet(); if (!w) return; const t = find(w.tid), now = Date.now();
+  if (t && bucket(t.status) === 'active' && inBreak(now) && now < breakEnd(w.at)) return;   // still going
+  const end = Math.min(now, breakEnd(w.at), t && bucket(t.status) !== 'active' ? (tsMs2(t.updatedAt) || now) : now), add = Math.max(0, end - w.at);
+  LS.set('obx_wtb', null);
+  if (t && add > 0) { const m = tmOf(t); actWho(t).forEach(e => { const k = tmKey(e); m.act[k] = (Number(m.act[k]) || 0) + add; }); tmSave(t, { tm: m }); }
+}
+setInterval(() => { try {
+  const br = inBreak(), w = wtbGet(); document.body.classList.toggle('obx-break', br && !w);
+  wtbBook();
+  if (br && !w) document.querySelectorAll('.obx-act.on .v, .obx-kt:not(.pz) .v, .obx-ixc.tm.on .v').forEach(v => { if (v.textContent !== 'break') v.textContent = 'break'; });
+} catch (e) {} }, 1000);
+
