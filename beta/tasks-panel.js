@@ -4862,8 +4862,10 @@ document.addEventListener('click', e => {
   const on = /\[( )\]/.test(lines[n]), oldTicks = Object.assign({}, c.ticks || {}), ticks = Object.assign({}, oldTicks, { [n]: on });
   c.ticks = ticks; const after = cmEff(c);
   const allDone = /^\s*[-*•]\s+\[ \]/m.test(before) && !/^\s*[-*•]\s+\[ \]/m.test(after) && /^\s*[-*•]\s+\[(x|X)\]/m.test(after), bub = li.closest('.obx-cm');
+  const box0 = (li.querySelector('.ckb, i, input') || li).getBoundingClientRect();   // where you clicked, before the redraw
   paintComments();
-  if (allDone) { const b2 = document.querySelector(`#obx-cmts .obx-cm[data-cid="${CSS.escape(cid)}"] .b`) || bub; if (b2) confetti(b2); }   // the whole checklist is done
+  if (allDone) { const r0 = { left: box0.left, top: box0.top, width: Math.max(14, box0.width), height: Math.max(14, box0.height) };
+    confetti({ getBoundingClientRect: () => r0 }); }   // the whole checklist is done: the burst comes out of the box you just ticked
   const setT = t => { const x = CM.list.find(y => y.id === cid); if (x) { x.ticks = t; paintComments(); } return updateDoc(doc(db, 'comments', cid), { ticks: t, ticksAt: serverTimestamp() }).catch(err => toast('Not ticked: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message)))); };
   record({ label: 'Checklist tick', undo: () => setT(oldTicks), redo: () => setT(ticks) });
   updateDoc(doc(db, 'comments', cid), { ticks, ticksAt: serverTimestamp() }).catch(err => { c.ticks = oldTicks; paintComments(); toast('Not ticked: ' + (err.code === 'permission-denied' ? 'not allowed' : (err.code || err.message))); });
@@ -4938,7 +4940,21 @@ function pollHTML(pid, c) {
     return `<button type="button" class="po${mineV === i ? ' mine' : ''}${win ? ' win' : ''}${p.closed ? ' shut' : ''}" data-pv="${esc(pid)}" data-i="${i}" ${p.closed ? 'disabled' : ''} style="--p:${pct}%"><span class="pf"></span><span class="pc">${win ? '<i class="ti ti-circle-check-filled"></i>' : mineV === i ? '<i class="ti ti-circle-dot-filled"></i>' : '<i class="ti ti-circle"></i>'}</span><span class="pt">${esc(o)}</span><span class="pv">${by[i].slice(0, 4).map(e => avatarHTML(e, 'sm')).join('')}</span><span class="pn">${tot ? pct + '%' : ''}</span></button>`; }).join('');
   const foot = p.closed && p.decided != null ? `<div class="pd ok"><i class="ti ti-gavel"></i>Decided: <b>${esc((p.opts || [])[p.decided] || '')}</b>${p.decidedBy ? ' · by ' + esc(String(nameOf(p.decidedBy) || '').split(' ')[0]) : ''}</div>`
     : `<div class="pd"><span>${tot} vote${tot === 1 ? '' : 's'}${p.closed ? ' · closed' : ''}</span>${canDecide && !p.closed ? `<button type="button" class="pdec" data-pd="${esc(pid)}">Decide…</button>` : ''}</div>`;
-  return `<div class="obx-poll" data-pid="${esc(pid)}"><div class="ph"><i class="ti ti-chart-bar"></i>DECISION</div><div class="pq">${esc(p.q || '')}</div><div class="pl">${rows}</div>${foot}</div>`;
+  // the new look: who asked and when, every option with the people who picked it, who still has to vote, and the decision banner
+  const first = e => String(nameOf(e) || e || '').split(' ')[0];
+  const ago = x => { const ms = tsMs(x); return ms ? agoShort(ms / 1000) : ''; };
+  const state = p.closed ? (p.decided != null ? '<span class="pst ok"><i class="ti ti-gavel"></i>Decided</span>' : '<span class="pst sh"><i class="ti ti-lock"></i>Closed</span>') : '<span class="pst op"><i class="ti ti-point-filled"></i>Open</span>';
+  const tk = find(p.taskId), people = [...new Set([...(tk ? [ownerOf(tk), ...((tk.assigneeEmails || []).slice(1))] : []), p.by].filter(Boolean).map(canonical))];
+  const voted = new Set(Object.keys(votes).map(k => canonical(k.replace(/,/g, '.')))), waiting = people.filter(e => !voted.has(e));
+  const rows2 = (p.opts || []).map((o, i) => { const n = by[i].length, pct = tot ? Math.round(n / tot * 100) : 0, win = p.decided === i, lose = p.closed && p.decided != null && !win;
+    const who = by[i].length ? `<span class="pw">${by[i].slice(0, 5).map(e => avatarHTML(e, 'sm')).join('')}<em>${esc(by[i].slice(0, 3).map(first).join(', '))}${by[i].length > 3 ? ' +' + (by[i].length - 3) : ''}</em></span>` : '<span class="pw none">no votes</span>';
+    return `<button type="button" class="po2${mineV === i ? ' mine' : ''}${win ? ' win' : ''}${lose ? ' lose' : ''}${p.closed ? ' shut' : ''}" data-pv="${esc(pid)}" data-i="${i}" ${p.closed ? 'disabled' : ''} style="--p:${pct}%"><span class="pf"></span>`
+      + `<span class="pc">${win ? '<i class="ti ti-circle-check-filled"></i>' : mineV === i ? '<i class="ti ti-circle-dot-filled"></i>' : '<i class="ti ti-circle"></i>'}</span>`
+      + `<span class="pb"><span class="pt">${esc(o)}</span>${who}</span><span class="pn"><b>${n}</b>${tot ? `<small>${pct}%</small>` : ''}</span></button>`; }).join('');
+  const banner = p.closed && p.decided != null ? `<div class="pban">${p.decidedBy ? avatarHTML(p.decidedBy, 'sm') : ''}<i class="ti ti-gavel"></i><span>Decided <b>${esc((p.opts || [])[p.decided] || '')}</b>${p.decidedBy ? ` · by ${esc(first(p.decidedBy))}` : ''}${p.decidedAt ? ` · ${esc(ago(p.decidedAt))}` : ''}</span></div>` : '';
+  const foot2 = p.closed ? '' : `<div class="pd2"><span class="pwait">${waiting.length ? `<span class="pwl">Waiting on</span>${waiting.slice(0, 6).map(e => avatarHTML(e, 'sm')).join('')}<em>${esc(waiting.slice(0, 3).map(first).join(', '))}</em>` : '<span class="pall"><i class="ti ti-checks"></i>Everyone voted</span>'}</span>${canDecide ? `<button type="button" class="pdec" data-pd="${esc(pid)}"><i class="ti ti-gavel"></i>Decide</button>` : ''}</div>`;
+  return `<div class="obx-poll v2${p.closed ? ' closed' : ''}" data-pid="${esc(pid)}"><div class="ph2"><span class="ptag"><i class="ti ti-chart-bar"></i>DECISION</span>${state}<span class="pby">${p.by ? avatarHTML(p.by, 'sm') : ''}${esc(first(p.by))}${p.at ? ' · ' + esc(ago(p.at)) : ''}</span></div>`
+    + `<div class="pq">${esc(p.q || '')}</div>${banner}<div class="pl">${rows2}</div><div class="psum">${tot} vote${tot === 1 ? '' : 's'}${people.length ? ` of ${people.length}` : ''}</div>${foot2}</div>`;
 }
 function paintPolls() {
   document.querySelectorAll('.obx-poll[data-pid], .obx-poll.ld').forEach(el => { const pid = el.dataset.pid || (el.closest('[data-poll]') || {}).dataset && el.closest('[data-poll]').dataset.poll; if (!pid) return; const h = pollHTML(pid); const w = document.createElement('div'); w.innerHTML = h; const n = w.firstElementChild; if (n && el.outerHTML !== n.outerHTML) el.replaceWith(n); });
@@ -4963,7 +4979,7 @@ function pollDecideMenu(btn, pid) {
   document.body.appendChild(m); const r = btn.getBoundingClientRect(); m.style.left = Math.min(innerWidth - 240, r.left) + 'px'; m.style.top = (r.bottom + 6) + 'px';
   m.onclick = async e => { const b = e.target.closest('[data-di]'); if (!b) return; const i = +b.dataset.di; m.remove();
     const f = i >= 0 ? { closed: true, decided: i, decidedBy: canonical(st.me), decidedAt: serverTimestamp(), updatedAt: serverTimestamp() } : { closed: true, updatedAt: serverTimestamp() };
-    Object.assign(p, f); paintPolls(); if (i >= 0) setTimeout(() => { const el = document.querySelector(`.obx-poll[data-pid="${CSS.escape(pid)}"] .po.win`); if (el) confetti(el); }, 60);
+    Object.assign(p, f); paintPolls(); if (i >= 0) setTimeout(() => { const el = document.querySelector(`.obx-poll[data-pid="${CSS.escape(pid)}"] .win`); if (el) confetti(el); }, 60);
     try { await updateDoc(doc(db, 'polls', pid), f); if (i >= 0 && CM.id === p.taskId) addComment(p.taskId, `Decided: **${(p.opts || [])[i]}**\n> ${p.q}`, 'comment'); } catch (err) { toast('Not saved: ' + (err.code || err.message)); } };
   setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!ev.target.closest('.obx-pmenu')) { m.remove(); document.removeEventListener('pointerdown', off, true); } }, true), 0);
 }
@@ -9261,6 +9277,15 @@ function ringAll(btn) {
 // speed: pause animations and the busy timers while the site is not visible (background tab / minimised)
 (() => { const away = () => document.body && document.body.classList.toggle('obx-away', document.hidden); document.addEventListener('visibilitychange', away); away(); })();
 // read receipts: after the messages are drawn, watch which ones come onto your screen
-{ const _paintC = paintComments; paintComments = function (...a) { const r = _paintC.apply(this, a); try { requestAnimationFrame(cmWatchRead); } catch (e) {} return r; }; }
+// and keep your place: ticking a box or voting redraws the messages, which used to jump the list to the top
+{ const _paintC = paintComments; paintComments = function (...a) {
+    const l0 = document.querySelector('#obx-cmts .obx-cmts-l'), top = l0 ? l0.scrollTop : 0, atEnd = l0 ? l0.scrollHeight - l0.scrollTop - l0.clientHeight < 40 : true, n0 = l0 ? l0.querySelectorAll('.obx-cm').length : 0;
+    const r = _paintC.apply(this, a);
+    try { const l = document.querySelector('#obx-cmts .obx-cmts-l');
+      if (l && n0) { const n1 = l.querySelectorAll('.obx-cm').length; if (!(atEnd && n1 > n0)) l.scrollTop = atEnd ? l.scrollHeight : top; }   // a new message while you're at the bottom still scrolls down
+      requestAnimationFrame(cmWatchRead); } catch (e) {}
+    return r; }; }
+// the page scrolls the same way when a decision on the task page is redrawn
+{ const _pp = paintPolls; paintPolls = function (...a) { const d = byId('obx-docscroll'), t = d ? d.scrollTop : 0; const r = _pp.apply(this, a); if (d && d.scrollTop !== t) d.scrollTop = t; return r; }; }
 // the All tasks fold button follows what is open
 { const _rt = renderTree; renderTree = function (...a) { const r = _rt.apply(this, a); try { paintTreeFold(); } catch (e) {} return r; }; }

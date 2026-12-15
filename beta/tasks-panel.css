@@ -4757,3 +4757,36 @@ body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-pla
 .obx-toast button { width: 22px; height: 22px; border-radius: 11px; font-size: 13px; }
 .obx-toast button.act { height: 22px; padding: 0 9px; border-radius: 11px; font-size: 9.5px; }
 .obx-toast .bar { left: 14px; right: 14px; width: auto; height: 1.5px; }
+/* ===== decision box v2 (comments and task page) ===== */
+.obx-poll.v2 { min-width: 280px; max-width: 520px; }
+.obx-poll.v2 .ph2 { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font: 600 10px 'IBM Plex Mono', monospace; }
+.obx-poll.v2 .ptag { display: inline-flex; align-items: center; gap: 4px; color: #FFC83C; letter-spacing: 1.5px; font-weight: 700; }
+.obx-poll.v2 .ptag i { font-size: 13px; }
+.obx-poll.v2 .pst { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px 1px 5px; border-radius: 9px; font-size: 9.5px; letter-spacing: 0.5px; text-transform: uppercase; }
+.obx-poll.v2 .pst i { font-size: 11px; } .obx-poll.v2 .pst.op { color: #43D9FF; background: rgba(67,217,255,0.12); } .obx-poll.v2 .pst.op i { animation: obxBreatheDotO 1.8s ease-in-out infinite; }
+@keyframes obxBreatheDotO { 50% { opacity: 0.35; } }
+.obx-poll.v2 .pst.ok { color: #39D98A; background: rgba(57,217,138,0.14); } .obx-poll.v2 .pst.sh { color: rgba(230,230,230,0.6); background: rgba(255,255,255,0.07); }
+.obx-poll.v2 .pby { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: rgba(230,230,230,0.5); font-weight: 500; }
+.obx-poll.v2 .obx-avatar { width: 18px !important; height: 18px !important; font-size: 7px; border: 1.5px solid #17181B; }
+.obx-poll.v2 .pq { font: 600 14.5px/1.35 'IBM Plex Sans', system-ui, sans-serif; color: #F6F6F6; margin: 0 0 8px; }
+.obx-poll.v2 .pban { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; padding: 7px 10px; border-radius: 10px; background: linear-gradient(90deg, rgba(57,217,138,0.2), rgba(57,217,138,0.06)); border: 1px solid rgba(57,217,138,0.45); color: #CFF5E1; font: 500 12px 'IBM Plex Sans', system-ui, sans-serif; }
+.obx-poll.v2 .pban i { color: #39D98A; font-size: 15px; } .obx-poll.v2 .pban b { color: #fff; }
+.obx-poll.v2 .pl { display: flex; flex-direction: column; gap: 6px; }
+.obx-poll.v2 .po2 { position: relative; overflow: hidden; display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; background: rgba(255,255,255,0.025); color: #EDEDED; text-align: left; cursor: pointer; font: 500 13px 'IBM Plex Sans', system-ui, sans-serif; transition: border-color 0.15s, background 0.15s, opacity 0.2s; }
+.obx-poll.v2 .po2:hover:not(.shut) { border-color: rgba(67,217,255,0.5); background: rgba(67,217,255,0.06); }
+.obx-poll.v2 .po2 .pf { position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); background: rgba(67,217,255,0.14); transition: width 0.5s cubic-bezier(0.22,0.61,0.36,1); pointer-events: none; }
+.obx-poll.v2 .po2 > span:not(.pf) { position: relative; }
+.obx-poll.v2 .po2.mine { border-color: rgba(67,217,255,0.6); } .obx-poll.v2 .po2.win { border-color: rgba(57,217,138,0.7); } .obx-poll.v2 .po2.win .pf { background: rgba(57,217,138,0.22); }
+.obx-poll.v2 .po2.lose { opacity: 0.45; } .obx-poll.v2 .po2.shut { cursor: default; }
+.obx-poll.v2 .pc { font-size: 17px; color: rgba(230,230,230,0.4); display: inline-flex; } .obx-poll.v2 .po2.mine .pc { color: #43D9FF; } .obx-poll.v2 .po2.win .pc { color: #39D98A; }
+.obx-poll.v2 .pb { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.obx-poll.v2 .pt { font-weight: 600; }
+.obx-poll.v2 .pw { display: inline-flex; align-items: center; gap: 0; font: 400 11px 'IBM Plex Sans', system-ui, sans-serif; color: rgba(230,230,230,0.6); }
+.obx-poll.v2 .pw .obx-avatar + .obx-avatar { margin-left: -5px; } .obx-poll.v2 .pw em { font-style: normal; margin-left: 6px; } .obx-poll.v2 .pw.none { color: rgba(230,230,230,0.3); }
+.obx-poll.v2 .pn { display: flex; flex-direction: column; align-items: flex-end; font: 600 12px 'IBM Plex Mono', monospace; color: #fff; min-width: 30px; } .obx-poll.v2 .pn small { font-size: 9.5px; color: rgba(230,230,230,0.55); font-weight: 500; }
+.obx-poll.v2 .psum { margin-top: 7px; font: 500 10.5px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.45); }
+.obx-poll.v2 .pd2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,0.07); }
+.obx-poll.v2 .pwait { display: inline-flex; align-items: center; font: 400 11px 'IBM Plex Sans', system-ui, sans-serif; color: rgba(230,230,230,0.6); min-width: 0; }
+.obx-poll.v2 .pwl { margin-right: 6px; color: rgba(230,230,230,0.45); } .obx-poll.v2 .pwait .obx-avatar + .obx-avatar { margin-left: -5px; } .obx-poll.v2 .pwait em { font-style: normal; margin-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.obx-poll.v2 .pall { display: inline-flex; align-items: center; gap: 4px; color: #39D98A; }
+.obx-poll.v2 .pdec { display: inline-flex; align-items: center; gap: 4px; border-radius: 14px; padding: 3px 12px; }
