@@ -529,7 +529,8 @@ function rolledStatus(t) {
   const ks = kidsOf(t.id); if (!ks.length) return null;
   const open = ks.filter(k => st.open.has(k.id) && bucket(k.status) !== 'done'), b = open.map(k => bucket(k.status));
   if (!open.length) return ks.some(k => st.closedToday.has(k.id)) ? 'DONE' : null;
-  if (b.includes('active') || b.includes('blocked')) return 'ACTIVE';   // a blocker lives only on the subtask that waits; its parents just show work in progress (never a second copy of the blocker)
+  if (b.includes('blocked')) return 'BLOCKED';   // a blocked subtask makes every parent above it Blocked (the blocker itself stays only on the subtask: no second copy)
+  if (b.includes('active')) return 'ACTIVE';
   if (b.every(x => x === 'backlog')) return 'Backlog';
   return 'TODO';
 }
@@ -1137,7 +1138,7 @@ function ddUpdate(d) {
   if (tgt && tgt.kind === 'today') { const t = find(d.id); if (!t || (!st.plan.ids.includes(d.id) && !['todo', 'active', 'blocked', 'backlog'].includes(bucket(t.status)))) tgt = { kind: 'no', el: tgt.el, why: 'Done tasks can\'t go into today.' }; }
   if (tgt && tgt.kind === 'give') { const t = find(d.id); if (!t || ['done', 'hidden'].includes(bucket(t.status))) tgt = { kind: 'no', el: tgt.el, why: 'Done tasks can\'t go into a day.' }; }
   if (/^p:/.test(d.id) && tgt) tgt = { kind: 'no', el: tgt.el, why: 'Pillars only move up or down between pillars.' };
-  else if (tgt && !['trash', 'doc', 'no', 'remove'].includes(tgt.kind) && !/^p:/.test(d.id) && isParent(find(d.id))) tgt = { kind: 'no', el: tgt.el, why: PARENT_MSG };
+  else if (tgt && !['trash', 'doc', 'no', 'remove'].includes(tgt.kind) && !(tgt.key === 'done') && !/^p:/.test(d.id) && isParent(find(d.id))) tgt = { kind: 'no', el: tgt.el, why: PARENT_MSG };
   if (!tgt || tgt.kind !== 'doc') document.querySelectorAll('.obx-tldrop').forEach(x => x.remove());
   ddTip(d, tgt);
   // Highlight the target.
@@ -2478,6 +2479,11 @@ function setStatus(t, status, el, force) {
   if (status === 'PARKED') { if (!t) return; if (bucket(t.status) === 'active' && typeof tmCloseAct === 'function') { tmSave(t, { ...tmCloseAct(t, Date.now()), parked: true }); } else if (typeof tmSave === 'function') tmSave(t, { parked: true }); status = 'TODO'; force = true; if (bucket(t.status) === 'todo') { scheduleRender(); return; } }
   else if (t && t.parked && status !== 'TODO' || (t && t.parked && status === 'TODO' && !force)) { if (typeof tmSave === 'function') tmSave(t, { parked: false }); }
   if (!force && t && t.block && t.block.by && bucket(t.status) === 'blocked' && bucket(status) !== 'blocked' && canEdit(t)) { openSolveForm(t, status, el); return; }   // solving a blocker: say how, it's logged as a comment
+  if (!force && isParent(t) && status === 'DONE') {   // Done on a parent closes everything under it
+    const all = [], walk = id => kidsOf(id).forEach(k => { walk(k.id); if (bucket(k.status) !== 'done' && !k.archived) all.push(k); }); walk(t.id);
+    all.forEach(k => setStatus(k, 'DONE', null, true)); setStatus(t, 'DONE', el, true);
+    toast(`Done: "${t.name}"` + (all.length ? ` and ${all.length} subtask${all.length > 1 ? 's' : ''} under it` : '')); return;
+  }
   if (!force && isParent(t)) { toast(PARENT_MSG); scheduleRender(); return; }
   if (!force && bucket(status) === 'blocked' && canEdit(t) && !hasBlock(t)) { openBlockForm(t, status, el); return; }
   if (status === 'DONE' && canEdit(t) && st.plan && !st.plan.ids.includes(t.id)) { if (st.plan.day !== todayStr()) st.plan = { day: todayStr(), ids: [], check: {} }; st.plan.ids.push(t.id); setTimeout(savePlan, 0); }
@@ -9297,7 +9303,7 @@ function healBlockers() {
     if (bucket(t.status) === 'blocked' && !hasBlock(t) && !isParent(t)) {
       HEAL.add(t.id); const back = t.block && t.block.prev && bucket(t.block.prev) !== 'blocked' ? t.block.prev : 'TODO';
       write(t.id, { status: back, open: true, closedDay: '', block: null }, ['status'], true); console.info('[OBX] blocked with nobody named: back to', back, t.name);
-    } else if (isParent(t) && (hasBlock(t) || bucket(t.status) === 'blocked')) {
+    } else if (isParent(t) && (hasBlock(t) || (bucket(t.status) === 'blocked' && bucket(rolledStatus(t) || 'TODO') !== 'blocked'))) {
       HEAL.add(t.id); write(t.id, { status: rolledStatus(t) || 'TODO', open: true, closedDay: '', block: null }, ['status'], true); console.info('[OBX] parent carried a blocker: cleared', t.name);
     }
   });
