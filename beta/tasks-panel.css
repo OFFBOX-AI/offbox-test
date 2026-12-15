@@ -5101,3 +5101,6 @@ body > .container { height: calc(100vh - 24px) !important; }
   background-color: rgba(230,230,230,0.55) !important; }
 .obx-row[style*="7D93A8"] .obx-chip, .obx-chip[style*="7D93A8"], .obx-chip-s[style*="7D93A8"], .obx-ix-pill[style*="7D93A8"], .obx-zchip[style*="7D93A8"] .obx-chip {
   background-image: repeating-linear-gradient(-45deg, rgba(14,19,24,0.24) 0 7px, rgba(14,19,24,0) 7px 14px) !important; }
+/* v465: Paused stripes 3x wider */
+.obx-row[style*="7D93A8"] .obx-chip, .obx-chip[style*="7D93A8"], .obx-chip-s[style*="7D93A8"], .obx-ix-pill[style*="7D93A8"], .obx-zchip[style*="7D93A8"] .obx-chip {
+  background-image: repeating-linear-gradient(-45deg, rgba(14,19,24,0.24) 0 12px, rgba(14,19,24,0) 12px 24px) !important; }

@@ -9653,3 +9653,18 @@ function ckPop(t, w, anchor) {
     const el = document.querySelector(`.obx-cm[data-cid="${CSS.escape(h.cid)}"]`); if (!el || el.classList.contains('cm-hl')) return;
     const b = el.querySelector('.b'); if (b) b.style.animationDelay = (-age) + 'ms'; el.classList.add('cm-hl'); setTimeout(() => { el.classList.remove('cm-hl'); if (b) b.style.animationDelay = ''; }, 2400 - age); }); }).observe(document.body, { childList: true, subtree: true }); }
 
+// break time (1 PM Riyadh, Sun–Thu): a short happy jingle, once a day
+function breakJingle() {
+  if (!st.sound) return; try { unlockAudio(); } catch (e) {} if (!actx) return;
+  const t0 = actx.currentTime + 0.02;
+  [[784, 0], [988, 0.1], [1175, 0.2], [1568, 0.32], [1319, 0.46], [1568, 0.56]].forEach(([f, d], i) => {
+    const o = actx.createOscillator(), g = actx.createGain(); o.type = i % 2 ? 'triangle' : 'square';
+    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+    o.frequency.setValueAtTime(f, t0 + d); o.connect(g); g.connect(lp); lp.connect(actx.destination);
+    g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(i === 5 ? 0.13 : 0.09, t0 + d + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + (i === 5 ? 0.45 : 0.12));
+    o.start(t0 + d); o.stop(t0 + d + 0.5); });
+}
+setInterval(() => { try {
+  const n = new Date(Date.now() + RIY), day = n.getUTCDay(), min = n.getUTCHours() * 60 + n.getUTCMinutes(), key = n.toISOString().slice(0, 10);
+  if (WK_DAYS.includes(day) && min >= 13 * 60 && min < 13 * 60 + 2 && LS.get('obx_breakjingle', '') !== key) { LS.set('obx_breakjingle', key); breakJingle(); toast('Break time ☕ back at 2 PM'); }
+} catch (e) {} }, 15000);
