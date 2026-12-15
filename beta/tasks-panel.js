@@ -9097,12 +9097,13 @@ function cmNotify(c, quiet) {
   if (document.querySelector(`#obx-ntf .ntf[data-cid="${CSS.escape(c.id)}"]`)) return;
   const el = document.createElement('div'); el.className = 'ntf k-' + esc(c.kind || 'comment'); el.dataset.task = c.taskId; el.dataset.cid = c.id;
   el.innerHTML = `${avatarHTML(c.by, 'sm')}<div class="ntf-b"><div class="ntf-h"><b>${esc(first)}</b> ${esc(what)}<span class="ntf-t">now</span></div>${t ? `<div class="ntf-k">${esc(t.name)}</div>` : ''}<div class="ntf-x obx-cm"><div class="x">${cmRich(String(c.text || '').slice(0, 900))}</div></div>
-    <div class="ntf-r"><input type="text" maxlength="4000" placeholder="Reply…"><button type="button" class="ntf-send" title="Send"><i class="ti ti-send-2"></i></button></div></div><button type="button" class="ntf-c" title="Close"><i class="ti ti-x"></i></button>`;
+    <div class="ntf-q">${ntfQuick(c).map(q => `<button type="button" class="ntf-qb" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div><div class="ntf-r"><input type="text" maxlength="4000" placeholder="Reply…"><button type="button" class="ntf-send" title="Send"><i class="ti ti-send-2"></i></button></div></div><button type="button" class="ntf-c" title="Close"><i class="ti ti-x"></i></button>`;
   box.prepend(el);
   requestAnimationFrame(() => el.classList.add('in'));
   const inp = el.querySelector('input'), send = () => { const v = inp.value.trim(); if (!v) return; addCommentTo(c.taskId, v); inp.value = ''; el.querySelector('.ntf-x').insertAdjacentHTML('afterend', `<div class="ntf-me">You: ${esc(v.slice(0, 120))}</div>`); cmMarkSeen(c.taskId); el._t = setTimeout(() => ntfClose(el), 2500); };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); send(); } if (e.key === 'Escape') ntfClose(el); });
   inp.addEventListener('focus', () => clearTimeout(el._t));
+  el.querySelectorAll('.ntf-qb').forEach(b => { b.onclick = e => { e.stopPropagation(); inp.value = b.dataset.q; b.classList.add('sent'); send(); el.querySelector('.ntf-q').remove(); }; });   // one-tap quick replies
   el.querySelector('.ntf-send').onclick = e => { e.stopPropagation(); send(); };
   el.querySelector('.ntf-c').onclick = e => { e.stopPropagation(); cmMarkSeen(c.taskId); ntfClose(el); };
   el.addEventListener('click', e => { if (e.target.closest('.ntf-r')) return; cmGo(c.taskId, c.id); ntfClose(el); });
@@ -9349,3 +9350,14 @@ document.addEventListener('scroll', e => {
     else d = r.top - s.top;
     if (Math.abs(d) > 1) sc.scrollTo({ top: sc.scrollTop + d, behavior: opt.behavior === 'smooth' ? 'smooth' : 'auto' });
   }; }
+// quick replies on the bottom-right pop-ups (like phone notifications): picked from what the message is
+function ntfQuick(c) {
+  const t = String(c.text || '').toLowerCase(), k = c.kind || 'comment';
+  if (k === 'blocker' || /\bblock/.test(t)) return ['On it', 'Done, unblocked', 'Need more info'];
+  if (/\b(pay|payment|invoice|transfer)\b/.test(t)) return ['Paid ✅', 'Will pay today', 'Send me the details'];
+  if (/\b(review|check|look at|feedback)\b/.test(t)) return ['Looking now 👀', 'Looks good ✅', 'Will review today'];
+  if (/\b(when|eta|deadline|by when)\b/.test(t)) return ['Today', 'Tomorrow', 'This week'];
+  if (/\?/.test(t)) return ['Yes ✅', 'No', 'Let me check'];
+  if (/\b(done|finished|sent|uploaded|fixed)\b/.test(t)) return ['Thanks! 🙌', 'Great work 👏', 'Got it 👍'];
+  return ['Got it 👍', 'On it', 'Will do today'];
+}
