@@ -195,7 +195,7 @@ function mount() {
       e.stopPropagation();
       const piece = e.target.closest('[data-node]'), r = cr.closest('.obx-row'), t = r && find(r.dataset.id);
       const nid = piece && piece.dataset.node ? piece.dataset.node : (t && (t.objectiveId || t.parentId)) || '';
-      if (nid) revealNode(nid, t);
+      if (nid) crumbGo(nid, t);
       return;
     }
     if (e.target.closest('#obx-week-fold')) {   // one button folds every section, or opens them all again
@@ -9713,3 +9713,14 @@ function backPick() {
 }
 setInterval(() => { try { backPick(); } catch (e) {} }, 5000);
 { let q = 0; const tg = byId('obx-today') || document.body; new MutationObserver(() => { if (q || !document.body.classList.contains('obx-backpick')) return; q = requestAnimationFrame(() => { q = 0; try { backPick(); } catch (e) {} }); }).observe(tg, { childList: true, subtree: true }); }
+// a breadcrumb piece opens that task (its page, and its place in All tasks); the pillar logo shows the pillar
+function crumbGo(nid, t) {
+  const tk = find(nid);
+  if (tk) { try { selectTask(nid); } catch (e) {} try { revealInTree(nid, true); } catch (e) {} return; }
+  try { revealNode(nid, t); } catch (e) {}
+}
+document.addEventListener('click', e => {   // crumbs outside the task rows too (task page header, Today)
+  const piece = e.target.closest && e.target.closest('.obx-crumb [data-node]'); if (!piece || piece.closest('.obx-row')) return;
+  e.preventDefault(); e.stopPropagation(); crumbGo(piece.dataset.node, null);
+}, true);
+

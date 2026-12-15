@@ -5125,3 +5125,4 @@ body:not(.obx-backpick) .obx-bp { display: none; }
 /* v471: To do fill at 60% white; dark label so it stays readable on it; white dots kept */
 .obx-row[style*="E6E6E6"] .obx-chip, .obx-chip[style*="E6E6E6"], .obx-chip-s[style*="E6E6E6"], .obx-ix-pill[style*="E6E6E6"], .obx-pb .tls.s-todo {
   background-color: rgba(230,230,230,0.6) !important; color: #111 !important; text-shadow: none !important; }
+.obx-crumb [data-node] { cursor: pointer; } .obx-crumb [data-node]:hover { filter: brightness(1.35); text-decoration: underline; text-underline-offset: 2px; }
