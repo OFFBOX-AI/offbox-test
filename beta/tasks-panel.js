@@ -34,7 +34,7 @@ const BLOCK_KINDS = [
   { k: 'waiting', label: 'Waiting', status: 'Waiting', hint: 'Someone outside the team, money, or a missing tool or file' }
 ];
 const blockKind = t => { if (!t) return 'waiting'; const s = t.status; if (s === 'Review' || s === 'Testing') return 'review'; if (s === 'Changes' || s === 'Changes Requested') return 'changes'; if (s === 'Decision' || s === 'Decision Needed') return 'decision'; if (s === 'Dependency') return 'dependency'; return t.block && t.block.kind === 'dependency' ? 'dependency' : 'waiting'; };
-const blockLabel = t => { const k = blockKind(t), l = (BLOCK_KINDS.find(x => x.k === k) || {}).label.toUpperCase(); return k === 'waiting' ? l : 'NEEDS ' + l; };   // NEEDS REVIEW, NEEDS DECISION... (WAITING stays as is)
+const blockLabel = t => { if (t && !t.block && typeof isParent === 'function' && isParent(t)) return 'BLOCKED'; const k = blockKind(t), l = (BLOCK_KINDS.find(x => x.k === k) || {}).label.toUpperCase(); return k === 'waiting' ? l : 'NEEDS ' + l; };   // NEEDS REVIEW, NEEDS DECISION... (WAITING stays as is)
 const bk = t => (t && t.parked && bucket(t.status) === 'todo') ? 'parked' : bucket(t && t.status);   // section of a task
 const bucket = s => {
   if (s === 'ACTIVE') return 'active';
