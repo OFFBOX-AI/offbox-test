@@ -9591,7 +9591,7 @@ function tmPaint() {
 }
 document.addEventListener('click', e => {
   let c = e.target.closest && e.target.closest('[data-ixc]'); const sg = !c && e.target.closest && e.target.closest('.obx-ix-prog i[data-ck]'); if (sg) c = { dataset: { ixc: 'seg', k: sg.dataset.ck } }; const pop = document.querySelector('.obx-ixpop-w');
-  if (!c) { if (pop && !e.target.closest('.obx-ixpop-w')) pop.remove(); return; }
+  if (!c) { if (e.isTrusted && pop && !e.target.closest('.obx-ixpop-w')) pop.remove(); return; }   // a tick made from the list must not close the list
   e.preventDefault(); e.stopPropagation(); const body = byId('obx-info-body'), t = body && find(body.dataset.task); if (!t) return;
   if (c.dataset.ixc === 'ck') { if (pop) { pop.remove(); return; } const w = document.createElement('div'); w.className = 'obx-ixpop-w'; document.body.appendChild(w); ckPop(t, w, c); return; }
   if (c.dataset.ixc === 'seg') { CK_AT = Number(c.dataset.k) - 1; ckNext(t); return; }

@@ -5086,3 +5086,13 @@ body > .container { height: calc(100vh - 24px) !important; }
 .obx-ixpop .ck-r .go:hover { color: #43D9FF; text-decoration: underline; text-underline-offset: 3px; }
 .obx-ixpop .ck-r.d .go { color: rgba(230,230,230,0.45); text-decoration: line-through; }
 .obx-ixpop .bar { height: 3px; background: rgba(255,255,255,0.1); margin: 2px 0 4px; } .obx-ixpop .bar i { display: block; height: 100%; background: #39D98A; transition: width .3s; }
+/* v462: Paused gets diagonal stripes (like Blocked), still with the blinking ⏸ */
+.obx-row[style*="7D93A8"] .obx-chip, .obx-chip[style*="7D93A8"], .obx-chip-s[style*="7D93A8"], .obx-ix-pill[style*="7D93A8"], .obx-zchip[style*="7D93A8"] .obx-chip {
+  background-image: repeating-linear-gradient(-45deg, rgba(14,19,24,0.22) 0 4px, rgba(14,19,24,0) 4px 8px) !important; background-size: auto !important; }
+/* To do gets the Backlog's dot texture, on its own light colour */
+.obx-row[style*="E6E6E6"] .obx-chip, .obx-chip[style*="E6E6E6"], .obx-chip-s[style*="E6E6E6"], .obx-ix-pill[style*="E6E6E6"], .obx-pb .tls.s-todo {
+  background-image: radial-gradient(rgba(15,15,15,0.28) 0.6px, transparent 0.9px) !important; background-size: 4px 4px !important; }
+/* one highlight everywhere: the same yellow ring with a quick flicker, for messages and page items alike */
+@keyframes obxHlRing { 0% { box-shadow: 0 0 0 2px rgba(255,221,67,1), 0 0 18px rgba(255,221,67,0.45); } 6% { box-shadow: 0 0 0 2px rgba(255,221,67,0.15); } 12% { box-shadow: 0 0 0 2px rgba(255,221,67,1), 0 0 18px rgba(255,221,67,0.45); } 18% { box-shadow: 0 0 0 2px rgba(255,221,67,0.2); } 24%, 55% { box-shadow: 0 0 0 2px rgba(255,221,67,0.95), 0 0 16px rgba(255,221,67,0.35); } 100% { box-shadow: 0 0 0 2px rgba(255,221,67,0); } }
+.obx-cm.cm-hl .b, .obx-cknext { animation: obxHlRing 2.4s linear !important; }
+.obx-cknext { border-radius: 6px; background: transparent !important; }
