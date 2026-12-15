@@ -35,6 +35,7 @@ const BLOCK_KINDS = [
 ];
 const blockKind = t => { if (!t) return 'waiting'; const s = t.status; if (s === 'Review' || s === 'Testing') return 'review'; if (s === 'Changes' || s === 'Changes Requested') return 'changes'; if (s === 'Decision' || s === 'Decision Needed') return 'decision'; if (s === 'Dependency') return 'dependency'; return t.block && t.block.kind === 'dependency' ? 'dependency' : 'waiting'; };
 const blockLabel = t => { const k = blockKind(t), l = (BLOCK_KINDS.find(x => x.k === k) || {}).label.toUpperCase(); return k === 'waiting' ? l : 'NEEDS ' + l; };   // NEEDS REVIEW, NEEDS DECISION... (WAITING stays as is)
+const bk = t => (t && t.parked && bucket(t.status) === 'todo') ? 'parked' : bucket(t && t.status);   // section of a task
 const bucket = s => {
   if (s === 'ACTIVE') return 'active';
   if (BLOCK_TYPES[s]) return 'blocked';
@@ -43,7 +44,7 @@ const bucket = s => {
   if (s === 'Cancelled' || s === 'Archived') return 'hidden';
   return 'todo';                                    // TODO, no status
 };
-const COLOR = { active: '#43D9FF', blocked: '#FFB800', todo: '#E6E6E6', done: '#39D98A', backlog: '#8A8F98' };
+const COLOR = { active: '#43D9FF', parked: '#9B8CFF', blocked: '#FFB800', todo: '#E6E6E6', done: '#39D98A', backlog: '#8A8F98' };
 // Priority, exactly as Notion has it (colours too): P4 red, P3 orange, P2 yellow, P1 green, P0 grey, Milestone red
 function prioOf(t) {
   const v = String((t && t.priority) || '').trim(); if (!v) return null;
@@ -81,10 +82,10 @@ document.addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation(); openPrioMenu(sq);
 }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePrioMenu(); });
-const LABEL = { active: 'ACTIVE', blocked: 'BLOCKED', todo: 'TO DO', done: 'DONE', backlog: 'BACKLOG' };
-const ICON = { active: 'ti-player-play-filled', blocked: 'ti-lock', todo: 'ti-circle', done: 'ti-check' };
+const LABEL = { active: 'ACTIVE', parked: 'PARKED', blocked: 'BLOCKED', todo: 'TO DO', done: 'DONE', backlog: 'BACKLOG' };
+const ICON = { active: 'ti-player-play-filled', parked: 'ti-player-pause-filled', blocked: 'ti-lock', todo: 'ti-circle', done: 'ti-check' };
 const SECTIONS = [
-  { key: 'active', title: 'Active' }, { key: 'blocked', title: 'Blocked' },
+  { key: 'active', title: 'Active' }, { key: 'parked', title: 'Parked' }, { key: 'blocked', title: 'Blocked' },
   { key: 'todo', title: 'To do' }, { key: 'done', title: 'Done today' }, { key: 'backlog', title: 'Backlog' }
 ];
 const WORK = { days: [0, 1, 2, 3, 4], start: 9 * 60, end: 17 * 60 };   // Sun-Thu, 9:00-17:00 Riyadh
@@ -561,7 +562,7 @@ function healGoals() {
 function render() {
   paintFoot();
   if (!st.user) return;
-  try { actTrack(); } catch (e) {}   // book Active time on my own tasks
+  try { actTrack(); } catch (e) { console.warn('actTrack', e && e.message); }   // book Active time on my own tasks
   setTimeout(leafPlan, 0); setTimeout(healGoals, 0); setTimeout(rollupParents, 0);
   purgeBacklogFromToday();
   const all = allTasks();
@@ -588,7 +589,7 @@ function render() {
     // Backlog is a pool: highest priority first, then the closest deadline.
     const pr = t => { const m = String(t.priority || '').match(/P(\d)/); return m ? 4 - Number(m[1]) : /milestone/i.test(t.priority || '') ? -1 : 9; };   // Notion: P4 (red) is the highest, P0 the lowest
     const bkey = t => [String(pr(t) + 1).padStart(2, '0'), t.deadline || '9999-99-99', t.name || ''].join('|');
-    const rows = tasks.filter(t => bucket(t.status) === s.key && !isParent(t)).sort((a, b) => { const ka = s.key === 'backlog' ? bkey(a) : key(a), kb = s.key === 'backlog' ? bkey(b) : key(b); return ka < kb ? -1 : 1; });
+    const rows = tasks.filter(t => bk(t) === s.key && !isParent(t)).sort((a, b) => { const ka = s.key === 'backlog' ? bkey(a) : key(a), kb = s.key === 'backlog' ? bkey(b) : key(b); return ka < kb ? -1 : 1; });
     const box = st.sections[s.key];
     box.sec.hidden = false; box.sec.classList.toggle('empty', !rows.length);
     const head = s.title, cnt = `${rows.length} ${rows.length === 1 ? 'TASK' : 'TASKS'}`;
@@ -639,7 +640,7 @@ function flipPlay(first) {
 }
 
 // ---- drag and drop (SortableJS, the same library the log uses for What got done) -------------------
-const SEC_STATUS = { todo: 'TODO', active: 'ACTIVE', done: 'DONE', backlog: 'Backlog' };
+const SEC_STATUS = { todo: 'TODO', active: 'ACTIVE', parked: 'PARKED', done: 'DONE', backlog: 'Backlog' };
 function initDrag() {
   Object.values(st.sections).forEach(box => ddSortable(box.rows, 'row', { draggable: '.obx-row', filter: '.obx-name-input, .obx-leaving' }));
 }
@@ -1579,7 +1580,7 @@ async function paintInfo(fresh) {
   const t = st.sel && find(st.sel);
   if (!t) { watchComments(null); if (typeof DOC !== 'undefined' && DOC.id) docClose(); if (body.dataset.sig !== 'none') { body.dataset.sig = 'none'; body.innerHTML = '<div class="obx-info-empty"><i class="ti ti-hand-click"></i><b>No task selected</b><span>Click any task to see and edit it here.</span></div>'; } open.hidden = true; return; }
   if (t.notionUrl) { open.href = t.notionUrl; open.hidden = false; } else open.hidden = true;
-  const b = bucket(t.status), today = todayStr();
+  const b = bk(t), today = todayStr();
   const owner = ownerOf(t), helpers = (t.assigneeEmails || []).slice(1);
   const sig = [t.id, t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId].join('|');
   if (body.dataset.sig !== sig || fresh) {
@@ -1955,7 +1956,7 @@ function openDescEditor(box) {
 function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
-const rowSig = t => [t.priority, JSON.stringify(t.block || ''), t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0])), (meetBadgeFor(t.id) || {}).when].join('|');
+const rowSig = t => [t.parked ? 1 : 0, t.priority, JSON.stringify(t.block || ''), t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0])), (meetBadgeFor(t.id) || {}).when].join('|');
 
 function nameOf(email) {
   const raw = String(email || '').toLowerCase(); email = canonical(raw);
@@ -2009,7 +2010,7 @@ function crumbHTML(t) {
 function paintRow(el, t) {
   // a blocked task flickers in This week only for the one who can unblock it
   { const f = BLOCK_TYPES[t.status] && t.block && t.block.by && isMeEmail(canonical(t.block.by)); if (el.classList.contains('flk') !== !!f) el.classList.toggle('flk', !!f); }
-  const b = bucket(t.status), today = todayStr();
+  const b = bk(t), today = todayStr();
   el.classList.toggle('closed', b === 'done');
   el.classList.toggle('ro', !canEdit(t));
   el.classList.toggle('helper', !canEdit(t) && isMine(t));
@@ -2428,6 +2429,9 @@ async function write(id, fields, dirtyFields, quiet) {
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
 function hasBlock(t) { return !!(t && t.block && t.block.by && String(t.block.why || '').trim()); }
 function setStatus(t, status, el, force) {
+  // Parked is To do in Notion, with a flag here: the task keeps its time and sits under Parked
+  if (status === 'PARKED') { if (!t) return; if (bucket(t.status) === 'active' && typeof tmCloseAct === 'function') { tmSave(t, { ...tmCloseAct(t, Date.now()), parked: true }); } else if (typeof tmSave === 'function') tmSave(t, { parked: true }); status = 'TODO'; force = true; if (bucket(t.status) === 'todo') { scheduleRender(); return; } }
+  else if (t && t.parked && status !== 'TODO' || (t && t.parked && status === 'TODO' && !force)) { if (typeof tmSave === 'function') tmSave(t, { parked: false }); }
   if (!force && t && t.block && t.block.by && bucket(t.status) === 'blocked' && bucket(status) !== 'blocked' && canEdit(t)) { openSolveForm(t, status, el); return; }   // solving a blocker: say how, it's logged as a comment
   if (!force && isParent(t)) { toast(PARENT_MSG); scheduleRender(); return; }
   if (!force && bucket(status) === 'blocked' && canEdit(t) && !hasBlock(t)) { openBlockForm(t, status, el); return; }
@@ -2485,7 +2489,7 @@ function openMenu(id, anchor, blockOnly) {
   const blockers = `<div class="obx-menu-h" style="--s:${COLOR.blocked}">BLOCKED · WHAT KIND?</div>`
     + BLOCK_KINDS.map(x => it(x.status + '|' + x.k, x.label, COLOR.blocked, 'sub' + (bucket(cur) === 'blocked' && blockKind(t) === x.k ? ' cur' : ''))).join('');
   const inToday = st.plan.ids.includes(id), canPlan = ['todo', 'active', 'blocked'].includes(bucket(t.status));
-  m.innerHTML = blockOnly ? blockers : it('TODO', 'To do', COLOR.todo) + it('ACTIVE', 'Active', COLOR.active) + blockers + it('DONE', 'Done', COLOR.done)
+  m.innerHTML = blockOnly ? blockers : it('TODO', 'To do', COLOR.todo) + it('ACTIVE', 'Active', COLOR.active) + it('PARKED', 'Parked', COLOR.parked) + blockers + it('DONE', 'Done', COLOR.done)
     + '<hr>' + it('Backlog', 'Back to backlog', COLOR.backlog)
     + (inToday ? '<button type="button" data-a="untoday"><i class="ti ti-calendar-minus"></i><span>Remove from today</span></button>' : canPlan ? '<button type="button" data-a="today"><i class="ti ti-calendar-plus"></i><span>Add to today</span></button>' : '')
     + '<hr>' + (t.notionUrl ? '<button type="button" data-a="notion"><img src="notion-logo.png" alt="" width="16" height="16"><span>Open in Notion</span></button>' : '')
@@ -3037,7 +3041,7 @@ function enhanceCards() {
   paintZones(); applyPlanToLog(); hookLoginSubmit();
 }
 function chipHTML(t, removable) {
-  const b = bucket(t.status), lbl = b === 'blocked' ? blockLabel(t) : LABEL[b];
+  const b = bk(t), lbl = b === 'blocked' ? blockLabel(t) : LABEL[b];
   const ed = canEdit(t);
   return `<div class="obx-zchip" data-id="${esc(t.id)}" style="--s:${COLOR[b]}" title="Drag out to remove from today"><span class="zg"><i class="ti ti-grip-vertical"></i></span><span class="nm">${esc(t.name)}</span><button type="button" class="obx-chip sm" style="--s:${COLOR[b]}" ${ed ? '' : 'disabled'} title="Change status">${esc(lbl)}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button></div>`;
 }
@@ -9430,25 +9434,127 @@ function pollArmPaint() {
 { const refit = () => { try { if (document.body.classList.contains('obx-side-on')) fitSide(); } catch (e) {} };
   setInterval(refit, 1200);
   ['focusin', 'pointerup', 'keyup', 'resize'].forEach(ev => addEventListener(ev, () => { requestAnimationFrame(refit); setTimeout(refit, 350); }, { passive: true, capture: true })); }
-// ---- Active time: each task records how long it has been Active. The owner's page books it:
-// going Active stamps actAt; leaving Active adds the stretch to actMs. Rows show it, ticking while Active.
-function actTotal(t) { const a = Number(t.actAt) || 0; return (Number(t.actMs) || 0) + (bucket(t.status) === 'active' && a ? Math.max(0, Date.now() - a) : 0); }
+// ---- Time on tasks. Each task records, per person, how long it was Active (owner's time) and how long it sat
+// Blocked waiting on someone (that person's time). Only working hours count: Sun-Thu, 9-1 and 2-5 Riyadh time,
+// so breaks, evenings and weekends never inflate it. The owner's page books the time; one Active task per person,
+// starting another parks the first. Idle for 30 minutes on the site: "Still on this task?"; no answer in 5 -> parked.
+var WK_SEGS = [[9 * 60, 13 * 60], [14 * 60, 17 * 60]], WK_DAYS = [0, 1, 2, 3, 4], RIY = 3 * 3600e3;
+function workMs(a, b) { if (!(b > a)) return 0; a = Math.max(a, b - 120 * 864e5); let tot = 0;
+  for (let d = Math.floor((a + RIY) / 864e5) * 864e5 - RIY; d < b; d += 864e5) { if (!WK_DAYS.includes(new Date(d + RIY).getUTCDay())) continue;
+    for (const [s, e] of WK_SEGS) { const x = Math.max(a, d + s * 60e3), y = Math.min(b, d + e * 60e3); if (y > x) tot += y - x; } }
+  return tot; }
+const tmKey = e => String(canonical(e || '') || 'unknown').replace(/\./g, ',');
+const tmEmail = k => String(k).replace(/,/g, '.');
+function tmOf(t) { const m = t.tm || {}; return { act: { ...(m.act || {}) }, blk: { ...(m.blk || {}) } }; }
+function actTotal(t) { const m = tmOf(t); let s = Object.values(m.act).reduce((x, y) => x + (Number(y) || 0), 0) + (Number(t.actMs) || 0); if (bucket(t.status) === 'active' && t.actAt) s += workMs(Number(t.actAt), Date.now()); return s; }
+function blkTotal(t) { const m = tmOf(t); let s = Object.values(m.blk).reduce((x, y) => x + (Number(y) || 0), 0); if (bucket(t.status) === 'blocked' && t.blkAt) s += workMs(Number(t.blkAt), Date.now()); return s; }
+function tmPeople(t) {   // [{email, act, blk}] with live time added
+  const m = tmOf(t), out = {}; const add = (k, f, v) => { if (!v) return; const e = tmEmail(k); (out[e] = out[e] || { email: e, act: 0, blk: 0 })[f] += v; };
+  Object.entries(m.act).forEach(([k, v]) => add(k, 'act', Number(v) || 0)); Object.entries(m.blk).forEach(([k, v]) => add(k, 'blk', Number(v) || 0));
+  if (t.actMs) add(tmKey(t.actBy || ownerOf(t)), 'act', Number(t.actMs));
+  if (bucket(t.status) === 'active' && t.actAt) add(tmKey(t.actBy || ownerOf(t)), 'act', workMs(Number(t.actAt), Date.now()));
+  if (bucket(t.status) === 'blocked' && t.blkAt) add(tmKey(t.blkBy || (t.block && t.block.by)), 'blk', workMs(Number(t.blkAt), Date.now()));
+  return Object.values(out).sort((a, b) => (b.act + b.blk) - (a.act + a.blk)); }
 function actFmt(ms) { const m = Math.floor(ms / 60e3); if (m < 1) return '0m'; const h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m}m`; }
-var ACT_BUSY = new Set();
+var ACT_BUSY = new Set(), ACT_LAST = Date.now();
+['pointerdown', 'keydown', 'wheel', 'pointermove'].forEach(ev => addEventListener(ev, () => { ACT_LAST = Date.now(); }, { passive: true, capture: true }));
+const tsMs2 = x => x && (x.toMillis ? x.toMillis() : x.seconds ? x.seconds * 1000 : 0);
+function tmSave(t, patch) { ACT_BUSY.add(t.id); Object.assign(t, patch);
+  return updateDoc(doc(db, 'tasks', t.id), { ...patch, updatedAt: serverTimestamp() }).catch(e => console.warn('time', e && e.code)).finally(() => setTimeout(() => ACT_BUSY.delete(t.id), 3000)); }
+// close the running Active stretch at `end` (used when parking)
+function tmCloseAct(t, end) { const m = tmOf(t), k = tmKey(t.actBy || ownerOf(t)); let add = t.actAt ? workMs(Number(t.actAt), end) : 0; if (t.actMs) add += Number(t.actMs);
+  m.act[k] = (Number(m.act[k]) || 0) + add; return { tm: m, actAt: 0, actMs: 0 }; }
+function parkTask(t, end, why) {
+  if (!t || bucket(t.status) !== 'active') return;
+  tmSave(t, { ...tmCloseAct(t, end || Date.now()), parked: true });
+  setStatus(t, 'TODO', null, true);
+  if (why) toast(`Parked: ${t.name} · ${why}`);
+}
 function actTrack() {
   if (!st.user) return;
-  const tsMs = x => x && (x.toMillis ? x.toMillis() : x.seconds ? x.seconds * 1000 : 0);
-  for (const t of st.open.values()) {
+  const mine = [];
+  for (const t of allTasks()) {
     if (!isOwner(t) || ACT_BUSY.has(t.id) || t._pending) continue;
-    const on = bucket(t.status) === 'active', at = Number(t.actAt) || 0;
-    let patch = null;
-    if (on && !at) patch = { actAt: Math.min(Date.now(), tsMs(t.updatedAt) || Date.now()) };
-    else if (!on && at) { const end = Math.max(at, Math.min(Date.now(), tsMs(t.updatedAt) || Date.now())); patch = { actAt: 0, actMs: (Number(t.actMs) || 0) + (end - at) }; }
-    if (!patch) continue;
-    ACT_BUSY.add(t.id); Object.assign(t, patch);
-    updateDoc(doc(db, 'tasks', t.id), { ...patch, updatedAt: serverTimestamp() }).catch(() => {}).finally(() => setTimeout(() => ACT_BUSY.delete(t.id), 3000));
+    const b = bucket(t.status), end = Math.max(0, Math.min(Date.now(), tsMs2(t.updatedAt) || Date.now()));
+    let patch = null; const m = tmOf(t);
+    if (b === 'active' && !t.actAt) patch = { actAt: end || Date.now(), actBy: canonical(ownerOf(t)), parked: false };
+    else if (b !== 'active' && t.actAt) { const k = tmKey(t.actBy || ownerOf(t)); m.act[k] = (Number(m.act[k]) || 0) + workMs(Number(t.actAt), Math.max(Number(t.actAt), end)); patch = { tm: m, actAt: 0 }; }
+    if (b === 'blocked' && !t.blkAt) patch = { ...(patch || {}), blkAt: end || Date.now(), blkBy: canonical((t.block && t.block.by) || '') };
+    else if (b !== 'blocked' && t.blkAt) { const k = tmKey(t.blkBy || ''); m.blk[k] = (Number(m.blk[k]) || 0) + workMs(Number(t.blkAt), Math.max(Number(t.blkAt), end)); patch = { ...(patch || {}), tm: m, blkAt: 0 }; }
+    if (t.actMs && !patch) { const k = tmKey(t.actBy || ownerOf(t)); m.act[k] = (Number(m.act[k]) || 0) + Number(t.actMs); patch = { tm: m, actMs: 0 }; }   // the older single counter folds in
+    if (b === 'done' && t.parked) patch = { ...(patch || {}), parked: false };
+    if (patch) tmSave(t, patch);
+    if (b === 'active' && !(typeof isParent === 'function' && isParent(t))) mine.push(t);
   }
+  // logged out or on time off: the Active task is parked so its timer stops
+  { const dm = st.today && st.today.day === todayStr() && st.today.people && st.today.people[canonical(st.me)], off = typeof offState === 'function' ? offState(st.me) : null;
+    if (mine.length && ((dm && dm.loggedOut) || (off && off.kind === 'off'))) { mine.forEach(t => parkTask(t, Date.now(), dm && dm.loggedOut ? 'logged out' : 'time off')); return; } }
+  // one Active task per person: the newest stays Active, the others are parked
+  if (mine.length > 1) { mine.sort((a, b) => (Number(b.actAt) || Date.now()) - (Number(a.actAt) || Date.now())); mine.slice(1).forEach(t => parkTask(t, Date.now(), 'one Active task at a time')); }
 }
-setInterval(() => { try { actTrack(); } catch (e) {}
-  document.querySelectorAll('.obx-act.on').forEach(el => { const a = Number(el.dataset.aa) || 0, ms = (Number(el.dataset.am) || 0) + (a ? Math.max(0, Date.now() - a) : 0); const s = actFmt(ms), tx = el.lastChild; if (tx && tx.nodeType === 3 && tx.textContent !== s) tx.textContent = s; }); }, 20000);
-setTimeout(() => { try { actTrack(); } catch (e) {} }, 4000);
+// "Still on this task?": 30 minutes with no input on the site while a task is Active, in working hours
+var IDLE_ASK = null;
+function idleCheck() {
+  if (!st.user || IDLE_ASK) return;
+  const now = Date.now(); if (now - ACT_LAST < 30 * 60e3 || !workMs(now - 60e3, now)) return;
+  const t = allTasks().find(x => isOwner(x) && bucket(x.status) === 'active' && !(typeof isParent === 'function' && isParent(x))); if (!t) return;
+  const idleFrom = ACT_LAST;
+  const box = document.createElement('div'); box.className = 'obx-idle';
+  box.innerHTML = `<div class="ic"><i class="ti ti-clock-pause"></i></div><div class="tx"><b>Still on this task?</b><span>${esc(t.name)}</span><small>No answer in 5 minutes parks it and leaves the idle time out.</small><div class="bt"><button type="button" class="y">Yes, still on it</button><button type="button" class="n">Park it</button></div><i class="bar"></i></div>`;
+  document.body.appendChild(box); requestAnimationFrame(() => box.classList.add('in'));
+  try { tone('ring'); } catch (e) {}
+  try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') { const n = new Notification('Still on this task?', { body: t.name, tag: 'obx-idle', requireInteraction: true }); n.onclick = () => { window.focus(); n.close(); }; } } catch (e) {}
+  const done = park => { clearTimeout(IDLE_ASK.tm); box.classList.remove('in'); setTimeout(() => box.remove(), 250); IDLE_ASK = null; ACT_LAST = Date.now();
+    if (park) parkTask(t, idleFrom, 'idle time left out'); };
+  IDLE_ASK = { box, tm: setTimeout(() => done(true), 5 * 60e3) };
+  box.querySelector('.y').onclick = () => done(false); box.querySelector('.n').onclick = () => done(true);
+}
+// start of the day: no Active task in working hours -> "What are you starting with?" (once a day)
+function startAsk() {
+  if (!st.user || document.querySelector('.obx-idle')) return;
+  const now = Date.now(), day = todayStr(); if (!workMs(now - 60e3, now) || LS.get('obx_startask', '') === day) return;
+  const mineAll = allTasks().filter(x => isOwner(x) && !(typeof isParent === 'function' && isParent(x)));
+  if (mineAll.some(x => bucket(x.status) === 'active')) { LS.set('obx_startask', day); return; }
+  const pick = mineAll.filter(x => bucket(x.status) === 'todo').sort((a, b) => (b.parked ? 1 : 0) - (a.parked ? 1 : 0)).slice(0, 6); if (!pick.length) return;
+  LS.set('obx_startask', day);
+  const box = document.createElement('div'); box.className = 'obx-idle start';
+  box.innerHTML = `<div class="ic"><i class="ti ti-player-play-filled"></i></div><div class="tx"><b>What are you starting with?</b><small>It goes Active and its timer starts.</small><div class="pk">${pick.map(x => `<button type="button" data-id="${esc(x.id)}">${x.parked ? '<em>PARKED</em>' : ''}${esc(x.name)}</button>`).join('')}</div><div class="bt"><button type="button" class="n">Not now</button></div></div>`;
+  document.body.appendChild(box); requestAnimationFrame(() => box.classList.add('in'));
+  const close = () => { box.classList.remove('in'); setTimeout(() => box.remove(), 250); };
+  box.querySelector('.n').onclick = close;
+  box.querySelectorAll('.pk button').forEach(b => { b.onclick = () => { const t = find(b.dataset.id); close(); if (t) setStatus(t, 'ACTIVE'); }; });
+}
+// the task page shows the time per person
+function tmHTML(t) {
+  const ppl = tmPeople(t); if (!ppl.length) return '';
+  const tot = ppl.reduce((s, p) => s + p.act, 0), wait = ppl.reduce((s, p) => s + p.blk, 0);
+  return `<div class="obx-ix-tm" data-task="${esc(t.id)}"><span class="obx-ix-lbl">Time</span><span class="tt"><i class="ti ti-clock"></i>${actFmt(tot)} worked${wait ? ` · <span class="w">${actFmt(wait)} waiting</span>` : ''}</span>`
+    + ppl.map(p => `<span class="tp">${avatarHTML(p.email, 'sm')}<span>${esc(String(nameOf(p.email) || p.email).split(' ')[0])}</span>${p.act ? `<b>${actFmt(p.act)}</b>` : ''}${p.blk ? `<b class="w" title="Time the task waited on them">${actFmt(p.blk)} blocking</b>` : ''}</span>`).join('') + `</div>`;
+}
+function tmPaint() {
+  const body = byId('obx-info-body'), tid = body && body.dataset.task, bar = body && body.querySelector('.obx-ix-bar'); if (!tid || !bar) return;
+  const t = find(tid); if (!t) return; const h = tmHTML(t), cur = body.querySelector('.obx-ix-tm');
+  if (!h) { if (cur) cur.remove(); return; }
+  if (cur && cur.outerHTML === h) return;
+  if (cur) cur.outerHTML = h; else bar.insertAdjacentHTML('afterend', h);
+}
+setInterval(() => { try { actTrack(); } catch (e) {} try { idleCheck(); } catch (e) {} try { tmPaint(); } catch (e) {}
+  document.querySelectorAll('.obx-act.on').forEach(el => { const r = el.closest('[data-id]'), t = r && find(r.dataset.id); if (!t) return; const s = actFmt(actTotal(t)), tx = el.lastChild; if (tx && tx.nodeType === 3 && tx.textContent !== s) tx.textContent = s; }); }, 20000);
+setTimeout(() => { try { actTrack(); } catch (e) {} try { tmPaint(); } catch (e) {} }, 4000);
+setTimeout(() => { try { startAsk(); } catch (e) {} }, 9000);
+{ let q = 0; new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; try { tmPaint(); } catch (e) {} }); }).observe(byId('obx-info-body') || document.body, { childList: true }); }
+// beside each name in Today: how long their current Active task has been running
+function personTimers() {
+  document.querySelectorAll('.obx-person[data-email]').forEach(el => {
+    const em = canonical(el.dataset.email), t = allTasks().find(x => canonical(ownerOf(x)) === em && bucket(x.status) === 'active' && !(typeof isParent === 'function' && isParent(x)));
+    const nm = el.querySelector('.who .nm'); if (!nm) return; let tag = el.querySelector('.who .obx-ptm');
+    if (!t) { if (tag) tag.remove(); return; }
+    const txt = actFmt(actTotal(t));
+    if (!tag) { tag = document.createElement('span'); tag.className = 'obx-ptm'; nm.after(tag); }
+    tag.title = 'Active: ' + t.name; const h = `<i class="ti ti-clock"></i>${txt}`; if (tag.innerHTML !== h) tag.innerHTML = h;
+  });
+}
+setInterval(() => { try { personTimers(); } catch (e) {} }, 20000);
+{ let q = 0; const tg = byId('obx-today') || document.body; new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; try { personTimers(); } catch (e) {} }); }).observe(tg, { childList: true, subtree: true }); }
+
+window.__obxTime = () => allTasks().map(t => ({ n: t.name, s: t.status, own: isOwner(t), p: !!t._pending, busy: ACT_BUSY.has(t.id), a: t.actAt || 0, pk: !!t.parked }));
