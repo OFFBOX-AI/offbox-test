@@ -180,6 +180,10 @@ function tmPeopleW(t, par) { const m = t.tm || {}, out = {}, add = (k, f, v) => 
   if (bucket(t.status) === 'active' && !par) { const a0 = Number(t.actAt) || Date.parse(t.updatedAt || '') || 0; if (a0) { const w = workMs(a0, Date.now()); (Array.isArray(t.actBy) ? t.actBy : t.actBy ? [t.actBy] : (t.assigneeEmails || []).slice(0, 4)).forEach(e => add(tKey(e), 'act', w)); } }
   if (bucket(t.status) === 'blocked' && t.blkAt) add(tKey(t.blkBy || (t.block && t.block.by)), 'blk', workMs(Number(t.blkAt), Date.now()));
   return Object.values(out).sort((x, y) => (y.act + y.blk) - (x.act + x.blk)); }
+// the connector books Active time itself, so a stretch is never lost or double counted when the owner's page is closed
+function closeAct(t) { if (!t.actAt) return { actAt: 0 }; const m = { act: { ...((t.tm && t.tm.act) || {}) }, blk: { ...((t.tm && t.tm.blk) || {}) } };
+  if (bucket(t.status) === 'active') { const w = workMs(Number(t.actAt), Date.now()); (Array.isArray(t.actBy) && t.actBy.length ? t.actBy : (t.assigneeEmails || []).slice(0, 4)).forEach(e => { const k = tKey(e); m.act[k] = (Number(m.act[k]) || 0) + w; }); }
+  return { tm: m, actAt: 0 }; }
 function actTotalW(t, par) { const own = tKey((t.assigneeEmails || [])[0]), m = (t.tm && t.tm.act) || {}; let s = (Number(m[own]) || 0) + (Number(t.actMs) || 0);
   if (bucket(t.status) === 'active' && !par) { const a0 = Number(t.actAt) || Date.parse(t.updatedAt || '') || 0; if (a0) s += workMs(a0, Date.now()); } return s; }
 const fmtMs = ms => { const m = Math.floor(ms / 60e3), h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m}m`; };
@@ -750,6 +754,9 @@ async function callTool0(env, me, name, a = {}) {
         if (t.block && t.block.by) { f.block = null; if (t.block.added) { f.assigneeEmails = (t.assigneeEmails || []).filter(e => e !== t.block.by); f.assigneeNames = f.assigneeEmails.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee'); } }
       }
       const closed = CLOSED.includes(f.status); f.open = !closed; f.closedDay = closed ? riyadhDay() : ''; dirty.push('status');
+      const wasAct = bucket(t.status) === 'active', nowAct = f.status === 'ACTIVE';
+      if (wasAct && !nowAct) Object.assign(f, closeAct(t));   // leaving Active: book the stretch now
+      else if (!wasAct && nowAct) Object.assign(f, { ...(t.actAt ? { actAt: 0 } : {}), actAt: Date.now(), actBy: (f.assigneeEmails || t.assigneeEmails || []).slice(0, 4) });   // a fresh stretch (a stale start is never counted)
     }
     if (!dirty.length && f.estimate === undefined && !a.context) return 'Nothing to change.';
     const writes = [];
@@ -765,7 +772,7 @@ async function callTool0(env, me, name, a = {}) {
       const others = tasks.filter(x => x.id !== t.id && bucket(x.status) === 'active' && (x.assigneeEmails || [])[0] === own && !hasKids(ix, x) && Number(x.level) >= 2)
         .sort((x, y) => (Number(y.actAt) || Date.parse(y.updatedAt || '') || 0) - (Number(x.actAt) || Date.parse(x.updatedAt || '') || 0));
       paused = others.slice(ACT_MAX - 1);   // up to ACT_MAX Active per person: past that, the oldest are paused
-      paused.forEach(x => writes.push(updateWrite(env, x.id, { status: 'TODO', parked: true, open: true, closedDay: '' }, ['status'], me.email))); }
+      paused.forEach(x => writes.push(updateWrite(env, x.id, { status: 'TODO', parked: true, open: true, closedDay: '', ...closeAct(x) }, ['status'], me.email))); }
     if (writes.length) await commit(env, writes);
     if (pendingComments.length) await commit(env, pendingComments.map(c => setWrite(env, 'comments/mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { ...((c.kind === 'block' || c.kind === 'unblock') ? cmPair(t, f, me, list) : cmTo({ ...t, ...f, block: f.block || t.block }, me, c.text, list)), taskId: t.id, text: c.text, kind: c.kind, blocker: c.blocker, on: c.on, by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])));
     if (a.context) await writeContext(env, t.id, a.context, a.context_mode, me.email);
