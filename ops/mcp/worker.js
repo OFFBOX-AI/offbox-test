@@ -173,21 +173,21 @@ function workMs(a, b) { if (!(b > a)) return 0; a = Math.max(a, b - 120 * 864e5)
     for (const [s, e] of WK_SEGS) { const x = Math.max(a, d + s * 60e3), y = Math.min(b, d + e * 60e3); if (y > x) tot += y - x; } }
   return tot; }
 const tKey = e => String(e || 'unknown').replace(/\./g, ',');
-function tmPeopleW(t) { const m = t.tm || {}, out = {}, add = (k, f, v) => { if (!v) return; const e = String(k).replace(/,/g, '.'); (out[e] = out[e] || { email: e, act: 0, blk: 0 })[f] += v; };
+function tmPeopleW(t, par) { const m = t.tm || {}, out = {}, add = (k, f, v) => { if (!v) return; const e = String(k).replace(/,/g, '.'); (out[e] = out[e] || { email: e, act: 0, blk: 0 })[f] += v; };
   Object.entries(m.act || {}).forEach(([k, v]) => add(k, 'act', Number(v) || 0)); Object.entries(m.blk || {}).forEach(([k, v]) => add(k, 'blk', Number(v) || 0));
   if (t.actMs) add(tKey((t.assigneeEmails || [])[0]), 'act', Number(t.actMs));
-  if (bucket(t.status) === 'active') { const a0 = Number(t.actAt) || Date.parse(t.updatedAt || '') || 0; if (a0) { const w = workMs(a0, Date.now()); (Array.isArray(t.actBy) ? t.actBy : t.actBy ? [t.actBy] : (t.assigneeEmails || []).slice(0, 4)).forEach(e => add(tKey(e), 'act', w)); } }
+  if (bucket(t.status) === 'active' && !par) { const a0 = Number(t.actAt) || Date.parse(t.updatedAt || '') || 0; if (a0) { const w = workMs(a0, Date.now()); (Array.isArray(t.actBy) ? t.actBy : t.actBy ? [t.actBy] : (t.assigneeEmails || []).slice(0, 4)).forEach(e => add(tKey(e), 'act', w)); } }
   if (bucket(t.status) === 'blocked' && t.blkAt) add(tKey(t.blkBy || (t.block && t.block.by)), 'blk', workMs(Number(t.blkAt), Date.now()));
   return Object.values(out).sort((x, y) => (y.act + y.blk) - (x.act + x.blk)); }
-function actTotalW(t) { const own = tKey((t.assigneeEmails || [])[0]), m = (t.tm && t.tm.act) || {}; let s = (Number(m[own]) || 0) + (Number(t.actMs) || 0);
-  if (bucket(t.status) === 'active') { const a0 = Number(t.actAt) || Date.parse(t.updatedAt || '') || 0; if (a0) s += workMs(a0, Date.now()); } return s; }
+function actTotalW(t, par) { const own = tKey((t.assigneeEmails || [])[0]), m = (t.tm && t.tm.act) || {}; let s = (Number(m[own]) || 0) + (Number(t.actMs) || 0);
+  if (bucket(t.status) === 'active' && !par) { const a0 = Number(t.actAt) || Date.parse(t.updatedAt || '') || 0; if (a0) s += workMs(a0, Date.now()); } return s; }
 const fmtMs = ms => { const m = Math.floor(ms / 60e3), h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m}m`; };
 function line(ix, list, t, opt = {}) {
   const b = (t.parked && bucket(t.status) === 'todo') ? 'paused' : bucket(t.status), due = t.deadline ? t.deadline.slice(5) : '', today = riyadhDay();
   const late = t.deadline && t.deadline < today && !['done', 'cancelled', 'trash'].includes(b) ? ' LATE' : '';
   const who = opt.who ? ' · ' + (t.assigneeEmails || []).map(e => nameOfEmail(list, e)).join('+') : '';
   const blk = bucket(t.status) === 'blocked' ? (t.block && t.block.by ? ` · ${blockLabelOf(t)} · ${nameOfEmail(list, t.block.by)}: ${String(t.block.why || '').slice(0, 80)}` : ' · NO BLOCKER SET') : '';
-  const hrs = t.hours || t.estimate ? ` · ${t.hours || 0}h${t.estimate ? '/' + t.estimate + 'h est' : ''}` : '', pr = t.priority ? ' ' + t.priority : '', act = actTotalW(t), tim = act >= 60e3 ? ` · ${fmtMs(act)} worked` : '';
+  const hrs = t.hours || t.estimate ? ` · ${t.hours || 0}h${t.estimate ? '/' + t.estimate + 'h est' : ''}` : '', pr = t.priority ? ' ' + t.priority : '', act = actTotalW(t, !!hasKids(ix, t)), tim = act >= 60e3 ? ` · ${fmtMs(act)} worked` : '';
   return `- ${t.name} [${LABEL[b]}${pr}${due ? ' · due ' + due : ''}${late}${hrs}${tim}${who}${blk}] ${opt.path === false ? '' : '(' + path(ix, t) + ') '}id:${t.id}`;
 }
 
@@ -616,7 +616,7 @@ async function callTool0(env, me, name, a = {}) {
       `Status: ${t.status}${t.status === 'Archived' ? ' (in the trash)' : ''} · Priority: ${t.priority || '-'} · Deadline: ${t.deadline || '-'}`,
       `Owner: ${who[0] || '-'}${who.length > 1 ? ' · Helpers: ' + who.slice(1).join(', ') : ''}`,
       `Time: ${t.estimate ? 'estimate ' + t.estimate + 'h · ' : ''}${Number(t.hours) || 0}h logged${tm && tm.task === t.id ? ' · timer ' + (tm.paused ? 'paused' : 'running') : ''}`,
-      (() => { const pp = tmPeopleW(t); return pp.length ? 'Time worked (working hours): ' + fmtMs(actTotalW(t)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
+      (() => { const pp = tmPeopleW(t, kids.length > 0); return pp.length ? 'Time worked (working hours): ' + fmtMs(actTotalW(t, kids.length > 0)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
       t.block && t.block.by ? `Blocked by ${nameOfEmail(list, t.block.by)} since ${t.block.day || '?'}: ${t.block.why}` : '',
       `Created ${String(t.createdAt || '').slice(0, 10) || '?'} by ${nameOfEmail(list, t.createdBy) || '?'} · Last change ${String(t.updatedAt || '').slice(0, 16).replace('T', ' ')} UTC by ${nameOfEmail(list, t.updatedBy) || '?'}${t.closedDay ? ' · Closed ' + t.closedDay : ''}`,
       kids.length ? 'Subtasks:\n' + kids.map(k => line(ix, list, k, { path: false, who: true })).join('\n') : '',
