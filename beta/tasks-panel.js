@@ -9570,12 +9570,18 @@ function tmPaint() {
   const h = ckChipHTML(t) + tmChipHTML(t); let box = bar.querySelector('.obx-ix-right');
   if (!box) { box = document.createElement('span'); box.className = 'obx-ix-right'; bar.appendChild(box); }
   if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; }
+  // a full-width strip under the row: one segment per checklist item, green when done; click a segment to go to it
+  const it = ckItems(t); let strip = body.querySelector('.obx-ix-prog');
+  if (!it.length) { if (strip) strip.remove(); return; }
+  const sh = `<div class="obx-ix-prog" title="${it.filter(x => x.done).length} of ${it.length} done">` + it.slice(0, 60).map((x, k) => `<i class="${x.done ? 'd' : ''}${x.where === 'cm' ? ' c' : ''}" data-ck="${k}"></i>`).join('') + `</div>`;
+  if (!strip) { bar.insertAdjacentHTML('afterend', sh); } else if (strip.outerHTML !== sh) strip.outerHTML = sh;
 }
 document.addEventListener('click', e => {
-  const c = e.target.closest && e.target.closest('[data-ixc]'); const pop = document.querySelector('.obx-ixpop-w');
+  let c = e.target.closest && e.target.closest('[data-ixc]'); const sg = !c && e.target.closest && e.target.closest('.obx-ix-prog i[data-ck]'); if (sg) c = { dataset: { ixc: 'seg', k: sg.dataset.ck } }; const pop = document.querySelector('.obx-ixpop-w');
   if (!c) { if (pop && !e.target.closest('.obx-ixpop-w')) pop.remove(); return; }
   e.preventDefault(); e.stopPropagation(); const body = byId('obx-info-body'), t = body && find(body.dataset.task); if (!t) return;
   if (c.dataset.ixc === 'ck') { ckNext(t); return; }
+  if (c.dataset.ixc === 'seg') { CK_AT = Number(c.dataset.k) - 1; ckNext(t); return; }
   if (pop) { pop.remove(); return; }
   const w = document.createElement('div'); w.className = 'obx-ixpop-w'; w.innerHTML = tmPopHTML(t); document.body.appendChild(w);
   const r = c.getBoundingClientRect(); w.style.top = Math.round(r.bottom + 6) + 'px'; w.style.left = Math.round(Math.max(8, Math.min(innerWidth - w.offsetWidth - 8, r.right - w.offsetWidth))) + 'px';

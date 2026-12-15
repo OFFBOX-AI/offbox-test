@@ -5022,3 +5022,9 @@ body > .container { height: calc(100vh - 24px) !important; }
 /* Today: the live time sits where ACTIVE was */
 .obx-kt { display: inline-flex; align-items: center; gap: 4px; color: #43D9FF; text-transform: none !important; letter-spacing: 0.3px; }
 .obx-kt .sp { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid rgba(67,217,255,0.3); border-top-color: #43D9FF; animation: obxTimerSpin 1s linear infinite; }
+/* v447: checklist progress strip, split into one segment per item */
+.obx-ix-prog { display: flex; gap: 3px; padding: 0 14px 8px; }
+.obx-ix-prog i { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.1); cursor: pointer; transition: background .2s, transform .12s; }
+.obx-ix-prog i.d { background: #39D98A; box-shadow: 0 0 6px rgba(57,217,138,0.35); }
+.obx-ix-prog i:not(.d):hover { background: rgba(57,217,138,0.4); transform: scaleY(1.6); }
+.obx-ix-prog i.c:not(.d) { background: rgba(255,255,255,0.07); }
