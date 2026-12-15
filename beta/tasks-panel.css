@@ -5216,7 +5216,3 @@ body.obx-break .obx-act.bk .s, body.obx-offhrs .obx-act.bk .s { display: none; }
 /* To do pill: fill at 20% white */
 .obx-row[style*="E6E6E6"] .obx-chip, .obx-chip[style*="E6E6E6"], .obx-chip-s[style*="E6E6E6"], .obx-ix-pill[style*="E6E6E6"], .obx-pb .tls.s-todo { background-color: rgba(230,230,230,0.2) !important; }
 
-/* comments written by the AI connector: a small "via Claude" tag after the name */
-.obx-cm .cm-ai { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 0 5px; border-radius: 3px; font: 600 9px/1.6 'IBM Plex Mono', monospace; letter-spacing: 0.4px; color: rgba(230,230,230,0.75); background: rgba(255,255,255,0.08); vertical-align: 1px; }
-.obx-cm .cm-ai .ti { font-size: 10px; }
-.obx-cm .nm.ai-only { margin: 0 0 2px; }
