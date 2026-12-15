@@ -2863,9 +2863,14 @@ function obxToast(msg, o = {}) {
   const el = document.createElement('div'), ms = o.ms || (kind === 'err' ? 9000 : kind === 'update' ? 2600 : 4200);
   el.className = 'obx-toast k-' + kind; el.dataset.msg = String(msg); el._ms = ms; el.style.setProperty('--ms', ms + 'ms');
   const ver = kind === 'update' && o.to ? `<span class="ver"><b>v${esc(o.from || PANEL_V)}</b><i class="ti ti-arrow-right"></i><b class="to">v${esc(o.to)}</b></span>` : '';
-  el.innerHTML = `<i class="ti ${ICONS[kind]} ic"></i><div class="tx">${esc(msg)}${ver}</div>`
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  const hint = (o.refresh || kind === 'err') ? `<span class="rf">${kind === 'err' ? 'If it looks stuck, press' : 'Press'} <kbd>${mac ? '⌘' : 'Ctrl'}</kbd><kbd>Shift</kbd><kbd>R</kbd>${kind === 'err' ? ' to refresh. Happens again? Press <i class="ti ti-copy"></i> and send it to Abdullah.' : ' to refresh.'}</span>` : '';
+  const act = o.action ? `<button type="button" class="act">${esc(o.action.label)}</button>` : '';
+  el.innerHTML = `<i class="ti ${ICONS[kind]} ic"></i><div class="tx">${esc(msg)}${ver}${hint}</div>${act}`
     + `<button type="button" class="cp" title="Copy this message to send it"><i class="ti ti-copy"></i></button><button type="button" class="x" title="Close"><i class="ti ti-x"></i></button><i class="bar"></i>`;
   el.querySelector('.x').onclick = () => toastOut(el);
+  if (o.action) el.querySelector('.act').onclick = () => { try { o.action.fn(); } catch (e) {} };
+  if (o.sticky) { el.classList.add('sticky'); }
   el.querySelector('.cp').onclick = () => {
     const t = find(st.sel), info = [`OFF BOX site message: ${msg}`, `Version: v${PANEL_V}${o.to ? ' (updating to v' + o.to + ')' : ''}`, `When: ${new Date().toLocaleString()}`, `Who: ${String(nameOf(st.me) || '-').split(' ')[0]}`, `Page: ${location.href.split('?')[0]}`, t ? `Open task: ${t.name}` : '', `Browser: ${navigator.userAgent.replace(/\s*\(.*?\)\s*/, ' ').slice(0, 120)}`].filter(Boolean).join('\n');
     navigator.clipboard.writeText(info).then(() => { const b = el.querySelector('.cp'); b.innerHTML = '<i class="ti ti-check"></i>'; b.classList.add('ok'); el.classList.add('hold'); clearTimeout(el._t); el._t = setTimeout(() => toastOut(el), 2500); }).catch(() => {});
@@ -2874,8 +2879,13 @@ function obxToast(msg, o = {}) {
   el.addEventListener('pointerleave', () => { el.classList.remove('hold'); el._t = setTimeout(() => toastOut(el), 1800); });
   box.appendChild(el); const live = [...box.children].filter(x => !x.classList.contains('out')); live.slice(0, Math.max(0, live.length - 3)).forEach(x => toastOut(x));   // at most 3 on screen
   requestAnimationFrame(() => el.classList.add('in'));
-  el._t = setTimeout(() => toastOut(el), ms);
+  if (!o.sticky) el._t = setTimeout(() => toastOut(el), ms);
   return el;
+}
+// a real refresh that skips the browser's saved copy of the page (same as Ctrl+Shift+R); your unsent answers are kept
+function hardRefresh() {
+  try { if (typeof window.saveDraft === 'function') window.saveDraft(); } catch (e) {}
+  window.__obxUpdating = true; const u = new URL(location.href); u.searchParams.set('r', Date.now().toString(36)); location.replace(u.toString());
 }
 function toastOut(el, now) { if (!el || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), now ? 0 : 260); }
 try { window.showFormToast = m => obxToast(m); window.obxToast = obxToast; } catch (e) {}
@@ -3526,14 +3536,20 @@ function initSelfUpdate() {
   const check = async () => {
     try {
       const t = await fetch(location.pathname.replace(/[^/]*$/, '') + 'index.html?x=' + Date.now(), { cache: 'no-store' }).then(r => r.text());
-      const m = t.match(/tasks-panel\.js\?v=(\d+)/); if (!m || m[1] === PANEL_V) return;
+      const m = t.match(/tasks-panel\.js\?v=(\d+)/); if (!m) return;
+      if (m[1] === PANEL_V) { try { sessionStorage.removeItem('obx_upd_to'); } catch (e) {} return; }   // up to date
       pending = true; nextV = m[1]; tryReload();
     } catch (e) {}
   };
   const busy = () => st.dd || st.editing || (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) || (document.activeElement && document.activeElement.isContentEditable);
   const tryReload = () => {
     if (!pending) return;
-    if (busy()) { setTimeout(tryReload, 4000); return; }
+    if (busy()) {   // you're in the middle of something: tell you, and let you update when you're ready
+      if (!tryReload._told) { tryReload._told = obxToast(`Version ${nextV || 'new'} is ready.`, { kind: 'update', from: PANEL_V, to: nextV, sticky: true, refresh: true, action: { label: 'Update now', fn: hardRefresh } }); }
+      setTimeout(tryReload, 4000); return; }
+    if (tryReload._told) { toastOut(tryReload._told); tryReload._told = null; }
+    // the page reloaded once but the browser still served the old copy: ask for the hard refresh
+    try { if (sessionStorage.getItem('obx_upd_to') === nextV) { obxToast(`You're on an old version (v${PANEL_V}). The newest is v${nextV}.`, { kind: 'warn', sticky: true, refresh: true, action: { label: 'Refresh', fn: hardRefresh } }); pending = false; return; } sessionStorage.setItem('obx_upd_to', nextV); } catch (e) {}
     obxToast(`Updating to version ${nextV || 'new'}…`, { kind: 'update', from: PANEL_V, to: nextV, ms: 2600 });
     try { if (typeof window.saveDraft === 'function') window.saveDraft(); } catch (e) {}   // your answers are kept and come back after the reload
     setTimeout(() => { if (!busy()) { window.__obxUpdating = true; location.reload(); } else setTimeout(tryReload, 4000); }, 1200);

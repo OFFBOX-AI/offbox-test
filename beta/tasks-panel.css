@@ -4736,3 +4736,12 @@ body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-pla
 .obx-tree-h #obx-tree-fold { margin-left: 0; width: 26px; } .obx-tree-h .obx-tree-done { margin-left: auto; padding: 3px 6px; }
 .obx-tree-h #obx-tree-fold { width: 24px; } .obx-tree-h .obx-label { letter-spacing: 1.5px !important; } .obx-tree-h .obx-tree-done { padding: 3px 5px; gap: 3px; }
 .obx-tree-h { padding-right: 12px !important; }
+/* refresh hint + action button in the message bar */
+.obx-toast .rf { display: block; margin-top: 4px; font-size: 11px; color: rgba(230,230,230,0.7); }
+.obx-toast .rf .ti { font-size: 12px; vertical-align: -2px; }
+.obx-toast kbd { display: inline-block; min-width: 14px; margin: 0 1px; padding: 0 5px; border: 1px solid rgba(230,230,230,0.35); border-bottom-width: 2px; border-radius: 4px; background: rgba(255,255,255,0.06); color: #fff; font: 700 10px/16px 'IBM Plex Mono', monospace; text-align: center; }
+.obx-toast button.act { width: auto; padding: 0 10px; height: 26px; border: 1px solid var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); color: #fff; font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; }
+.obx-toast button.act:hover { background: color-mix(in srgb, var(--c) 32%, transparent); }
+.obx-toast.sticky .bar { display: none; }
+.obx-toast.sticky { animation: obxStickyGlow 2.4s ease-in-out infinite; }
+@keyframes obxStickyGlow { 50% { box-shadow: 0 12px 36px rgba(0,0,0,0.55), 0 0 0 1px var(--c); } }
