@@ -2027,14 +2027,14 @@ function paintRow(el, t) {
   el.style.setProperty('--s', COLOR[b]);
   let due = '';
   /* no TODAY / LATE labels on rows (asked to drop them: clutter) */
-  if (b === 'blocked') { const ms = blkTotal(t); due = `<span class="obx-act bk" title="Time blocked (working hours only: Sun-Thu, 9-1 and 2-5)"><i class="ti ti-hourglass-high"></i><span class="v">${actFmt(ms)}</span><small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small></span>`; }
+  if (b === 'blocked') { const ms = blkTotal(t); due = `<span class="obx-act bk" title="${esc((hasBlock(t) ? 'Waiting on ' + nameOf(t.block.by) + ': ' + t.block.why + '\n' : '') + 'Time blocked (working hours only)')}">${hasBlock(t) ? avatarHTML(t.block.by, 'sm') : '<i class="ti ti-hourglass-high"></i>'}<span class="v">${actFmt(ms)}</span><small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small></span>`; }
   else { const ms = actTotal(t); if (ms >= 60e3 || b === 'active') due = `<span class="obx-act${b === 'active' ? ' on' : b === 'parked' ? ' pz' : b === 'done' ? ' dn' : ''}" data-am="${Number(t.actMs) || 0}" data-aa="${b === 'active' ? (Number(t.actAt) || 0) : 0}" title="${b === 'done' ? 'Finished: total time on this task (working hours)' : 'Time on this task (working hours)'}">${b === 'active' ? '<i class="sp"></i>' : b === 'parked' ? '<i class="pzb"></i>' : b === 'done' ? '<i class="ti ti-circle-check-filled"></i>' : '<i class="ti ti-clock"></i>'}<span class="v">${actFmt(ms)}</span>${b === 'active' ? `<small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small>` : ''}</span>` + due; }
   let mark = '';
   if (t._pending) mark = '<i class="obx-mark pending" title="Saving"></i>';
   else if (t.syncError) mark = `<i class="obx-mark err" title="${esc('Notion: ' + t.syncError + ' (retrying)')}"></i>`;
   else if (t.dirty) mark = '<i class="obx-mark live" title="Saved. Notion updates within a minute"></i>';
   const lbl = b === 'blocked' ? blockLabel(t) : LABEL[b];
-  if (b === 'blocked' && hasBlock(t)) mark = `<span class="obx-blkby" title="${esc('Waiting on ' + nameOf(t.block.by) + ': ' + t.block.why)}">${avatarHTML(t.block.by, 'sm')}${esc(String(nameOf(t.block.by)).split(/\s+/)[0].toUpperCase())}</span>` + mark;
+  /* blocked: the blocker's photo sits inside the blocked timer (one element, no name) */
   const off = b !== 'done' ? offState((t.assigneeEmails || [])[0] || '') : null;
   // time off shows once, on the person in Today's goals; the cards stay clean
 
