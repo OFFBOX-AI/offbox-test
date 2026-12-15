@@ -524,7 +524,7 @@ function kidsMap() {
   _kids = m; _kidsAt = Date.now(); return m;
 }
 const kidsOf = id => kidsMap().get(id) || [];
-const isParent = t => !!t && Number(t.level) >= 1 && kidsOf(t.id).some(k => bucket(k.status) !== 'done' || st.closedToday.has(k.id));
+const isParent = t => !!t && Number(t.level) >= 1 && kidsOf(t.id).some(k => bucket(k.status) !== 'done' || (st.closedToday.has(k.id) && bucket(t.status) === 'done'));   // a parent reopened after its subtasks finished works like a normal task
 function rolledStatus(t) {
   const ks = kidsOf(t.id); if (!ks.length) return null;
   const open = ks.filter(k => st.open.has(k.id) && bucket(k.status) !== 'done'), b = open.map(k => bucket(k.status));
@@ -538,8 +538,11 @@ function rollupParents() {
   if (!st.ready) return;
   _kidsAt = 0; const m = kidsMap();
   m.forEach((ks, pid) => {
-    const p = find(pid); if (!p || p.archived || Number(p.level) < 1 || !canEdit(p)) return;
+    const p = find(pid); if (!p || p.archived || Number(p.level) < 1 || !isOwner(p)) return;   // only the owner's page rolls a parent up (so changes are never booked to someone else)
     const want = rolledStatus(p); if (!want || bucket(want) === bucket(p.status)) return;
+    // a parent changed by hand after its subtasks last moved (e.g. reopened from the AI or the site) keeps that status
+    const ms = x => { const v = x && x.updatedAt; return v ? (v.toMillis ? v.toMillis() : v.seconds ? v.seconds * 1000 : Date.parse(v) || 0) : 0; };
+    if (ms(p) > Math.max(0, ...ks.map(ms))) return;
     if (Date.now() - (_roll.get(pid) || 0) < 15000) return; _roll.set(pid, Date.now());
     const closed = want === 'DONE', f = { status: want, open: !closed, closedDay: closed ? todayStr() : '' };
     if (p.block) f.block = null;
