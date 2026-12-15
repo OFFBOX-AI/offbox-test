@@ -5189,3 +5189,7 @@ body.obx-break .obx-act .sp, body.obx-off .obx-act .sp, body.obx-break .obx-kt .
 body.obx-break .obx-act.on .s, body.obx-break .obx-act.bk .s, body.obx-off .obx-act.on .s, body.obx-off .obx-act.bk .s { display: none; }
 body.obx-break .obx-act.on::after, body.obx-break .obx-act.bk::after, body.obx-break .obx-kt:not(.pz)::after { content: '\23F8 break'; margin-left: 4px; font-size: 9px; letter-spacing: 0.5px; color: #B4C3D1; }
 body.obx-off .obx-act.on::after, body.obx-off .obx-act.bk::after, body.obx-off .obx-kt:not(.pz)::after { content: '\23F8 off hours'; margin-left: 4px; font-size: 9px; letter-spacing: 0.5px; color: #B4C3D1; }
+
+/* To do pill: fill at 40% white, white label (white dots kept) */
+.obx-row[style*="E6E6E6"] .obx-chip, .obx-chip[style*="E6E6E6"], .obx-chip-s[style*="E6E6E6"], .obx-ix-pill[style*="E6E6E6"], .obx-pb .tls.s-todo {
+  background-color: rgba(230,230,230,0.4) !important; color: #FFFFFF !important; text-shadow: 0 0 3px rgba(0,0,0,0.85), 0 0 1px #000 !important; }
