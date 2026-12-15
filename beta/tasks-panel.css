@@ -4994,3 +4994,23 @@ body > .container { height: calc(100vh - 24px) !important; }
 @keyframes obxTick { from { opacity: 1; transform: translateY(-2px); } to { opacity: 0.6; transform: none; } }
 .obx-ptm { gap: 3px; }
 @media (prefers-reduced-motion: reduce) { .obx-act.on, .obx-act .sp, .obx-ptm .sp { animation: none !important; } }
+/* v444: time + progress chips on the right of the task's status row */
+.obx-ix-bar { flex-wrap: nowrap; }
+.obx-ix-right { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.obx-ixc { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border: 1px solid rgba(255,255,255,0.1); border-radius: 999px; background: rgba(255,255,255,0.04); color: #ddd; font: 600 11px 'IBM Plex Mono', monospace; cursor: pointer; white-space: nowrap; }
+.obx-ixc:hover { background: rgba(255,255,255,0.09); }
+.obx-ixc.tm .ti { font-size: 12px; color: rgba(230,230,230,0.6); }
+.obx-ixc.tm.on { color: #43D9FF; border-color: rgba(67,217,255,0.45); animation: obxTimerBreathe 2.4s ease-in-out infinite; }
+.obx-ixc .sp { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid rgba(67,217,255,0.3); border-top-color: #43D9FF; animation: obxTimerSpin 1s linear infinite; }
+.obx-ixc .fc { display: inline-flex; margin-left: 2px; } .obx-ixc .fc .obx-avatar { width: 16px !important; height: 16px !important; margin-left: -4px; box-shadow: 0 0 0 1.5px #141414 !important; } .obx-ixc .fc .obx-avatar:first-child { margin-left: 0; }
+.obx-ixc.ck .ring { width: 13px; height: 13px; border-radius: 50%; background: conic-gradient(#39D98A var(--p), rgba(255,255,255,0.12) 0); -webkit-mask: radial-gradient(circle, transparent 3.5px, #000 4px); mask: radial-gradient(circle, transparent 3.5px, #000 4px); }
+.obx-ixc.ck b { color: #39D98A; font-weight: 700; } .obx-ixc.ck.full { border-color: rgba(57,217,138,0.5); }
+.obx-ixpop-w { position: fixed; z-index: 100004; }
+.obx-ixpop { min-width: 230px; padding: 10px; border-radius: 12px; background: #17191D; border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 14px 36px rgba(0,0,0,0.55); display: flex; flex-direction: column; gap: 6px; animation: obxInfoIn .14s ease-out; }
+.obx-ixpop .h { font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: 1.2px; text-transform: uppercase; color: rgba(230,230,230,0.55); } .obx-ixpop .h small { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 4px; }
+.obx-ixpop .e { font: 12.5px 'IBM Plex Sans', system-ui, sans-serif; color: rgba(230,230,230,0.6); }
+.obx-ixpop .r { display: flex; align-items: center; gap: 8px; font: 13px 'IBM Plex Sans', system-ui, sans-serif; color: #eee; }
+.obx-ixpop .r .n { flex: 1; } .obx-ixpop .r small { margin-left: 6px; font: 600 9px 'IBM Plex Mono', monospace; letter-spacing: .6px; text-transform: uppercase; color: rgba(230,230,230,0.45); }
+.obx-ixpop .r b { font: 600 12px 'IBM Plex Mono', monospace; color: #43D9FF; } .obx-ixpop .r b.w { color: #FFB800; }
+.obx-cknext { animation: obxCkNext 1.8s ease-out; border-radius: 8px; }
+@keyframes obxCkNext { 0%, 30% { background: rgba(57,217,138,0.28); box-shadow: 0 0 0 2px rgba(57,217,138,0.6); } 100% { background: transparent; box-shadow: none; } }

@@ -9526,20 +9526,60 @@ function startAsk() {
   box.querySelector('.n').onclick = close;
   box.querySelectorAll('.pk button').forEach(b => { b.onclick = () => { const t = find(b.dataset.id); close(); if (t) setStatus(t, 'ACTIVE'); }; });
 }
-// the task page shows the time per person
-function tmHTML(t) {
-  const ppl = tmPeople(t); if (!ppl.length) return `<div class="obx-ix-tm" data-task="${esc(t.id)}"><span class="obx-ix-lbl">Time</span><span class="tt none"><i class="ti ti-clock"></i>No time yet · starts when it goes Active</span></div>`;
-  const tot = actTotal(t), wait = ppl.reduce((s, p) => s + p.blk, 0), own = canonical(ownerOf(t));
-  return `<div class="obx-ix-tm" data-task="${esc(t.id)}"><span class="obx-ix-lbl">Time</span><span class="tt"><i class="ti ti-clock"></i>${actFmt(tot)} worked${wait ? ` · <span class="w">${actFmt(wait)} waiting</span>` : ''}</span>`
-    + ppl.map(p => `<span class="tp">${avatarHTML(p.email, 'sm')}<span>${esc(String(nameOf(p.email) || p.email).split(' ')[0])}<small>${canonical(p.email) === own ? 'owner' : p.act ? 'helper' : 'blocker'}</small></span>${p.act ? `<b>${actFmt(p.act)}</b>` : ''}${p.blk ? `<b class="w" title="Time the task waited on them">${actFmt(p.blk)} blocking</b>` : ''}</span>`).join('') + `</div>`;
+// the task page: on the right of the status row, two small chips.
+// Time: total worked, with the faces of who worked; click shows each person (owner, helper, blocker) once.
+// Progress: done/total checklist items (page first, then comments) and %; click jumps to the next open one.
+function tmChipHTML(t) {
+  const ppl = tmPeople(t), tot = actTotal(t), own = canonical(ownerOf(t)), on = bucket(t.status) === 'active';
+  const faces = (ppl.length ? ppl : [{ email: ownerOf(t) }]).slice(0, 3).map(p => avatarHTML(p.email, 'sm')).join('');
+  return `<button type="button" class="obx-ixc tm${on ? ' on' : ''}" data-ixc="tm" title="Time on this task (working hours). Click for each person.">${on ? '<i class="sp"></i>' : '<i class="ti ti-clock"></i>'}<span class="v">${actFmt(tot)}</span><span class="fc">${faces}</span></button>`;
+}
+function tmPopHTML(t) {
+  const ppl = tmPeople(t), own = canonical(ownerOf(t));
+  if (!ppl.length) return `<div class="obx-ixpop"><div class="h">Time on this task</div><div class="e">No time yet. It starts when the task goes Active.</div></div>`;
+  return `<div class="obx-ixpop"><div class="h">Time on this task <small>working hours</small></div>` + ppl.map(p => {
+    const role = canonical(p.email) === own ? 'Owner' : p.act ? 'Helper' : 'Blocker';
+    return `<div class="r">${avatarHTML(p.email, 'sm')}<span class="n">${esc(String(nameOf(p.email) || p.email).split(' ')[0])}<small>${role}</small></span>${p.act ? `<b>${actFmt(p.act)}</b>` : ''}${p.blk ? `<b class="w" title="Time the task waited on them">${actFmt(p.blk)} blocking</b>` : ''}</div>`; }).join('') + `</div>`;
+}
+// checklist items: the page's to-dos, then every comment's - [ ] lines
+function ckItems(t) {
+  const out = [];
+  document.querySelectorAll('#obx-doc .obx-pb.k-to_do').forEach(el => { const b = el.querySelector('.ck'); if (b) out.push({ where: 'page', el, done: b.classList.contains('on') }); });
+  const list = (typeof CM !== 'undefined' && CM.id === t.id && Array.isArray(CM.list)) ? CM.list : [];
+  list.filter(c => !c.deleted && !c.del).forEach(c => { const txt = typeof cmEff === 'function' ? cmEff(c) : String(c.text || ''); (txt.match(/^\s*[-*•]\s+\[( |x|X)\]/gm) || []).forEach((m, i) => out.push({ where: 'cm', cid: c.id, i, done: /\[(x|X)\]/.test(m) })); });
+  return out;
+}
+function ckChipHTML(t) {
+  const it = ckItems(t); if (!it.length) return '';
+  const d = it.filter(x => x.done).length, pct = Math.round(d / it.length * 100);
+  return `<button type="button" class="obx-ixc ck${pct === 100 ? ' full' : ''}" data-ixc="ck" style="--p:${pct}%" title="${d} of ${it.length} checklist items done. Click for the next open one."><i class="ring"></i><span class="v">${d}/${it.length}</span><b>${pct}%</b></button>`;
+}
+var CK_AT = -1;
+function ckNext(t) {
+  const it = ckItems(t), open = it.map((x, k) => [x, k]).filter(([x]) => !x.done); if (!open.length) { toast('Every checklist item is done.'); return; }
+  const nx = open.find(([, k]) => k > CK_AT) || open[0]; CK_AT = nx[1]; const x = nx[0];
+  const flash = el => { if (!el) return; el.classList.remove('obx-cknext'); void el.offsetWidth; el.classList.add('obx-cknext'); setTimeout(() => el.classList.remove('obx-cknext'), 1800); };
+  if (x.where === 'page') { const sc = byId('obx-docscroll'); if (sc && x.el.isConnected) { const d = x.el.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight / 3; sc.scrollTo({ top: sc.scrollTop + d, behavior: 'smooth' }); } flash(x.el); return; }
+  if (typeof cmGo === 'function') cmGo(t.id, x.cid);
+  setTimeout(() => { const b = document.querySelector(`.obx-cm[data-cid="${CSS.escape(x.cid)}"]`) || document.querySelector(`[data-cid="${CSS.escape(x.cid)}"]`); const lis = b ? [...b.querySelectorAll('li')].filter(li => /\[ \]|ckb|input/.test(li.innerHTML) || li.querySelector('.ckb, input')) : []; flash(lis[x.i] || b); }, 700);
 }
 function tmPaint() {
   const body = byId('obx-info-body'), tid = body && body.dataset.task, bar = body && body.querySelector('.obx-ix-bar'); if (!tid || !bar) return;
-  const t = find(tid); if (!t) return; const h = tmHTML(t), cur = body.querySelector('.obx-ix-tm');
-  if (!h) { if (cur) cur.remove(); return; }
-  if (cur && cur.outerHTML === h) return;
-  if (cur) cur.outerHTML = h; else bar.insertAdjacentHTML('afterend', h);
+  const t = find(tid); if (!t) return;
+  const old = body.querySelector('.obx-ix-tm'); if (old) old.remove();
+  const h = ckChipHTML(t) + tmChipHTML(t); let box = bar.querySelector('.obx-ix-right');
+  if (!box) { box = document.createElement('span'); box.className = 'obx-ix-right'; bar.appendChild(box); }
+  if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; }
 }
+document.addEventListener('click', e => {
+  const c = e.target.closest && e.target.closest('[data-ixc]'); const pop = document.querySelector('.obx-ixpop-w');
+  if (!c) { if (pop && !e.target.closest('.obx-ixpop-w')) pop.remove(); return; }
+  e.preventDefault(); e.stopPropagation(); const body = byId('obx-info-body'), t = body && find(body.dataset.task); if (!t) return;
+  if (c.dataset.ixc === 'ck') { ckNext(t); return; }
+  if (pop) { pop.remove(); return; }
+  const w = document.createElement('div'); w.className = 'obx-ixpop-w'; w.innerHTML = tmPopHTML(t); document.body.appendChild(w);
+  const r = c.getBoundingClientRect(); w.style.top = Math.round(r.bottom + 6) + 'px'; w.style.left = Math.round(Math.max(8, Math.min(innerWidth - w.offsetWidth - 8, r.right - w.offsetWidth))) + 'px';
+}, true);
 setInterval(() => { try { actTrack(); } catch (e) {} try { idleCheck(); } catch (e) {} try { tmPaint(); } catch (e) {}
   document.querySelectorAll('.obx-act.on').forEach(el => { const r = el.closest('[data-id]'), t = r && find(r.dataset.id); if (!t) return; const s = actFmt(actTotal(t)), tx = el.lastChild; if (tx && tx.nodeType === 3 && tx.textContent !== s) tx.textContent = s; }); }, 20000);
 setTimeout(() => { try { actTrack(); } catch (e) {} try { tmPaint(); } catch (e) {} }, 4000);
@@ -9562,8 +9602,10 @@ setInterval(() => { try { personTimers(); } catch (e) {} }, 20000);
 window.__obxTime = () => allTasks().map(t => ({ n: t.name, s: t.status, own: isOwner(t), p: !!t._pending, busy: ACT_BUSY.has(t.id), a: t.actAt || 0, pk: !!t.parked }));
 // running timers tick every second, so it's clear they're moving
 setInterval(() => { if (document.hidden) return;
-  document.querySelectorAll('.obx-act.on, .obx-ptm').forEach(el => { const r = el.closest('[data-id]'); let t = r && find(r.dataset.id);
+  document.querySelectorAll('.obx-act.on, .obx-ptm, .obx-ixc.tm.on').forEach(el => { const r = el.closest('[data-id]'); let t = r && find(r.dataset.id); if (el.classList.contains('obx-ixc')) { const ib = byId('obx-info-body'); t = ib && find(ib.dataset.task); }
     if (!t && el.classList.contains('obx-ptm')) { const pe = el.closest('.obx-person'); const em = pe && canonical(pe.dataset.email); t = em && allTasks().find(x => canonical(ownerOf(x)) === em && bucket(x.status) === 'active'); }
     if (!t) return; const ms = actTotal(t), v = el.querySelector('.v'), sx = el.querySelector('.s'), a = actFmt(ms), b = String(Math.floor(ms / 1000) % 60).padStart(2, '0') + 's';
     if (v && v.textContent !== a) v.textContent = a; if (sx && sx.textContent !== b) { sx.textContent = b; sx.classList.remove('tk'); void sx.offsetWidth; sx.classList.add('tk'); } }); }, 1000);
+// ticking a box on the page or in a comment updates the progress chip
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#obx-doc, .obx-cmts')) { setTimeout(() => { try { tmPaint(); } catch (x) {} }, 350); setTimeout(() => { try { tmPaint(); } catch (x) {} }, 1500); } }, true);
 
