@@ -5055,3 +5055,7 @@ body > .container { height: calc(100vh - 24px) !important; }
 .obx-dlist li.k-parked { background: rgb(28,28,28) !important; box-shadow: none !important; }
 .obx-dlist li.k-parked .tx { color: rgba(230,230,230,0.62); }
 #obx-people .obx-dlist li.k-parked { background: rgb(28,28,28) !important; --k: #7D93A8; }
+/* v458: highlight a message without touching its colour or shape: a soft ring that pulses twice and fades */
+@keyframes obxCmHl2 { 0% { box-shadow: 0 0 0 0 rgba(255,221,67,0), 0 1px 2px rgba(0,0,0,0.45); } 12%, 40% { box-shadow: 0 0 0 2px rgba(255,221,67,0.95), 0 0 16px rgba(255,221,67,0.35); } 52% { box-shadow: 0 0 0 2px rgba(255,221,67,0.45), 0 0 8px rgba(255,221,67,0.15); } 64% { box-shadow: 0 0 0 2px rgba(255,221,67,0.9), 0 0 16px rgba(255,221,67,0.3); } 100% { box-shadow: 0 0 0 2px rgba(255,221,67,0), 0 1px 2px rgba(0,0,0,0.45); } }
+.obx-cm.cm-hl .b { animation: obxCmHl2 3.2s ease-out !important; border-radius: revert-layer; }
+.obx-cm.cm-hl .b { border-radius: 14px 14px 14px 4px; } .obx-cm.me.cm-hl .b { border-radius: 14px 14px 4px 14px; }

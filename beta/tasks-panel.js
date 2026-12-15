@@ -9551,7 +9551,8 @@ function tmPopHTML(t) {
 function ckItems(t) {
   const out = [];
   document.querySelectorAll('#obx-doc .obx-pb.k-to_do').forEach(el => { const b = el.querySelector('.ck'); if (b) out.push({ where: 'page', el, done: b.classList.contains('on') }); });
-  const list = (typeof CM !== 'undefined' && CM.id === t.id && Array.isArray(CM.list)) ? CM.list : [];
+  let list = (typeof CM !== 'undefined' && CM.id === t.id && Array.isArray(CM.list) && CM.list.length) ? CM.list : null;
+  if (list) (window.__ckc = window.__ckc || {})[t.id] = list; else list = (window.__ckc || {})[t.id] || [];
   list.filter(c => !c.deleted && !c.del).forEach(c => { const txt = typeof cmEff === 'function' ? cmEff(c) : String(c.text || ''); (txt.match(/^\s*[-*•]\s+\[( |x|X)\]/gm) || []).forEach((m, i) => out.push({ where: 'cm', cid: c.id, i, done: /\[(x|X)\]/.test(m) })); });
   return out;
 }
