@@ -2028,7 +2028,7 @@ function paintRow(el, t) {
   let due = '';
   /* no TODAY / LATE labels on rows (asked to drop them: clutter) */
   if (b === 'blocked') { const ms = blkTotal(t); due = `<span class="obx-act bk" title="${esc((hasBlock(t) ? 'Waiting on ' + nameOf(t.block.by) + ': ' + t.block.why + '\n' : '') + 'Time blocked (working hours only)')}">${hasBlock(t) ? avatarHTML(t.block.by, 'sm') : '<i class="ti ti-hourglass-high"></i>'}<span class="v">${actFmt(ms)}</span><small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small></span>`; }
-  else { const ms = actTotal(t); if (ms >= 60e3 || b === 'active') due = `<span class="obx-act${b === 'active' ? ' on' : b === 'parked' ? ' pz' : b === 'done' ? ' dn' : ''}" data-am="${Number(t.actMs) || 0}" data-aa="${b === 'active' ? (Number(t.actAt) || 0) : 0}" title="${b === 'done' ? 'Finished: total time on this task (working hours)' : 'Time on this task (working hours)'}">${b === 'active' ? '<i class="sp"></i>' : b === 'parked' ? '<i class="pzb"></i>' : b === 'done' ? '<i class="ti ti-circle-check-filled"></i>' : '<i class="ti ti-clock"></i>'}<span class="v">${actFmt(ms)}</span>${b === 'active' ? `<small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small>` : ''}</span>` + due; }
+  else { const ms = actTotal(t); if (ms >= 60e3 || b === 'active') due = `<span class="obx-act${b === 'active' ? ' on' : b === 'parked' ? ' pz' : b === 'done' ? ' dn' : ''}" data-am="${Number(t.actMs) || 0}" data-aa="${b === 'active' ? (Number(t.actAt) || 0) : 0}" title="${b === 'done' ? 'Finished: total time on this task' : 'Time on this task'}">${b === 'active' ? '<i class="sp"></i>' : b === 'parked' ? '<i class="pzb"></i>' : b === 'done' ? '<i class="ti ti-circle-check-filled"></i>' : '<i class="ti ti-clock"></i>'}<span class="v">${actFmt(ms)}</span>${b === 'active' ? `<small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small>` : ''}</span>` + due; }
   let mark = '';
   if (t._pending) mark = '<i class="obx-mark pending" title="Saving"></i>';
   else if (t.syncError) mark = `<i class="obx-mark err" title="${esc('Notion: ' + t.syncError + ' (retrying)')}"></i>`;
@@ -9467,13 +9467,13 @@ const tmKey = e => String(canonical(e || '') || 'unknown').replace(/\./g, ',');
 const tmEmail = k => String(k).replace(/,/g, '.');
 const actWho = t => { const w = Array.isArray(t.actBy) ? t.actBy : t.actBy ? [t.actBy] : (t.assigneeEmails || []).slice(0, 4); return w.length ? w : [ownerOf(t)]; };
 function tmOf(t) { const m = t.tm || {}; return { act: { ...(m.act || {}) }, blk: { ...(m.blk || {}) } }; }
-function actTotal(t) { const m = tmOf(t), ok = tmKey(ownerOf(t)); let s = (Number(m.act[ok]) || 0) + (Number(t.actMs) || 0) + wtbLive(t); if (bucket(t.status) === 'active') { const a0 = Number(t.actAt) || tsMs2(t.updatedAt); if (a0) s += workMs(a0, Date.now()); } return s; }
+function actTotal(t) { const m = tmOf(t), ok = tmKey(ownerOf(t)); let s = (Number(m.act[ok]) || 0) + (Number(t.actMs) || 0); if (bucket(t.status) === 'active') { const a0 = Number(t.actAt) || tsMs2(t.updatedAt); if (a0) s += Math.max(0, Date.now() - a0); } return s; }   /* Active counts every minute it runs (breaks, evenings, weekends too); Blocked counts work hours only */
 function blkTotal(t) { const m = tmOf(t); let s = Object.values(m.blk).reduce((x, y) => x + (Number(y) || 0), 0); if (bucket(t.status) === 'blocked' && t.blkAt) s += workMs(Number(t.blkAt), Date.now()); return s; }
 function tmPeople(t) {   // [{email, act, blk}] with live time added
   const m = tmOf(t), out = {}; const add = (k, f, v) => { if (!v) return; const e = tmEmail(k); (out[e] = out[e] || { email: e, act: 0, blk: 0 })[f] += v; };
   Object.entries(m.act).forEach(([k, v]) => add(k, 'act', Number(v) || 0)); Object.entries(m.blk).forEach(([k, v]) => add(k, 'blk', Number(v) || 0));
   if (t.actMs) add(tmKey(ownerOf(t)), 'act', Number(t.actMs));
-  if (bucket(t.status) === 'active') { const a0 = Number(t.actAt) || tsMs2(t.updatedAt); if (a0) { const w = workMs(a0, Date.now()); actWho(t).forEach(e => add(tmKey(e), 'act', w)); } }
+  if (bucket(t.status) === 'active') { const a0 = Number(t.actAt) || tsMs2(t.updatedAt); if (a0) { const w = Math.max(0, Date.now() - a0); actWho(t).forEach(e => add(tmKey(e), 'act', w)); } }
   if (bucket(t.status) === 'blocked' && t.blkAt) add(tmKey(t.blkBy || (t.block && t.block.by)), 'blk', workMs(Number(t.blkAt), Date.now()));
   return Object.values(out).sort((a, b) => (b.act + b.blk) - (a.act + a.blk)); }
 function actFmt(ms) { const m = Math.floor(ms / 60e3); if (m < 1) return '0m'; const h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m}m`; }
@@ -9482,7 +9482,7 @@ var ACT_BUSY = new Set(), ACT_LAST = Date.now();
 function tmSave(t, patch) { ACT_BUSY.add(t.id); Object.assign(t, patch);
   return updateDoc(doc(db, 'tasks', t.id), { ...patch, updatedAt: serverTimestamp() }).catch(e => console.warn('time', e && e.code)).finally(() => setTimeout(() => ACT_BUSY.delete(t.id), 3000)); }
 // close the running Active stretch at `end` (used when parking)
-function tmCloseAct(t, end) { const m = tmOf(t), w = t.actAt ? workMs(Number(t.actAt), end) : 0; actWho(t).forEach(e => { const k = tmKey(e); m.act[k] = (Number(m.act[k]) || 0) + w; });
+function tmCloseAct(t, end) { const m = tmOf(t), w = t.actAt ? Math.max(0, end - Number(t.actAt)) : 0; actWho(t).forEach(e => { const k = tmKey(e); m.act[k] = (Number(m.act[k]) || 0) + w; });
   if (t.actMs) { const k = tmKey(ownerOf(t)); m.act[k] = (Number(m.act[k]) || 0) + Number(t.actMs); } return { tm: m, actAt: 0, actMs: 0 }; }
 function parkTask(t, end, why) {
   if (!t || bucket(t.status) !== 'active') return;
@@ -9499,7 +9499,7 @@ function actTrack() {
     const b = bucket(t.status), end = Math.max(0, Math.min(Date.now(), tsMs2(t.updatedAt) || Date.now()));
     let patch = null; const m = tmOf(t);
     if (b === 'active' && !t.actAt) patch = { actAt: end || Date.now(), actBy: (t.assigneeEmails || [ownerOf(t)]).slice(0, 4).map(canonical), parked: false };
-    else if (b !== 'active' && t.actAt) { const w = workMs(Number(t.actAt), Math.max(Number(t.actAt), end)); actWho(t).forEach(e => { const k = tmKey(e); m.act[k] = (Number(m.act[k]) || 0) + w; }); patch = { tm: m, actAt: 0 }; }
+    else if (b !== 'active' && t.actAt) { const w = Math.max(0, end - Number(t.actAt)); actWho(t).forEach(e => { const k = tmKey(e); m.act[k] = (Number(m.act[k]) || 0) + w; }); patch = { tm: m, actAt: 0 }; }
     if (b === 'blocked' && !t.blkAt) patch = { ...(patch || {}), blkAt: end || Date.now(), blkBy: canonical((t.block && t.block.by) || '') };
     else if (b !== 'blocked' && t.blkAt) { const k = tmKey(t.blkBy || ''); m.blk[k] = (Number(m.blk[k]) || 0) + workMs(Number(t.blkAt), Math.max(Number(t.blkAt), end)); patch = { ...(patch || {}), tm: m, blkAt: 0 }; }
     if (t.actMs && !patch) { const k = tmKey(ownerOf(t)); m.act[k] = (Number(m.act[k]) || 0) + Number(t.actMs); patch = { tm: m, actMs: 0 }; }   // the older single counter folds in
@@ -9518,7 +9518,7 @@ function actTrack() {
 var IDLE_ASK = null;
 function idleCheck() {
   if (!st.user || IDLE_ASK) return;
-  const now = Date.now(); if (now - ACT_LAST < 30 * 60e3 || !workMs(now - 60e3, now)) return;
+  const now = Date.now(); if (now - ACT_LAST < 30 * 60e3) return;   /* the idle check runs any time, since Active time counts any time */
   const t = allTasks().find(x => isOwner(x) && bucket(x.status) === 'active' && !(typeof isParent === 'function' && isParent(x))); if (!t) return;
   const idleFrom = ACT_LAST;
   const box = document.createElement('div'); box.className = 'obx-idle';
@@ -9552,7 +9552,7 @@ function startAsk() {
 function tmChipHTML(t) {
   const ppl = tmPeople(t), tot = actTotal(t), own = canonical(ownerOf(t)), on = bucket(t.status) === 'active';
   const faces = (ppl.length ? ppl : [{ email: ownerOf(t) }]).slice(0, 3).map(p => avatarHTML(p.email, 'sm')).join('');
-  return `<button type="button" class="obx-ixc tm${on ? ' on' : ''}" data-ixc="tm" title="Time on this task (working hours). Click for each person.">${on ? '<i class="sp"></i>' : '<i class="ti ti-clock"></i>'}<span class="v">${actFmt(tot)}</span><span class="fc">${faces}</span></button>`;
+  return `<button type="button" class="obx-ixc tm${on ? ' on' : ''}" data-ixc="tm" title="Time on this task (Active counts all the time, Blocked only in work hours). Click for each person.">${on ? '<i class="sp"></i>' : '<i class="ti ti-clock"></i>'}<span class="v">${actFmt(tot)}</span><span class="fc">${faces}</span></button>`;
 }
 function tmPopHTML(t) {
   const ppl = tmPeople(t), own = canonical(ownerOf(t));
@@ -9633,8 +9633,8 @@ function personTimers() {
   document.querySelectorAll('.obx-dlist li.k-active[data-id]').forEach(li => {
     const t = find(li.dataset.id), kl = li.querySelector('.kl'); if (!t || !kl) return;
     let kt = kl.querySelector('.obx-kt'); const txt = actFmt(actTotal(t));
-    if (!kt) { kl.innerHTML = `<span class="obx-kt" title="Active for ${txt} (working hours)"><i class="sp"></i><span class="v">${txt}</span></span>`; }
-    else { const v = kt.querySelector('.v'); if (v && !document.body.classList.contains('obx-break') && v.textContent !== txt) v.textContent = txt; }
+    if (!kt) { kl.innerHTML = `<span class="obx-kt" title="Active for ${txt}"><i class="sp"></i><span class="v">${txt}</span></span>`; }
+    else { const v = kt.querySelector('.v'); if (v && v.textContent !== txt) v.textContent = txt; }
   });
 }
 setInterval(() => { try { personTimers(); } catch (e) {} }, 20000);
@@ -9642,7 +9642,7 @@ setInterval(() => { try { personTimers(); } catch (e) {} }, 20000);
 
 window.__obxTime = () => allTasks().map(t => ({ n: t.name, s: t.status, own: isOwner(t), p: !!t._pending, busy: ACT_BUSY.has(t.id), a: t.actAt || 0, pk: !!t.parked }));
 // running timers tick every second, so it's clear they're moving
-setInterval(() => { if (document.hidden || document.body.classList.contains('obx-break')) return;
+setInterval(() => { if (document.hidden) return;
   document.querySelectorAll('.obx-act.on, .obx-act.bk, .obx-kt, .obx-ixc.tm.on').forEach(el => { const r = el.closest('[data-id]'); let t = r && find(r.dataset.id); if (el.classList.contains('obx-ixc')) { const ib = byId('obx-info-body'); t = ib && find(ib.dataset.task); }
     if (!t && el.classList.contains('obx-ptm')) { const pe = el.closest('.obx-person'); const em = pe && canonical(pe.dataset.email); t = em && allTasks().find(x => canonical(ownerOf(x)) === em && bucket(x.status) === 'active'); }
     if (!t) return; const ms = el.classList.contains('bk') ? blkTotal(t) : actTotal(t), v = el.querySelector('.v'), sx = el.querySelector('.s'), a = actFmt(ms), b = String(Math.floor(ms / 1000) % 60).padStart(2, '0') + 's';
@@ -9684,7 +9684,7 @@ function breakJingle() {
 }
 setInterval(() => { try {
   const n = new Date(Date.now() + RIY), day = n.getUTCDay(), min = n.getUTCHours() * 60 + n.getUTCMinutes(), key = n.toISOString().slice(0, 10);
-  if (WK_DAYS.includes(day) && min >= 13 * 60 && min < 13 * 60 + 2 && LS.get('obx_breakjingle', '') !== key) { LS.set('obx_breakjingle', key); breakJingle(); obxToast('Break time ☕ timers stop until 2 PM', { kind: 'info', sticky: true, action: { label: 'Working through break', fn: wtbStart } }); }
+  if (WK_DAYS.includes(day) && min >= 13 * 60 && min < 13 * 60 + 2 && LS.get('obx_breakjingle', '') !== key) { LS.set('obx_breakjingle', key); breakJingle(); obxToast('Break time ☕ blocked timers pause until 2 PM', { kind: 'info', sticky: true }); }
 } catch (e) {} }, 15000);
 // ---- Break: 1-2 PM Riyadh on work days the clocks stop (only working hours count). Active timers show "break".
 // "Working through break" (from the 1 PM note) keeps your Active task's clock running until 2 PM: the stretch is

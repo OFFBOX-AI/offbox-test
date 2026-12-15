@@ -177,15 +177,16 @@ const tKey = e => String(e || 'unknown').replace(/\./g, ',');
 function tmPeopleW(t, par) { const m = t.tm || {}, out = {}, add = (k, f, v) => { if (!v) return; const e = String(k).replace(/,/g, '.'); (out[e] = out[e] || { email: e, act: 0, blk: 0 })[f] += v; };
   Object.entries(m.act || {}).forEach(([k, v]) => add(k, 'act', Number(v) || 0)); Object.entries(m.blk || {}).forEach(([k, v]) => add(k, 'blk', Number(v) || 0));
   if (t.actMs) add(tKey((t.assigneeEmails || [])[0]), 'act', Number(t.actMs));
-  if (bucket(t.status) === 'active' && !par) { const a0 = Number(t.actAt) || Date.parse(t.updatedAt || '') || 0; if (a0) { const w = workMs(a0, Date.now()); (Array.isArray(t.actBy) ? t.actBy : t.actBy ? [t.actBy] : (t.assigneeEmails || []).slice(0, 4)).forEach(e => add(tKey(e), 'act', w)); } }
+  if (bucket(t.status) === 'active' && !par) { const a0 = Number(t.actAt) || Date.parse(t.updatedAt || '') || 0; if (a0) { const w = Math.max(0, Date.now() - a0); (Array.isArray(t.actBy) ? t.actBy : t.actBy ? [t.actBy] : (t.assigneeEmails || []).slice(0, 4)).forEach(e => add(tKey(e), 'act', w)); } }
   if (bucket(t.status) === 'blocked' && t.blkAt) add(tKey(t.blkBy || (t.block && t.block.by)), 'blk', workMs(Number(t.blkAt), Date.now()));
   return Object.values(out).sort((x, y) => (y.act + y.blk) - (x.act + x.blk)); }
 // the connector books Active time itself, so a stretch is never lost or double counted when the owner's page is closed
 function closeAct(t) { if (!t.actAt) return { actAt: 0 }; const m = { act: { ...((t.tm && t.tm.act) || {}) }, blk: { ...((t.tm && t.tm.blk) || {}) } };
-  if (bucket(t.status) === 'active') { const w = workMs(Number(t.actAt), Date.now()); (Array.isArray(t.actBy) && t.actBy.length ? t.actBy : (t.assigneeEmails || []).slice(0, 4)).forEach(e => { const k = tKey(e); m.act[k] = (Number(m.act[k]) || 0) + w; }); }
+  if (bucket(t.status) === 'active') { const w = Math.max(0, Date.now() - Number(t.actAt)); (Array.isArray(t.actBy) && t.actBy.length ? t.actBy : (t.assigneeEmails || []).slice(0, 4)).forEach(e => { const k = tKey(e); m.act[k] = (Number(m.act[k]) || 0) + w; }); }
   return { tm: m, actAt: 0 }; }
 function actTotalW(t, par) { const own = tKey((t.assigneeEmails || [])[0]), m = (t.tm && t.tm.act) || {}; let s = (Number(m[own]) || 0) + (Number(t.actMs) || 0);
-  if (bucket(t.status) === 'active' && !par) { const a0 = Number(t.actAt) || Date.parse(t.updatedAt || '') || 0; if (a0) s += workMs(a0, Date.now()); } return s; }
+  if (bucket(t.status) === 'active' && !par) { const a0 = Number(t.actAt) || Date.parse(t.updatedAt || '') || 0; if (a0) s += Math.max(0, Date.now() - a0); } return s; }
+// Active time counts every minute (breaks, evenings, weekends: AI work keeps going); Blocked time counts work hours only
 const fmtMs = ms => { const m = Math.floor(ms / 60e3), h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m}m`; };
 function line(ix, list, t, opt = {}) {
   const b = (t.parked && bucket(t.status) === 'todo') ? 'paused' : bucket(t.status), due = t.deadline ? t.deadline.slice(5) : '', today = riyadhDay();
@@ -338,7 +339,7 @@ Tool map: now (today, everything) · brief / team (one person / the team) · fin
 Rules:
 - Before you add or change tasks, make sure you know the current priorities and blockers (from now or brief).
 - Hierarchy: Pillar > Objective (OBJ:) > Task > Subtask. Every new task needs the right parent: use map or find first; never create at a pillar's root unless it is a new objective.
-- Status meaning: Active = in progress right now (up to 3 per person, since AI work runs in parallel; a 4th pauses their oldest Active task). Paused = set aside, keeps its time (update_task status=paused). To do = planned this week, not today. Blocked = waiting on a named person, with a reason. Done = finished.\n- Time: tasks record working-hours time per person (owner and helpers while Active, the blocker while Blocked; breaks and after-hours never count). get_task shows it, plus the checklist progress (page then comments); tick comment checklist items with tick.
+- Status meaning: Active = in progress right now (up to 3 per person, since AI work runs in parallel; a 4th pauses their oldest Active task). Paused = set aside, keeps its time (update_task status=paused). To do = planned this week, not today. Blocked = waiting on a named person, with a reason. Done = finished.\n- Time: tasks record time per person: owner and helpers while Active (every minute, breaks, evenings and weekends too), the blocker while Blocked (work hours only: Sun-Thu 9-1 and 2-5). get_task shows it, plus the checklist progress (page then comments); tick comment checklist items with tick.
 - A parent's status comes from its subtasks; change subtasks, not the parent.
 - Owner is the first assignee; helpers follow. Never repeat the parent's name in a subtask name.
 - When the founder is clearly working on something that has no task, create it (Active) in the right place, then tell them where you put it.
@@ -627,7 +628,7 @@ async function callTool0(env, me, name, a = {}) {
       `Status: ${(t.parked && bucket(t.status) === 'todo') ? 'Paused' : t.status}${t.status === 'Archived' ? ' (in the trash)' : ''} · Priority: ${t.priority || '-'} · Deadline: ${t.deadline || '-'}`,
       `Owner: ${who[0] || '-'}${who.length > 1 ? ' · Helpers: ' + who.slice(1).join(', ') : ''}`,
       `Time: ${t.estimate ? 'estimate ' + t.estimate + 'h · ' : ''}${Number(t.hours) || 0}h logged${tm && tm.task === t.id ? ' · timer ' + (tm.paused ? 'paused' : 'running') : ''}`,
-      (() => { const pp = tmPeopleW(t, kids.length > 0); return pp.length ? 'Time worked (working hours): ' + fmtMs(actTotalW(t, kids.length > 0)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
+      (() => { const pp = tmPeopleW(t, kids.length > 0); return pp.length ? 'Time worked (Active counts all the time, Blocked only in work hours): ' + fmtMs(actTotalW(t, kids.length > 0)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
       t.block && t.block.by ? `Blocked by ${nameOfEmail(list, t.block.by)} since ${t.block.day || '?'}: ${t.block.why}` : '',
       `Created ${String(t.createdAt || '').slice(0, 10) || '?'} by ${nameOfEmail(list, t.createdBy) || '?'} · Last change ${String(t.updatedAt || '').slice(0, 16).replace('T', ' ')} UTC by ${nameOfEmail(list, t.updatedBy) || '?'}${t.closedDay ? ' · Closed ' + t.closedDay : ''}`,
       kids.length ? 'Subtasks:\n' + kids.map(k => line(ix, list, k, { path: false, who: true })).join('\n') : '',
@@ -671,7 +672,7 @@ async function callTool0(env, me, name, a = {}) {
       if (t.status === 'Archived') return 'Already in the trash.';
       const tasks = await openTasks(env, true); if (hasKids(index(tasks), t)) return `"${t.name}" has subtasks. Move or trash those first.`;
       const tm = await getTimer(env, me.email), note = tm && tm.task === t.id ? await stopTimer(env, me.email) : '';
-      const clk = {}; if (bucket(t.status) === 'active' && t.actAt) { const m = { act: { ...((t.tm && t.tm.act) || {}) }, blk: { ...((t.tm && t.tm.blk) || {}) } }, w = workMs(Number(t.actAt), Date.now());   // close its Active stretch so trash time is never counted
+      const clk = {}; if (bucket(t.status) === 'active' && t.actAt) { const m = { act: { ...((t.tm && t.tm.act) || {}) }, blk: { ...((t.tm && t.tm.blk) || {}) } }, w = Math.max(0, Date.now() - Number(t.actAt));   // close its Active stretch so trash time is never counted
         (Array.isArray(t.actBy) && t.actBy.length ? t.actBy : (t.assigneeEmails || []).slice(0, 4)).forEach(e => { const k = tKey(e); m.act[k] = (Number(m.act[k]) || 0) + w; }); Object.assign(clk, { tm: m, actAt: 0 }); }
       await commit(env, [updateWrite(env, t.id, { status: 'Archived', open: false, closedDay: '', trashPrev: t.status || 'TODO', trashedBy: me.email, trashedAt: Date.now(), ...clk }, ['status'], me.email)]);
       return (note ? note + ' ' : '') + `Moved "${t.name}" to the trash. restore_task brings it back.`;
