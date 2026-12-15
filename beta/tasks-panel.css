@@ -4703,3 +4703,4 @@ body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-pla
 /* a message opened from a link: a soft highlight that fades */
 @keyframes obxCmHl { 0%, 30% { box-shadow: 0 0 0 2px rgba(255,221,67,0.9), 0 0 18px rgba(255,221,67,0.35); background-color: rgba(255,221,67,0.08); } 100% { box-shadow: 0 0 0 2px rgba(255,221,67,0), 0 0 18px rgba(255,221,67,0); background-color: transparent; } }
 .obx-cm.cm-hl .b { animation: obxCmHl 3.2s ease-out; border-radius: 10px; }
+.lchip.k-msg { background: rgba(255,221,67,0.1); border-color: rgba(255,221,67,0.35); } .lchip.k-msg .lic { color: #FFE98A; font-size: 14px; }

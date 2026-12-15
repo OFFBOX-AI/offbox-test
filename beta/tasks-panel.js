@@ -1457,6 +1457,7 @@ function aiFocus() {
   const at = Number(f.at); if (at <= _aiFocusAt || Date.now() - at > 120000) return;
   _aiFocusAt = at; LS.set('obx_ai_focus_at', at);
   const go = (n) => { const t = find(f.id); if (!t) { if (n < 10) return setTimeout(() => go(n + 1), 500); toast('Claude pointed at a task that is not on this page.'); return; }
+    if (f.cm) { cmGo(f.id, f.cm); toast(`Claude opened a message on "${String(t.name || '').slice(0, 40)}"`); return; }
     selectTask(f.id); try { revealInTree(f.id, true); } catch (e) {}
     const row = st.rows.get(f.id); if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('obx-bump'); void row.offsetWidth; row.classList.add('obx-bump'); }
     toast(`Claude opened "${String(t.name || '').slice(0, 40)}"`); };
@@ -4623,6 +4624,11 @@ const GIC = 'https://ssl.gstatic.com/images/branding/product/2x/';
 function linkKind(u) {
   let x; try { x = new URL(u); } catch (e) { return { k: 'web', name: String(u).slice(0, 40), icon: '' }; }
   const h = x.hostname.replace(/^www\./, ''), p = x.pathname;
+  if (x.origin === location.origin && x.searchParams.get('t') && x.searchParams.get('cm')) {   // a link to one message on this site
+    const t = typeof find === 'function' && find(x.searchParams.get('t')), c = (typeof CM !== 'undefined' && CM.list.find(y => y.id === x.searchParams.get('cm'))) || (typeof INB !== 'undefined' && INB.items.get(x.searchParams.get('cm')));
+    const who = c && c.by ? String(nameOf(c.by) || '').split(' ')[0] : '';
+    return { k: 'msg', name: (who ? who + ' · ' : 'Message · ') + (t ? String(t.name).slice(0, 34) : 'a task'), icon: '' };
+  }
   const G = (k, name, ic) => ({ k, name, icon: GIC + ic + '_48dp.png', g: 1 });
   if (h === 'docs.google.com') {
     if (/^\/spreadsheets/.test(p)) return G('sheets', 'Google Sheet', 'sheets_2020q4');
@@ -5219,7 +5225,7 @@ function cmToolsWire(box, ta) {
 function linkChipHtml(url, name) {
   const L = linkKind(url), nm = String(name || '').trim() && String(name).trim() !== url ? String(name).trim() : L.name;
   return `\u2060<span class="lchip k-${L.k}${L.g ? ' g' : ''}" data-h="${esc(url)}" contenteditable="false" title="${esc(url)}">`
-    + (L.icon ? `<img class="lic" src="${esc(L.icon)}" alt="" draggable="false" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'ti ti-link lic'}))">` : '<i class="ti ti-link lic"></i>')
+    + (L.k === 'msg' ? '<i class="ti ti-message-circle lic"></i>' : L.icon ? `<img class="lic" src="${esc(L.icon)}" alt="" draggable="false" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'ti ti-link lic'}))">` : '<i class="ti ti-link lic"></i>')
     + `<span class="lnm" data-n="${esc(nm)}"></span><button type="button" class="lcp" tabindex="-1" title="Copy link"><i class="ti ti-copy"></i></button></span>\u2060`;
 }
 function taskByNotion(nid) { const n = String(nid || '').replace(/-/g, ''); return n ? allTasks().find(t => String(t.notionId || '').replace(/-/g, '') === n) : null; }
@@ -7662,6 +7668,7 @@ document.addEventListener('click', e => {
     return;
   }
   if (c.closest('.renaming')) return;
+  { let u; try { u = new URL(url, location.href); } catch (er) {} if (u && u.origin === location.origin && u.searchParams.get('t') && u.searchParams.get('cm')) { clearTimeout(c._ot); c._ot = setTimeout(() => cmGo(u.searchParams.get('t'), u.searchParams.get('cm')), 200); return; } }   // a message on this site: jump to it right here
   clearTimeout(c._ot); c._ot = setTimeout(() => window.open(url, '_blank', 'noopener'), 260);   // wait a moment: a double-click renames instead
 }, true);
 document.addEventListener('dblclick', e => {
