@@ -4913,3 +4913,5 @@ body > .container { height: calc(100vh - 24px) !important; }
 @keyframes obxDropFlash { 0% { border-color: #43D9FF; background: rgba(67,217,255,0.16); } 100% { border-color: rgba(255,255,255,0.08); background: #1f2126; } }
 .obx-pform .og { padding: 6px 3px; border-radius: 6px; }
 .obx-pform .og:hover { background: rgba(67,217,255,0.12); }
+/* no box behind the drag dots: they just light up */
+.obx-pform .og, .obx-pform .og:hover { background: none !important; }
