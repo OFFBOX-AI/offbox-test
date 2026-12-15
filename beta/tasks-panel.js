@@ -7139,8 +7139,14 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('#obx-people .obx-solved'); if (!b) return;
   e.preventDefault(); e.stopPropagation();
   const li = b.closest('li[data-id]'), id = li && li.dataset.id; if (!id) return;
-  if (SOLOPEN.has(id)) SOLOPEN.delete(id); else SOLOPEN.add(id);
-  renderToday();
+  // open the task's page and jump to the message that solved it
+  try { selectTask(id); } catch (x) {}
+  let n = 0; const look = () => { n++;
+    const list = (typeof CM !== 'undefined' && CM.id === id && Array.isArray(CM.list)) ? CM.list : null;
+    if (!list) { if (n < 20) setTimeout(look, 200); return; }
+    const c = [...list].reverse().find(x => x.kind === 'unblock' || /^\s*(✅\s*)?solved\b/i.test(String(x.text || '')));
+    if (c) cmGo(id, c.id); else if (n < 20) setTimeout(look, 200); };
+  setTimeout(look, 150);
 }, true);
 function blkNote(t, k) {
   if (k === 'unblock' || k === 'blocked') return '';

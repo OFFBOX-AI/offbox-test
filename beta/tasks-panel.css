@@ -5051,3 +5051,6 @@ body > .container { height: calc(100vh - 24px) !important; }
 .obx-dlist li.k-parked .tx { color: rgba(230,230,230,0.7); }
 .obx-kt.pz { color: #B4C3D1; }
 .obx-kt .pzb { flex: none; width: 7px; height: 8px; background: linear-gradient(90deg, #B4C3D1 0 2.5px, transparent 2.5px 4.5px, #B4C3D1 4.5px 7px); animation: obxPauseBars 2.4s steps(1, end) infinite; }
+/* v454: Paused in Today sits as calm as Done, no bright card */
+.obx-dlist li.k-parked { background: rgb(28,28,28) !important; box-shadow: none !important; }
+.obx-dlist li.k-parked .tx { color: rgba(230,230,230,0.62); }
