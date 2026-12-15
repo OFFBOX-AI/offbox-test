@@ -4958,3 +4958,16 @@ body > .container { height: calc(100vh - 24px) !important; }
   background-color: #7D93A8 !important; color: #0E1318 !important;
   background-image: repeating-linear-gradient(45deg, transparent 0 7.2px, rgba(255,255,255,0.2) 7.2px 8.485px) !important;
   background-size: 12px 12px !important; animation: none !important; }
+/* v440: Paused = a paused player. Solid slate, a small ⏸ in front of the word that blinks on/off like a paused screen,
+   and the pill itself dims a touch in step with it. Slow and soft, never an alarm. */
+.obx-row[style*="7D93A8"] .obx-chip, .obx-chip[style*="7D93A8"], .obx-chip-s[style*="7D93A8"], .obx-ix-pill[style*="7D93A8"], .obx-zchip[style*="7D93A8"] .obx-chip {
+  background-color: #7D93A8 !important; color: #0E1318 !important;
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0) 60%) !important; background-size: auto !important;
+  animation: obxPausePill 2.4s steps(1, end) infinite !important; }
+.obx-row[style*="7D93A8"] .obx-chip::before, .obx-chip[style*="7D93A8"]::before, .obx-chip-s[style*="7D93A8"]::before, .obx-ix-pill[style*="7D93A8"]::before, .obx-zchip[style*="7D93A8"] .obx-chip::before {
+  content: ''; display: inline-block; flex: none; width: 7px; height: 8px; margin-right: 5px; vertical-align: -1px;
+  background: linear-gradient(90deg, #0E1318 0 2.5px, transparent 2.5px 4.5px, #0E1318 4.5px 7px);
+  animation: obxPauseBars 2.4s steps(1, end) infinite; position: static; }
+@keyframes obxPauseBars { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.15; } }
+@keyframes obxPausePill { 0%, 49% { filter: none; } 50%, 100% { filter: brightness(0.9); } }
+@media (prefers-reduced-motion: reduce) { .obx-chip[style*="7D93A8"], .obx-chip[style*="7D93A8"]::before, .obx-row[style*="7D93A8"] .obx-chip, .obx-row[style*="7D93A8"] .obx-chip::before { animation: none !important; } }
