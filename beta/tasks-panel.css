@@ -4698,3 +4698,8 @@ body.obx-vt #obx-info-body > .obx-cmts { background: rgba(18,18,18,0.96) !import
 body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-play-state: paused !important; }
 /* 4) long lists: the browser skips laying out parts of the page that are scrolled out of view */
 #obx-cmts .obx-cmts-l > .obx-cm, #obx-isl-log .it { content-visibility: auto; contain-intrinsic-size: auto 56px; }
+/* read ticks: one grey tick = sent, two blue ticks = read */
+.obx-cm .meta .rd { color: rgba(230,230,230,0.45); } .obx-cm .meta .rd.on { color: #43D9FF; }
+/* a message opened from a link: a soft highlight that fades */
+@keyframes obxCmHl { 0%, 30% { box-shadow: 0 0 0 2px rgba(255,221,67,0.9), 0 0 18px rgba(255,221,67,0.35); background-color: rgba(255,221,67,0.08); } 100% { box-shadow: 0 0 0 2px rgba(255,221,67,0), 0 0 18px rgba(255,221,67,0); background-color: transparent; } }
+.obx-cm.cm-hl .b { animation: obxCmHl 3.2s ease-out; border-radius: 10px; }

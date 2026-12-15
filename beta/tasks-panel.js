@@ -7028,6 +7028,50 @@ function openSolveForm(t, status, anchor, also) {
 // ---------- Comments (live layer first, then Notion) ----------
 const CM = { id: '', unsub: null, list: [], pulled: new Map() };
 // one place to change a comment (used by undo / redo too): updates the screen first, then the database
+// ---- read receipts: one grey tick = sent; two blue ticks = someone else actually had it on their screen ----
+const cmKey = e => canonical(e || '').replace(/\./g, ',');
+function cmReaders(c) { const me = cmKey(st.me); return Object.keys((c && c.readBy) || {}).filter(k => k !== me && k !== cmKey(c.by)); }
+function cmReadTick(c) {
+  const r = cmReaders(c); if (!r.length) return '<i class="ti ti-check rd" title="Sent"></i>';
+  return `<i class="ti ti-checks rd on" title="Read by ${esc(r.map(k => String(nameOf(k.replace(/,/g, '.')) || k).split(' ')[0]).join(', '))}"></i>`;
+}
+const CMR = { io: null, q: new Set(), t: 0, seen: new Set() };
+function cmWatchRead() {
+  const box = byId('obx-cmts'), l = box && box.querySelector('.obx-cmts-l'); if (!l) return;
+  if (!CMR.io) CMR.io = new IntersectionObserver(ents => ents.forEach(en => {
+    const el = en.target, id = el.dataset.cid; if (!id) return;
+    if (en.isIntersecting && en.intersectionRatio >= 0.6) { el._rt = setTimeout(() => { if (document.hidden || box.classList.contains('min')) return; cmMarkRead(id); }, 700); }
+    else clearTimeout(el._rt);
+  }), { root: l, threshold: [0, 0.6] });
+  const me = cmKey(st.me);
+  l.querySelectorAll('.obx-cm[data-cid]').forEach(el => { const c = CM.list.find(x => x.id === el.dataset.cid);
+    if (!c || c._pending || c.deleted || cmKey(c.by) === me || (c.readBy && c.readBy[me]) || CMR.seen.has(c.id) || el._rw) return;
+    el._rw = 1; CMR.io.observe(el); });
+}
+function cmMarkRead(id) {
+  if (CMR.seen.has(id)) return; CMR.seen.add(id); CMR.q.add(id);
+  clearTimeout(CMR.t); CMR.t = setTimeout(() => { const me = cmKey(st.me), ids = [...CMR.q]; CMR.q.clear();
+    ids.forEach(cid => updateDoc(doc(db, 'comments', cid), { ['readBy.' + me]: serverTimestamp() }).catch(() => { CMR.seen.delete(cid); })); }, 400);   // one small write per message, once per person
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) try { cmWatchRead(); } catch (e) {} });
+// ---- links to one message: ?t=<task>&cm=<message> opens the task, its comments, scrolls to the message and highlights it ----
+function cmLink(c) { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('t', c.taskId || CM.id); u.searchParams.set('cm', c.id); return u.toString(); }
+function cmGo(tid, cid, n = 0) {
+  const t = find(tid); if (!t) { if (n < 40) return setTimeout(() => cmGo(tid, cid, n + 1), 400); toast('That message\'s task is not on this page.'); return; }
+  if (!document.body.classList.contains('obx-open')) { const tab = byId('obx-tab'); if (tab) tab.click(); }
+  selectTask(tid); try { revealInTree(tid, true); } catch (e) {}
+  const look = k => { const box = byId('obx-cmts'), el = box && box.querySelector(`.obx-cm[data-cid="${CSS.escape(cid)}"]`);
+    if (!el) { if (k < 30) return setTimeout(() => look(k + 1), 250); toast('That message was deleted or is not loaded.'); return; }
+    if (box.classList.contains('min')) { const f = box.querySelector('.cmfold'); if (f) f.click(); }
+    setTimeout(() => { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('cm-hl'); void el.offsetWidth; el.classList.add('cm-hl'); setTimeout(() => el.classList.remove('cm-hl'), 3200); }, 380); };
+  setTimeout(() => look(0), 300);
+}
+(() => { const q = new URLSearchParams(location.search), t = q.get('t'), cid = q.get('cm');
+  if (t && cid) { const u = new URL(location.href); u.searchParams.delete('t'); u.searchParams.delete('cm'); history.replaceState(null, '', u.toString()); setTimeout(() => cmGo(t, cid), 1200); } })();
+// a message link clicked inside the site opens in place (no reload)
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href], .lchip[data-h]'); if (!a) return;
+  let u; try { u = new URL(a.getAttribute('href') || a.dataset.h, location.href); } catch (er) { return; }
+  if (u.origin === location.origin && u.pathname === location.pathname && u.searchParams.get('t') && u.searchParams.get('cm')) { e.preventDefault(); e.stopPropagation(); cmGo(u.searchParams.get('t'), u.searchParams.get('cm')); } }, true);
 // a comment's text with everyone's checklist ticks applied
 function cmEff(c) {
   const t = String((c && c.text) || ''), k = c && c.ticks; if (!k || !Object.keys(k).length) return t;
@@ -7113,7 +7157,7 @@ function paintComments() {
     const k = c.kind === 'unblock' ? `<span class="tag ok"><i class="ti ti-circle-check"></i>Blocker solved${c.blocker ? ' · ' + esc(c.blocker) : ''}</span>` : c.kind === 'block' ? `<span class="tag bl"><i class="ti ti-hand-stop"></i>Blocked${c.blocker ? ' · ' + esc(c.blocker) : ''}${c.on ? ' · on ' + esc(String(c.on).split(/\s+/)[0]) : ''}</span>` : '';
     const sync = c._pending || c.dirty ? `<i class="sy" title="${c.syncError ? esc(c.syncError) : 'Saved here, going to Notion'}">${c.syncError ? '!' : ''}</i>` : '';
     const own = !c._pending && c.id && c.by && canonical(c.by) === canonical(st.me);
-    const cpB = c.id && !c._pending ? `<button type="button" data-cm="copy" data-id="${esc(c.id)}" title="Copy"><i class="ti ti-copy"></i></button>` : '';
+    const cpB = c.id && !c._pending ? `<button type="button" data-cm="copy" data-id="${esc(c.id)}" title="Copy text"><i class="ti ti-copy"></i></button><button type="button" data-cm="link" data-id="${esc(c.id)}" title="Copy a link to this message"><i class="ti ti-link"></i></button>` : '';
     const acts = own ? `<span class="cma">${cpB}<button type="button" data-cm="edit" data-id="${esc(c.id)}" title="Edit"><i class="ti ti-pencil"></i></button><button type="button" data-cm="del" data-id="${esc(c.id)}" title="Delete"><i class="ti ti-trash"></i></button></span>` : cpB ? `<span class="cma">${cpB}</span>` : '';
     const ed = c.edited ? '<em class="ed">edited</em>' : '';
     const mine = c.by && canonical(c.by) === canonical(st.me), ix = shown.indexOf(c), grp = (a, b) => a && b && !a.pollId && !b.pollId && a.by === b.by && (a.kind || 'comment') === 'comment' && (b.kind || 'comment') === 'comment' && Math.abs(tsMs(a.at) - tsMs(b.at)) < 5 * 60000;
@@ -7123,7 +7167,7 @@ function paintComments() {
     const sep = dayK !== pk ? `<div class="cm-day"><span>${esc(cmDayLabel(ms))}</span></div>` : '';
     const when = new Date(ms), hm = when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }), full = when.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Riyadh' });
     const nm = !mine && !cont ? `<div class="nm" style="--nc:${cmNameColor(c.by)}">${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</div>` : '';
-    const meta = `<span class="meta" title="${esc(full)}">${c.edited ? '<em>edited</em>' : ''}${esc(hm)}${sync}${mine && !c._pending ? '<i class="ti ti-checks rd"></i>' : ''}</span>`;
+    const meta = `<span class="meta" title="${esc(full)}">${c.edited ? '<em>edited</em>' : ''}${esc(hm)}${sync}${mine && !c._pending ? cmReadTick(c) : ''}</span>`;
     const body = c.pollId ? pollHTML(c.pollId, c) : `<div class="x">${cmRich(cmEff(c))}${meta}</div>`;
     return `${sep}<div class="obx-cm k-${esc(c.pollId ? 'poll' : (c.kind || 'comment'))}${mine ? ' me' : ''}${cont ? ' cont' : ''}${more ? ' more' : ''}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b">${nm}${k}${body}${c.pollId ? meta : ''}</div>${acts}</div>`;
   }).join('') : '<div class="obx-cmts-e">No comments yet.</div>';
@@ -7135,6 +7179,7 @@ function paintComments() {
 function cmAction(e) {
   const b = e.target.closest('button[data-cm]'); if (!b) return; e.stopPropagation();
   const id = b.dataset.id, c = CM.list.find(x => x.id === id); if (!c) return;
+  if (b.dataset.cm === 'link') { const u = cmLink(c); navigator.clipboard.writeText(u).then(() => { b.innerHTML = '<i class="ti ti-check"></i>'; b.classList.add('ok'); toast('Link to this message copied.'); setTimeout(() => { b.innerHTML = '<i class="ti ti-link"></i>'; b.classList.remove('ok'); }, 1400); }).catch(() => toast('Could not copy')); return; }
   if (b.dataset.cm === 'copy') { navigator.clipboard.writeText(cmEff(c)).then(() => { b.innerHTML = '<i class="ti ti-check"></i>'; b.classList.add('ok'); setTimeout(() => { b.innerHTML = '<i class="ti ti-copy"></i>'; b.classList.remove('ok'); }, 1200); }).catch(() => toast('Could not copy')); return; }
   const row = b.closest('.obx-cm'), x = row && row.querySelector('.x'); if (!row || !x) return;
   if (b.dataset.cm === 'del') {
@@ -9143,3 +9188,5 @@ function ringAll(btn) {
 })();
 // speed: pause animations and the busy timers while the site is not visible (background tab / minimised)
 (() => { const away = () => document.body && document.body.classList.toggle('obx-away', document.hidden); document.addEventListener('visibilitychange', away); away(); })();
+// read receipts: after the messages are drawn, watch which ones come onto your screen
+{ const _paintC = paintComments; paintComments = function (...a) { const r = _paintC.apply(this, a); try { requestAnimationFrame(cmWatchRead); } catch (e) {} return r; }; }
