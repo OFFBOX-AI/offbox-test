@@ -300,6 +300,9 @@ const TOOLS = [
   { name: 'back', description: 'End your time off now ("I\'m back"). Cuts the time off that is running right now so it ends at this minute, updates the sheet and the site, and tells the team on Telegram. Only works while you are on time off.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' } } } },
   { name: 'edit_comment', description: 'Edit one of your own comments (cid from get_task). Shows as edited on the site.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, cid: { type: 'string' }, text: { type: 'string' } }, required: ['cid', 'text'] } },
   { name: 'delete_comment', description: 'Delete one of your own comments (cid from get_task). It disappears from the site. The copy already sent to Notion stays there.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, cid: { type: 'string' } }, required: ['cid'] } },
+  { name: 'vote', description: 'Decisions / votes on a task, same as the site. action=show lists the task\'s votes with results and pid. create: id (task), question, options (2-6); it also posts it in the comments. vote: pid + choice (option number from 1, or its text); voting the same choice again removes your vote. decide: pid + choice (closes the vote with that option as the decision and posts "Decided" in the comments). close: pid (close without a decision).', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' }, action: { type: 'string', enum: ['show', 'create', 'vote', 'decide', 'close'] }, id: { type: 'string', description: 'Task id (show, create)' }, pid: { type: 'string', description: 'Vote id from show (vote, decide, close)' }, question: { type: 'string' }, options: { type: 'array', items: { type: 'string' } }, choice: { type: 'string', description: 'Option number (1 = first) or its exact text' } }, required: ['action'] } },
+  { name: 'tick', description: 'Tick or untick a checklist item inside any comment (anyone can, like on the site). cid from get_task; item = the item number in that comment (1 = first checkbox) or part of its text. done=true/false sets it; leave out to flip it.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' }, cid: { type: 'string' }, item: { type: 'string' }, done: { type: 'boolean' } }, required: ['cid', 'item'] } },
+  { name: 'for_me', description: 'What is waiting for you (the site\'s "For me"): comments, @tags and blocker messages sent to you in the last days, newest first, with the task, who wrote it and the cid. Use for "what do I need to look at" or "did anyone tag me".', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' }, days: { type: 'number', description: 'How many days back (default 7, max 30)' } } } },
   { name: 'team', description: 'The team right now: who logged in and when, their goal, who logged out, who is on time off (and until when), each founder\'s Active and blocked tasks and today list. Use for "who is doing what" or before assigning work.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' } } } }
 ];
 
@@ -320,6 +323,9 @@ const INSTRUCTIONS = `This is the OFF BOX Studios live task system (the founders
 - When you talk about a task the founder should look at, call show so it opens on their site.
 - Blockers: block with update_task (status=blocked, blocked_by, why, kind). blocked_by is always a team member other than the task's owner, and why says how to unblock it; if you don't know who, ask. Never block a task on its own owner. Solve only with solve_blocker and a note on how it was solved, in the founder's words; ask if you don't know.
 - Trash: trash_task / restore_task. delete_task is permanent: only after the founder says yes.
+- Comments (comment / edit_comment / delete_comment) take the page syntax too: tables, code, callouts, links, - [ ] checklists, and @Name / @everyone tags (tagged people get it in their "For me").
+- Votes / decisions: vote (show, create, vote, decide, close). Checklists in comments: tick (anyone can tick). What is waiting for the founder: for_me.
+- Fast paths: "make me a task" = find (or map) for the parent, then one add_task with context. "What's on me" = brief. "Did anyone tag me / what do I need to answer" = for_me. Reading one task (comments, votes, ticks included) = get_task.
 - Keep replies short. Ids are for tool calls; do not read them out.`;
 
 async function callTool(env, me, name, a = {}) {
@@ -455,6 +461,58 @@ async function callTool(env, me, name, a = {}) {
     await commit(env, [setWrite(env, 'comments/' + cid, { ...cmTo(t, me, text, list), taskId: t.id, text: text.slice(0, 4000), kind: 'comment', by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])]);
     return `Comment added on "${t.name}".`;
   }
+  if (name === 'vote') {
+    const act = a.action;
+    if (act === 'show') { const t = await getDoc(env, 'tasks/' + a.id); if (!t) return 'Task not found.'; const ps = await queryEq(env, 'taskId', t.id, 'polls'); return ps.length ? `Votes on "${t.name}":\n` + ps.map(p => pollText(p, list)).join('\n') : `No votes on "${t.name}".`; }
+    if (act === 'create') {
+      const t = await getDoc(env, 'tasks/' + a.id); if (!t) return 'Task not found.';
+      const q = String(a.question || '').trim(), opts = (a.options || []).map(o => String(o).trim()).filter(Boolean).slice(0, 6);
+      if (!q || opts.length < 2) return 'A vote needs a question and 2 to 6 options.';
+      const pid = 'mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), cid = 'mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + 'v';
+      const text = '🗳️ ' + q + '\n' + opts.map(o => '- ' + o).join('\n');
+      await commit(env, [setWrite(env, 'polls/' + pid, { taskId: t.id, q: q.slice(0, 200), opts, votes: {}, closed: false, decided: null, by: me.email, byName: String(me.name || '') }, ['at', 'updatedAt']),
+        setWrite(env, 'comments/' + cid, { ...cmTo(t, me, text, list), taskId: t.id, text, kind: 'comment', pollId: pid, by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])]);
+      return `Vote added on "${t.name}" (pid:${pid}). It shows in the comments with the options to click.`;
+    }
+    const p = await getDoc(env, 'polls/' + a.pid); if (!p) return 'Vote not found (pid from vote show or get_task).';
+    if (act === 'vote') {
+      if (p.closed) return 'That vote is closed.'; const i = pickOpt(p, a.choice); if (i < 0) return 'No such option. Options: ' + (p.opts || []).map((o, k) => `${k + 1}. ${o}`).join(', ');
+      const votes = Object.assign({}, p.votes || {}), k = voteKey(me.email), removed = votes[k] === i; if (removed) delete votes[k]; else votes[k] = i;
+      await commit(env, [{ update: { name: docName(env, 'polls/' + p.id), fields: { votes: toV(votes) } }, updateMask: { fieldPaths: ['votes'] }, updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }] }]);
+      return (removed ? 'Vote removed.' : `Voted "${p.opts[i]}".`) + '\n' + pollText({ ...p, votes }, list);
+    }
+    if (act === 'decide' || act === 'close') {
+      const i = act === 'decide' ? pickOpt(p, a.choice) : -1; if (act === 'decide' && i < 0) return 'No such option. Options: ' + (p.opts || []).map((o, k) => `${k + 1}. ${o}`).join(', ');
+      const f = { closed: toV(true), ...(i >= 0 ? { decided: toV(i), decidedBy: toV(me.email) } : {}) };
+      const writes = [{ update: { name: docName(env, 'polls/' + p.id), fields: f }, updateMask: { fieldPaths: Object.keys(f) }, updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }, ...(i >= 0 ? [{ fieldPath: 'decidedAt', setToServerValue: 'REQUEST_TIME' }] : [])] }];
+      if (i >= 0) { const t = await getDoc(env, 'tasks/' + p.taskId), text = `Decided: **${p.opts[i]}**\n> ${p.q}`, cid = 'mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        if (t) writes.push(setWrite(env, 'comments/' + cid, { ...cmTo(t, me, text, list), taskId: t.id, text, kind: 'comment', by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])); }
+      await commit(env, writes);
+      return i >= 0 ? `Decided: "${p.opts[i]}". Posted in the comments.` : 'Vote closed without a decision.';
+    }
+    return 'Unknown action.';
+  }
+  if (name === 'tick') {
+    const c = await getDoc(env, 'comments/' + a.cid); if (!c || c.deleted) return 'Comment not found.';
+    const lines = cmEff(c).split('\n'), boxes = lines.map((l, i) => /^\s*[-*•]\s+\[( |x|X)\]/.test(l) ? i : -1).filter(i => i >= 0);
+    if (!boxes.length) return 'That comment has no checklist.';
+    const it = String(a.item || '').trim(); let n = /^\d+$/.test(it) ? boxes[+it - 1] : boxes.find(i => lines[i].toLowerCase().includes(it.toLowerCase()));
+    if (n == null) return 'No such item. Items: ' + boxes.map((i, k) => `${k + 1}. ${lines[i].replace(/^\s*[-*•]\s+\[.\]\s*/, '')}`).join(' | ');
+    const on = typeof a.done === 'boolean' ? a.done : /\[ \]/.test(lines[n]), ticks = Object.assign({}, (c.ticks && typeof c.ticks === 'object') ? c.ticks : {}, { [n]: on });
+    await commit(env, [{ update: { name: docName(env, 'comments/' + c.id), fields: { ticks: toV(ticks) } }, updateMask: { fieldPaths: ['ticks'] }, updateTransforms: [{ fieldPath: 'ticksAt', setToServerValue: 'REQUEST_TIME' }] }]);
+    const after = cmEff({ ...c, ticks }), left = (after.match(/^\s*[-*•]\s+\[ \]/gm) || []).length;
+    return `${on ? 'Ticked' : 'Unticked'}: ${lines[n].replace(/^\s*[-*•]\s+\[.\]\s*/, '')}. ${left ? left + ' left open.' : 'The whole checklist is done.'}`;
+  }
+  if (name === 'for_me') {
+    const days = Math.min(30, Math.max(1, Number(a.days) || 7)), since = Date.now() - days * 864e5, mine = new Set((me.emails || [me.email]).map(e => String(e).toLowerCase()));
+    const seen = new Map();
+    for (const e of mine) { const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'comments' }], where: { fieldFilter: { field: { fieldPath: 'to' }, op: 'ARRAY_CONTAINS', value: toV(e) } } } }) });
+      rows.filter(r => r.document).map(r => docObj(r.document)).forEach(c => seen.set(c.id, c)); }
+    const items = [...seen.values()].filter(c => !c.deleted && !mine.has(String(c.by || '').toLowerCase()) && Date.parse(c.at || 0) >= since).sort((x, y) => String(y.at).localeCompare(String(x.at))).slice(0, 30);
+    if (!items.length) return `Nothing for you in the last ${days} days.`;
+    const all = await openTasks(env), nameOf = id => (all.find(t => t.id === id) || {}).name || id;
+    return `For you (last ${days} days, newest first):\n` + items.map(c => `- ${nameOf(c.taskId)} · ${c.byName || nameOfEmail(list, c.by)} · ${ago(c.at)}${c.kind === 'block' ? ' · BLOCKER' : c.kind === 'unblock' ? ' · SOLVED' : ''}${/@/.test(c.text || '') ? '' : ''}: ${cmEff(c).replace(/\s+/g, ' ').slice(0, 160)} (task id:${c.taskId} cid:${c.id})`).join('\n');
+  }
   if (name === 'edit_comment' || name === 'delete_comment') {
     const c = await getDoc(env, 'comments/' + a.cid); if (!c || c.deleted) return 'Comment not found.';
     if (!me.emails.includes(c.by)) return 'You can only change your own comments.';
@@ -503,7 +561,8 @@ async function callTool(env, me, name, a = {}) {
       kids.length ? 'Subtasks:\n' + kids.map(k => line(ix, list, k, { path: false, who: true })).join('\n') : '',
       'Context:\n' + (ctx || '(empty)'),
       ...(await (async () => { const cm = (await queryEq(env, 'taskId', t.id, 'comments')).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at))).slice(-15);
-        return cm.length ? ['Comments:\n' + cm.map(c => `- ${c.byName || nameOfEmail(list, c.by)} (${String(c.at || '').slice(0, 10)}${c.edited ? ', edited' : ''}${c.kind === 'unblock' ? ', SOLVED' : c.kind === 'block' ? ', BLOCKED' : ''}): ${String(c.text || '').slice(0, 300)} cid:${c.id}`).join('\n')] : []; })())].filter(Boolean).join('\n');
+        return cm.length ? ['Comments:\n' + cm.map(c => `- ${c.byName || nameOfEmail(list, c.by)} (${String(c.at || '').slice(0, 10)}${c.edited ? ', edited' : ''}${c.kind === 'unblock' ? ', SOLVED' : c.kind === 'block' ? ', BLOCKED' : ''}${c.pollId ? ', VOTE pid:' + c.pollId : ''}): ${cmEff(c).slice(0, 400)} cid:${c.id}`).join('\n')] : []; })()),
+      ...(await (async () => { const ps = await queryEq(env, 'taskId', t.id, 'polls'); return ps.length ? ['Votes:\n' + ps.map(p => pollText(p, list)).join('\n')] : []; })())].filter(Boolean).join('\n');
   }
   if (name === 'timer') {
     const act = a.action, tm = await getTimer(env, me.email);
@@ -863,6 +922,20 @@ async function rpc(env, me, m, origin) {
   }
 }
 
+// a comment's text with everyone's checklist ticks applied (the site keeps ticks beside the text: ticks {line: true/false})
+function cmEff(c) {
+  const t = String((c && c.text) || ''), k = c && c.ticks; if (!k || typeof k !== 'object' || !Object.keys(k).length) return t;
+  return t.split('\n').map((l, i) => (String(i) in k) && /\[( |x|X)\]/.test(l) ? l.replace(/\[( |x|X)\]/, k[i] ? '[x]' : '[ ]') : l).join('\n');
+}
+const ago = at => { const m = Math.max(0, Math.round((Date.now() - Date.parse(at || 0)) / 60000)); return m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; };
+const voteKey = e => String(e || '').toLowerCase().replace(/\./g, ',');
+function pollText(p, list) {
+  const opts = p.opts || [], votes = p.votes || {}, count = opts.map(() => []);
+  Object.entries(votes).forEach(([k, i]) => { if (count[i]) count[i].push(String(nameOfEmail(list, k.replace(/,/g, '.')) || k).split(' ')[0]); });
+  const state = p.closed ? (p.decided != null && opts[p.decided] != null ? `DECIDED: ${opts[p.decided]}` : 'closed, no decision') : 'open';
+  return `"${p.q}" (${state}) pid:${p.id}\n` + opts.map((o, i) => `  ${i + 1}. ${o}: ${count[i].length}${count[i].length ? ' (' + count[i].join(', ') + ')' : ''}`).join('\n');
+}
+function pickOpt(p, choice) { const opts = p.opts || [], c = String(choice == null ? '' : choice).trim(); if (/^\d+$/.test(c) && opts[+c - 1] != null) return +c - 1; const i = opts.findIndex(o => o.toLowerCase() === c.toLowerCase()); return i >= 0 ? i : opts.findIndex(o => o.toLowerCase().includes(c.toLowerCase())); }
 // Who gets a comment notification: the task's people (owner, helpers), the blocker people, and anyone @mentioned. Never the writer.
 function cmTo(t, me, text, list, extra) {
   const set = new Set([...(t.assigneeEmails || []), ...(t.block ? [t.block.by, t.block.owner, t.block.from] : []), ...(extra || [])].filter(Boolean).map(e => { const p = personOf(list, e); return p ? p.email : String(e).toLowerCase(); }));
