@@ -2864,7 +2864,8 @@ function obxToast(msg, o = {}) {
   el.className = 'obx-toast k-' + kind; el.dataset.msg = String(msg); el._ms = ms; el.style.setProperty('--ms', ms + 'ms');
   const ver = kind === 'update' && o.to ? `<span class="ver"><b>v${esc(o.from || PANEL_V)}</b><i class="ti ti-arrow-right"></i><b class="to">v${esc(o.to)}</b></span>` : '';
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-  const hint = (o.refresh || kind === 'err') ? `<span class="rf">${kind === 'err' ? 'If it looks stuck, press' : 'Press'} <kbd>${mac ? '⌘' : 'Ctrl'}</kbd><kbd>Shift</kbd><kbd>R</kbd>${kind === 'err' ? ' to refresh. Happens again? Press <i class="ti ti-copy"></i> and send it to Abdullah.' : ' to refresh.'}</span>` : '';
+  const keys = `<kbd>${mac ? '⌘' : 'Ctrl'}</kbd><kbd>⇧</kbd><kbd>R</kbd>`;
+  const hint = (o.refresh || kind === 'err') ? `<span class="rf">${kind === 'err' ? `Stuck? ${keys} · again? <i class="ti ti-copy"></i> send to Abdullah` : `Refresh: ${keys}`}</span>` : '';
   const act = o.action ? `<button type="button" class="act">${esc(o.action.label)}</button>` : '';
   el.innerHTML = `<i class="ti ${ICONS[kind]} ic"></i><div class="tx">${esc(msg)}${ver}${hint}</div>${act}`
     + `<button type="button" class="cp" title="Copy this message to send it"><i class="ti ti-copy"></i></button><button type="button" class="x" title="Close"><i class="ti ti-x"></i></button><i class="bar"></i>`;
@@ -3545,11 +3546,11 @@ function initSelfUpdate() {
   const tryReload = () => {
     if (!pending) return;
     if (busy()) {   // you're in the middle of something: tell you, and let you update when you're ready
-      if (!tryReload._told) { tryReload._told = obxToast(`Version ${nextV || 'new'} is ready.`, { kind: 'update', from: PANEL_V, to: nextV, sticky: true, refresh: true, action: { label: 'Update now', fn: hardRefresh } }); }
+      if (!tryReload._told) { tryReload._told = obxToast(`New version ready`, { kind: 'update', from: PANEL_V, to: nextV, sticky: true, refresh: true, action: { label: 'Update now', fn: hardRefresh } }); }
       setTimeout(tryReload, 4000); return; }
     if (tryReload._told) { toastOut(tryReload._told); tryReload._told = null; }
     // the page reloaded once but the browser still served the old copy: ask for the hard refresh
-    try { if (sessionStorage.getItem('obx_upd_to') === nextV) { obxToast(`You're on an old version (v${PANEL_V}). The newest is v${nextV}.`, { kind: 'warn', sticky: true, refresh: true, action: { label: 'Refresh', fn: hardRefresh } }); pending = false; return; } sessionStorage.setItem('obx_upd_to', nextV); } catch (e) {}
+    try { if (sessionStorage.getItem('obx_upd_to') === nextV) { obxToast(`Old version v${PANEL_V} · newest v${nextV}`, { kind: 'warn', sticky: true, refresh: true, action: { label: 'Refresh', fn: hardRefresh } }); pending = false; return; } sessionStorage.setItem('obx_upd_to', nextV); } catch (e) {}
     obxToast(`Updating to version ${nextV || 'new'}…`, { kind: 'update', from: PANEL_V, to: nextV, ms: 2600 });
     try { if (typeof window.saveDraft === 'function') window.saveDraft(); } catch (e) {}   // your answers are kept and come back after the reload
     setTimeout(() => { if (!busy()) { window.__obxUpdating = true; location.reload(); } else setTimeout(tryReload, 4000); }, 1200);

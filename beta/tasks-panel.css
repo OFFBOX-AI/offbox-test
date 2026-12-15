@@ -4745,3 +4745,15 @@ body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-pla
 .obx-toast.sticky .bar { display: none; }
 .obx-toast.sticky { animation: obxStickyGlow 2.4s ease-in-out infinite; }
 @keyframes obxStickyGlow { 50% { box-shadow: 0 12px 36px rgba(0,0,0,0.55), 0 0 0 1px var(--c); } }
+/* compact message bar: slim rounded pills that size to their text */
+#obx-toasts { width: auto; max-width: min(460px, calc(100vw - 32px)); gap: 6px; bottom: 18px; }
+.obx-toast { width: auto; max-width: 100%; gap: 8px; padding: 6px 4px 6px 10px; border-radius: 14px; border-left-width: 1px; font-size: 11.5px; line-height: 1.35;
+  background: color-mix(in srgb, var(--c) 12%, rgba(18,18,20,0.97)); box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+.obx-toast .ic { font-size: 15px; }
+.obx-toast .tx { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; }
+.obx-toast .ver { margin: 0; font-size: 10.5px; gap: 4px; }
+.obx-toast .rf { display: inline-flex; align-items: center; gap: 3px; margin: 0; font-size: 10.5px; color: rgba(230,230,230,0.6); white-space: nowrap; }
+.obx-toast kbd { min-width: 0; padding: 0 4px; font-size: 9.5px; line-height: 14px; border-bottom-width: 1px; border-radius: 3px; }
+.obx-toast button { width: 22px; height: 22px; border-radius: 11px; font-size: 13px; }
+.obx-toast button.act { height: 22px; padding: 0 9px; border-radius: 11px; font-size: 9.5px; }
+.obx-toast .bar { left: 14px; right: 14px; width: auto; height: 1.5px; }
