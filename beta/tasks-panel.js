@@ -3611,7 +3611,7 @@ const ALLC = { at: 0, list: [], busy: false };
 const plainMd = t => String(t || '').replace(/```[\s\S]*?```/g, ' [code] ').split('\n').map(l => l.replace(/^\s*(#{1,3}\s+|>\s?|[-*•]\s+\[( |x|X)\]\s+|[-*•]\s+|\d+[.)]\s+)/, '').replace(/^\s*\|?\s*:?-{2,}.*$/, '').replace(/\s*\|\s*/g, ' · ').replace(/^\s*·\s*|\s*·\s*$/g, '')).filter(l => l.trim()).join(' / ').replace(/\*\*|__|~~|`/g, '').replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '$1').slice(0, 220);
 function cmLogRow(c, un) {
   const t = find(c.taskId), k = c.kind === 'block' ? '<i class="k bl">BLOCKED</i>' : c.kind === 'unblock' ? '<i class="k ok">SOLVED</i>' : '';
-  return `<div class="r cmr${un ? ' un' : ''}" data-task="${esc(c.taskId || '')}">${avatarHTML(c.by)}<div class="cb"><div class="ch"><b>${esc(t ? t.name : (c.taskName || 'A task'))}</b>${k}<small>${esc(agoShort(tsMs(c.at) / 1000))}</small></div><div class="cx"><em>${esc(String(nameOf(c.by) || c.byName || '').split(' ')[0])}:</em> ${esc(plainMd(c.text))}</div></div>${un ? '<i class="dot"></i>' : ''}</div>`;
+  return `<div class="r cmr${un ? ' un' : ''}" data-task="${esc(c.taskId || '')}" data-cid="${esc(c.id || '')}">${avatarHTML(c.by)}<div class="cb"><div class="ch"><b>${esc(t ? t.name : (c.taskName || 'A task'))}</b>${k}<small>${esc(agoShort(tsMs(c.at) / 1000))}</small></div><div class="cx"><em>${esc(String(nameOf(c.by) || c.byName || '').split(' ')[0])}:</em> ${esc(plainMd(c.text))}</div></div>${un ? '<i class="dot"></i>' : ''}</div>`;
 }
 function paintIslLog() {
   const m = byId('obx-isl-log'); if (!m || !m.classList.contains('on')) return;
@@ -3640,7 +3640,7 @@ function openIslLog(tab) {
     m.addEventListener('click', e => {
       const tb = e.target.closest('[data-it]'); if (tb) { m.dataset.tab = tb.dataset.it; LS.set('obx_isl_tab', tb.dataset.it); paintIslLog(); return; }
       if (e.target.closest('[data-rd]')) { [...new Set([...INB.items.values()].map(c => c.taskId))].forEach(id => { INB.seen[id] = Date.now(); }); LS.set('obx_cm_seen', INB.seen); paintBell(); paintUnread(); paintIslLog(); return; }
-      const r = e.target.closest('.cmr[data-task]'); if (r && r.dataset.task) { m.classList.remove('on'); openFromToday(r.dataset.task, { comments: true }); }
+      const r = e.target.closest('.cmr[data-task]'); if (r && r.dataset.task) { m.classList.remove('on'); if (r.dataset.cid) cmGo(r.dataset.task, r.dataset.cid); else openFromToday(r.dataset.task, { comments: true }); }   // jump to that exact message
     }); }
   m.dataset.tab = tab || LS.get('obx_isl_tab', 'msgs');
   const r = cap.getBoundingClientRect(), w = Math.max(390, Math.min(560, r.width));
@@ -8988,7 +8988,7 @@ function cmNotify(c, quiet) {
   if (!quiet) try { tone(c.kind === 'block' ? 'block' : c.kind === 'unblock' ? 'unblock' : 'comment'); } catch (e) {}
   if (!quiet && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
     try { const n = new Notification(first + ' ' + what + (t ? ' · ' + t.name : ''), { body: String(c.text || '').slice(0, 180), tag: 'obx-' + c.id, icon: (st.profiles[canonical(c.by)] || {}).photo || undefined });
-      n.onclick = () => { window.focus(); openFromToday(c.taskId, { comments: true }); n.close(); }; } catch (e) {}
+      n.onclick = () => { window.focus(); cmGo(c.taskId, c.id); n.close(); }; } catch (e) {}
   }
   let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); }
   if (document.querySelector(`#obx-ntf .ntf[data-cid="${CSS.escape(c.id)}"]`)) return;
@@ -9002,7 +9002,7 @@ function cmNotify(c, quiet) {
   inp.addEventListener('focus', () => clearTimeout(el._t));
   el.querySelector('.ntf-send').onclick = e => { e.stopPropagation(); send(); };
   el.querySelector('.ntf-c').onclick = e => { e.stopPropagation(); cmMarkSeen(c.taskId); ntfClose(el); };
-  el.addEventListener('click', e => { if (e.target.closest('.ntf-r')) return; openFromToday(c.taskId, { comments: true }); ntfClose(el); });
+  el.addEventListener('click', e => { if (e.target.closest('.ntf-r')) return; cmGo(c.taskId, c.id); ntfClose(el); });
   ntfMore();
 }
 function ntfClose(el, now) { if (!el || el._gone) return; el._gone = 1; clearTimeout(el._t); if (now) { el.remove(); ntfMore(); return; } el.classList.remove('in'); el.classList.add('out'); setTimeout(() => { el.remove(); ntfMore(); }, 260); }
