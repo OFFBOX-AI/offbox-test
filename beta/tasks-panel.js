@@ -556,7 +556,7 @@ const _heal = new Map();
 function healGoals() {
   const mine = LS.get('obx_mystat', {});
   planTasks().forEach(t => {
-    if (!['backlog', 'todo'].includes(bucket(t.status)) || !canEdit(t) || (st.plan.blk || {})[t.id] || isParent(t)) return;
+    if (!['backlog', 'todo'].includes(bucket(t.status)) || !canEdit(t) || (st.plan.blk || {})[t.id] || isParent(t) || t.parked || t.source === 'mcp') return;   // Paused, or set by the AI on purpose: leave it
     const my = mine[t.id]; if (my && ['backlog', 'todo'].includes(bucket(my.s))) return;
     if (Date.now() - (_heal.get(t.id) || 0) < 20000) return; _heal.set(t.id, Date.now());
     setStatus(t, 'ACTIVE');

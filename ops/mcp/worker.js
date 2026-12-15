@@ -164,7 +164,9 @@ const mine = (t, me) => (t.assigneeEmails || []).some(e => me.emails.includes(e)
 function index(tasks) { const by = new Map(), kids = new Map(); tasks.forEach(t => { by.set(t.id, t); if (t.notionId) by.set(t.notionId, t); });
   tasks.forEach(t => { const p = t.parentId || ''; if (!kids.has(p)) kids.set(p, []); kids.get(p).push(t); }); return { by, kids }; }
 function hasKids(ix, t) { return (ix.kids.get(t.id) || []).length || (t.notionId && (ix.kids.get(t.notionId) || []).length); }
-function path(ix, t) { const out = []; let p = ix.by.get(t.parentId), n = 0; while (p && n++ < 6) { out.unshift(stripObj(p.name)); p = ix.by.get(p.parentId); } if (!out.length && t.pillarName) out.push(t.pillarName); return out.join(' › '); }
+function path(ix, t) { const out = []; let p = ix.by.get(t.parentId), n = 0, last = t; while (p && n++ < 6) { out.unshift(stripObj(p.name)); last = p; p = ix.by.get(p.parentId); }
+  if (last.parentId && !ix.by.get(last.parentId) && last.parentName) out.unshift(stripObj(last.parentName));   // parent closed: still show its name
+  if (t.pillarName && out[0] !== t.pillarName) out.unshift(t.pillarName); return out.join(' › '); }
 const WK_SEGS = [[9 * 60, 13 * 60], [14 * 60, 17 * 60]], WK_DAYS = [0, 1, 2, 3, 4], RIY = 3 * 3600e3;
 function workMs(a, b) { if (!(b > a)) return 0; a = Math.max(a, b - 120 * 864e5); let tot = 0;
   for (let d = Math.floor((a + RIY) / 864e5) * 864e5 - RIY; d < b; d += 864e5) { if (!WK_DAYS.includes(new Date(d + RIY).getUTCDay())) continue;
@@ -267,6 +269,9 @@ async function addDayMinutes(env, email, day, items) {   // items: [{id, name, m
   return list;
 }
 async function getTimer(env, email) { return await getDoc(env, 'timers/' + email); }
+// the timer, but never on a task that has since been closed (by a teammate, the site or Notion): that one is stopped and booked
+async function liveTimer(env, email) { const tm = await getTimer(env, email); if (!tm || !tm.task) return tm;
+  const t = await getDoc(env, 'tasks/' + tm.task); if (t && !CLOSED.includes(t.status)) return tm; await stopTimer(env, email); return null; }
 // stops the running timer (if any) and books its minutes on the day it started. Returns a short note or ''.
 async function stopTimer(env, email, why) {
   const tm = await getTimer(env, email); if (!tm || !tm.task) return '';
@@ -386,8 +391,10 @@ async function callTool(env, me, name, a = {}) {
   }
   if (name === 'find') {
     const tasks = await openTasks(env), ix = index(tasks), q = String(a.text || '').toLowerCase().split(/\s+/).filter(Boolean);
-    const hit = tasks.filter(t => { const n = (t.name + ' ' + path(ix, t)).toLowerCase(); return q.every(w => n.includes(w)); }).slice(0, 15);
-    return hit.length ? hit.map(t => line(ix, list, t, { who: true })).join('\n') : 'No open task matches. Closed tasks are not searched.';
+    const m = t => { const n = (t.name + ' ' + path(ix, t)).toLowerCase(); return q.every(w => n.includes(w)); };
+    const hit = tasks.filter(m).slice(0, 15);
+    const closed = hit.length < 15 ? (await queryEq(env, 'closedDay', riyadhDay())).filter(t => t.status !== 'Archived' && m(t)).slice(0, 15 - hit.length) : [];
+    return hit.length || closed.length ? [...hit, ...closed].map(t => line(ix, list, t, { who: true })).join('\n') + (closed.length ? '\n(closed today ones can be reopened with update_task)' : '') : 'No open task, or task closed today, matches. Older closed tasks are not searched; ask for the id or check the trash (list_trash).';
   }
   if (name === 'tasks') {
     const tasks = await openTasks(env), ix = index(tasks);
@@ -596,7 +603,7 @@ async function callTool(env, me, name, a = {}) {
       ...(await (async () => { const ps = await queryEq(env, 'taskId', t.id, 'polls'); return ps.length ? ['Votes:\n' + ps.map(p => pollText(p, list)).join('\n')] : []; })())].filter(Boolean).join('\n');
   }
   if (name === 'timer') {
-    const act = a.action, tm = await getTimer(env, me.email);
+    const act = a.action, tm = await liveTimer(env, me.email);
     if (act === 'status') return tm ? `${tm.paused ? 'Paused' : 'Running'} on "${tm.name}" · ${fmtMin((tm.acc || 0) + (tm.paused ? 0 : minsBetween(tm.start, Date.now())))} so far.` : 'No timer running.';
     if (act === 'pause') { if (!tm || tm.paused) return tm ? 'Already paused.' : 'No timer running.'; await commit(env, [setWrite(env, 'timers/' + me.email, { ...tm, paused: true, pausedAt: Date.now(), acc: (tm.acc || 0) + minsBetween(tm.start, Date.now()) })]); return `Paused "${tm.name}".`; }
     if (act === 'resume') { if (!tm || !tm.paused) return tm ? 'It is running.' : 'No timer to resume.'; await commit(env, [setWrite(env, 'timers/' + me.email, { ...tm, paused: false, start: Date.now(), pausedAt: 0 })]); return `Resumed "${tm.name}".`; }
@@ -606,7 +613,7 @@ async function callTool(env, me, name, a = {}) {
   }
   if (name === 'day') {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(String(a.day || '')) ? a.day : riyadhDay();
-    const sh = await getDoc(env, 'hours/' + day + '_' + me.email), tm = await getTimer(env, me.email);
+    const sh = await getDoc(env, 'hours/' + day + '_' + me.email), tm = await liveTimer(env, me.email);
     const tasks = await openTasks(env), ixd = index(tasks), active = tasks.filter(t => mine(t, me) && bucket(t.status) === 'active' && !hasKids(ixd, t) && Number(t.level) >= 2);
     const closed = (await queryEq(env, 'closedDay', day)).filter(t => mine(t, me) && t.status !== 'Archived');
     const items = (sh && sh.items) || [];
