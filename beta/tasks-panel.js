@@ -148,7 +148,7 @@ function mount() {
     </div>
     <div class="q-content active">
       <div class="obx-cols">
-        <div class="obx-c-tree" id="obx-tree"><button type="button" class="obx-tree-rail" id="obx-tree-rail" title="Open all tasks"><span class="obx-rail-btn"><i class="ti ti-chevrons-right"></i></span><span class="obx-rail-lbl">ALL TASKS</span><span class="obx-rail-dots"><i style="--c:#FFDD43"></i><i style="--c:#FF4483"></i><i style="--c:#48FFA2"></i><i style="--c:#47D7FF"></i></span></button><div class="obx-tree-h"><button type="button" class="obx-tree-min" id="obx-tree-min" title="Minimize all tasks"><i class="ti ti-chevrons-left"></i></button><span class="obx-label">All tasks</span><span class="obx-tree-hint">drag into This week</span><button type="button" class="obx-tree-done" id="obx-tree-done" title="Show tasks finished in the last 30 days"><i class="ti ti-circle-check"></i>DONE</button></div><div class="obx-tree-body" id="obx-tree-body"></div><div class="obx-tree-grip" id="obx-tree-grip" title="Drag to resize. Double-click to reset."></div></div>
+        <div class="obx-c-tree" id="obx-tree"><button type="button" class="obx-tree-rail" id="obx-tree-rail" title="Open all tasks"><span class="obx-rail-btn"><i class="ti ti-chevrons-right"></i></span><span class="obx-rail-lbl">ALL TASKS</span><span class="obx-rail-dots"><i style="--c:#FFDD43"></i><i style="--c:#FF4483"></i><i style="--c:#48FFA2"></i><i style="--c:#47D7FF"></i></span></button><div class="obx-tree-h"><button type="button" class="obx-tree-min" id="obx-tree-min" title="Minimize all tasks"><i class="ti ti-chevrons-left"></i></button><span class="obx-label">All tasks</span><span class="obx-tree-hint">drag into This week</span><button type="button" class="obx-tree-done" id="obx-tree-done" title="Show tasks finished in the last 30 days"><i class="ti ti-circle-check"></i>DONE</button><button type="button" class="obx-foldall" id="obx-tree-fold" title="Fold everything"><i class="ti ti-chevrons-up"></i></button></div><div class="obx-tree-body" id="obx-tree-body"></div><div class="obx-tree-grip" id="obx-tree-grip" title="Drag to resize. Double-click to reset."></div></div>
         <div class="obx-c-tasks">
       <form class="obx-add" id="obx-add" autocomplete="off">
         <input type="text" id="obx-new" maxlength="200" placeholder="New task, press Enter" enterkeyhint="done">
@@ -855,6 +855,13 @@ function initTree() {
   byId('obx-tree-rail').onclick = () => setTreeOpen(true);
   byId('obx-tree-min').onclick = () => setTreeOpen(false);
   { const dn = byId('obx-tree-done'); if (dn) dn.onclick = e => { e.stopPropagation(); toggleDone(); }; }
+  // one button folds everything in All tasks, or opens it all again (same button as This week and Today)
+  { const fb = byId('obx-tree-fold'); if (fb) fb.onclick = e => { e.stopPropagation();
+      if (st.treeOpen.size) st.treeOpen.clear();
+      else { document.querySelectorAll('#obx-tree-body .obx-tn.pil').forEach(x => x.dataset.node && st.treeOpen.add(x.dataset.node));
+        allTasks().forEach(t => { if (t.parentId) st.treeOpen.add(t.parentId); if (t.objectiveId) st.treeOpen.add(t.objectiveId); });
+        (st.objectives || []).forEach(o => st.treeOpen.add(o.id)); }
+      LS.set('obx_tree_open', [...st.treeOpen]); _treeSig = ''; renderTree(); paintTreeFold(); }; paintTreeFold(); }
   const body = byId('obx-tree-body'); if (!body) return;
   // double click a task or objective name: rename it right there (pillars keep their names)
   // (a click opens or closes a row and redraws it, so a double click is spotted by hand: two clicks on the same row)
@@ -1758,6 +1765,10 @@ function paintBlHot(box) {
   box.classList.toggle('obx-bl-focus', !!id && !!box.querySelector('li.obx-bl-hot'));
 }
 // the fold-all buttons point up while anything is open (fold it all), down when everything is folded (open it all)
+function paintTreeFold() {
+  const b = byId('obx-tree-fold'); if (!b) return; const open = st.treeOpen && st.treeOpen.size > 0;
+  b.innerHTML = `<i class="ti ti-chevrons-${open ? 'up' : 'down'}"></i>`; b.title = open ? 'Fold everything' : 'Open everything'; b.classList.toggle('on', !open);
+}
 function paintFoldAll() {
   const w = byId('obx-week-fold'), g = byId('obx-goals-fold');
   if (w) { const open = SECTIONS.some(x => x.key !== 'backlog' && !st.secClosed[x.key]); w.innerHTML = `<i class="ti ti-chevrons-${open ? 'up' : 'down'}"></i>`; w.title = open ? 'Fold every section' : 'Open every section'; w.classList.toggle('on', !open); }
@@ -9234,3 +9245,5 @@ function ringAll(btn) {
 (() => { const away = () => document.body && document.body.classList.toggle('obx-away', document.hidden); document.addEventListener('visibilitychange', away); away(); })();
 // read receipts: after the messages are drawn, watch which ones come onto your screen
 { const _paintC = paintComments; paintComments = function (...a) { const r = _paintC.apply(this, a); try { requestAnimationFrame(cmWatchRead); } catch (e) {} return r; }; }
+// the All tasks fold button follows what is open
+{ const _rt = renderTree; renderTree = function (...a) { const r = _rt.apply(this, a); try { paintTreeFold(); } catch (e) {} return r; }; }
