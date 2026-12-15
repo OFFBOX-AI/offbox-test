@@ -5041,3 +5041,5 @@ body > .container { height: calc(100vh - 24px) !important; }
 .obx-ix-bar > .obx-ix-prog { position: absolute; left: 14px; right: 14px; bottom: -2px; padding: 0; height: 3px; pointer-events: auto; z-index: 1; }
 .obx-ix-bar > .obx-ix-prog i { height: 3px; }
 .obx-ix-bar > .obx-ix-prog i:not(.d):hover { transform: scaleY(2); }
+/* v450: no Notion sync dot on task rows (only a failed sync still shows) */
+.obx-mark:not(.err):not(.error):not(.fail) { display: none !important; }
