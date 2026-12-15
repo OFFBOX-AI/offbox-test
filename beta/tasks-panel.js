@@ -9573,7 +9573,7 @@ function ckNext(t) {
   else { if (cbox && cbox.classList.contains('min')) fold(); setFull(true); }
   if (x.where === 'page') { const sc = byId('obx-docscroll'); if (sc && x.el.isConnected) setTimeout(() => { const d = x.el.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight / 3; sc.scrollTo({ top: sc.scrollTop + d, behavior: 'smooth' }); }, 260); flash(x.el); return; }
   if (typeof cmGo === 'function') cmGo(t.id, x.cid);
-  const hl = (k = 0) => { const b = document.querySelector(`.obx-cm[data-cid="${CSS.escape(x.cid)}"]`) || document.querySelector(`[data-cid="${CSS.escape(x.cid)}"]`); const lis = b ? [...b.querySelectorAll('li')].filter(li => /\[ \]|ckb|input/.test(li.innerHTML) || li.querySelector('.ckb, input')) : []; if (!b && k < 40) return setTimeout(() => hl(k + 1), 40); flash(lis[x.i] || b); }; hl();
+  const hl = (k = 0) => { const b = document.querySelector(`.obx-cm[data-cid="${CSS.escape(x.cid)}"]`) || document.querySelector(`[data-cid="${CSS.escape(x.cid)}"]`); const lis = b ? [...b.querySelectorAll('.x .li.ck[data-ln]')] : []; if (!b && k < 40) return setTimeout(() => hl(k + 1), 40); flash(lis[x.i] || b); }; hl();
 }
 function tmPaint() {
   const body = byId('obx-info-body'), tid = body && body.dataset.task, bar = body && body.querySelector('.obx-ix-bar'); if (!tid || !bar) return;
@@ -9593,14 +9593,7 @@ document.addEventListener('click', e => {
   let c = e.target.closest && e.target.closest('[data-ixc]'); const sg = !c && e.target.closest && e.target.closest('.obx-ix-prog i[data-ck]'); if (sg) c = { dataset: { ixc: 'seg', k: sg.dataset.ck } }; const pop = document.querySelector('.obx-ixpop-w');
   if (!c) { if (pop && !e.target.closest('.obx-ixpop-w')) pop.remove(); return; }
   e.preventDefault(); e.stopPropagation(); const body = byId('obx-info-body'), t = body && find(body.dataset.task); if (!t) return;
-  if (c.dataset.ixc === 'ck') { if (pop) { pop.remove(); return; }
-    const it = ckItems(t), d = it.filter(x => x.done).length, row = (x, k) => `<button type="button" class="ck-r${x.done ? ' d' : ''}" data-ck="${k}"><i class="bx">${x.done ? '<i class="ti ti-check"></i>' : ''}</i><span>${esc(x.text || 'Item')}</span>${x.where === 'cm' && x.by ? avatarHTML(x.by, 'sm') : ''}</button>`;
-    const pg = it.map((x, k) => [x, k]).filter(([x]) => x.where === 'page'), cm = it.map((x, k) => [x, k]).filter(([x]) => x.where === 'cm');
-    const w = document.createElement('div'); w.className = 'obx-ixpop-w';
-    w.innerHTML = `<div class="obx-ixpop ckl"><div class="h">Checklist <small>${d}/${it.length} done</small></div>` + (pg.length ? `<div class="g">Page</div>` + pg.map(([x, k]) => row(x, k)).join('') : '') + (cm.length ? `<div class="g">Comments</div>` + cm.map(([x, k]) => row(x, k)).join('') : '') + (it.length ? '' : '<div class="e">No checklist yet.</div>') + `</div>`;
-    document.body.appendChild(w); const r = c.getBoundingClientRect(); w.style.top = Math.round(r.bottom + 6) + 'px'; w.style.left = Math.round(Math.max(8, Math.min(innerWidth - w.offsetWidth - 8, r.right - w.offsetWidth))) + 'px';
-    w.addEventListener('click', ev => { const b = ev.target.closest('.ck-r'); if (!b) return; ev.stopPropagation(); w.remove(); CK_AT = Number(b.dataset.ck) - 1; ckNext(t); });
-    return; }
+  if (c.dataset.ixc === 'ck') { if (pop) { pop.remove(); return; } const w = document.createElement('div'); w.className = 'obx-ixpop-w'; document.body.appendChild(w); ckPop(t, w, c); return; }
   if (c.dataset.ixc === 'seg') { CK_AT = Number(c.dataset.k) - 1; ckNext(t); return; }
   if (pop) { pop.remove(); return; }
   const w = document.createElement('div'); w.className = 'obx-ixpop-w'; w.innerHTML = tmPopHTML(t); document.body.appendChild(w);
@@ -9637,4 +9630,21 @@ setInterval(() => { if (document.hidden) return;
     if (v && v.textContent !== a) v.textContent = a; if (sx && sx.textContent !== b) { sx.textContent = b; sx.classList.remove('tk'); void sx.offsetWidth; sx.classList.add('tk'); } }); }, 1000);
 // ticking a box on the page or in a comment updates the progress chip
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#obx-doc, .obx-cmts')) { setTimeout(() => { try { tmPaint(); } catch (x) {} }, 350); setTimeout(() => { try { tmPaint(); } catch (x) {} }, 1500); } }, true);
+// the checklist list: tick a box right there, or press the words to travel to it
+function ckPop(t, w, anchor) {
+  const it = ckItems(t), d = it.filter(x => x.done).length;
+  const row = (x, k) => `<div class="ck-r${x.done ? ' d' : ''}"><button type="button" class="bx" data-tick="${k}" title="${x.done ? 'Untick' : 'Tick'}">${x.done ? '<i class="ti ti-check"></i>' : ''}</button><button type="button" class="go" data-go="${k}" title="Go to it">${esc(x.text || 'Item')}</button>${x.where === 'cm' && x.by ? avatarHTML(x.by, 'sm') : ''}</div>`;
+  const pg = it.map((x, k) => [x, k]).filter(([x]) => x.where === 'page'), cm = it.map((x, k) => [x, k]).filter(([x]) => x.where === 'cm');
+  w.innerHTML = `<div class="obx-ixpop ckl"><div class="h">Checklist <small>${d}/${it.length} done</small></div><div class="bar"><i style="width:${it.length ? Math.round(d / it.length * 100) : 0}%"></i></div>` + (pg.length ? `<div class="g">Page</div>` + pg.map(([x, k]) => row(x, k)).join('') : '') + (cm.length ? `<div class="g">Comments</div>` + cm.map(([x, k]) => row(x, k)).join('') : '') + (it.length ? '' : '<div class="e">No checklist yet.</div>') + `</div>`;
+  if (anchor) { const r = anchor.getBoundingClientRect(); w.style.top = Math.round(r.bottom + 6) + 'px'; w.style.left = Math.round(Math.max(8, Math.min(innerWidth - w.offsetWidth - 8, r.right - w.offsetWidth))) + 'px'; }
+  if (w._bound) return; w._bound = 1;
+  w.addEventListener('click', ev => { ev.stopPropagation();
+    const tk = ev.target.closest('[data-tick]'), go = ev.target.closest('[data-go]'); const list = ckItems(t);
+    if (tk) { const x = list[+tk.dataset.tick]; if (!x) return;
+      if (x.where === 'page') { const b = x.el.querySelector('.ck'); if (b) b.click(); }
+      else { const bub = document.querySelector(`.obx-cm[data-cid="${CSS.escape(x.cid)}"]`), li = bub && bub.querySelectorAll('.x .li.ck[data-ln]')[x.i]; if (li) li.click(); else toast('Open the comments once to tick this one.'); }
+      tk.closest('.ck-r').classList.toggle('d'); setTimeout(() => { if (w.isConnected) ckPop(t, w); try { tmPaint(); } catch (e) {} }, 350); return; }
+    if (go) { w.remove(); CK_AT = Number(go.dataset.go) - 1; ckNext(t); }
+  });
+}
 

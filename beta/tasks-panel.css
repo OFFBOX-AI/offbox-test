@@ -5076,3 +5076,13 @@ body > .container { height: calc(100vh - 24px) !important; }
 .obx-ixpop .ck-r .bx { flex: none; width: 14px; height: 14px; border: 1.5px solid rgba(230,230,230,0.4); display: grid; place-items: center; font-size: 10px; font-style: normal; }
 .obx-ixpop .ck-r.d .bx { background: #39D98A; border-color: #39D98A; color: #06220f; }
 .obx-ixpop .ck-r.d span { color: rgba(230,230,230,0.45); text-decoration: line-through; }
+/* v461: checklist list: tick in place, press the words to go there */
+.obx-ixpop .ck-r { display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
+.obx-ixpop .ck-r:hover { background: rgba(255,255,255,0.05); }
+.obx-ixpop .ck-r .bx { flex: none; width: 16px; height: 16px; padding: 0; border: 1.5px solid rgba(230,230,230,0.45); background: transparent; color: #06220f; display: grid; place-items: center; font-size: 11px; cursor: pointer; transition: background .15s, border-color .15s, transform .1s; }
+.obx-ixpop .ck-r .bx:hover { border-color: #39D98A; } .obx-ixpop .ck-r .bx:active { transform: scale(0.85); }
+.obx-ixpop .ck-r.d .bx { background: #39D98A; border-color: #39D98A; }
+.obx-ixpop .ck-r .go { flex: 1; min-width: 0; padding: 5px 2px; border: 0; background: none; color: #e8e8e8; font: 13px 'IBM Plex Sans', system-ui, sans-serif; text-align: left; cursor: pointer; }
+.obx-ixpop .ck-r .go:hover { color: #43D9FF; text-decoration: underline; text-underline-offset: 3px; }
+.obx-ixpop .ck-r.d .go { color: rgba(230,230,230,0.45); text-decoration: line-through; }
+.obx-ixpop .bar { height: 3px; background: rgba(255,255,255,0.1); margin: 2px 0 4px; } .obx-ixpop .bar i { display: block; height: 100%; background: #39D98A; transition: width .3s; }
