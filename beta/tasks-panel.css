@@ -5096,3 +5096,8 @@ body > .container { height: calc(100vh - 24px) !important; }
 @keyframes obxHlRing { 0% { box-shadow: 0 0 0 2px rgba(255,221,67,1), 0 0 18px rgba(255,221,67,0.45); } 6% { box-shadow: 0 0 0 2px rgba(255,221,67,0.15); } 12% { box-shadow: 0 0 0 2px rgba(255,221,67,1), 0 0 18px rgba(255,221,67,0.45); } 18% { box-shadow: 0 0 0 2px rgba(255,221,67,0.2); } 24%, 55% { box-shadow: 0 0 0 2px rgba(255,221,67,0.95), 0 0 16px rgba(255,221,67,0.35); } 100% { box-shadow: 0 0 0 2px rgba(255,221,67,0); } }
 .obx-cm.cm-hl .b, .obx-cknext { animation: obxHlRing 2.4s linear !important; }
 .obx-cknext { border-radius: 6px; background: transparent !important; }
+/* v464: To do softer (see-through light grey, still with the dots); Paused stripes wider */
+.obx-row[style*="E6E6E6"] .obx-chip, .obx-chip[style*="E6E6E6"], .obx-chip-s[style*="E6E6E6"], .obx-ix-pill[style*="E6E6E6"], .obx-pb .tls.s-todo {
+  background-color: rgba(230,230,230,0.55) !important; }
+.obx-row[style*="7D93A8"] .obx-chip, .obx-chip[style*="7D93A8"], .obx-chip-s[style*="7D93A8"], .obx-ix-pill[style*="7D93A8"], .obx-zchip[style*="7D93A8"] .obx-chip {
+  background-image: repeating-linear-gradient(-45deg, rgba(14,19,24,0.24) 0 7px, rgba(14,19,24,0) 7px 14px) !important; }
