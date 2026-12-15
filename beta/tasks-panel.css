@@ -5110,3 +5110,9 @@ body.obx-break .obx-kt:not(.pz) { color: #B4C3D1; }
 body.obx-break .obx-act.on .sp, body.obx-break .obx-kt .sp, body.obx-break .obx-ixc .sp { animation: none; border-color: rgba(125,147,168,0.5); }
 body.obx-break .obx-act.on .s { display: none; }
 .obx-idle .pk .keep { background: rgba(67,217,255,0.14); } .obx-idle .pk .keep em { color: #43D9FF; }
+/* v468: after the break, your own Active/Paused rows in Today glow softly with a small keep / resume button */
+body.obx-backpick .obx-dlist li.obx-bpli { animation: obxBpGlow 2.2s ease-in-out infinite; position: relative; }
+@keyframes obxBpGlow { 0%, 100% { box-shadow: inset 0 0 0 1px rgba(255,221,67,0.15); } 50% { box-shadow: inset 0 0 0 1px rgba(255,221,67,0.65); } }
+.obx-bp { flex: none; width: 20px; height: 20px; margin-left: 6px; border: 1px solid rgba(255,221,67,0.6); background: rgba(255,221,67,0.12); color: #FFDD43; display: inline-grid; place-items: center; font-size: 11px; cursor: pointer; }
+.obx-bp:hover { background: rgba(255,221,67,0.3); }
+body:not(.obx-backpick) .obx-bp { display: none; }
