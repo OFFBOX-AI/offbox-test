@@ -194,7 +194,7 @@ function line(ix, list, t, opt = {}) {
   const late = t.deadline && t.deadline < today && !['done', 'cancelled', 'trash'].includes(b) ? ' LATE' : '';
   const who = opt.who ? ' · ' + (t.assigneeEmails || []).map(e => nameOfEmail(list, e)).join('+') : '';
   const blk = bucket(t.status) === 'blocked' ? (t.block && t.block.by ? ` · ${blockLabelOf(t)} · ${nameOfEmail(list, t.block.by)}: ${String(t.block.why || '').slice(0, 80)}` : ' · NO BLOCKER SET') : '';
-  const hrs = t.hours || t.estimate ? ` · ${t.hours || 0}h${t.estimate ? '/' + t.estimate + 'h est' : ''}` : '', pr = t.priority ? ' ' + t.priority : '', act = actTotalW(t, !!hasKids(ix, t)), tim = act >= 60e3 ? ` · ${fmtMs(act)} worked` : '';
+  const hrs = t.hours || t.estimate ? ` · ${t.hours || 0}h booked${t.estimate ? ' of ' + t.estimate + 'h est' : ''}` : '', pr = t.priority ? ' ' + t.priority : '', act = actTotalW(t, !!hasKids(ix, t)), tim = act >= 60e3 ? ` · ${fmtMs(act)} on the clock` : '';
   return `- ${t.name}${opt.par && opt.ix0 && hasKids(opt.ix0, t) ? ' (PARENT: status follows its subtasks)' : ''} [${LABEL[b]}${pr}${due ? ' · due ' + due : ''}${late}${hrs}${tim}${who}${blk}] ${opt.path === false ? '' : '(' + path(ix, t) + ') '}id:${t.id}`;
 }
 
@@ -294,7 +294,7 @@ async function addDayMinutes(env, email, day, items) {   // items: [{id, name, m
 async function getTimer(env, email) { return await getDoc(env, 'timers/' + email); }
 // the timer, but never on a task that has since been closed (by a teammate, the site or Notion): that one is stopped and booked
 async function liveTimer(env, email) { const tm = await getTimer(env, email); if (!tm || !tm.task) return tm;
-  const t = await getDoc(env, 'tasks/' + tm.task); if (t && !CLOSED.includes(t.status)) return tm; await stopTimer(env, email); return null; }
+  const t = await getDoc(env, 'tasks/' + tm.task); if (t && bucket(t.status) === 'active' && !t.parked) return tm; await stopTimer(env, email); return null; }   // the timer follows the task: Paused, Done or To do stops and books it
 // stops the running timer (if any) and books its minutes on the day it started. Returns a short note or ''.
 async function stopTimer(env, email, why) {
   const tm = await getTimer(env, email); if (!tm || !tm.task) return '';
@@ -346,7 +346,7 @@ const TOOLS = [
   { name: 'now', description: 'ONE fast call for the whole picture of today: your brief (your Active, To do, blocked, deadlines, timer), the team (who is in, out or off, each person\'s Active and blocked work and today list) and what is waiting for you (For me, last 2 days). Call this first whenever the founder says "check", "what\'s going on", "where are we" or starts the day; then only open single tasks with get_task.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' } } } },
   { name: 'vote', description: 'Decisions / votes on a task, same as the site. action=show lists the task\'s votes with results and pid. create: id (task), question, options (2-6); it also posts it in the comments. vote: pid + choice (option number from 1, or its text); voting the same choice again removes your vote. decide: pid + choice (closes the vote with that option as the decision; the vote card shows it, no extra comment). close: pid (close without a decision). delete: pid (only the person who made it; removes the vote and its comment).', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' }, action: { type: 'string', enum: ['show', 'create', 'vote', 'decide', 'close', 'delete'] }, id: { type: 'string', description: 'Task id (show, create)' }, pid: { type: 'string', description: 'Vote id from show (vote, decide, close)' }, question: { type: 'string' }, options: { type: 'array', items: { type: 'string' } }, choice: { type: 'string', description: 'Option number (1 = first) or its exact text' } }, required: ['action'] } },
   { name: 'tick', description: 'Tick or untick checkboxes, like on the site. Task page: id (task) + item (number from 1 among the page checkboxes, or part of its text), or items=[...] to tick several at once; only those boxes change, nothing else on the page is touched. Comment checklist: cid (from get_task) + item. done=true/false sets it; leave out to flip it.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' }, id: { type: 'string', description: 'Task id: tick a checkbox on its page' }, cid: { type: 'string', description: 'Comment id: tick a checkbox in that comment' }, item: { type: 'string' }, items: { type: 'array', items: { type: 'string' }, description: 'Several page items at once (numbers or text)' }, done: { type: 'boolean' } } } },
-  { name: 'for_me', description: 'What is waiting for you (the site\'s "For me"): comments, @tags and blocker messages sent to you in the last days, newest first, with the task, who wrote it and the cid. Use for "what do I need to look at" or "did anyone tag me".', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' }, days: { type: 'number', description: 'How many days back (default 7, max 30)' } } } },
+  { name: 'for_me', description: 'What is waiting for you (the site\'s "For me"): comments, @tags and blocker messages sent to you in the last days, newest first, with the task, who wrote it and the cid. Use for "what do I need to look at" or "did anyone tag me".', inputSchema: { type: 'object', properties: { new_only: { type: 'boolean', description: 'Only items newer than the last time they were marked seen (now does this)' }, mark_seen: { type: 'boolean', description: 'Mark everything up to now as seen' }, founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' }, days: { type: 'number', description: 'How many days back (default 7, max 30)' } } } },
   { name: 'team', description: 'The team right now: who logged in and when, their goal, who logged out, who is on time off (and until when), each founder\'s Active and blocked tasks and today list. Use for "who is doing what" or before assigning work.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' } } } }
 ];
 
@@ -356,8 +356,8 @@ Tool map: now (today, everything) · brief / team (one person / the team) · fin
 Rules:
 - Before you add or change tasks, make sure you know the current priorities and blockers (from now or brief).
 - Hierarchy: Pillar > Objective (OBJ:) > Task > Subtask. Every new task needs the right parent: use map or find first; never create at a pillar's root unless it is a new objective.
-- Status meaning: Active = in progress right now (up to 3 per person, since AI work runs in parallel; a 4th pauses their oldest Active task). Paused = set aside, keeps its time (update_task status=paused). To do = planned this week, not today. Blocked = waiting on a named person, with a reason. Done = finished.\n- Time: tasks record time per person: owner and helpers while Active (every minute, breaks, evenings and weekends too), the blocker while Blocked (work hours only: Sun-Thu 9-1 and 2-5). get_task shows it, plus the checklist progress (page then comments); tick comment checklist items with tick.
-- A parent's status comes from its subtasks; change subtasks, not the parent.
+- Status meaning: Active = in progress right now (up to 3 per person, since AI work runs in parallel; a 4th pauses their oldest Active task). Paused = set aside, keeps its time (update_task status=paused). To do = planned this week, not today. Blocked = waiting on a named person, with a reason. Done = finished.\n- Two time figures: "booked" = hours on the day sheets / Log Out (the connector timer and log_hours); "on the clock" = time in status (what the site shows). Report "on the clock" for how long a task took, "booked" for the day's hours.\n- Time: tasks record time per person: owner and helpers while Active (every minute, breaks, evenings and weekends too), the blocker while Blocked (work hours only: Sun-Thu 9-1 and 2-5). get_task shows it, plus the checklist progress (page then comments); tick comment checklist items with tick.
+- A parent's status comes from its subtasks; change subtasks, not the parent. A parent reads Active while any open subtask is Active or Blocked (the blocker itself lives only on the subtask, never copied up), To do when they are all To do or Paused, Backlog when all are Backlog.
 - Owner is the first assignee; helpers follow. Never repeat the parent's name in a subtask name.
 - When the founder is clearly working on something that has no task, create it (Active) in the right place, then tell them where you put it.
 - Log hours with log_hours when a work session ends; they go into that day's Log Out.
@@ -432,7 +432,7 @@ async function callTool0(env, me, name, a = {}) {
     if (a.under && !roots.length) return 'No open task with that id.';
     const out = [];
     const walk = (t, d) => { const kids = [...(ix.kids.get(t.id) || []), ...(t.notionId && t.notionId !== t.id ? ix.kids.get(t.notionId) || [] : [])];
-      out.push(`${'  '.repeat(d)}${stripObj(t.name)}${d ? ' [' + LABEL[bucket(t.status)] + ']' : ''}${kids.length ? ' (' + kids.length + ')' : ''} id:${t.id}`);
+      out.push(`${'  '.repeat(d)}${stripObj(t.name)}${d ? ' [' + LABEL[(t.parked && bucket(t.status) === 'todo') ? 'paused' : bucket(t.status)] + ']' : ''}${kids.length ? ' (' + kids.length + ')' : ''} id:${t.id}`);
       if (d < depth) kids.sort((x, y) => String(x.name).localeCompare(String(y.name))).forEach(k => walk(k, d + 1)); };
     roots.sort((x, y) => String(x.name).localeCompare(String(y.name))).forEach(r => walk(r, 0));
     return out.join('\n') || 'Nothing open.';
@@ -544,7 +544,7 @@ async function callTool0(env, me, name, a = {}) {
   }
   if (name === 'now') {
     const pass = a.founder ? { founder: a.founder } : {};
-    const [b, tm, fm] = await Promise.all([callTool(env, me, 'brief', { ...pass }), callTool(env, me, 'team', { ...pass }), callTool(env, me, 'for_me', { ...pass, days: 2 })].map(x => x.catch(e => '(could not read: ' + e.message + ')')));
+    const [b, tm, fm] = await Promise.all([callTool(env, me, 'brief', { ...pass }), callTool(env, me, 'team', { ...pass }), callTool(env, me, 'for_me', { ...pass, days: 2, new_only: true, mark_seen: true })].map(x => x.catch(e => '(could not read: ' + e.message + ')')));
     return ['== YOU ==', b, '', '== TEAM TODAY ==', tm, '', '== WAITING FOR YOU ==', fm].join('\n');
   }
   if (name === 'vote') {
@@ -617,8 +617,12 @@ async function callTool0(env, me, name, a = {}) {
     const seen = new Map();
     for (const e of mine) { const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'comments' }], where: { fieldFilter: { field: { fieldPath: 'to' }, op: 'ARRAY_CONTAINS', value: toV(e) } } } }) });
       rows.filter(r => r.document).map(r => docObj(r.document)).forEach(c => seen.set(c.id, c)); }
-    const items = [...seen.values()].filter(c => !c.deleted && !mine.has(String(c.by || '').toLowerCase()) && Date.parse(c.at || 0) >= since).sort((x, y) => String(y.at).localeCompare(String(x.at))).slice(0, 30);
-    if (!items.length) return `Nothing for you in the last ${days} days.`;
+    let items = [...seen.values()].filter(c => !c.deleted && !mine.has(String(c.by || '').toLowerCase()) && Date.parse(c.at || 0) >= since).sort((x, y) => String(y.at).localeCompare(String(x.at))).slice(0, 30);
+    // seen: what this founder's AI already showed them (fm/<email>.seenAt); new_only hides those, mark_seen moves the mark to now
+    const fm = (a.new_only || a.mark_seen) ? await getDoc(env, 'fm/' + me.email) : null, seenAt = Number(fm && fm.seenAt) || 0, nAll = items.length;
+    if (a.new_only) items = items.filter(c => Date.parse(c.at || 0) > seenAt);
+    if (a.mark_seen && nAll) await commit(env, [setWrite(env, 'fm/' + me.email, { seenAt: Date.now() })]);
+    if (!items.length) return a.new_only ? `Nothing new for you${nAll ? ` (${nAll} older item${nAll === 1 ? '' : 's'} already seen; for_me lists them)` : ''}.` : `Nothing for you in the last ${days} days.`;
     const all = await openTasks(env), names = new Map(all.map(t => [t.id, t.name]));
     for (const id of [...new Set(items.map(c => c.taskId))].filter(id => id && !names.has(id)).slice(0, 15)) { const t = await getDoc(env, 'tasks/' + id).catch(() => null); names.set(id, t && !t.deleted ? t.name : '(deleted task)'); }   // closed tasks are not in the open list
     const nameOf = id => names.get(id) || id;
@@ -662,12 +666,12 @@ async function callTool0(env, me, name, a = {}) {
     const tasks = await openTasks(env), ix = index(tasks.some(x => x.id === t.id) ? tasks : [...tasks, t]);
     const kids = [...(ix.kids.get(t.id) || []), ...(t.notionId ? ix.kids.get(t.notionId) || [] : [])];
     const who = (t.assigneeEmails || []).map(e => nameOfEmail(list, e)), ctx = await readContext(env, t.id);
-    const tm = await getTimer(env, me.email);
+    const tm = await liveTimer(env, me.email);
     return [`${t.name}  (id:${t.id})`, `Where: ${path(ix, t) || t.pillarName || '-'}`,
       `Status: ${(t.parked && bucket(t.status) === 'todo') ? 'Paused' : t.status}${t.status === 'Archived' ? ' (in the trash)' : ''} · Priority: ${t.priority || '-'} · Deadline: ${t.deadline || '-'}`,
       `Owner: ${who[0] || '-'}${who.length > 1 ? ' · Helpers: ' + who.slice(1).join(', ') : ''}`,
-      `Time: ${t.estimate ? 'estimate ' + t.estimate + 'h · ' : ''}${Number(t.hours) || 0}h logged${tm && tm.task === t.id ? ' · timer ' + (tm.paused ? 'paused' : 'running') : ''}`,
-      (() => { const pp = tmPeopleW(t, kids.length > 0); return pp.length ? 'Time worked (Active counts all the time, Blocked only in work hours): ' + fmtMs(actTotalW(t, kids.length > 0)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
+      `Hours booked (day sheets / Log Out, from the timer and log_hours): ${Number(t.hours) || 0}h${t.estimate ? ' of ' + t.estimate + 'h estimated' : ''}${tm && tm.task === t.id ? ' · your timer is ' + (tm.paused ? 'paused' : 'running') + ' on it' : ''}`,
+      (() => { const pp = tmPeopleW(t, kids.length > 0); return pp.length ? 'Time in status (the clock the site shows: Active all the time, Blocked only in work hours): ' + fmtMs(actTotalW(t, kids.length > 0)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
       t.block && t.block.by ? `Blocked by ${nameOfEmail(list, t.block.by)} since ${t.block.day || '?'}: ${t.block.why}` : '',
       `Created ${String(t.createdAt || '').slice(0, 10) || '?'} by ${nameOfEmail(list, t.createdBy) || '?'} · Last change ${String(t.updatedAt || '').slice(0, 16).replace('T', ' ')} UTC by ${nameOfEmail(list, t.updatedBy) || '?'}${viaAI(t) ? ' via Claude' : ''}${t.closedDay ? ' · Closed ' + t.closedDay + (viaAI(t) && CLOSED.includes(t.status) ? ' via Claude' : '') : ''}`,
       kids.length ? 'Subtasks:\n' + kids.map(k => line(ix, list, k, { path: false, who: true })).join('\n') : '',
