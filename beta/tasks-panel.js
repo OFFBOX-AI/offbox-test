@@ -9302,3 +9302,11 @@ function ringAll(btn) {
 { const _pp = paintPolls; paintPolls = function (...a) { const d = byId('obx-docscroll'), t = d ? d.scrollTop : 0; const r = _pp.apply(this, a); if (d && d.scrollTop !== t) d.scrollTop = t; return r; }; }
 // the All tasks fold button follows what is open
 { const _rt = renderTree; renderTree = function (...a) { const r = _rt.apply(this, a); try { paintTreeFold(); } catch (e) {} return r; }; }
+// layout guard: boxes that never scroll (overflow hidden) must never be shifted. Jumping to a task or message used to
+// slide the whole top area (clock, tasks bar) up and out of view. Any such shift is put straight back.
+document.addEventListener('scroll', e => {
+  const el = e.target; if (!el || el === document || el.nodeType !== 1 || (!el.scrollTop && !el.scrollLeft)) return;
+  const c = getComputedStyle(el); if ((c.overflowY === 'hidden' || c.overflowY === 'clip') && el.scrollTop) el.scrollTop = 0;
+  if ((c.overflowX === 'hidden' || c.overflowX === 'clip') && el.scrollLeft && !el.closest('#obx-tl-scroll, .obx-strip, .colorbar')) el.scrollLeft = 0;
+}, true);
+{ const q = byId('obx-qbar'); if (q) { q.scrollTop = 0; } }
