@@ -587,7 +587,7 @@ async function callTool(env, me, name, a = {}) {
       'Context:\n' + (ctx || '(empty)'),
       ...(await (async () => { const cm = (await queryEq(env, 'taskId', t.id, 'comments')).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at)));
         const items = []; String(ctx || '').split('\n').forEach(l => { const m = l.match(/^\s*[-*]\s+\[( |x|X)\]\s*(.*)$/); if (m) items.push({ d: m[1] !== ' ', tx: m[2], w: 'page' }); });
-        cm.forEach(c => cmEff(c).split('\n').forEach((l, n) => { const m = l.match(/^\s*[-*•]\s+\[( |x|X)\]\s*(.*)$/); if (m) items.push({ d: m[1] !== ' ', tx: m[2], w: 'comment', cid: c.id, n }); }));
+        cm.forEach(c => { let n = 0; cmEff(c).split('\n').forEach(l => { const m = l.match(/^\s*[-*•]\s+\[( |x|X)\]\s*(.*)$/); if (m) items.push({ d: m[1] !== ' ', tx: m[2], w: 'comment', cid: c.id, n: n++ }); }); });
         if (!items.length) return [];
         const d = items.filter(x => x.d).length;
         return [`Checklist: ${d}/${items.length} done (${Math.round(d / items.length * 100)}%), page first then comments:\n` + items.map(x => `- [${x.d ? 'x' : ' '}] ${x.tx} (${x.w}${x.cid ? ' cid:' + x.cid + ' item ' + (x.n + 1) : ''})`).join('\n')]; })()),
