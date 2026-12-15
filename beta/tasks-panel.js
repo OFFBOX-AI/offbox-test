@@ -1476,11 +1476,45 @@ function aiFocus() {
   const at = Number(f.at); if (at <= _aiFocusAt || Date.now() - at > 120000) return;
   _aiFocusAt = at; LS.set('obx_ai_focus_at', at);
   const go = (n) => { const t = find(f.id); if (!t) { if (n < 10) return setTimeout(() => go(n + 1), 500); toast('Claude pointed at a task that is not on this page.'); return; }
-    if (f.cm) { cmGo(f.id, f.cm); toast(`Claude opened a message on "${String(t.name || '').slice(0, 40)}"`); return; }
+    if (f.cm) { aiShowOpen('cm'); cmGo(f.id, f.cm); toast(`Claude opened a message on "${String(t.name || '').slice(0, 40)}"`); return; }
+    if (f.hl && (f.hl.bids || f.hl.page)) { selectTask(f.id); try { revealInTree(f.id, true); } catch (e) {} aiShowOpen('page'); aiHighlight(f.id, f.hl); toast(`Claude is showing you something on "${String(t.name || '').slice(0, 40)}"`); return; }
     selectTask(f.id); try { revealInTree(f.id, true); } catch (e) {}
     const row = st.rows.get(f.id); if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('obx-bump'); void row.offsetWidth; row.classList.add('obx-bump'); }
     toast(`Claude opened "${String(t.name || '').slice(0, 40)}"`); };
   go(0);
+}
+// show: open whatever holds the target. cm = the comments open full; page = comments fold away so the page is in view
+function aiShowOpen(where) {
+  const info = byId('obx-info'); if (info && info.classList.contains('min')) setInfoFold(false, true);
+  if (!document.body.classList.contains('obx-open')) { const tab = byId('obx-tab'); if (tab) tab.click(); }
+  const cbox = byId('obx-cmts'), setFull = on => { document.body.classList.toggle('obx-cm-full', on); try { LS.set('obx_cm_full', on); if (typeof cmFullBtn === 'function') cmFullBtn(cbox); } catch (e) {} };
+  if (where === 'cm') { if (cbox && cbox.classList.contains('min')) { cbox.classList.remove('min'); LS.set('obx_cmts_min', false); } setFull(true); }
+  else { setFull(false); if (cbox && !cbox.classList.contains('min')) { const fb = cbox.querySelector('.cmfold'); if (fb) fb.click(); } }
+}
+// highlight blocks on a task's page (ids worked out by the connector), opening any closed toggle above them first
+function aiHighlight(tid, hl, n = 0) {
+  const tok = (window.__aiHlTok = (window.__aiHlTok || 0) + 1);
+  const run = k => { if (tok !== window.__aiHlTok) return;
+    const doc = byId('obx-doc'), ready = DOC.id === tid && DOC.data && doc;
+    if (!ready || (hl.bids && hl.bids.length && !(DOC.data.b || {})[hl.bids[0]])) { if (k < 80) return setTimeout(() => run(k + 1), k < 30 ? 50 : 200); toast('That part of the page is not there any more.'); return; }
+    // open every closed toggle that hides a target (and a target toggle itself when a whole section is shown)
+    const list = docList(), want = new Set(hl.bids || []); let opened = false;
+    list.forEach((b, i) => { if (!want.has(b.id)) return; let d = b.d || 0;
+      if (b.k === 'toggle' && DOC.closed.has(b.id) && hl.section) { DOC.closed.delete(b.id); opened = true; }
+      for (let j = i - 1; j >= 0 && d > 0; j--) { const p = list[j], pd = p.d || 0; if (pd < d) { if (p.k === 'toggle' && DOC.closed.has(p.id)) { DOC.closed.delete(p.id); opened = true; } d = pd; } } });
+    if (opened) renderDoc();
+    const els = hl.page ? [doc] : (hl.bids || []).map(id => doc.querySelector(`.obx-pb[data-b="${CSS.escape(id)}"]`)).filter(Boolean);
+    if (!els.length) { if (k < 80) return setTimeout(() => run(k + 1), 100); return; }
+    const sc = byId('obx-docscroll');
+    setTimeout(() => { if (sc && !hl.page) { const d = els[0].getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight / 4; sc.scrollTo({ top: sc.scrollTop + d, behavior: 'smooth' }); } else if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' }); }, 120);
+    els.forEach(el => { el.classList.remove('obx-cknext'); void el.offsetWidth; el.classList.add('obx-cknext'); setTimeout(() => el.classList.remove('obx-cknext'), 2600); });
+    // an exact phrase: also mark just those words (CSS highlight, no change to the page text)
+    if (hl.phrase && window.CSS && CSS.highlights && typeof Highlight === 'function') { try {
+      const q = String(hl.phrase).toLowerCase(), ranges = [];
+      els.forEach(el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let nd; while ((nd = w.nextNode())) { const i = nd.nodeValue.toLowerCase().indexOf(q); if (i >= 0) { const r = new Range(); r.setStart(nd, i); r.setEnd(nd, i + q.length); ranges.push(r); break; } } });
+      if (ranges.length) { CSS.highlights.set('obx-ai', new Highlight(...ranges)); setTimeout(() => { try { CSS.highlights.delete('obx-ai'); } catch (e) {} }, 4000); } } catch (e) {} }
+  };
+  run(0);
 }
 function selectTask(id) {
   if (st.sel === id) { paintInfo(); return; }

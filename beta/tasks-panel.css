@@ -5216,3 +5216,7 @@ body.obx-break .obx-act.bk .s, body.obx-offhrs .obx-act.bk .s { display: none; }
 /* To do pill: fill at 20% white */
 .obx-row[style*="E6E6E6"] .obx-chip, .obx-chip[style*="E6E6E6"], .obx-chip-s[style*="E6E6E6"], .obx-ix-pill[style*="E6E6E6"], .obx-pb .tls.s-todo { background-color: rgba(230,230,230,0.2) !important; }
 
+
+/* show: the exact words the AI points at */
+::highlight(obx-ai) { background-color: rgba(255,221,67,0.45); color: inherit; }
+#obx-doc.obx-cknext { border-radius: 4px; }
