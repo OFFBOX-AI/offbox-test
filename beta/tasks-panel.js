@@ -9438,6 +9438,7 @@ function pollArmPaint() {
 // Blocked waiting on someone (that person's time). Only working hours count: Sun-Thu, 9-1 and 2-5 Riyadh time,
 // so breaks, evenings and weekends never inflate it. The owner's page books the time; one Active task per person,
 // starting another parks the first. Idle for 30 minutes on the site: "Still on this task?"; no answer in 5 -> parked.
+const tsMs2 = x => x && (x.toMillis ? x.toMillis() : x.seconds ? x.seconds * 1000 : 0);
 var WK_SEGS = [[9 * 60, 13 * 60], [14 * 60, 17 * 60]], WK_DAYS = [0, 1, 2, 3, 4], RIY = 3 * 3600e3;
 function workMs(a, b) { if (!(b > a)) return 0; a = Math.max(a, b - 120 * 864e5); let tot = 0;
   for (let d = Math.floor((a + RIY) / 864e5) * 864e5 - RIY; d < b; d += 864e5) { if (!WK_DAYS.includes(new Date(d + RIY).getUTCDay())) continue;
@@ -9446,19 +9447,18 @@ function workMs(a, b) { if (!(b > a)) return 0; a = Math.max(a, b - 120 * 864e5)
 const tmKey = e => String(canonical(e || '') || 'unknown').replace(/\./g, ',');
 const tmEmail = k => String(k).replace(/,/g, '.');
 function tmOf(t) { const m = t.tm || {}; return { act: { ...(m.act || {}) }, blk: { ...(m.blk || {}) } }; }
-function actTotal(t) { const m = tmOf(t); let s = Object.values(m.act).reduce((x, y) => x + (Number(y) || 0), 0) + (Number(t.actMs) || 0); if (bucket(t.status) === 'active' && t.actAt) s += workMs(Number(t.actAt), Date.now()); return s; }
+function actTotal(t) { const m = tmOf(t); let s = Object.values(m.act).reduce((x, y) => x + (Number(y) || 0), 0) + (Number(t.actMs) || 0); if (bucket(t.status) === 'active') { const a0 = Number(t.actAt) || tsMs2(t.updatedAt); if (a0) s += workMs(a0, Date.now()); } return s; }
 function blkTotal(t) { const m = tmOf(t); let s = Object.values(m.blk).reduce((x, y) => x + (Number(y) || 0), 0); if (bucket(t.status) === 'blocked' && t.blkAt) s += workMs(Number(t.blkAt), Date.now()); return s; }
 function tmPeople(t) {   // [{email, act, blk}] with live time added
   const m = tmOf(t), out = {}; const add = (k, f, v) => { if (!v) return; const e = tmEmail(k); (out[e] = out[e] || { email: e, act: 0, blk: 0 })[f] += v; };
   Object.entries(m.act).forEach(([k, v]) => add(k, 'act', Number(v) || 0)); Object.entries(m.blk).forEach(([k, v]) => add(k, 'blk', Number(v) || 0));
   if (t.actMs) add(tmKey(t.actBy || ownerOf(t)), 'act', Number(t.actMs));
-  if (bucket(t.status) === 'active' && t.actAt) add(tmKey(t.actBy || ownerOf(t)), 'act', workMs(Number(t.actAt), Date.now()));
+  if (bucket(t.status) === 'active') { const a0 = Number(t.actAt) || tsMs2(t.updatedAt); if (a0) add(tmKey(t.actBy || ownerOf(t)), 'act', workMs(a0, Date.now())); }
   if (bucket(t.status) === 'blocked' && t.blkAt) add(tmKey(t.blkBy || (t.block && t.block.by)), 'blk', workMs(Number(t.blkAt), Date.now()));
   return Object.values(out).sort((a, b) => (b.act + b.blk) - (a.act + a.blk)); }
 function actFmt(ms) { const m = Math.floor(ms / 60e3); if (m < 1) return '0m'; const h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m}m`; }
 var ACT_BUSY = new Set(), ACT_LAST = Date.now();
 ['pointerdown', 'keydown', 'wheel', 'pointermove'].forEach(ev => addEventListener(ev, () => { ACT_LAST = Date.now(); }, { passive: true, capture: true }));
-const tsMs2 = x => x && (x.toMillis ? x.toMillis() : x.seconds ? x.seconds * 1000 : 0);
 function tmSave(t, patch) { ACT_BUSY.add(t.id); Object.assign(t, patch);
   return updateDoc(doc(db, 'tasks', t.id), { ...patch, updatedAt: serverTimestamp() }).catch(e => console.warn('time', e && e.code)).finally(() => setTimeout(() => ACT_BUSY.delete(t.id), 3000)); }
 // close the running Active stretch at `end` (used when parking)
@@ -9526,7 +9526,7 @@ function startAsk() {
 }
 // the task page shows the time per person
 function tmHTML(t) {
-  const ppl = tmPeople(t); if (!ppl.length) return '';
+  const ppl = tmPeople(t); if (!ppl.length) return `<div class="obx-ix-tm" data-task="${esc(t.id)}"><span class="obx-ix-lbl">Time</span><span class="tt none"><i class="ti ti-clock"></i>No time yet · starts when it goes Active</span></div>`;
   const tot = ppl.reduce((s, p) => s + p.act, 0), wait = ppl.reduce((s, p) => s + p.blk, 0);
   return `<div class="obx-ix-tm" data-task="${esc(t.id)}"><span class="obx-ix-lbl">Time</span><span class="tt"><i class="ti ti-clock"></i>${actFmt(tot)} worked${wait ? ` · <span class="w">${actFmt(wait)} waiting</span>` : ''}</span>`
     + ppl.map(p => `<span class="tp">${avatarHTML(p.email, 'sm')}<span>${esc(String(nameOf(p.email) || p.email).split(' ')[0])}</span>${p.act ? `<b>${actFmt(p.act)}</b>` : ''}${p.blk ? `<b class="w" title="Time the task waited on them">${actFmt(p.blk)} blocking</b>` : ''}</span>`).join('') + `</div>`;

@@ -4945,3 +4945,4 @@ body > .container { height: calc(100vh - 24px) !important; }
 .obx-idle .pk button { text-align: left; background: rgba(255,255,255,0.06); color: #eee; font-weight: 500; }
 .obx-idle .pk button:hover { background: rgba(67,217,255,0.18); }
 .obx-idle .pk em { font: 700 9.5px 'IBM Plex Mono', monospace; font-style: normal; color: #9B8CFF; margin-right: 6px; }
+.obx-ix-tm .tt.none { color: rgba(230,230,230,0.4); font-weight: 500; }
