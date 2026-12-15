@@ -9567,6 +9567,7 @@ function tmPaint() {
   const body = byId('obx-info-body'), tid = body && body.dataset.task, bar = body && body.querySelector('.obx-ix-bar'); if (!tid || !bar) return;
   const t = find(tid); if (!t) return;
   const old = body.querySelector('.obx-ix-tm'); if (old) old.remove();
+  { const ob = bar.querySelector('[data-act="owner"]'), ow = ownerOf(t); if (ob && ow) { const e = canonical(ow), nm = String(nameOf(e) || '').split(/\s+-\s+|\s+/)[0] || 'Owner', h = `${avatarHTML(e, 'sm')}<span>${esc(nm)}</span>`; if (ob.dataset.h !== h) { ob.dataset.h = h; ob.innerHTML = h; } } }   // the team name and photo, also when people load after the page
   const h = ckChipHTML(t) + tmChipHTML(t); let box = bar.querySelector('.obx-ix-right');
   if (!box) { box = document.createElement('span'); box.className = 'obx-ix-right'; bar.appendChild(box); }
   if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; }
