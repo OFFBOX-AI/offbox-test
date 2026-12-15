@@ -2017,7 +2017,7 @@ function paintRow(el, t) {
   el.style.setProperty('--s', COLOR[b]);
   let due = '';
   if (b !== 'done' && t.deadline && t.deadline === today) due = `<span class="obx-due">TODAY</span>`;   // no LATE label (asked to drop it)
-  { const ms = actTotal(t); if (ms >= 60e3 || b === 'active') due = `<span class="obx-act${b === 'active' ? ' on' : ''}" data-am="${Number(t.actMs) || 0}" data-aa="${b === 'active' ? (Number(t.actAt) || 0) : 0}" title="Time on this task (working hours)">${b === 'active' ? '<i class="sp"></i>' : '<i class="ti ti-clock"></i>'}<span class="v">${actFmt(ms)}</span>${b === 'active' ? `<small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small>` : ''}</span>` + due; }
+  { const ms = actTotal(t); if (ms >= 60e3 || b === 'active') due = `<span class="obx-act${b === 'active' ? ' on' : b === 'parked' ? ' pz' : ''}" data-am="${Number(t.actMs) || 0}" data-aa="${b === 'active' ? (Number(t.actAt) || 0) : 0}" title="Time on this task (working hours)">${b === 'active' ? '<i class="sp"></i>' : b === 'parked' ? '<i class="pzb"></i>' : '<i class="ti ti-clock"></i>'}<span class="v">${actFmt(ms)}</span>${b === 'active' ? `<small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small>` : ''}</span>` + due; }
   let mark = '';
   if (t._pending) mark = '<i class="obx-mark pending" title="Saving"></i>';
   else if (t.syncError) mark = `<i class="obx-mark err" title="${esc('Notion: ' + t.syncError + ' (retrying)')}"></i>`;
@@ -9585,15 +9585,14 @@ setInterval(() => { try { actTrack(); } catch (e) {} try { idleCheck(); } catch 
 setTimeout(() => { try { actTrack(); } catch (e) {} try { tmPaint(); } catch (e) {} }, 4000);
 setTimeout(() => { try { startAsk(); } catch (e) {} }, 9000);
 { let q = 0; new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; try { tmPaint(); } catch (e) {} }); }).observe(byId('obx-info-body') || document.body, { childList: true }); }
-// beside each name in Today: how long their current Active task has been running
+// Today: on each person's Active task, the live time takes the place of the word ACTIVE
 function personTimers() {
-  document.querySelectorAll('.obx-person[data-email]').forEach(el => {
-    const em = canonical(el.dataset.email), t = allTasks().find(x => canonical(ownerOf(x)) === em && bucket(x.status) === 'active' && !(typeof isParent === 'function' && isParent(x)));
-    const nm = el.querySelector('.who .nm'); if (!nm) return; let tag = el.querySelector('.who .obx-ptm');
-    if (!t) { if (tag) tag.remove(); return; }
-    const txt = actFmt(actTotal(t));
-    if (!tag) { tag = document.createElement('span'); tag.className = 'obx-ptm'; nm.after(tag); }
-    tag.title = 'Active: ' + t.name; if (!tag.querySelector('.v')) tag.innerHTML = `<i class="sp"></i><span class="v">${txt}</span><small class="s"></small>`;
+  document.querySelectorAll('.obx-ptm').forEach(x => x.remove());
+  document.querySelectorAll('.obx-dlist li.k-active[data-id]').forEach(li => {
+    const t = find(li.dataset.id), kl = li.querySelector('.kl'); if (!t || !kl) return;
+    let kt = kl.querySelector('.obx-kt'); const txt = actFmt(actTotal(t));
+    if (!kt) { kl.innerHTML = `<span class="obx-kt" title="Active for ${txt} (working hours)"><i class="sp"></i><span class="v">${txt}</span></span>`; }
+    else { const v = kt.querySelector('.v'); if (v && v.textContent !== txt) v.textContent = txt; }
   });
 }
 setInterval(() => { try { personTimers(); } catch (e) {} }, 20000);
@@ -9602,7 +9601,7 @@ setInterval(() => { try { personTimers(); } catch (e) {} }, 20000);
 window.__obxTime = () => allTasks().map(t => ({ n: t.name, s: t.status, own: isOwner(t), p: !!t._pending, busy: ACT_BUSY.has(t.id), a: t.actAt || 0, pk: !!t.parked }));
 // running timers tick every second, so it's clear they're moving
 setInterval(() => { if (document.hidden) return;
-  document.querySelectorAll('.obx-act.on, .obx-ptm, .obx-ixc.tm.on').forEach(el => { const r = el.closest('[data-id]'); let t = r && find(r.dataset.id); if (el.classList.contains('obx-ixc')) { const ib = byId('obx-info-body'); t = ib && find(ib.dataset.task); }
+  document.querySelectorAll('.obx-act.on, .obx-kt, .obx-ixc.tm.on').forEach(el => { const r = el.closest('[data-id]'); let t = r && find(r.dataset.id); if (el.classList.contains('obx-ixc')) { const ib = byId('obx-info-body'); t = ib && find(ib.dataset.task); }
     if (!t && el.classList.contains('obx-ptm')) { const pe = el.closest('.obx-person'); const em = pe && canonical(pe.dataset.email); t = em && allTasks().find(x => canonical(ownerOf(x)) === em && bucket(x.status) === 'active'); }
     if (!t) return; const ms = actTotal(t), v = el.querySelector('.v'), sx = el.querySelector('.s'), a = actFmt(ms), b = String(Math.floor(ms / 1000) % 60).padStart(2, '0') + 's';
     if (v && v.textContent !== a) v.textContent = a; if (sx && sx.textContent !== b) { sx.textContent = b; sx.classList.remove('tk'); void sx.offsetWidth; sx.classList.add('tk'); } }); }, 1000);

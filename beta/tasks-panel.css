@@ -5016,3 +5016,9 @@ body > .container { height: calc(100vh - 24px) !important; }
 @keyframes obxCkNext { 0%, 30% { background: rgba(57,217,138,0.28); box-shadow: 0 0 0 2px rgba(57,217,138,0.6); } 100% { background: transparent; box-shadow: none; } }
 /* v445: times always lowercase (2h 43m), never capital H/M */
 .obx-ptm, .obx-ptm *, .obx-act, .obx-act *, .obx-ixc, .obx-ixc *, .obx-ixpop b { text-transform: none !important; }
+/* v446: Paused timer = the Active timer, stopped: same chip, slate, a ⏸ that blinks, no breathing */
+.obx-act.pz { color: #B4C3D1; background: rgba(125,147,168,0.16); box-shadow: 0 0 0 1px rgba(125,147,168,0.45); }
+.obx-act .pzb { flex: none; width: 7px; height: 8px; background: linear-gradient(90deg, #B4C3D1 0 2.5px, transparent 2.5px 4.5px, #B4C3D1 4.5px 7px); animation: obxPauseBars 2.4s steps(1, end) infinite; }
+/* Today: the live time sits where ACTIVE was */
+.obx-kt { display: inline-flex; align-items: center; gap: 4px; color: #43D9FF; text-transform: none !important; letter-spacing: 0.3px; }
+.obx-kt .sp { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid rgba(67,217,255,0.3); border-top-color: #43D9FF; animation: obxTimerSpin 1s linear infinite; }
