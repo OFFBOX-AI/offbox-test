@@ -5160,3 +5160,11 @@ body:not(.obx-backpick) .obx-bp { display: none; }
 .obx-capw { gap: 0; padding: 0 9px; }
 .obx-ringall { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0 !important; }
 .obx-ringall:active { transform: translate(-50%, calc(-50% + 1px)); }
+
+/* capacity bars: plain, flat, like the status bars (no frame, glow or animation) */
+.obx-capw, .obx-capw.full { border: 0; background: none; box-shadow: none; padding: 0; height: auto; }
+.obx-capw.pop { animation: none; }
+.obx-capbar { gap: 4px; }
+.obx-capbar i { width: 18px; height: 6px; border-radius: 0; background: color-mix(in srgb, var(--sec) 22%, transparent); box-shadow: none; transition: background 0.2s ease; }
+.obx-capbar i.on { background: var(--sec); box-shadow: none; }
+.obx-capw.full .obx-capbar i.on { animation: none; }
