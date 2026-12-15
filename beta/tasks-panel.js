@@ -4952,7 +4952,7 @@ function pollHTML(pid, c) {
       + `<span class="pc">${win ? '<i class="ti ti-circle-check-filled"></i>' : mineV === i ? '<i class="ti ti-circle-dot-filled"></i>' : '<i class="ti ti-circle"></i>'}</span>`
       + `<span class="pb"><span class="pt">${esc(o)}</span>${who}</span><span class="pn"><b>${n}</b>${tot ? `<small>${pct}%</small>` : ''}</span></button>`; }).join('');
   const banner = p.closed && p.decided != null ? `<div class="pban">${p.decidedBy ? avatarHTML(p.decidedBy, 'sm') : ''}<i class="ti ti-gavel"></i><span>Decided <b>${esc((p.opts || [])[p.decided] || '')}</b>${p.decidedBy ? ` · by ${esc(first(p.decidedBy))}` : ''}${p.decidedAt ? ` · ${esc(ago(p.decidedAt))}` : ''}</span></div>` : '';
-  const foot2 = p.closed ? '' : `<div class="pd2"><span class="pwait"><span class="pcnt">${tot}/${people.length || tot} voted</span>${waiting.length ? `<span class="pwl">· waiting on</span>${waiting.slice(0, 6).map(e => avatarHTML(e, 'sm')).join('')}<em>${esc(waiting.slice(0, 3).map(first).join(', '))}</em>` : '<span class="pall"><i class="ti ti-checks"></i>Everyone voted</span>'}</span>${canDecide ? `<button type="button" class="pdec" data-pd="${esc(pid)}"><i class="ti ti-gavel"></i>Decide</button>` : ''}</div>`;
+  const foot2 = p.closed ? '' : `<div class="pd2"><span class="pwait"><span class="pcnt">${tot}/${people.length || tot} voted</span>${waiting.length ? `<span class="pwl">· waiting on</span>${waiting.slice(0, 6).map(e => avatarHTML(e, 'sm')).join('')}<em>${esc(waiting.slice(0, 3).map(first).join(', '))}</em>` : '<span class="pall"><i class="ti ti-checks"></i>Everyone voted</span>'}</span>${canDecide ? `<span class="pdh"><i class="ti ti-gavel"></i>double-click to decide</span>` : ''}</div>`;
   return `<div class="obx-poll v2${p.closed ? ' closed' : ''}" data-pid="${esc(pid)}"><div class="ph2"><span class="ptag"><i class="ti ti-chart-bar"></i>DECISION</span>${state}<span class="pby">${p.by ? avatarHTML(p.by, 'sm') : ''}${esc(first(p.by))}${p.at ? ' · ' + esc(ago(p.at)) : ''}</span></div>`
     + `<div class="pq">${esc(p.q || '')}</div>${banner}<div class="pl">${rows2}</div><div class="psum">${tot} vote${tot === 1 ? '' : 's'}${people.length ? ` of ${people.length}` : ''}</div>${foot2}</div>`;
 }
@@ -4970,6 +4970,15 @@ async function pollVote(pid, i) {
   const setV = v => { const q = POLL.map.get(pid); if (q) { q.votes = v; paintPolls(); } return updateDoc(doc(db, 'polls', pid), { votes: v, updatedAt: serverTimestamp() }).catch(e => toast('Vote not saved: ' + (e.code || e.message))); };
   record({ label: 'Vote', undo: () => setV(before), redo: () => setV(votes) });
   try { await updateDoc(doc(db, 'polls', pid), { votes, updatedAt: serverTimestamp() }); } catch (e) { toast('Vote not saved: ' + (e.code || e.message)); }
+}
+let pollClickT = 0;
+async function pollDecideNow(pid, i) {
+  const p = POLL.map.get(pid); if (!p || p.closed) return;
+  const me = canonical(st.me), canDecide = canonical(p.by) === me || (find(p.taskId) && canonical(ownerOf(find(p.taskId)) || '') === me);
+  if (!canDecide) { toast('Only the person who asked or the task owner can decide.'); return; }
+  const f = { closed: true, decided: i, decidedBy: me, decidedAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  Object.assign(p, f); paintPolls(); setTimeout(() => { const el = document.querySelector(`.obx-poll[data-pid="${CSS.escape(pid)}"] .win`); if (el) confetti(el); }, 60);
+  try { await updateDoc(doc(db, 'polls', pid), f); if (CM.id === p.taskId) addComment(p.taskId, `Decided: **${(p.opts || [])[i]}**\n> ${p.q}`, 'comment'); } catch (err) { toast('Not saved: ' + (err.code || err.message)); }
 }
 function pollDecideMenu(btn, pid) {
   const p = POLL.map.get(pid); if (!p) return;
@@ -5007,7 +5016,10 @@ function pollForm(anchor, onDone) {
   };
 }
 document.addEventListener('click', e => {
-  const v = e.target.closest && e.target.closest('[data-pv]'); if (v) { e.preventDefault(); e.stopPropagation(); pollVote(v.dataset.pv, +v.dataset.i); return; }
+  const v = e.target.closest && e.target.closest('[data-pv]'); if (v) { e.preventDefault(); e.stopPropagation();
+    // one click = vote; a double click = make it the decision (for whoever asked or owns the task)
+    const pid = v.dataset.pv, i = +v.dataset.i; clearTimeout(pollClickT); if (e.detail >= 2) { pollDecideNow(pid, i); return; }
+    pollClickT = setTimeout(() => pollVote(pid, i), 240); return; }
   const d = e.target.closest && e.target.closest('[data-pd]'); if (d) { e.preventDefault(); e.stopPropagation(); pollDecideMenu(d, d.dataset.pd); }
 }, true);
 // ===== The message box is a small version of the task page editor: same blocks, same drawing, same shortcuts =====
@@ -7260,7 +7272,8 @@ function paintComments() {
   }).join('') : '<div class="obx-cmts-e">No comments yet.</div>';
   const l = box.querySelector('.obx-cmts-l');
   if (l.querySelector('textarea.cme')) return;   // someone is editing a comment: don't wipe it (repainted when they finish)
-  if (l.dataset.h !== html) { const atEnd = l.scrollHeight - l.scrollTop - l.clientHeight < 30; l.dataset.h = html; l.innerHTML = html; if (atEnd || !l.dataset.once) { l.scrollTop = l.scrollHeight; l.dataset.once = 1; } }
+  if (l.dataset.h !== html) { const atEnd = l.scrollHeight - l.scrollTop - l.clientHeight < 30, keep = l.scrollTop; l.dataset.h = html; l.innerHTML = html;
+    if (atEnd || !l.dataset.once) { l.scrollTop = l.scrollHeight; l.dataset.once = 1; } else { l.scrollTop = keep; requestAnimationFrame(() => { if (Math.abs(l.scrollTop - keep) > 2) l.scrollTop = keep; }); } }   // a redraw (tick, vote, edit) keeps your place
 }
 // Your own comments can be edited or deleted, like a chat. Deleting keeps a hidden marker so Notion's copy never comes back.
 function cmAction(e) {

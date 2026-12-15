@@ -4806,3 +4806,7 @@ body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-pla
 .obx-poll.v2 .pd2 { margin-top: 5px; padding-top: 5px; font-size: 10.5px; }
 .obx-poll.v2 .pwait { font-size: 10.5px; } .obx-poll.v2 .pdec { padding: 2px 10px; font-size: 10.5px; }
 .obx-poll.v2 .pcnt { font: 600 10.5px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.55); margin-right: 6px; } .obx-poll.v2 .pwl { margin-right: 5px; }
+/* messages are measured for real (no size guesses), so redraws never shift the list */
+#obx-cmts .obx-cmts-l > .obx-cm { content-visibility: visible !important; contain-intrinsic-size: none !important; }
+.obx-poll.v2 .pdh { display: inline-flex; align-items: center; gap: 4px; font: 500 10px 'IBM Plex Mono', monospace; color: rgba(255,200,60,0.75); white-space: nowrap; }
+.obx-poll.v2 .po2 { user-select: none; }
