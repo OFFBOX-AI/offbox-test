@@ -2212,20 +2212,20 @@ function offText(o) {
 // Founder detail (click a founder in Today's goals): log, tasks and What Got Done as they write it.
 function activityOf(p) { const ids = [p.email, ...(p.alt || [])]; let best = null; ids.forEach(e => { const a = st.activity[e]; if (a && (!best || ((a.updatedAt && a.updatedAt.seconds) || 0) > ((best.updatedAt && best.updatedAt.seconds) || 0))) best = a; }); return best; }
 function agoTxt(ts) { const sec = ts && (ts.seconds || (Date.parse(ts) / 1000)); if (!sec) return ''; const m = Math.max(0, Math.round((Date.now() / 1000 - sec) / 60)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + 'h ago'; }
-const HEAD_LBL = { blocked: 'BLOCKED', active: 'ACTIVE', plan: 'TODAY', tomorrow: 'TOMORROW', done: 'DONE' };
+const HEAD_LBL = { blocked: 'BLOCKED', active: 'ACTIVE', parked: 'PAUSED', plan: 'TODAY', tomorrow: 'TOMORROW', done: 'DONE' };
 // One person's day, most important first: blocked, active, planned, pushed to tomorrow, done (struck through).
 function dayItems(p, tday) {
   const act = activityOf(p), mine = [p.email, ...(p.alt || [])].some(e => isMeEmail(e));
   const chk = mine ? (st.plan.check || {}) : ((act && act.day === tday && act.check) || {});
-  const order = { blocked: 0, active: 1, plan: 2, tomorrow: 3, done: 4 };
+  const order = { blocked: 0, active: 1, parked: 1.5, plan: 2, tomorrow: 3, done: 4 };
   const pl = planOf(p, tday), has = new Set(pl.map(t => t.id)), who = [p.email, ...(p.alt || [])].map(canonical);
   // a task you own that is blocked always shows under your name, so its blocker has something to point at
   const gone = isMeEmail(p.email) ? new Set((st.plan && st.plan.removed) || []) : new Set();
-  allTasks().forEach(t => { if (!has.has(t.id) && !t.archived && !isParent(t) && !gone.has(t.id) && who.includes(canonical(ownerOf(t))) && (bucket(t.status) === 'active' || (bucket(t.status) === 'blocked' && hasBlock(t)))) { pl.push(t); has.add(t.id); } });   // Active is today for everyone, even before they open the page
+  allTasks().forEach(t => { if (!has.has(t.id) && !t.archived && !isParent(t) && !gone.has(t.id) && who.includes(canonical(ownerOf(t))) && (bucket(t.status) === 'active' || bk(t) === 'parked' || (bucket(t.status) === 'blocked' && hasBlock(t)))) { pl.push(t); has.add(t.id); } });   // Paused shows too   // Active is today for everyone, even before they open the page
   // a task shows only under its owner: never a second copy under a helper, or under whoever blocked or solved it (the unblocker's row is drawn separately while it is blocked)
   return pl.filter(t => who.includes(canonical(ownerOf(t) || ''))).map(t => {
     const b = bucket(t.status), c = chk[t.id];
-    const k = b === 'done' ? 'done' : b === 'blocked' ? 'blocked' : b === 'active' ? 'active' : (c && c.level && c.level !== 'fully' ? 'tomorrow' : 'plan');
+    const k = b === 'done' ? 'done' : b === 'blocked' ? 'blocked' : b === 'active' ? 'active' : bk(t) === 'parked' ? 'parked' : (c && c.level && c.level !== 'fully' ? 'tomorrow' : 'plan');
     return { t, k };
   }).sort((a, b) => order[a.k] - order[b.k]);
 }
@@ -9595,6 +9595,7 @@ setTimeout(() => { try { startAsk(); } catch (e) {} }, 9000);
 // Today: on each person's Active task, the live time takes the place of the word ACTIVE
 function personTimers() {
   document.querySelectorAll('.obx-ptm').forEach(x => x.remove());
+  document.querySelectorAll('.obx-dlist li.k-parked[data-id]').forEach(li => { const t = find(li.dataset.id), kl = li.querySelector('.kl'); if (!t || !kl) return; const h = `<span class="obx-kt pz" title="Paused"><i class="pzb"></i><span class="v">${actFmt(actTotal(t))}</span></span>`; if (kl.dataset.h !== h) { kl.dataset.h = h; kl.innerHTML = h; } });
   document.querySelectorAll('.obx-dlist li.k-active[data-id]').forEach(li => {
     const t = find(li.dataset.id), kl = li.querySelector('.kl'); if (!t || !kl) return;
     let kt = kl.querySelector('.obx-kt'); const txt = actFmt(actTotal(t));

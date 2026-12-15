@@ -5046,3 +5046,8 @@ body > .container { height: calc(100vh - 24px) !important; }
 /* v452: the strip IS the row's bottom line (no second line), edge to edge with the boxes above */
 .obx-ix-bar:has(> .obx-ix-prog) { border-bottom-color: transparent !important; }
 .obx-ix-bar > .obx-ix-prog { left: 0; right: 0; bottom: -2px; }
+/* v453: Paused tasks in Today */
+.obx-dlist li.k-parked .bar { background: #7D93A8 !important; }
+.obx-dlist li.k-parked .tx { color: rgba(230,230,230,0.7); }
+.obx-kt.pz { color: #B4C3D1; }
+.obx-kt .pzb { flex: none; width: 7px; height: 8px; background: linear-gradient(90deg, #B4C3D1 0 2.5px, transparent 2.5px 4.5px, #B4C3D1 4.5px 7px); animation: obxPauseBars 2.4s steps(1, end) infinite; }
