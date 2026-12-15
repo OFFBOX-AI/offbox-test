@@ -5023,7 +5023,14 @@ document.addEventListener('click', e => {
     // one click = vote; a double click = make it the decision (for whoever asked or owns the task)
     const pid = v.dataset.pv, i = +v.dataset.i; const row = v.closest('.po3');
     const pp = POLL.map.get(pid), meC = canonical(st.me), mayDecide = !!pp && (canonical(pp.by) === meC || (Array.isArray(pp.who) && pp.who.some(w => canonical(w) === meC)) || (find(pp.taskId) && canonical(ownerOf(find(pp.taskId)) || '') === meC));
-    if (pp && pp.closed && pp.decided != null && e.detail < 2) return;   // decided: single clicks do nothing, a double click changes or undoes it
+    if (mayDecide) {   /* deciders: first click votes and asks "click again to decide"; the second click (within 3s) decides or undoes */
+      const now = Date.now(), armed = POLL_ARM && POLL_ARM.pid === pid && POLL_ARM.i === i && now < POLL_ARM.until;
+      if (armed) { POLL_ARM = null; pollArmPaint(); if (row) { row.classList.remove('stamp'); void row.offsetWidth; row.classList.add('stamp'); } pollDecideNow(pid, i); return; }
+      const isDecided = pp.closed && pp.decided != null, isWin = isDecided && pp.decided === i;
+      POLL_ARM = { pid, i, until: now + 3000, msg: isWin ? 'Click again to undo' : 'Click again to decide' };
+      if (!isDecided && !(row && row.classList.contains('mine'))) { if (row) { row.classList.remove('tap'); void row.offsetWidth; row.classList.add('tap'); } pollVote(pid, i); }
+      pollArmPaint(); return; }
+    if (pp && pp.closed && pp.decided != null) return;
     if (e.detail >= 2) { const p = pp; if (mayDecide) { if (row) { row.classList.remove('stamp'); void row.offsetWidth; row.classList.add('stamp'); } pollDecideNow(pid, i); } return; }   // double click = decide
     if (row) { row.classList.remove('tap'); void row.offsetWidth; row.classList.add('tap'); }   // instant press feedback
     pollVote(pid, i); return; }
@@ -9360,4 +9367,15 @@ function ntfQuick(c) {
   if (/\?/.test(t)) return ['Yes ✅', 'No', 'Let me check'];
   if (/\b(done|finished|sent|uploaded|fixed)\b/.test(t)) return ['Thanks! 🙌', 'Great work 👏', 'Got it 👍'];
   return ['Got it 👍', 'On it', 'Will do today'];
+}
+// the "click again to decide" prompt on a decision answer (survives the redraw after the vote)
+var POLL_ARM = null;
+function pollArmPaint() {
+  const put = () => {
+    document.querySelectorAll('.obx-poll .po3.arm').forEach(r => { r.classList.remove('arm'); const b = r.querySelector('.pv3'); if (b) delete b.dataset.arm; });
+    if (!POLL_ARM || Date.now() >= POLL_ARM.until) return;
+    document.querySelectorAll(`.pv3[data-pv="${CSS.escape(POLL_ARM.pid)}"][data-i="${POLL_ARM.i}"]`).forEach(b => { b.dataset.arm = POLL_ARM.msg; const r = b.closest('.po3'); if (r) r.classList.add('arm'); });
+  };
+  put(); [60, 200, 600, 1200].forEach(t => setTimeout(put, t));
+  clearTimeout(pollArmPaint._t); if (POLL_ARM) pollArmPaint._t = setTimeout(() => { POLL_ARM = null; put(); }, POLL_ARM.until - Date.now() + 20);
 }

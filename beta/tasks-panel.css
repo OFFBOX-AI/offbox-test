@@ -4872,3 +4872,10 @@ body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-pla
 .obx-cm.k-unblock .b { background: #14382b; border-color: #23664a; }
 .obx-cm.k-poll .b { background: #2c2817; border-color: #5e4f20; }
 .obx-cm.k-poll.me .b { background: #12404c; border-color: #1f6a7c; }
+/* first click by a decider: the answer pulses yellow and asks for the second click, with a 3s countdown bar */
+.obx-poll.v3 .po3.arm .pv3 { border-color: #FFC83C; box-shadow: 0 0 0 1px rgba(255,200,60,0.5); animation: obxArmPulse 0.9s ease-in-out infinite; }
+.obx-poll.v3 .po3.arm .pv3::before { content: attr(data-arm); position: absolute; right: 8px; top: 50%; transform: translateY(-50%); padding: 2px 8px; border-radius: 6px; background: #FFC83C; color: #1a1400; font: 700 10.5px/1.3 inherit; letter-spacing: 0.02em; z-index: 2; pointer-events: none; }
+.obx-poll.v3 .po3.arm .pv3::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: #FFC83C; transform-origin: left; animation: obxArmBar 3s linear forwards; }
+.obx-poll.v3 .po3.arm.stamp .pv3::after { content: "DECIDED"; }
+@keyframes obxArmPulse { 50% { box-shadow: 0 0 0 3px rgba(255,200,60,0.25); } }
+@keyframes obxArmBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
