@@ -5001,10 +5001,32 @@ function pollForm(anchor, onDone) {
   addRow(); addRow();
   osBox.addEventListener('click', e => { const x = e.target.closest('.ox'); if (x && osBox.children.length > 2) { x.closest('.orow').remove(); renum(); } });
   osBox.addEventListener('keydown', e => { if (!e.altKey || !/^Arrow(Up|Down)$/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); const row = e.target.closest('.orow'); if (!row) return; if (e.key === 'ArrowUp' && row.previousElementSibling) osBox.insertBefore(row, row.previousElementSibling); else if (e.key === 'ArrowDown' && row.nextElementSibling) osBox.insertBefore(row.nextElementSibling, row); renum(); row.querySelector('.o').focus(); });
-  osBox.addEventListener('pointerdown', e => { const g = e.target.closest('.og'); if (!g) return; e.preventDefault(); const row = g.closest('.orow'); row.classList.add('drag'); g.setPointerCapture(e.pointerId);
-    const mv = ev => { const sib = [...osBox.children].filter(x => x !== row); const after = sib.find(x => { const b = x.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; }); if (after) { if (after !== row.nextElementSibling) osBox.insertBefore(row, after); } else if (row !== osBox.lastElementChild) osBox.appendChild(row); renum(); };
-    const up = () => { row.classList.remove('drag'); g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); };
-    g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up); });
+  // drag to reorder: the card follows the cursor, lifted; the others glide out of its way; on release it settles into its slot
+  osBox.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return; const g = e.target.closest('.og'); if (!g) return; e.preventDefault();
+    if (osBox._end) osBox._end();
+    const row = g.closest('.orow'), osTop = () => osBox.getBoundingClientRect().top, grab = e.clientY - row.getBoundingClientRect().top, h = row.offsetHeight;
+    let y = e.clientY, raf = 0;
+    row.classList.add('drag'); f.classList.add('dragging'); row.style.transition = 'box-shadow 0.15s, border-color 0.15s';
+    const glide = (els, before) => els.forEach(x => { const d = before.get(x) - x.getBoundingClientRect().top; if (!d) return; x.style.transition = 'none'; x.style.transform = `translateY(${d}px)`; requestAnimationFrame(() => requestAnimationFrame(() => { x.style.transition = 'transform 0.24s cubic-bezier(0.2,0.9,0.3,1)'; x.style.transform = ''; })); });
+    const frame = () => { raf = 0;
+      const want = Math.max(-6, Math.min(osBox.scrollHeight - h + 6, y - osTop() - grab)), mid = want + h / 2;
+      const sib = [...osBox.children].filter(x => x !== row), after = sib.find(x => mid < x.offsetTop + x.offsetHeight / 2) || null;
+      if (after !== row.nextElementSibling && !(after === null && row === osBox.lastElementChild)) {
+        const before = new Map(sib.map(x => [x, x.getBoundingClientRect().top]));
+        after ? osBox.insertBefore(row, after) : osBox.appendChild(row); renum(); glide(sib, before);
+      }
+      row.style.transform = `translateY(${want - row.offsetTop}px) scale(1.03) rotate(-0.8deg)`; };
+    const mv = ev => { y = ev.clientY; if (!raf) raf = requestAnimationFrame(frame); };
+    const end = () => { if (osBox._end !== end) return; osBox._end = null; cancelAnimationFrame(raf);
+      removeEventListener('pointermove', mv, true); removeEventListener('pointerup', end, true); removeEventListener('pointercancel', end, true); removeEventListener('blur', end); removeEventListener('keydown', esc, true);
+      row.style.transition = 'transform 0.28s cubic-bezier(0.25,1.4,0.4,1), box-shadow 0.2s'; row.style.transform = '';
+      row.classList.remove('drag'); f.classList.remove('dragging'); row.classList.add('dropped');
+      setTimeout(() => { row.classList.remove('dropped'); row.style.transition = ''; }, 420); };
+    const esc = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); end(); } };
+    osBox._end = end;
+    addEventListener('pointermove', mv, true); addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true); addEventListener('blur', end); addEventListener('keydown', esc, true);
+    frame(); });
   document.body.appendChild(f);
   const r = anchor.getBoundingClientRect(), h = Math.max(300, f.offsetHeight); f.style.left = Math.max(8, Math.min(innerWidth - 420, r.left)) + 'px'; f.style.top = (r.top - h - 8 > 8 ? r.top - h - 8 : r.bottom + 8) + 'px';
   const q = f.querySelector('.q'); q.focus();

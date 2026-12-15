@@ -4903,3 +4903,13 @@ body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-pla
 .obx-poll.v3 .po3.arm .pv3::before { opacity: 1; }
 /* v428: the page had 24px padding on top plus a full-height container, so the bottom 24px sat off screen (under the Windows taskbar) */
 body > .container { height: calc(100vh - 24px) !important; }
+/* v431: polished drag for decision choices */
+.obx-pform .os { position: relative; }
+.obx-pform.dragging, .obx-pform.dragging * { user-select: none !important; cursor: grabbing !important; }
+.obx-pform .orow.drag { position: relative; z-index: 5; background: #263038; border-color: #43D9FF; box-shadow: 0 14px 30px rgba(0,0,0,0.6), 0 0 0 1px rgba(67,217,255,0.35); transform-origin: 30% 50%; }
+.obx-pform .orow.drag .onum { background: #43D9FF; color: #06222b; }
+.obx-pform .orow.drag .og { color: #43D9FF; }
+.obx-pform .orow.dropped { animation: obxDropFlash 0.42s ease-out; }
+@keyframes obxDropFlash { 0% { border-color: #43D9FF; background: rgba(67,217,255,0.16); } 100% { border-color: rgba(255,255,255,0.08); background: #1f2126; } }
+.obx-pform .og { padding: 6px 3px; border-radius: 6px; }
+.obx-pform .og:hover { background: rgba(67,217,255,0.12); }
