@@ -321,7 +321,7 @@ const TOOLS = [
   { name: 'edit_comment', description: 'Edit one of your own comments (cid from get_task). Shows as edited on the site.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, cid: { type: 'string' }, text: { type: 'string' } }, required: ['cid', 'text'] } },
   { name: 'delete_comment', description: 'Delete one of your own comments (cid from get_task). It disappears from the site. The copy already sent to Notion stays there.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, cid: { type: 'string' } }, required: ['cid'] } },
   { name: 'now', description: 'ONE fast call for the whole picture of today: your brief (your Active, To do, blocked, deadlines, timer), the team (who is in, out or off, each person\'s Active and blocked work and today list) and what is waiting for you (For me, last 2 days). Call this first whenever the founder says "check", "what\'s going on", "where are we" or starts the day; then only open single tasks with get_task.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' } } } },
-  { name: 'vote', description: 'Decisions / votes on a task, same as the site. action=show lists the task\'s votes with results and pid. create: id (task), question, options (2-6); it also posts it in the comments. vote: pid + choice (option number from 1, or its text); voting the same choice again removes your vote. decide: pid + choice (closes the vote with that option as the decision and posts "Decided" in the comments). close: pid (close without a decision).', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' }, action: { type: 'string', enum: ['show', 'create', 'vote', 'decide', 'close'] }, id: { type: 'string', description: 'Task id (show, create)' }, pid: { type: 'string', description: 'Vote id from show (vote, decide, close)' }, question: { type: 'string' }, options: { type: 'array', items: { type: 'string' } }, choice: { type: 'string', description: 'Option number (1 = first) or its exact text' } }, required: ['action'] } },
+  { name: 'vote', description: 'Decisions / votes on a task, same as the site. action=show lists the task\'s votes with results and pid. create: id (task), question, options (2-6); it also posts it in the comments. vote: pid + choice (option number from 1, or its text); voting the same choice again removes your vote. decide: pid + choice (closes the vote with that option as the decision; the vote card shows it, no extra comment). close: pid (close without a decision).', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' }, action: { type: 'string', enum: ['show', 'create', 'vote', 'decide', 'close'] }, id: { type: 'string', description: 'Task id (show, create)' }, pid: { type: 'string', description: 'Vote id from show (vote, decide, close)' }, question: { type: 'string' }, options: { type: 'array', items: { type: 'string' } }, choice: { type: 'string', description: 'Option number (1 = first) or its exact text' } }, required: ['action'] } },
   { name: 'tick', description: 'Tick or untick a checklist item inside any comment (anyone can, like on the site). cid from get_task; item = the item number in that comment (1 = first checkbox) or part of its text. done=true/false sets it; leave out to flip it.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' }, cid: { type: 'string' }, item: { type: 'string' }, done: { type: 'boolean' } }, required: ['cid', 'item'] } },
   { name: 'for_me', description: 'What is waiting for you (the site\'s "For me"): comments, @tags and blocker messages sent to you in the last days, newest first, with the task, who wrote it and the cid. Use for "what do I need to look at" or "did anyone tag me".', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' }, days: { type: 'number', description: 'How many days back (default 7, max 30)' } } } },
   { name: 'team', description: 'The team right now: who logged in and when, their goal, who logged out, who is on time off (and until when), each founder\'s Active and blocked tasks and today list. Use for "who is doing what" or before assigning work.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' } } } }
@@ -545,10 +545,8 @@ async function callTool0(env, me, name, a = {}) {
       const i = act === 'decide' ? pickOpt(p, a.choice) : -1; if (act === 'decide' && i < 0) return 'No such option. Options: ' + (p.opts || []).map((o, k) => `${k + 1}. ${o}`).join(', ');
       const f = { closed: toV(true), ...(i >= 0 ? { decided: toV(i), decidedBy: toV(me.email) } : {}) };
       const writes = [{ update: { name: docName(env, 'polls/' + p.id), fields: f }, updateMask: { fieldPaths: Object.keys(f) }, updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }, ...(i >= 0 ? [{ fieldPath: 'decidedAt', setToServerValue: 'REQUEST_TIME' }] : [])] }];
-      if (i >= 0) { const t = await getDoc(env, 'tasks/' + p.taskId), text = `Decided: **${p.opts[i]}**\n> ${p.q}`, cid = 'mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-        if (t) writes.push(setWrite(env, 'comments/' + cid, { ...cmTo(t, me, text, list), taskId: t.id, text, kind: 'comment', by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])); }
       await commit(env, writes);
-      return i >= 0 ? `Decided: "${p.opts[i]}". Posted in the comments.` : 'Vote closed without a decision.';
+      return i >= 0 ? `Decided: "${p.opts[i]}". The vote card shows the decision (no extra comment).` : 'Vote closed without a decision.';
     }
     return 'Unknown action.';
   }
@@ -607,13 +605,13 @@ async function callTool0(env, me, name, a = {}) {
     return await callTool(env, me, 'update_task', { id: t.id, status: back, solved_how: a.how });
   }
   if (name === 'get_task') {
-    const t = await getDoc(env, 'tasks/' + a.id); if (!t) return 'Task not found.';
+    const t = await getDoc(env, 'tasks/' + a.id); if (!t || t.deleted) return 'Task not found.';
     const tasks = await openTasks(env), ix = index(tasks.some(x => x.id === t.id) ? tasks : [...tasks, t]);
     const kids = [...(ix.kids.get(t.id) || []), ...(t.notionId ? ix.kids.get(t.notionId) || [] : [])];
     const who = (t.assigneeEmails || []).map(e => nameOfEmail(list, e)), ctx = await readContext(env, t.id);
     const tm = await getTimer(env, me.email);
     return [`${t.name}  (id:${t.id})`, `Where: ${path(ix, t) || t.pillarName || '-'}`,
-      `Status: ${t.status}${t.status === 'Archived' ? ' (in the trash)' : ''} · Priority: ${t.priority || '-'} · Deadline: ${t.deadline || '-'}`,
+      `Status: ${(t.parked && bucket(t.status) === 'todo') ? 'Paused' : t.status}${t.status === 'Archived' ? ' (in the trash)' : ''} · Priority: ${t.priority || '-'} · Deadline: ${t.deadline || '-'}`,
       `Owner: ${who[0] || '-'}${who.length > 1 ? ' · Helpers: ' + who.slice(1).join(', ') : ''}`,
       `Time: ${t.estimate ? 'estimate ' + t.estimate + 'h · ' : ''}${Number(t.hours) || 0}h logged${tm && tm.task === t.id ? ' · timer ' + (tm.paused ? 'paused' : 'running') : ''}`,
       (() => { const pp = tmPeopleW(t, kids.length > 0); return pp.length ? 'Time worked (working hours): ' + fmtMs(actTotalW(t, kids.length > 0)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
@@ -651,7 +649,11 @@ async function callTool0(env, me, name, a = {}) {
       'Active now:\n' + (active.map(t => `- ${t.name} id:${t.id}`).join('\n') || '-'), 'Closed that day:\n' + (closed.map(t => `- ${t.name} [${t.status}] id:${t.id}`).join('\n') || '-')].join('\n\n');
   }
   if (name === 'trash_task' || name === 'restore_task' || name === 'delete_task') {
-    const t = await getDoc(env, 'tasks/' + a.id); if (!t) return 'Task not found.';
+    const t = await getDoc(env, 'tasks/' + a.id);
+    // a deleted task leaves a tiny marker (no name, no content) so every cached copy of the task list drops it too
+    const tomb = id => setWrite(env, 'tasks/' + id, { open: false, archived: true, deleted: true, status: 'Deleted' }, ['updatedAt']);
+    if (!t && name === 'delete_task' && a.confirm === true && /^[A-Za-z0-9_-]{6,64}$/.test(String(a.id || ''))) { await commit(env, [tomb(a.id)]); return 'Already deleted; cleared from every list.'; }
+    if (!t || t.deleted) return 'Task not found.';
     if (name === 'trash_task') {
       if (t.status === 'Archived') return 'Already in the trash.';
       const tasks = await openTasks(env, true); if (hasKids(index(tasks), t)) return `"${t.name}" has subtasks. Move or trash those first.`;
@@ -669,7 +671,7 @@ async function callTool0(env, me, name, a = {}) {
       return `Restored "${t.name}" as ${LABEL[bucket(back)]}.`;
     }
     if (a.confirm !== true) return 'Not deleted. Ask the founder, then call again with confirm=true.';
-    await commit(env, [{ delete: docName(env, 'tasks/' + t.id) }, { delete: docName(env, 'docs/' + t.id) }]);
+    await commit(env, [tomb(t.id), { delete: docName(env, 'docs/' + t.id) }]);
     return `Deleted "${t.name}" for good from the live system.${t.notionId ? ' Its Notion copy stays there as Archived (backup).' : ''}`;
   }
   if (name === 'list_trash') {
