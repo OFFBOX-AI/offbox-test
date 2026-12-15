@@ -1469,6 +1469,10 @@ function selectTask(id) {
   st.rows.forEach((el, rid) => el.classList.toggle('sel', rid === id));
   document.querySelectorAll('#obx-tree-body .obx-tn.task').forEach(x => x.classList.toggle('sel', x.dataset.id === id)); document.querySelectorAll('#obx-tree-body .obx-tn.pil').forEach(x => x.classList.toggle('sel', x.dataset.doc === id));
   paintInfo(true);
+  // wherever you click a task (Today, the lists, a card, a link), All tasks follows: if it sits under a folded parent,
+  // the parents open and the task is scrolled to and highlighted
+  try { const tr = byId('obx-tree'); if (tr && getComputedStyle(tr).display !== 'none' && tr.offsetWidth > 40) { const body = byId('obx-tree-body'), el = body && body.querySelector(`.obx-tn.task[data-id="${CSS.escape(id)}"], .obx-tn[data-node="${CSS.escape(id)}"]`);
+    if (!el) revealInTree(id, true); else { const r = el.getBoundingClientRect(), b = body.getBoundingClientRect(); if (r.top < b.top || r.bottom > b.bottom) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } } } catch (e) {}
   if (sheetMode()) openSheet();
 }
 function richHTML(r) {

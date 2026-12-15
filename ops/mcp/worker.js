@@ -276,7 +276,7 @@ async function startTimer(env, email, t) {
 
 // ---------- tools ----------
 const TOOLS = [
-  { name: 'brief', description: 'Start here. Short picture of the current founder: Active (today), Blocked, what they must unblock for others, To do this week, overdue. Call at the start of a chat and before creating or changing tasks.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, person: { type: 'string', description: 'Optional: another founder (name or email). Default: you.' } } } },
+  { name: 'brief', description: 'Short picture of one founder: Active (today), Blocked, what they must unblock for others, To do this week, overdue. At the start of a chat call now instead (it includes this). Use brief alone to look at another person (person=name) or to re-check before changing tasks.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, person: { type: 'string', description: 'Optional: another founder (name or email). Default: you.' } } } },
   { name: 'map', description: 'Where tasks live: pillars > objectives > parent tasks, with ids. Use it to pick the right parent before add_task. Give under=<id> to open one branch.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, under: { type: 'string' }, depth: { type: 'number', description: 'Levels to show (default 2, max 4)' } } } },
   { name: 'find', description: 'Search open tasks by words in the name. Returns path, status and id.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, text: { type: 'string' } }, required: ['text'] } },
   { name: 'tasks', description: 'List open tasks, filtered. person: name/email/"me"/"all"; status: todo|active|blocked|backlog; under: parent id (whole branch).', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, person: { type: 'string' }, status: { type: 'string' }, under: { type: 'string' } } } },
@@ -307,8 +307,11 @@ const TOOLS = [
   { name: 'team', description: 'The team right now: who logged in and when, their goal, who logged out, who is on time off (and until when), each founder\'s Active and blocked tasks and today list. Use for "who is doing what" or before assigning work.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' } } } }
 ];
 
-const INSTRUCTIONS = `This is the OFF BOX Studios live task system (the founders' own ops system). Rules:
-- Call brief at the start of every chat and before you add or change tasks, so you know current priorities and blockers.
+const INSTRUCTIONS = `This is the OFF BOX Studios live task system (the founders' own ops system). You already know how to use it; never ask the founder which tool to use.
+Start of every chat: call now once (one call = your brief + the team today + what is waiting for you). Answer from it; only open single tasks with get_task.
+Tool map: now (today, everything) · brief / team (one person / the team) · find, map, tasks (look up tasks) · get_task (one task: page, comments, votes, ticks) · add_task, update_task, trash_task, restore_task (change tasks) · comment, edit_comment, delete_comment, tick, vote (talk, checklists, decisions) · for_me (tags and messages to you) · timer, log_hours, today, day (time and the today list) · login, logout, time_off, back (the day) · show (open a task on the founder's screen).
+Rules:
+- Before you add or change tasks, make sure you know the current priorities and blockers (from now or brief).
 - Hierarchy: Pillar > Objective (OBJ:) > Task > Subtask. Every new task needs the right parent: use map or find first; never create at a pillar's root unless it is a new objective.
 - Status meaning: Active = being worked on today. To do = planned this week, not today. Blocked = waiting on a named person, with a reason. Done = finished.
 - A parent's status comes from its subtasks; change subtasks, not the parent.
