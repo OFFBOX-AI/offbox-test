@@ -5212,3 +5212,6 @@ body.obx-break .obx-act.bk, body.obx-offhrs .obx-act.bk, body.obx-break .obx-kt.
   opacity: 1 !important; background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,0.22) 0 3px, transparent 3px 7px) !important; }
 body.obx-break .obx-act.bk::after, body.obx-offhrs .obx-act.bk::after, body.obx-break .obx-kt.bk::after, body.obx-offhrs .obx-kt.bk::after { content: none !important; }
 body.obx-break .obx-act.bk .s, body.obx-offhrs .obx-act.bk .s { display: none; }
+
+/* To do pill: fill at 20% white */
+.obx-row[style*="E6E6E6"] .obx-chip, .obx-chip[style*="E6E6E6"], .obx-chip-s[style*="E6E6E6"], .obx-ix-pill[style*="E6E6E6"], .obx-pb .tls.s-todo { background-color: rgba(230,230,230,0.2) !important; }
