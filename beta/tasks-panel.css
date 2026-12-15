@@ -4901,3 +4901,5 @@ body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-pla
 /* fix: the decide prompt shows at once (no fade from invisible) */
 @keyframes obxArmIn { from { transform: translateY(-50%) translateX(10px) scale(0.6); } to { transform: translateY(-50%) scale(1); } }
 .obx-poll.v3 .po3.arm .pv3::before { opacity: 1; }
+/* v428: the page had 24px padding on top plus a full-height container, so the bottom 24px sat off screen (under the Windows taskbar) */
+body > .container { height: calc(100vh - 24px) !important; }

@@ -9388,3 +9388,14 @@ function pollArmPaint() {
   put(); [60, 200, 600, 1200].forEach(t => setTimeout(put, t));
   clearTimeout(pollArmPaint._t); if (POLL_ARM) pollArmPaint._t = setTimeout(() => { POLL_ARM = null; put(); }, POLL_ARM.until - Date.now() + 20);
 }
+// every pop-up placed with top/left (decision form, menus, pickers) is kept fully on screen, also when it grows
+{ const fit = el => { if (!el.isConnected || !el.style || (!el.style.top && !el.style.left)) return; const cs = getComputedStyle(el); if (cs.position !== 'fixed') return;
+    const m = 8, vh = innerHeight, vw = innerWidth, maxH = vh - m * 2; let r = el.getBoundingClientRect();
+    if (r.height > maxH) { el.style.maxHeight = maxH + 'px'; el.style.overflowY = 'auto'; r = el.getBoundingClientRect(); }
+    if (r.bottom > vh - m) { el.style.top = Math.max(m, vh - m - r.height) + 'px'; el.style.bottom = 'auto'; }
+    else if (r.top < m) el.style.top = m + 'px';
+    if (r.right > vw - m) { el.style.left = Math.max(m, vw - m - r.width) + 'px'; el.style.right = 'auto'; }
+    else if (r.left < m) el.style.left = m + 'px'; };
+  const RO = new ResizeObserver(es => es.forEach(e => fit(e.target)));
+  new MutationObserver(ms => ms.forEach(mu => mu.addedNodes.forEach(n => { if (n.nodeType !== 1 || n.id === 'obx-ntf' || /obx-toast/.test(n.className)) return; requestAnimationFrame(() => { fit(n); try { if (getComputedStyle(n).position === 'fixed') RO.observe(n); } catch (e) {} }); }))).observe(document.body, { childList: true });
+  addEventListener('resize', () => document.querySelectorAll('body > .obx-pform, body > .obx-pmenu').forEach(fit)); }
