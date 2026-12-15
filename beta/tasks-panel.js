@@ -2224,7 +2224,7 @@ function dayItems(p, tday) {
   const pl = planOf(p, tday), has = new Set(pl.map(t => t.id)), who = [p.email, ...(p.alt || [])].map(canonical);
   // a task you own that is blocked always shows under your name, so its blocker has something to point at
   const gone = isMeEmail(p.email) ? new Set((st.plan && st.plan.removed) || []) : new Set();
-  allTasks().forEach(t => { if (!has.has(t.id) && !t.archived && !isParent(t) && !gone.has(t.id) && who.includes(canonical(ownerOf(t))) && (bucket(t.status) === 'active' || bk(t) === 'parked' || (bucket(t.status) === 'blocked' && hasBlock(t)))) { pl.push(t); has.add(t.id); } });   // Paused shows too   // Active is today for everyone, even before they open the page
+  allTasks().forEach(t => { if (!has.has(t.id) && !t.archived && !isParent(t) && (!gone.has(t.id) || bucket(t.status) === 'active') && who.includes(canonical(ownerOf(t))) && (bucket(t.status) === 'active' || bk(t) === 'parked' || (bucket(t.status) === 'blocked' && hasBlock(t)))) { pl.push(t); has.add(t.id); } });   // Paused shows too   // Active is today for everyone, even before they open the page
   // a task shows only under its owner: never a second copy under a helper, or under whoever blocked or solved it (the unblocker's row is drawn separately while it is blocked)
   return pl.filter(t => who.includes(canonical(ownerOf(t) || ''))).map(t => {
     const b = bucket(t.status), c = chk[t.id];
@@ -2748,7 +2748,8 @@ function autoPlan() {
   const removed = new Set(st.plan.removed || []), me = new Set(st.myEmails.map(e => String(e).toLowerCase()));
   let changed = false;
   allTasks().forEach(t => {
-    if (!isOwner(t) || st.plan.ids.includes(t.id) || removed.has(t.id)) return;
+    if (!isOwner(t) || st.plan.ids.includes(t.id) || (removed.has(t.id) && bucket(t.status) !== 'active')) return;   /* an Active task is always in today, even if it was taken out before */
+    if (removed.has(t.id)) { st.plan.removed = (st.plan.removed || []).filter(x => x !== t.id); changed = true; }
     const b = bucket(t.status), byMe = me.has(String(t.updatedBy || '').toLowerCase());
     // Active means today: anything of yours still Active (or blocked) carries into today, even if it was set yesterday
     if (isParent(t)) return;
