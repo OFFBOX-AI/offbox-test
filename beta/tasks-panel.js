@@ -7220,10 +7220,11 @@ function cmGo(tid, cid, n = 0) {
   const t = find(tid); if (!t) { if (n < 40) return setTimeout(() => cmGo(tid, cid, n + 1), 400); toast('That message\'s task is not on this page.'); return; }
   if (!document.body.classList.contains('obx-open')) { const tab = byId('obx-tab'); if (tab) tab.click(); }
   selectTask(tid); try { revealInTree(tid, true); } catch (e) {}
-  const look = k => { const box = byId('obx-cmts'), el = box && box.querySelector(`.obx-cm[data-cid="${CSS.escape(cid)}"]`);
+  const tok = (window.__hlTok = (window.__hlTok || 0) + 1); window.__hl = { cid, at: 0 };   // the newest jump wins; older ones stop
+  const look = k => { if (tok !== window.__hlTok) return; const box = byId('obx-cmts'), el = box && box.querySelector(`.obx-cm[data-cid="${CSS.escape(cid)}"]`);
     if (!el) { if (k < 60) return setTimeout(() => look(k + 1), k < 20 ? 40 : 250); toast('That message was deleted or is not loaded.'); return; }
     if (box.classList.contains('min')) { const f = box.querySelector('.cmfold'); if (f) f.click(); }
-    setTimeout(() => { const lst = el.closest('.obx-cmts-l'); if (lst) { const d = el.getBoundingClientRect().top - lst.getBoundingClientRect().top - (lst.clientHeight - el.offsetHeight) / 2; lst.scrollTo({ top: lst.scrollTop + d, behavior: 'smooth' }); } /* scroll only the message list, never the page */ el.classList.remove('cm-hl'); void el.offsetWidth; el.classList.add('cm-hl'); setTimeout(() => el.classList.remove('cm-hl'), 2400); }, 0); };
+    setTimeout(() => { const lst = el.closest('.obx-cmts-l'); if (lst) { const d = el.getBoundingClientRect().top - lst.getBoundingClientRect().top - (lst.clientHeight - el.offsetHeight) / 2; lst.scrollTo({ top: lst.scrollTop + d, behavior: 'smooth' }); } /* scroll only the message list, never the page */ document.querySelectorAll('.obx-cm.cm-hl').forEach(x => x !== el && x.classList.remove('cm-hl')); el.classList.remove('cm-hl'); void el.offsetWidth; el.classList.add('cm-hl'); window.__hl = { cid, at: Date.now() }; setTimeout(() => { if (window.__hl && window.__hl.cid === cid) { const e2 = document.querySelector(`.obx-cm[data-cid="${CSS.escape(cid)}"]`); if (e2) e2.classList.remove('cm-hl'); } }, 2400); }, 0); };
   look(0);
 }
 (() => { const q = new URLSearchParams(location.search), t = q.get('t'), cid = q.get('cm');
@@ -9647,4 +9648,8 @@ function ckPop(t, w, anchor) {
     if (go) { w.remove(); CK_AT = Number(go.dataset.go) - 1; ckNext(t); }
   });
 }
+// a redraw of the comments mid-highlight brings the highlight back where it was (so a fast jump never loses it)
+{ let q = 0; new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; const h = window.__hl; if (!h || !h.at) return; const age = Date.now() - h.at; if (age > 2300) return;
+    const el = document.querySelector(`.obx-cm[data-cid="${CSS.escape(h.cid)}"]`); if (!el || el.classList.contains('cm-hl')) return;
+    const b = el.querySelector('.b'); if (b) b.style.animationDelay = (-age) + 'ms'; el.classList.add('cm-hl'); setTimeout(() => { el.classList.remove('cm-hl'); if (b) b.style.animationDelay = ''; }, 2400 - age); }); }).observe(document.body, { childList: true, subtree: true }); }
 
