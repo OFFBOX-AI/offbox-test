@@ -7340,7 +7340,8 @@ function paintComments() {
     const ms = tsMs(c.at) || Date.now(), dayK = new Date(ms + 3 * 3600e3).toISOString().slice(0, 10), pk = ix > 0 ? new Date((tsMs(shown[ix - 1].at) || Date.now()) + 3 * 3600e3).toISOString().slice(0, 10) : '';
     const sep = dayK !== pk ? `<div class="cm-day"><span>${esc(cmDayLabel(ms))}</span></div>` : '';
     const when = new Date(ms), hm = when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }), full = when.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Riyadh' });
-    const nm = !mine && !cont ? `<div class="nm" style="--nc:${cmNameColor(c.by)}">${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</div>` : '';
+    const aiTag = c.source === 'mcp' ? `<span class="cm-ai" title="Written by Claude (AI) for ${esc(String(c.byName || nameOf(c.by) || ''))}"><i class="ti ti-sparkles"></i>via Claude</span>` : '';   /* the AI wrote it */
+    const nm = !mine && !cont ? `<div class="nm" style="--nc:${cmNameColor(c.by)}">${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}${aiTag}</div>` : (aiTag ? `<div class="nm ai-only">${aiTag}</div>` : '');
     const meta = `<span class="meta" title="${esc(full)}">${c.edited ? '<em>edited</em>' : ''}${esc(hm)}${sync}${mine && !c._pending ? cmReadTick(c) : ''}</span>`;
     const body = c.pollId ? pollHTML(c.pollId, c) : `<div class="x">${cmRich(cmEff(c))}${meta}</div>`;
     return `${sep}<div class="obx-cm k-${esc(c.pollId ? 'poll' : (c.kind || 'comment'))}${mine ? ' me' : ''}${cont ? ' cont' : ''}${more ? ' more' : ''}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b">${nm}${k}${body}${c.pollId ? meta : ''}</div>${acts}</div>`;

@@ -545,7 +545,7 @@ async function callTool0(env, me, name, a = {}) {
     const text = String(a.text || '').trim(); if (!text) return 'Empty comment.';
     const cid = 'mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     await commit(env, [setWrite(env, 'comments/' + cid, { ...cmTo(t, me, text, list), taskId: t.id, text: text.slice(0, 4000), kind: 'comment', by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])]);
-    return `Comment added on "${t.name}".`;
+    return `Comment added on "${t.name}" · cid:${cid}`;
   }
   if (name === 'now') {
     const pass = a.founder ? { founder: a.founder } : {};
@@ -673,7 +673,7 @@ async function callTool0(env, me, name, a = {}) {
     const who = (t.assigneeEmails || []).map(e => nameOfEmail(list, e)), ctx = await readContext(env, t.id);
     const tm = await liveTimer(env, me.email);
     return [`${t.name}  (id:${t.id})`, `Where: ${path(ix, t) || t.pillarName || '-'}`,
-      `Status: ${(t.parked && bucket(t.status) === 'todo') ? 'Paused' : t.status}${t.status === 'Archived' ? ' (in the trash)' : ''} · Priority: ${t.priority || '-'} · Deadline: ${t.deadline || '-'}`,
+      `Status: ${(t.parked && bucket(t.status) === 'todo') ? 'Paused' : bucket(t.status) === 'blocked' ? 'Blocked (' + blockLabelOf(t) + ')' : t.status}${t.status === 'Archived' ? ' (in the trash)' : ''} · Priority: ${t.priority || '-'} · Deadline: ${t.deadline || '-'}`,
       `Owner: ${who[0] || '-'}${who.length > 1 ? ' · Helpers: ' + who.slice(1).join(', ') : ''}`,
       `Hours booked (day sheets / Log Out, from the timer and log_hours): ${Number(t.hours) || 0}h${t.estimate ? ' of ' + t.estimate + 'h estimated' : ''}${tm && tm.task === t.id ? ' · your timer is ' + (tm.paused ? 'paused' : 'running') + ' on it' : ''}`,
       (() => { const pp = tmPeopleW(t, kids.length > 0); return pp.length ? 'Time in status (the clock the site shows: Active all the time, Blocked only in work hours): ' + fmtMs(actTotalW(t, kids.length > 0)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
@@ -688,7 +688,7 @@ async function callTool0(env, me, name, a = {}) {
         const d = items.filter(x => x.d).length;
         return [`Checklist: ${d}/${items.length} done (${Math.round(d / items.length * 100)}%), page first then comments:\n` + items.map(x => `- [${x.d ? 'x' : ' '}] ${x.tx} (${x.d ? 'ticked' : 'open'} · ${x.w === 'page' ? 'page item ' + x.pn + ': tick with id + item' : 'comment cid:' + x.cid + ' item ' + (x.n + 1) + ': tick with cid + item'})`).join('\n')]; })()),
       ...(await (async () => { const cm = (await queryEq(env, 'taskId', t.id, 'comments')).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at))).slice(-15);
-        return cm.length ? ['Comments:\n' + cm.map(c => `- ${c.byName || nameOfEmail(list, c.by)} (${String(c.at || '').slice(0, 10)}${c.edited ? ', edited' : ''}${c.kind === 'unblock' ? ', SOLVED' : c.kind === 'block' ? ', BLOCKED' : ''}${c.pollId ? ', VOTE pid:' + c.pollId : ''}): ${cmEff(c).slice(0, 400)} cid:${c.id}`).join('\n')] : []; })()),
+        return cm.length ? ['Comments:\n' + cm.map(c => `- ${c.byName || nameOfEmail(list, c.by)}${c.source === 'mcp' ? ' via Claude' : ''} (${String(c.at || '').slice(0, 10)}${c.edited ? ', edited' : ''}${c.kind === 'unblock' ? ', SOLVED' : c.kind === 'block' ? ', BLOCKED' : ''}${c.pollId ? ', VOTE pid:' + c.pollId : ''}): ${cmEff(c).slice(0, 400)} cid:${c.id}`).join('\n')] : []; })()),
       ...(await (async () => { const ps = await queryEq(env, 'taskId', t.id, 'polls'); return ps.length ? ['Votes:\n' + ps.map(p => pollText(p, list)).join('\n')] : []; })())].filter(Boolean).join('\n');
   }
   if (name === 'timer') {
