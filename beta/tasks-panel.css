@@ -5178,3 +5178,14 @@ body:not(.obx-backpick) .obx-bp { display: none; }
 .obx-ringall, .obx-capw { width: 104px !important; height: 22px !important; box-sizing: border-box; justify-content: center; }
 .obx-capw .obx-capbar { width: 100%; gap: 4px; }
 .obx-capw .obx-capbar i { flex: 1; width: auto; height: 6px; }
+
+/* Today: blocked timer, same as the row */
+.obx-kt.bk { display: inline-flex; align-items: center; gap: 4px; color: #FFB800; }
+.obx-kt.bk .obx-av, .obx-kt.bk img, .obx-kt.bk .av { width: 14px !important; height: 14px !important; min-width: 14px; font-size: 7px !important; margin: 0 !important; box-shadow: 0 0 0 1px rgba(255,184,0,0.7) !important; }
+/* break and outside work hours: running timers (Active and Blocked) visibly stand still */
+body.obx-break .obx-act.on, body.obx-break .obx-act.bk, body.obx-break .obx-kt:not(.pz), body.obx-break .obx-ixc.tm.on,
+body.obx-off .obx-act.on, body.obx-off .obx-act.bk, body.obx-off .obx-kt:not(.pz), body.obx-off .obx-ixc.tm.on { opacity: 0.62; }
+body.obx-break .obx-act .sp, body.obx-off .obx-act .sp, body.obx-break .obx-kt .sp, body.obx-off .obx-kt .sp { animation-play-state: paused; }
+body.obx-break .obx-act.on .s, body.obx-break .obx-act.bk .s, body.obx-off .obx-act.on .s, body.obx-off .obx-act.bk .s { display: none; }
+body.obx-break .obx-act.on::after, body.obx-break .obx-act.bk::after, body.obx-break .obx-kt:not(.pz)::after { content: '\23F8 break'; margin-left: 4px; font-size: 9px; letter-spacing: 0.5px; color: #B4C3D1; }
+body.obx-off .obx-act.on::after, body.obx-off .obx-act.bk::after, body.obx-off .obx-kt:not(.pz)::after { content: '\23F8 off hours'; margin-left: 4px; font-size: 9px; letter-spacing: 0.5px; color: #B4C3D1; }

@@ -9625,6 +9625,11 @@ setTimeout(() => { try { startAsk(); } catch (e) {} }, 9000);
 function personTimers() {
   document.querySelectorAll('.obx-ptm').forEach(x => x.remove());
   document.querySelectorAll('.obx-dlist li.k-parked[data-id]').forEach(li => { const t = find(li.dataset.id), kl = li.querySelector('.kl'); if (!t || !kl) return; const h = `<span class="obx-kt pz" title="Paused"><i class="pzb"></i><span class="v">${actFmt(actTotal(t))}</span></span>`; if (kl.dataset.h !== h) { kl.dataset.h = h; kl.innerHTML = h; } });
+  /* blocked: the same timer as on the row (blocker photo + time blocked, work hours only); the ring button stays */
+  document.querySelectorAll('.obx-dlist li.k-blocked[data-id], .obx-dlist li.k-unblock').forEach(li => { const t = find(li.dataset.id || li.dataset.ub || ''), kl = li.querySelector('.kl'); if (!t || !kl) return;
+    const ring = kl.querySelector('.obx-ring'), who = li.classList.contains('k-unblock') ? ownerOf(t) : (t.block && t.block.by), ms = blkTotal(t);
+    const h = `<span class="obx-kt bk" title="Blocked for ${actFmt(ms)} (working hours only)">${who ? avatarHTML(who, 'sm') : '<i class="ti ti-hourglass-high"></i>'}<span class="v">${actFmt(ms)}</span></span>`;
+    if (kl.dataset.h !== h) { kl.dataset.h = h; kl.innerHTML = (ring ? ring.outerHTML : '') + h; } });
   document.querySelectorAll('.obx-dlist li.k-active[data-id]').forEach(li => {
     const t = find(li.dataset.id), kl = li.querySelector('.kl'); if (!t || !kl) return;
     let kt = kl.querySelector('.obx-kt'); const txt = actFmt(actTotal(t));
@@ -9703,7 +9708,8 @@ function wtbBook() {   // the break ended or the task left Active: add the stret
 setInterval(() => { try {
   const br = inBreak(), w = wtbGet(); document.body.classList.toggle('obx-break', br && !w);
   wtbBook();
-  if (br && !w) document.querySelectorAll('.obx-act.on .v, .obx-kt:not(.pz) .v, .obx-ixc.tm.on .v').forEach(v => { if (v.textContent !== 'break') v.textContent = 'break'; });
+  { const n = new Date(Date.now() + RIY), m = n.getUTCHours() * 60 + n.getUTCMinutes(), wd = [0, 1, 2, 3, 4].includes(n.getUTCDay());   /* outside 9-5 on work days, or a weekend: timers stand still */
+    document.body.classList.toggle('obx-off', !br && !(wd && m >= 540 && m < 1020)); }
 } catch (e) {} }, 1000);
 
 // back from break (2 PM, work days): no pop-up. In Today, your own Active and Paused tasks glow softly with a small
