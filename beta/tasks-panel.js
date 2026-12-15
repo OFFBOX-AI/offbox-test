@@ -597,8 +597,8 @@ function render() {
     box.sec.hidden = false; box.sec.classList.toggle('empty', !rows.length);
     const nMine = s.key === 'active' ? rows.filter(t => isOwner(t)).length : 0;
     const nMineC = s.key === 'active' ? rows.filter(t => isOwner(t)).length : 0;
-    const head = s.title, cnt = s.key === 'active' ? `${Math.min(nMineC, ACT_MAX)} / ${ACT_MAX}` : `${rows.length} ${rows.length === 1 ? 'TASK' : 'TASKS'}`;   /* Active counts your slots: 1 / 3 */
-    if (s.key === 'active') { box.num.classList.add('obx-capcnt'); box.num.title = `${Math.min(nMineC, ACT_MAX)} of ${ACT_MAX} Active slots in use`; }
+    const head = s.title, cnt = s.key === 'active' ? `${Math.min(nMineC, ACT_MAX)}/${ACT_MAX} TASKS` : `${rows.length} ${rows.length === 1 ? 'TASK' : 'TASKS'}`;   /* Active counts your slots: 1 / 3 */
+    if (s.key === 'active') { box.num.title = `${Math.min(nMineC, ACT_MAX)} of ${ACT_MAX} Active slots in use`; }
     if (box.head.textContent !== head) box.head.textContent = head;
     if (s.key === 'active') { const cw = byId('obx-cap-active'), sig = nMine + '/' + ACT_MAX;   /* your Active slots, centred in the Active header */
       if (cw && cw.dataset.cap !== sig) { cw.dataset.cap = sig; cw.classList.toggle('full', nMine >= ACT_MAX); cw.title = `Active slots: ${Math.min(nMine, ACT_MAX)} of ${ACT_MAX} in use. A ${ACT_MAX + 1}th Active task pauses your oldest one.`;

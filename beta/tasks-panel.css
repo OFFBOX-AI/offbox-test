@@ -5173,3 +5173,8 @@ body:not(.obx-backpick) .obx-bp { display: none; }
 .obx-act.bk { gap: 5px; padding: 1px 7px 1px 2px; }
 .obx-act.bk .obx-av, .obx-act.bk img, .obx-act.bk .av { width: 16px !important; height: 16px !important; min-width: 16px; font-size: 8px !important; margin: 0 !important; box-shadow: 0 0 0 1px rgba(255,184,0,0.7) !important; }
 .obx-act.bk .ti { animation: none; }
+
+/* the two centre pieces (Active slots, RING ALL) share one size */
+.obx-ringall, .obx-capw { width: 104px !important; height: 22px !important; box-sizing: border-box; justify-content: center; }
+.obx-capw .obx-capbar { width: 100%; gap: 4px; }
+.obx-capw .obx-capbar i { flex: 1; width: auto; height: 6px; }
