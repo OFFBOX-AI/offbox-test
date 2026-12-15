@@ -469,7 +469,10 @@ async function callTool0(env, me, name, a = {}) {
     const ownerEmail = owner ? owner.email : me.email;
     const helpers = (a.helpers || []).map(h => personOf(list, h)).filter(Boolean).map(p => p.email).filter(e => e !== ownerEmail);
     const emails = [ownerEmail, ...helpers];
-    const status = { todo: 'TODO', active: 'ACTIVE', backlog: 'Backlog' }[a.status || 'todo'] || 'TODO';
+    // the parent was an Active task with no subtasks: it now becomes a parent (status from subtasks), so its own clock is booked
+    // and, unless another status was asked for, the new subtask takes over Active (and the timer) so the work stays Active
+    const becomesParent = Number(parent.level) >= 2 && !hasKids(ix, parent), parentWasActive = becomesParent && bucket(parent.status) === 'active';
+    const status = parentWasActive && (!a.status || a.status === 'todo') ? 'ACTIVE' : ({ todo: 'TODO', active: 'ACTIVE', backlog: 'Backlog' }[a.status || 'todo'] || 'TODO');
     const deadline = /^\d{4}-\d{2}-\d{2}$/.test(String(a.deadline || '')) ? a.deadline : riyadhDay();
     const id = 'local_' + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
     const f = { name: nm, status, open: true, parentId: pid, parentName: parent.name,
@@ -480,8 +483,10 @@ async function callTool0(env, me, name, a = {}) {
     await commit(env, [{ update: { name: `projects/${env.PROJECT || PROJECT_DEFAULT}/databases/(default)/documents/tasks/${id}`, fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toV(v)])) },
       currentDocument: { exists: false }, updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }, { fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }] }]);
     if (a.context) await writeContext(env, id, a.context, 'replace', me.email);
+    if (becomesParent && parent.actAt) await commit(env, [updateWrite(env, parent.id, closeAct(parent), [], me.email)]);
     const tn = status === 'ACTIVE' && ownerEmail === me.email ? await startTimer(env, me.email, { id, name: nm }) : '';
-    return (tn ? tn + '\n' : '') + `Created: ${nm} [${LABEL[bucket(status)]} · due ${deadline.slice(5)}] under ${path(ix, { parentId: pid })} · owner ${nameOfEmail(list, ownerEmail)} · id:${id}. Live now; Notion catches up in about a minute.`;
+    const pn = becomesParent ? `\n"${parent.name}" is now a parent: its status follows its subtasks and its own clock time is kept.${parentWasActive && status === 'ACTIVE' ? ' This subtask took over Active' + (tn ? ' and the timer' : '') + '.' : ''}` : '';
+    return (tn ? tn + '\n' : '') + `Created: ${nm} [${LABEL[bucket(status)]} · due ${deadline.slice(5)}] under ${path(ix, { parentId: pid })} · owner ${nameOfEmail(list, ownerEmail)} · id:${id}. Live now; Notion catches up in about a minute.` + pn;
   }
 
   if (name === 'login' || name === 'time_off' || name === 'back') {
@@ -518,7 +523,7 @@ async function callTool0(env, me, name, a = {}) {
     let ids = d && d.day === day ? (d.ids || []).slice() : [];
     const nm = async id => { const t = await getDoc(env, 'tasks/' + id); return t ? t : null; };
     const lab = t => LABEL[(t.parked && bucket(t.status) === 'todo') ? 'paused' : bucket(t.status)];
-    if (a.action === 'list') { const rows = [], seen = new Set(); for (const id of ids) { const t = await nm(id); if (t && !seen.has(t.id)) { seen.add(t.id); rows.push(`- ${t.name} [${lab(t)}] id:${t.id}`); } }
+    if (a.action === 'list') { const rows = [], seen = new Set(); for (const id of ids) { const t = await nm(id); if (t && !t.deleted && t.name && t.status !== 'Archived' && !seen.has(t.id)) { seen.add(t.id); rows.push(`- ${t.name} [${lab(t)}] id:${t.id}`); } }
       const mine = who ? [who.email, ...(who.alt || [])] : (me.emails || [me.email]);
       const ot = await openTasks(env), oix = index(ot);
       ot.forEach(t => { const b = bucket(t.status); if (seen.has(t.id) || t.archived || !mine.includes((t.assigneeEmails || [])[0]) || !(b === 'active' || b === 'blocked' || (t.parked && b === 'todo'))) return;
@@ -673,7 +678,7 @@ async function callTool0(env, me, name, a = {}) {
       `Hours booked (day sheets / Log Out, from the timer and log_hours): ${Number(t.hours) || 0}h${t.estimate ? ' of ' + t.estimate + 'h estimated' : ''}${tm && tm.task === t.id ? ' · your timer is ' + (tm.paused ? 'paused' : 'running') + ' on it' : ''}`,
       (() => { const pp = tmPeopleW(t, kids.length > 0); return pp.length ? 'Time in status (the clock the site shows: Active all the time, Blocked only in work hours): ' + fmtMs(actTotalW(t, kids.length > 0)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
       t.block && t.block.by ? `Blocked by ${nameOfEmail(list, t.block.by)} since ${t.block.day || '?'}: ${t.block.why}` : '',
-      `Created ${String(t.createdAt || '').slice(0, 10) || '?'} by ${nameOfEmail(list, t.createdBy) || '?'} · Last change ${String(t.updatedAt || '').slice(0, 16).replace('T', ' ')} UTC by ${nameOfEmail(list, t.updatedBy) || '?'}${viaAI(t) ? ' via Claude' : ''}${t.closedDay ? ' · Closed ' + t.closedDay + (viaAI(t) && CLOSED.includes(t.status) ? ' via Claude' : '') : ''}`,
+      `Created ${String(t.createdAt || '').slice(0, 10) || '?'} by ${nameOfEmail(list, t.createdBy) || '?'} · Last change ${String(t.updatedAt || '').slice(0, 16).replace('T', ' ')} UTC by ${nameOfEmail(list, t.updatedBy) || '?'}${viaAI(t) || kids.some(k => viaAI(k) && Math.abs((Date.parse(t.updatedAt || '') || 0) - (Date.parse(k.updatedAt || '') || 0)) < 60000) ? ' via Claude' : ''}${t.closedDay ? ' · Closed ' + t.closedDay + (viaAI(t) && CLOSED.includes(t.status) ? ' via Claude' : '') : ''}`,
       kids.length ? 'Subtasks:\n' + kids.map(k => line(ix, list, k, { path: false, who: true })).join('\n') : '',
       'Context:\n' + (ctx || '(empty)'),
       ...(await (async () => { const cm = (await queryEq(env, 'taskId', t.id, 'comments')).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at)));

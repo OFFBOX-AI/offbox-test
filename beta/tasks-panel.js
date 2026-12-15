@@ -9495,6 +9495,8 @@ function actTrack() {
   if (!st.user) return;
   const mine = [];
   for (const t of allTasks()) {
+    if (isOwner(t) && !ACT_BUSY.has(t.id) && !t._pending && t.actAt && typeof isParent === 'function' && isParent(t)) {   /* it just became a parent: book its own clock up to when its first subtask arrived, then stop */
+      const k0 = Math.min(...kidsOf(t.id).map(k => tsMs2(k.createdAt) || Date.now()), Date.now()); tmSave(t, tmCloseAct(t, Math.max(Number(t.actAt), k0))); continue; }
     if (!isOwner(t) || ACT_BUSY.has(t.id) || t._pending || (typeof isParent === 'function' && isParent(t))) continue;   // parents take their status from subtasks: no clock of their own
     const b = bucket(t.status), end = Math.max(0, Math.min(Date.now(), tsMs2(t.updatedAt) || Date.now()));
     let patch = null; const m = tmOf(t);
