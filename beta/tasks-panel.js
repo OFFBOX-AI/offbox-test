@@ -5018,7 +5018,7 @@ function pollForm(anchor, onDone) {
       }
       row.style.transform = `translateY(${want - row.offsetTop}px) scale(1.03) rotate(-0.8deg)`; };
     const mv = ev => { y = ev.clientY; if (!raf) raf = requestAnimationFrame(frame); };
-    const end = () => { if (osBox._end !== end) return; osBox._end = null; cancelAnimationFrame(raf);
+    const end = () => { if (osBox._end !== end) return; if (raf) { cancelAnimationFrame(raf); frame(); } osBox._end = null;   // a fast flick still lands where the cursor let go
       removeEventListener('pointermove', mv, true); removeEventListener('pointerup', end, true); removeEventListener('pointercancel', end, true); removeEventListener('blur', end); removeEventListener('keydown', esc, true);
       row.style.transition = 'transform 0.28s cubic-bezier(0.25,1.4,0.4,1), box-shadow 0.2s'; row.style.transform = '';
       row.classList.remove('drag'); f.classList.remove('dragging'); row.classList.add('dropped');
