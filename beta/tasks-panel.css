@@ -5126,14 +5126,26 @@ body:not(.obx-backpick) .obx-bp { display: none; }
 .obx-row[style*="E6E6E6"] .obx-chip, .obx-chip[style*="E6E6E6"], .obx-chip-s[style*="E6E6E6"], .obx-ix-pill[style*="E6E6E6"], .obx-pb .tls.s-todo {
   background-color: rgba(230,230,230,0.6) !important; color: #111 !important; text-shadow: none !important; }
 .obx-crumb [data-node] { cursor: pointer; } .obx-crumb [data-node]:hover { filter: brightness(1.35); text-decoration: underline; text-underline-offset: 2px; }
-/* Active capacity: up to 3 Active tasks per person, shown as a 3-slot bar in the Active header */
-#obx-list .obx-sec-n[data-cap] { gap: 7px; }
-.obx-capbar { display: inline-flex; gap: 3px; align-items: center; }
-.obx-capbar i { display: block; width: 14px; height: 8px; border: 1px solid color-mix(in srgb, var(--sec) 70%, transparent); background: transparent; box-sizing: border-box; }
-.obx-capbar i.on { background: var(--sec); box-shadow: 0 0 6px color-mix(in srgb, var(--sec) 60%, transparent); }
-.obx-capn { font-size: 10px; letter-spacing: 1px; }
-#obx-list .obx-sec-n.obx-cap-full .obx-capbar i.on { animation: obxCapFull 2.4s ease-in-out infinite; }
-@keyframes obxCapFull { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
 /* Done: the timer stays, frozen and green, with a finish flag */
 .obx-act.dn { color: #39D98A; background: rgba(57,217,138,0.14); box-shadow: 0 0 0 1px rgba(57,217,138,0.5); }
-.obx-act.dn .ti { color: #39D98A; font-size: 11.5px; }
+.obx-act.dn .ti { color: #39D98A; font-size: 12px; }
+
+/* Active capacity: your 3 Active slots, centred in the Active header (same family as the ring-everyone button) */
+#obx-list .obx-sec-btn { position: relative; }
+.obx-capw { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 8px; height: 22px; padding: 0 10px 0 8px; border: 1px solid color-mix(in srgb, var(--sec) 45%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--sec) 14%, #101418), color-mix(in srgb, var(--sec) 6%, #0c0f12)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 0 0 1px rgba(0,0,0,0.35); border-radius: 3px; pointer-events: auto; cursor: default; }
+.obx-capw.pop { animation: btnPop 0.42s ease; }
+.obx-capbar { display: inline-flex; gap: 3px; align-items: center; }
+.obx-capbar i { display: block; width: 16px; height: 7px; border-radius: 1.5px; background: rgba(255,255,255,0.07); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sec) 35%, transparent); transition: background 0.25s ease, box-shadow 0.25s ease; }
+.obx-capbar i.on { background: linear-gradient(180deg, color-mix(in srgb, var(--sec) 100%, #fff 25%), var(--sec)); box-shadow: 0 0 8px color-mix(in srgb, var(--sec) 55%, transparent); }
+.obx-capn { font: 600 10px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; color: color-mix(in srgb, var(--sec) 60%, #888); }
+.obx-capn b { color: var(--sec); font-weight: 700; }
+.obx-capw.full { border-color: color-mix(in srgb, var(--sec) 80%, transparent); }
+.obx-capw.full .obx-capbar i.on { animation: obxCapFull 2.4s ease-in-out infinite; }
+@keyframes obxCapFull { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
+#obx-list .obx-sec.empty .obx-capw { opacity: 0.55; }
+
+/* ring-everyone button: same shape and finish as the capacity box */
+.obx-ringall { width: auto; height: 22px; padding: 0 8px; gap: 5px; display: inline-flex; align-items: center; border-radius: 3px; border: 1px solid rgba(255,184,0,0.5); background: linear-gradient(180deg, rgba(255,184,0,0.18), rgba(255,184,0,0.07)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 0 0 1px rgba(0,0,0,0.35); font-size: 13px; transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease; }
+.obx-ringall::after { content: 'RING ALL'; font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 1.2px; }
+.obx-ringall:hover { background: #FFB800; color: #0F0F0F; box-shadow: 0 0 12px rgba(255,184,0,0.45); }
+.obx-ringall:active { transform: translateY(1px); }
