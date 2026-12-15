@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<base href="beta/">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OFF BOX Studios · Daily Log</title>
@@ -10,6 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<link rel="stylesheet" href="tasks-panel.css?v=411">
 <style>
   .auth-gate { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
     background: rgba(10,10,10,0.96); padding: 24px; }
@@ -27,7 +32,8 @@
   .auth-who b { color: #39D98A; font-weight: 600; }
   .auth-who .beta-tag { color: #0F0F0F; background: #FFB800; border-radius: 4px; padding: 1px 6px; font-weight: 700; }
   .auth-who button { background: none; border: none; color: #43D9FF; cursor: pointer; font-size: 12px; text-decoration: underline; }
-  #name-input[readonly] { opacity: 0.85; cursor: default; }
+  #name-input[readonly] { cursor: default; }
+  .auth-who:empty { display: none; }
 </style>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -4567,6 +4573,7 @@
     100% { opacity: 1; transform: scale(1); }
   }
 </style>
+<style>#card-blocker, #card-completed { display: none !important; } #card-goal, #card-completion { grid-column: 1 / -1; }</style>
 </head>
 <body class="mode-in">
 <div id="auth-gate" class="auth-gate" hidden>
@@ -4702,6 +4709,7 @@
     <input type="text" id="name-input" placeholder="e.g. Abdullah Yousef" autocomplete="off" autocapitalize="words" enterkeyhint="done" spellcheck="false">
     <span class="name-saved-tag" id="name-saved-tag">Saved</span>
     <div class="name-export-btns">
+      <button type="button" class="icon-sq-btn reset-btn name-act-btn" id="btn-signout" onclick="signOut()" title="Sign out" aria-label="Sign out" hidden><i class="ti ti-logout"></i></button>
       <button type="button" class="icon-sq-btn reset-btn name-act-btn" id="btn-reset-log" onclick="resetPage(this)" title="Reset this page (double-click)" aria-label="Reset this page"><i class="ti ti-refresh"></i></button>
       <button type="button" class="icon-sq-btn txt-btn name-act-btn" id="btn-export-log" onclick="exportLogTxt(this)" title="Download the full log as a .txt file" aria-label="Download .txt"><i class="ti ti-download"></i></button>
       <button type="button" class="icon-sq-btn copy-btn name-act-btn" id="btn-copy-log" onclick="copyLogToClipboard(this)" title="Copy the full log to clipboard" aria-label="Copy log"><i class="ti ti-copy"></i></button>
@@ -4783,8 +4791,14 @@
 </div>
 
 <script>
-  // Live backend: WRITE_LOG live deployment, version 33+ (Google sign-in required).
-  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw6jgMZjVC4zS9pCX-cB2kSXtRJdhG0_wZYGlr2upUoUspqS6vqu5yFz4KaPfd0lmOZ/exec';
+  // BETA backend (WRITE_LOG version 33+). The live page still uses the old deployment.
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw7AWbyge2cDE_QSZpkU36A-2xzBGIYVz8bNlre_LnNleKDfVyhVwyMZpa8psdwxzcg/exec';
+  const RELAY_URL = 'https://offbox-ops.offbox-team.workers.dev/site/log';
+  function obxPost(fd, opt) {
+    const direct = function () { return fetch(SCRIPT_URL, Object.assign({ method: 'POST', body: fd }, opt || {})); };
+    if (!(window.__obxFbOk && window.__obxFbOk())) return direct();
+    return window.__obxFbToken().then(function (t) { if (!t) return direct(); fd.append('fb_token', t); return fetch(RELAY_URL, Object.assign({ method: 'POST', body: fd }, opt || {})); }, direct);
+  }
 
   // =========================================================================
   // GOOGLE SIGN-IN. The server checks the token and the approved team list; this page only
@@ -4802,8 +4816,28 @@
     }).join(''));
     return JSON.parse(json);
   }
-  function authValid(marginSec) {
+  function tokenFresh(marginSec) {
+    if (window.__obxFbOk && window.__obxFbOk()) return true;   // signed in to the site: the worker vouches for you, no Google pop-up
     return !!(authState && authState.token && authState.exp * 1000 > Date.now() + (marginSec || 30) * 1000);
+  }
+  // One sign-in lasts until the 1st of next month (Riyadh time). The 1-hour Google token underneath is
+  // renewed silently whenever the page needs to talk to the server.
+  function curMonth() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }).slice(0, 7); }
+  function authValid() { return !!(authState && authState.token && authState.month === curMonth()); }
+  // soft = the network or an expired 1-hour token, not who you are; keep the sign-in and retry quietly
+  function authHard(res) { const m = String((res && res.message) || '').toLowerCase(); return !!m && !/reach|network|timeout|time out|expired|try again|temporar|could not|fetch|offline|sign-in needed/.test(m); }
+  let _lastPrompt = 0;
+  let _refreshWait = null, _officialTry = 0;
+  function freshToken() {
+    if (tokenFresh(90)) return Promise.resolve(true);
+    if (_refreshWait) return _refreshWait.p;
+    let done; const p = new Promise(function(res) { done = res; });
+    _refreshWait = { p: p, done: done };
+    initGoogleSignIn();
+    // no network, or asked less than 3 minutes ago: don't pop Google's sign-in again
+    if (navigator.onLine !== false && Date.now() - _lastPrompt > 180000) { _lastPrompt = Date.now(); try { google.accounts.id.prompt(); } catch (e) {} }
+    setTimeout(function() { if (_refreshWait) { const w = _refreshWait; _refreshWait = null; w.done(tokenFresh(30)); } }, 9000);
+    return p;
   }
   function loadAuth() {
     try {
@@ -4829,23 +4863,58 @@
   function applyAuthToPage() {
     const who = document.getElementById('auth-who');
     const nameInput = document.getElementById('name-input');
+    if (who) who.innerHTML = '';
     if (authState) {
       if (nameInput) {
-        if (authState.name) nameInput.value = authState.name;
+        // Locked to the team list name (the same name the server writes to the log sheet), never the Google name.
+        const official = authState.official || '';
+        if (nameInput.value !== official) { nameInput.value = official; try { nameInput.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {} }
         nameInput.readOnly = true;
-        nameInput.title = 'Your name comes from your Google account';
+        nameInput.placeholder = official ? '' : 'Loading your name...';
+        nameInput.title = 'Your name is set from the OFF BOX team list';
       }
-      if (who) who.innerHTML = 'Signed in as <b>' + escapeHtml(authState.email) +
-        '</b> <button type="button" onclick="signOut()">Sign out</button>';
-    } else if (who) {
-      who.innerHTML = '';
-      if (nameInput) nameInput.readOnly = false;
+      if (!authState.official) fetchOfficialName();
+    } else if (nameInput) {
+      nameInput.readOnly = true; nameInput.value = '';
     }
+    const so = document.getElementById('btn-signout');
+    if (so) so.hidden = !authState;
   }
+  let _officialBusy = false;
+  function fetchOfficialName() {
+    if (_officialBusy || !authState || !authState.token) return;
+    _officialBusy = true;
+    if (!tokenFresh(60)) { freshToken().then(function(ok) { _officialBusy = false; if (ok) fetchOfficialName(); }); return; }
+    const fd = new FormData(); fd.append('id_token', authState.token); fd.append('dry_run', '1');
+    obxPost(fd).then(function(r) { return r.json(); }).then(function(res) {
+      _officialBusy = false;
+      if (res && res.status === 'ok' && res.name && authState) {
+        authState.official = res.name;
+        try { localStorage.setItem(AUTH_KEY, JSON.stringify(authState)); } catch (e) {}
+        applyAuthToPage();
+      } else if (res && res.status === 'unauthorized') {
+        if (authHard(res)) { clearAuth(); applyAuthToPage(); showAuthGate(res.message || 'Sign-in needed.'); }
+        else if (!authState.official) { _officialTry = Math.min(15 * 60000, (_officialTry || 30000) * 2); setTimeout(fetchOfficialName, _officialTry); }   // weak connection: keep the sign-in, try again later, waiting longer each time
+      }
+    }).catch(function() { _officialBusy = false; setTimeout(fetchOfficialName, 30000); });
+  }
+  // "I'm back": ends the time off running right now (Today panel button). Resolves to the log server's answer.
+  window.OBXImBack = function () {
+    if (!authState || !authState.token) return Promise.resolve({ status: 'unauthorized', message: 'Sign in first.' });
+    return (tokenFresh(60) ? Promise.resolve(true) : freshToken()).then(function () {
+      const p = { mode: 'back', name: authState.official || '', notes: '', ts: String(Date.now()), submission_id: 'offbox_back_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+        for_day: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }), id_token: authState.token };
+      const fd = new FormData(); Object.keys(p).forEach(function (k) { fd.append(k, p[k]); });
+      return obxPost(fd).then(function (r) { return r.json(); });
+    }).catch(function () { return { status: 'error', message: 'Could not reach the log server. Try again.' }; });
+  };
   function onGoogleCredential(resp) {
     try {
       const c = decodeJwtPayload(resp.credential);
-      authState = { token: resp.credential, email: String(c.email || '').toLowerCase(), name: c.name || '', exp: c.exp };
+      const prev = authState && authState.email === String(c.email || '').toLowerCase() ? authState : null;
+      authState = { token: resp.credential, email: String(c.email || '').toLowerCase(), name: c.name || '', picture: c.picture || '', exp: c.exp,
+        month: (prev && prev.month === curMonth()) ? prev.month : curMonth(), official: prev ? prev.official : '' };
+      if (_refreshWait) { const w = _refreshWait; _refreshWait = null; w.done(true); }
       try { localStorage.setItem(AUTH_KEY, JSON.stringify(authState)); } catch (e) {}
       applyAuthToPage();
       hideAuthGate();
@@ -4894,17 +4963,26 @@
     updateSubmitState();
   }
   function sendSubmission(params) {
+    if (!tokenFresh(60)) {
+      freshToken().then(function(ok) {
+        if (ok) { params.id_token = authState.token; sendSubmission(params); }
+        else { unlockSubmit(); showAuthGate('Confirm your Google account to send. Your answers are kept.'); }
+      });
+      return;
+    }
+    params.id_token = authState.token;
     const fd = new FormData();
     Object.keys(params).forEach(function(k) { fd.append(k, params[k]); });
     const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     const timer = setTimeout(function() { if (ctrl) ctrl.abort(); }, 45000);
-    fetch(SCRIPT_URL, { method: 'POST', body: fd, signal: ctrl ? ctrl.signal : undefined })
+    obxPost(fd, { signal: ctrl ? ctrl.signal : undefined })
       .then(function(r) { return r.json(); })
       .then(function(res) {
         clearTimeout(timer);
         if (res && (res.status === 'ok' || res.status === 'duplicate_ignored')) { showSuccess(); return; }
         unlockSubmit();
         if (res && res.status === 'unauthorized') {
+          if (!authHard(res)) { freshToken(); showFormToast('Could not check your sign-in (weak connection). Your answers are kept, try again in a moment.'); return; }
           clearAuth();
           applyAuthToPage();
           showAuthGate((res.message || 'Sign-in needed.') + ' Your answers are kept.');
@@ -5893,8 +5971,8 @@
   // Page reset: clears ONLY the questions on the mode you're currently in (Log In, Log Out, or Time
   // Off) plus that page's notes. It never touches saved data in the browser or the other modes.
   function pageQids() {
-    if (mode === 'in')  return ['goal', 'blocker', 'energyIn', 'expectedDiff'];
-    if (mode === 'out') return ['completion', 'completed', 'actualDiff', 'energyOut'];
+    if (mode === 'in')  return ['goal', 'energyIn', 'expectedDiff'];
+    if (mode === 'out') return ['completion', 'actualDiff', 'energyOut'];
     return [];  // 'off' is handled separately (timeOff + reasons)
   }
   function isPageEmpty() {
@@ -6232,7 +6310,7 @@
 
       <div class="question-card${state.energyIn > 0 ? ' done' : ''}" id="card-energy-in" style="--q-color:#39D98A">
         <div class="q-header-block" style="background:#39D98A">
-          <div class="num">3</div>
+          <div class="num">2</div>
           <i class="ti ti-sun q-icon" aria-hidden="true"></i>
           <div class="title">Morning Energy</div>
           <div class="q-actions"><button type="button" class="q-act q-reset-btn" onclick="resetQuestion(this,'energyIn')" title="Reset this answer (double-click)" aria-label="Reset this answer"><i class="ti ti-refresh"></i></button><button type="button" class="q-act q-info-btn" data-tip="Helps us build a healthier studio. We watch patterns over time, never single days. Honest answers help us support you." aria-label="What this is for"><i class="ti ti-info-circle"></i></button><button type="button" class="q-act q-copy-btn" onclick="copyQuestion(this,'energyIn')" title="Copy this answer" aria-label="Copy this answer"><i class="ti ti-copy"></i></button><button type="button" class="q-act q-paste-btn" onclick="pasteQuestion(this,'energyIn')" title="Paste a saved answer (double-click)" aria-label="Paste a saved answer"><i class="ti ti-clipboard-plus"></i></button></div>
@@ -6251,7 +6329,7 @@
 
       <div class="question-card${state.expectedDiff ? ' done' : ''}" id="card-difficulty" style="--q-color:#FFB800">
         <div class="q-header-block" style="background:#FFB800">
-          <div class="num">4</div>
+          <div class="num">3</div>
           <i class="ti ti-mountain q-icon" aria-hidden="true"></i>
           <div class="title">Expected Difficulty</div>
           <div class="q-actions"><button type="button" class="q-act q-reset-btn" onclick="resetQuestion(this,'expectedDiff')" title="Reset this answer (double-click)" aria-label="Reset this answer"><i class="ti ti-refresh"></i></button><button type="button" class="q-act q-info-btn" data-tip="Lets the founders check you're being given meaningful work. Not too easy, not too crushing. We want you doing work that matters." aria-label="What this is for"><i class="ti ti-info-circle"></i></button><button type="button" class="q-act q-copy-btn" onclick="copyQuestion(this,'expectedDiff')" title="Copy this answer" aria-label="Copy this answer"><i class="ti ti-copy"></i></button><button type="button" class="q-act q-paste-btn" onclick="pasteQuestion(this,'expectedDiff')" title="Paste a saved answer (double-click)" aria-label="Paste a saved answer"><i class="ti ti-clipboard-plus"></i></button></div>
@@ -6333,7 +6411,7 @@
 
       <div class="question-card${state.actualDiff > 0 ? ' done' : ''}" id="card-actual-diff" style="--q-color:#A78BFA">
         <div class="q-header-block" style="background:#A78BFA">
-          <div class="num">3</div>
+          <div class="num">2</div>
           <i class="ti ti-flame q-icon" aria-hidden="true"></i>
           <div class="title">Difficulty Today</div>
           <div class="q-actions"><button type="button" class="q-act q-reset-btn" onclick="resetQuestion(this,'actualDiff')" title="Reset this answer (double-click)" aria-label="Reset this answer"><i class="ti ti-refresh"></i></button><button type="button" class="q-act q-info-btn" data-tip="Be honest with yourself. Easy days are normal. Inflating difficulty helps no one and makes your own pattern unreadable." aria-label="What this is for"><i class="ti ti-info-circle"></i></button><button type="button" class="q-act q-copy-btn" onclick="copyQuestion(this,'actualDiff')" title="Copy this answer" aria-label="Copy this answer"><i class="ti ti-copy"></i></button><button type="button" class="q-act q-paste-btn" onclick="pasteQuestion(this,'actualDiff')" title="Paste a saved answer (double-click)" aria-label="Paste a saved answer"><i class="ti ti-clipboard-plus"></i></button></div>
@@ -6352,7 +6430,7 @@
 
       <div class="question-card${state.energyOut > 0 ? ' done' : ''}" id="card-energy-out" style="--q-color:#FF6B9D">
         <div class="q-header-block" style="background:#FF6B9D">
-          <div class="num">4</div>
+          <div class="num">3</div>
           <i class="ti ti-moon q-icon" aria-hidden="true"></i>
           <div class="title">Day's End Energy</div>
           <div class="q-actions"><button type="button" class="q-act q-reset-btn" onclick="resetQuestion(this,'energyOut')" title="Reset this answer (double-click)" aria-label="Reset this answer"><i class="ti ti-refresh"></i></button><button type="button" class="q-act q-info-btn" data-tip="Patterns tell us if work is fulfilling or draining you. We act before anyone burns out. This is how we protect you and the team." aria-label="What this is for"><i class="ti ti-info-circle"></i></button><button type="button" class="q-act q-copy-btn" onclick="copyQuestion(this,'energyOut')" title="Copy this answer" aria-label="Copy this answer"><i class="ti ti-copy"></i></button><button type="button" class="q-act q-paste-btn" onclick="pasteQuestion(this,'energyOut')" title="Paste a saved answer (double-click)" aria-label="Paste a saved answer"><i class="ti ti-clipboard-plus"></i></button></div>
@@ -9423,8 +9501,6 @@
     if (mode === 'in') {
       let n = 0;
       if (state.goal.trim()) n++;
-      if (state.blocker.has === false) n++;
-      else if (state.blocker.has === true && (state.blocker.what || '').trim() && (state.blocker.unblocker || '').trim()) n++;
       if (state.energyIn > 0) n++;
       if (state.expectedDiff) n++;
       return n;
@@ -9432,7 +9508,6 @@
       let n = 0;
       if (state.completion === 'fully') n++;
       else if (state.completion && (state.completionReason || '').trim()) n++;
-      if (allTasksComplete()) n++;
       if (state.actualDiff > 0) n++;
       if (state.energyOut > 0) n++;
       return n;
@@ -9446,7 +9521,7 @@
 
   // Total expected questions for the current mode (used for "X of Y done" hint)
   function getTotalQuestions() {
-    return mode === 'off' ? 2 : 4;
+    return mode === 'off' ? 2 : 3;
   }
 
   let wasAllDone = false;
@@ -9522,12 +9597,11 @@
 
     if (mode === 'in') {
       if (!state.goal.trim()) markMissing('goal');
-      if (state.blocker.has === null || (state.blocker.has === true && (!(state.blocker.what || '').trim() || !(state.blocker.unblocker || '').trim()))) markMissing('blocker');
       if (state.energyIn === 0) markMissing('energy-in');
       if (!state.expectedDiff) markMissing('difficulty');
     } else if (mode === 'out') {
       if (!state.completion || (state.completion !== 'fully' && !(state.completionReason || '').trim())) markMissing('completion');
-      if (state.completed.length === 0 || !allTasksComplete()) {
+      if (false) {
         markMissing('completed');
         // Red-pulse the specific missing wheel selectors
         const list = document.getElementById('completed-list');
@@ -9659,6 +9733,7 @@
   }
   // Warn before leaving with unsaved (unsubmitted) answers.
   window.addEventListener('beforeunload', function(e) {
+    if (window.__obxUpdating) return;   // self-update: the draft is already saved and restored after reload
     if (!_submitted && draftHasContent()) { e.preventDefault(); e.returnValue = ''; }
   });
 
@@ -9703,9 +9778,9 @@
       return;
     }
     const rawName = document.getElementById('name-input').value;
-    const name = formatName(rawName) || (authState ? (authState.name || authState.email) : '');
-    if (!authValid(60)) {
-      showAuthGate(authState ? 'Your sign-in expired. Sign in again; your answers are kept.' : '');
+    const name = formatName(rawName) || (authState ? (authState.official || '') : '');
+    if (!authValid()) {
+      showAuthGate('Sign in to send. Your answers are kept.');
       return;
     }
     if (!name) {
@@ -9777,8 +9852,8 @@
       for_day: forDayValue,
       id_token: authState.token
     };
-    // ?test=1 in the address: the server checks sign-in but writes nothing and posts nothing.
-    if (/[?&]test=1\b/.test(location.search)) params.dry_run = '1';
+    // ?dry=1 in the address: the server checks sign-in but writes nothing and posts nothing (?test=1 now sends for real).
+    if (/[?&]dry=1\b/.test(location.search)) params.dry_run = '1';
 
     if (mode === 'in') {
       params.goal = state.goal;
@@ -9788,6 +9863,7 @@
       params.energy_in = String(state.energyIn);
       params.expected_diff = String(DIFF_MAP[state.expectedDiff] || 0);
     } else if (mode === 'out') {
+      state.completed = [];
       params.completion = String(COMPLETION_MAP[state.completion] !== undefined ? COMPLETION_MAP[state.completion] : '');
       params.completion_reason = state.completionReason || '';
       // Numbered task list sorted by time spent, HIGHEST hours first (most significant work at the
@@ -9809,6 +9885,8 @@
         var projStr = t.projectCostCenter ? ' [' + whereLabel(t.projectCostCenter) + ']' : '';
         return num + '. ' + text + timeStr + projStr;
       }).join('\n');
+      // the goal check's tasks are the day's list (What Got Done is gone): "1. Task: Done", "2. Task: Still active - why"
+      if (!params.tasks_list && state.completionReason) params.tasks_list = String(state.completionReason).split('\n').filter(function (l) { return l.trim(); }).map(function (l, i) { return (i + 1) + '. ' + l.trim(); }).join('\n');
       // Per-project hours
       function projHours(p) {
         return state.completed
@@ -9818,7 +9896,7 @@
       params.project_a_hours = projHours('PROJECT A').toString();
       params.project_b_hours = projHours('PROJECT B').toString();
       params.studio_hours = projHours('STUDIO').toString();
-      params.total_hours = (totalMinutes() / 60).toString();
+      params.total_hours = String(window.__obxTotalHours ? window.__obxTotalHours : totalMinutes() / 60);   // hours from the Goal Check bar
       params.actual_diff = String(state.actualDiff);
       params.energy_out = String(state.energyOut);
     } else { // mode === 'off'
@@ -10373,6 +10451,12 @@
   // via the .pulse class so the bar's reset doesn't feel like it disappeared.
   let lastMsValue = 0;
   function msBarLoop() {
+    if (msBarLoop.css) return; msBarLoop.css = true;
+    { const f = document.getElementById('clock-progress-ms-fill'), t = document.getElementById('clock-progress-ms'), d = -(Date.now() % 1000) + 'ms';
+      if (!document.getElementById('obx-ms-css')) { const st = document.createElement('style'); st.id = 'obx-ms-css'; st.textContent = '@keyframes obxMsSweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes obxMsPulse{0%{background-color:rgba(255,255,255,0.32)}50%,100%{background-color:rgba(255,255,255,0.06)}}'; document.head.appendChild(st); }
+      if (f) { f.style.clipPath = 'none'; f.style.transformOrigin = 'left center'; f.style.willChange = 'transform'; f.style.animation = 'obxMsSweep 1s linear ' + d + ' infinite'; }
+      if (t) t.style.animation = 'obxMsPulse 1s ease-out ' + d + ' infinite'; }
+    return;
     const msFill = document.getElementById('clock-progress-ms-fill');
     const msTrack = document.getElementById('clock-progress-ms');
     const ms = Date.now() % 1000;
@@ -10446,7 +10530,10 @@
 
   window.onload = function() {
     loadAuth();
-    if (authValid(60)) { applyAuthToPage(); } else { showAuthGate(authState ? 'Your sign-in expired. Sign in again.' : ''); }
+    if (authValid()) { applyAuthToPage(); setTimeout(function() { if (!tokenFresh(300)) freshToken(); }, 1500); }
+    else { if (authState) clearAuth(); showAuthGate(''); }
+    setInterval(function() { if (authValid() && !tokenFresh(600) && document.visibilityState === 'visible' && navigator.onLine !== false) freshToken(); }, 5 * 60 * 1000);
+    window.addEventListener('online', function() { if (authValid() && !tokenFresh(300)) freshToken(); });
     startClock();
     updateDayDisplay();
     // Migrate any existing task data to new structure
@@ -10541,5 +10628,6 @@
   }
 </script>
 
+<script type="module" src="tasks-panel.js?v=411"></script>
 </body>
 </html>
