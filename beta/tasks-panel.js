@@ -4936,25 +4936,18 @@ function pollHTML(pid, c) {
   const votes = p.votes || {}, tot = Object.keys(votes).length, me = canonical(st.me), mineV = votes[me.replace(/\./g, ',')];
   const by = (p.opts || []).map((o, i) => Object.entries(votes).filter(([, v]) => v === i).map(([e]) => e.replace(/,/g, '.')));
   const canDecide = canonical(p.by) === me || (find(p.taskId) && canonical(ownerOf(find(p.taskId)) || '') === me);
-  const rows = (p.opts || []).map((o, i) => { const n = by[i].length, pct = tot ? Math.round(n / tot * 100) : 0, win = p.decided === i;
-    return `<button type="button" class="po${mineV === i ? ' mine' : ''}${win ? ' win' : ''}${p.closed ? ' shut' : ''}" data-pv="${esc(pid)}" data-i="${i}" ${p.closed ? 'disabled' : ''} style="--p:${pct}%"><span class="pf"></span><span class="pc">${win ? '<i class="ti ti-circle-check-filled"></i>' : mineV === i ? '<i class="ti ti-circle-dot-filled"></i>' : '<i class="ti ti-circle"></i>'}</span><span class="pt">${esc(o)}</span><span class="pv">${by[i].slice(0, 4).map(e => avatarHTML(e, 'sm')).join('')}</span><span class="pn">${tot ? pct + '%' : ''}</span></button>`; }).join('');
-  const foot = p.closed && p.decided != null ? `<div class="pd ok"><i class="ti ti-gavel"></i>Decided: <b>${esc((p.opts || [])[p.decided] || '')}</b>${p.decidedBy ? ' · by ' + esc(String(nameOf(p.decidedBy) || '').split(' ')[0]) : ''}</div>`
-    : `<div class="pd"><span>${tot} vote${tot === 1 ? '' : 's'}${p.closed ? ' · closed' : ''}</span>${canDecide && !p.closed ? `<button type="button" class="pdec" data-pd="${esc(pid)}">Decide…</button>` : ''}</div>`;
-  // the new look: who asked and when, every option with the people who picked it, who still has to vote, and the decision banner
-  const first = e => String(nameOf(e) || e || '').split(' ')[0];
-  const ago = x => { const ms = tsMs(x); return ms ? agoShort(ms / 1000) : ''; };
-  const state = p.closed ? (p.decided != null ? '<span class="pst ok"><i class="ti ti-gavel"></i>Decided</span>' : '<span class="pst sh"><i class="ti ti-lock"></i>Closed</span>') : '<span class="pst op"><i class="ti ti-point-filled"></i>Open</span>';
+  // clean v3: click an answer to vote (click another to change, click yours again to take it back);
+  // whoever asked or owns the task presses the gavel on an answer to decide, and can press another gavel to change it
   const tk = find(p.taskId), people = [...new Set([...(tk ? [ownerOf(tk), ...((tk.assigneeEmails || []).slice(1))] : []), p.by].filter(Boolean).map(canonical))];
-  const voted = new Set(Object.keys(votes).map(k => canonical(k.replace(/,/g, '.')))), waiting = people.filter(e => !voted.has(e));
-  const rows2 = (p.opts || []).map((o, i) => { const n = by[i].length, pct = tot ? Math.round(n / tot * 100) : 0, win = p.decided === i, lose = p.closed && p.decided != null && !win;
-    const who = by[i].length ? `<span class="pw">${by[i].slice(0, 5).map(e => avatarHTML(e, 'sm')).join('')}<em>${esc(by[i].slice(0, 3).map(first).join(', '))}${by[i].length > 3 ? ' +' + (by[i].length - 3) : ''}</em></span>` : '<span class="pw none">no votes</span>';
-    return `<button type="button" class="po2${mineV === i ? ' mine' : ''}${win ? ' win' : ''}${lose ? ' lose' : ''}${p.closed ? ' shut' : ''}" data-pv="${esc(pid)}" data-i="${i}" ${p.closed ? 'disabled' : ''} style="--p:${pct}%"><span class="pf"></span>`
-      + `<span class="pc">${win ? '<i class="ti ti-circle-check-filled"></i>' : mineV === i ? '<i class="ti ti-circle-dot-filled"></i>' : '<i class="ti ti-circle"></i>'}</span>`
-      + `<span class="pb"><span class="pt">${esc(o)}</span>${who}</span><span class="pn"><b>${n}</b>${tot ? `<small>${pct}%</small>` : ''}</span></button>`; }).join('');
-  const banner = p.closed && p.decided != null ? `<div class="pban">${p.decidedBy ? avatarHTML(p.decidedBy, 'sm') : ''}<i class="ti ti-gavel"></i><span>Decided <b>${esc((p.opts || [])[p.decided] || '')}</b>${p.decidedBy ? ` · by ${esc(first(p.decidedBy))}` : ''}${p.decidedAt ? ` · ${esc(ago(p.decidedAt))}` : ''}</span></div>` : '';
-  const foot2 = p.closed ? '' : `<div class="pd2"><span class="pwait"><span class="pcnt">${tot}/${people.length || tot} voted</span>${waiting.length ? `<span class="pwl">· waiting on</span>${waiting.slice(0, 6).map(e => avatarHTML(e, 'sm')).join('')}<em>${esc(waiting.slice(0, 3).map(first).join(', '))}</em>` : '<span class="pall"><i class="ti ti-checks"></i>Everyone voted</span>'}</span>${canDecide ? `<span class="pdh"><i class="ti ti-gavel"></i>double-click to decide</span>` : ''}</div>`;
-  return `<div class="obx-poll v2${p.closed ? ' closed' : ''}" data-pid="${esc(pid)}"><div class="ph2"><span class="ptag"><i class="ti ti-chart-bar"></i>DECISION</span>${state}<span class="pby">${p.by ? avatarHTML(p.by, 'sm') : ''}${esc(first(p.by))}${p.at ? ' · ' + esc(ago(p.at)) : ''}</span></div>`
-    + `<div class="pq">${esc(p.q || '')}</div>${banner}<div class="pl">${rows2}</div><div class="psum">${tot} vote${tot === 1 ? '' : 's'}${people.length ? ` of ${people.length}` : ''}</div>${foot2}</div>`;
+  const voted = new Set(Object.keys(votes).map(k => canonical(k.replace(/,/g, '.')))), waiting = p.closed ? [] : people.filter(e => !voted.has(e));
+  const decided = p.closed && p.decided != null;
+  const rows = (p.opts || []).map((o, i) => { const n = by[i].length, pct = tot ? Math.round(n / tot * 100) : 0, win = p.decided === i && decided, lose = decided && !win;
+    return `<div class="po3${mineV === i ? ' mine' : ''}${win ? ' win' : ''}${lose ? ' lose' : ''}" style="--p:${pct}%"><button type="button" class="pv3" data-pv="${esc(pid)}" data-i="${i}" ${decided ? 'disabled' : ''} title="${decided ? '' : mineV === i ? 'Your vote (click to take it back)' : 'Vote for this'}"><span class="pf"></span>`
+      + `<span class="pc">${win ? '<i class="ti ti-circle-check-filled"></i>' : mineV === i ? '<i class="ti ti-circle-dot-filled"></i>' : '<i class="ti ti-circle"></i>'}</span><span class="pt">${esc(o)}</span>`
+      + `<span class="pa">${by[i].slice(0, 4).map(e => avatarHTML(e, 'sm')).join('')}</span><span class="pn">${n || ''}</span></button>`
+      + (canDecide ? `<button type="button" class="pg${win ? ' on' : ''}" data-pdi="${esc(pid)}" data-i="${i}" title="${win ? 'Undo the decision' : 'Make this the decision'}"><i class="ti ti-gavel"></i></button>` : '') + `</div>`; }).join('');
+  const state = decided ? '<span class="pst ok">Decided</span>' : waiting.length ? `<span class="pst">${waiting.slice(0, 5).map(e => avatarHTML(e, 'sm')).join('')}<em>to vote</em></span>` : (tot ? '<span class="pst ok2"><i class="ti ti-checks"></i></span>' : '');
+  return `<div class="obx-poll v3${decided ? ' decided' : ''}" data-pid="${esc(pid)}"><div class="ph3"><i class="ti ti-chart-bar"></i><span class="pq">${esc(p.q || '')}</span>${state}</div><div class="pl">${rows}</div></div>`;
 }
 function paintPolls() {
   document.querySelectorAll('.obx-poll[data-pid], .obx-poll.ld').forEach(el => { const pid = el.dataset.pid || (el.closest('[data-poll]') || {}).dataset && el.closest('[data-poll]').dataset.poll; if (!pid) return; const h = pollHTML(pid); const w = document.createElement('div'); w.innerHTML = h; const n = w.firstElementChild; if (n && el.outerHTML !== n.outerHTML) el.replaceWith(n); });
@@ -4973,12 +4966,15 @@ async function pollVote(pid, i) {
 }
 let pollClickT = 0;
 async function pollDecideNow(pid, i) {
-  const p = POLL.map.get(pid); if (!p || p.closed) return;
+  const p = POLL.map.get(pid); if (!p) return;
   const me = canonical(st.me), canDecide = canonical(p.by) === me || (find(p.taskId) && canonical(ownerOf(find(p.taskId)) || '') === me);
   if (!canDecide) { toast('Only the person who asked or the task owner can decide.'); return; }
-  const f = { closed: true, decided: i, decidedBy: me, decidedAt: serverTimestamp(), updatedAt: serverTimestamp() };
-  Object.assign(p, f); paintPolls(); setTimeout(() => { const el = document.querySelector(`.obx-poll[data-pid="${CSS.escape(pid)}"] .win`); if (el) confetti(el); }, 60);
-  try { await updateDoc(doc(db, 'polls', pid), f); if (CM.id === p.taskId) addComment(p.taskId, `Decided: **${(p.opts || [])[i]}**\n> ${p.q}`, 'comment'); } catch (err) { toast('Not saved: ' + (err.code || err.message)); }
+  const undo = p.closed && p.decided === i;   // pressing the decided answer again takes the decision back
+  const f = undo ? { closed: false, decided: null, updatedAt: serverTimestamp() } : { closed: true, decided: i, decidedBy: me, decidedAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  const before = { closed: !!p.closed, decided: p.decided == null ? null : p.decided };
+  Object.assign(p, f); paintPolls(); if (!undo) setTimeout(() => { const el = document.querySelector(`.obx-poll[data-pid="${CSS.escape(pid)}"] .win`); if (el) confetti(el); }, 60);
+  try { await updateDoc(doc(db, 'polls', pid), f); record({ label: undo ? 'Decision undone' : 'Decided', undo: () => { Object.assign(p, before); paintPolls(); return updateDoc(doc(db, 'polls', pid), { ...before, updatedAt: serverTimestamp() }); }, redo: () => pollDecideNow(pid, i) }); }
+  catch (err) { Object.assign(p, before); paintPolls(); toast('Not saved: ' + (err.code || err.message)); }
 }
 function pollDecideMenu(btn, pid) {
   const p = POLL.map.get(pid); if (!p) return;
@@ -5018,8 +5014,11 @@ function pollForm(anchor, onDone) {
 document.addEventListener('click', e => {
   const v = e.target.closest && e.target.closest('[data-pv]'); if (v) { e.preventDefault(); e.stopPropagation();
     // one click = vote; a double click = make it the decision (for whoever asked or owns the task)
-    const pid = v.dataset.pv, i = +v.dataset.i; clearTimeout(pollClickT); if (e.detail >= 2) { pollDecideNow(pid, i); return; }
-    pollClickT = setTimeout(() => pollVote(pid, i), 240); return; }
+    const pid = v.dataset.pv, i = +v.dataset.i; const row = v.closest('.po3');
+    if (e.detail >= 2) { const p = POLL.map.get(pid), me = canonical(st.me); if (p && (canonical(p.by) === me || (find(p.taskId) && canonical(ownerOf(find(p.taskId)) || '') === me))) { if (row) { row.classList.remove('stamp'); void row.offsetWidth; row.classList.add('stamp'); } pollDecideNow(pid, i); } return; }   // double click = decide
+    if (row) { row.classList.remove('tap'); void row.offsetWidth; row.classList.add('tap'); }   // instant press feedback
+    pollVote(pid, i); return; }
+  const g = e.target.closest && e.target.closest('[data-pdi]'); if (g) { e.preventDefault(); e.stopPropagation(); const row = g.closest('.po3'); if (row) { row.classList.remove('stamp'); void row.offsetWidth; row.classList.add('stamp'); } pollDecideNow(g.dataset.pdi, +g.dataset.i); return; }
   const d = e.target.closest && e.target.closest('[data-pd]'); if (d) { e.preventDefault(); e.stopPropagation(); pollDecideMenu(d, d.dataset.pd); }
 }, true);
 // ===== The message box is a small version of the task page editor: same blocks, same drawing, same shortcuts =====
@@ -9310,3 +9309,12 @@ document.addEventListener('scroll', e => {
   if ((c.overflowX === 'hidden' || c.overflowX === 'clip') && el.scrollLeft && !el.closest('#obx-tl-scroll, .obx-strip, .colorbar')) el.scrollLeft = 0;
 }, true);
 { const q = byId('obx-qbar'); if (q) { q.scrollTop = 0; } }
+// the browser's "scroll into view" also shifts boxes that are not meant to scroll; put them back right after
+{ const _siv = Element.prototype.scrollIntoView;
+  const fixUp = el => { for (let a = el && el.parentElement; a && a !== document.body; a = a.parentElement) { if (!a.scrollTop && !a.scrollLeft) continue; const c = getComputedStyle(a);
+      if ((c.overflowY === 'hidden' || c.overflowY === 'clip') && a.scrollTop) a.scrollTop = 0;
+      if ((c.overflowX === 'hidden' || c.overflowX === 'clip') && a.scrollLeft && !a.closest('#obx-tl-scroll, .colorbar')) a.scrollLeft = 0; }
+    if (window.scrollY && document.body.classList.contains('obx-open')) window.scrollTo(0, 0); };
+  Element.prototype.scrollIntoView = function (o) { const r = _siv.call(this, o); try { fixUp(this); setTimeout(() => fixUp(this), 120); setTimeout(() => fixUp(this), 700); } catch (e) {} return r; };
+  // and once on load, in case it already happened
+  setTimeout(() => { ['obx-qbar', 'obx-info-body'].forEach(id => { const x = byId(id); if (x && x.scrollTop && getComputedStyle(x).overflowY === 'hidden') x.scrollTop = 0; }); }, 1500); }

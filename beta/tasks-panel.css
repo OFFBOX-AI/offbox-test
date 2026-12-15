@@ -4810,3 +4810,36 @@ body.obx-away *, body.obx-away *::before, body.obx-away *::after { animation-pla
 #obx-cmts .obx-cmts-l > .obx-cm { content-visibility: visible !important; contain-intrinsic-size: none !important; }
 .obx-poll.v2 .pdh { display: inline-flex; align-items: center; gap: 4px; font: 500 10px 'IBM Plex Mono', monospace; color: rgba(255,200,60,0.75); white-space: nowrap; }
 .obx-poll.v2 .po2 { user-select: none; }
+/* ===== decision box v3: clean ===== */
+.obx-poll.v3 { min-width: 240px; max-width: 480px; }
+.obx-poll.v3 .ph3 { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 6px; }
+.obx-poll.v3 .ph3 > .ti { color: #FFC83C; font-size: 15px; margin-top: 1px; }
+.obx-poll.v3 .pq { flex: 1; font: 600 13px/1.35 'IBM Plex Sans', system-ui, sans-serif; color: #F4F4F4; }
+.obx-poll.v3 .pst { flex: none; display: inline-flex; align-items: center; gap: 0; margin-top: 1px; font: 600 9.5px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.5); }
+.obx-poll.v3 .pst em { font-style: normal; margin-left: 5px; } .obx-poll.v3 .pst .obx-avatar + .obx-avatar { margin-left: -5px; }
+.obx-poll.v3 .pst.ok { color: #39D98A; letter-spacing: 1px; text-transform: uppercase; } .obx-poll.v3 .pst.ok2 { color: #39D98A; font-size: 13px; }
+.obx-poll.v3 .obx-avatar { width: 16px !important; height: 16px !important; font-size: 6.5px; border: 1.5px solid #17181B; }
+.obx-poll.v3 .pl { display: flex; flex-direction: column; gap: 4px; }
+.obx-poll.v3 .po3 { position: relative; display: flex; align-items: stretch; gap: 4px; }
+.obx-poll.v3 .pv3 { position: relative; overflow: hidden; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 9px; border: 1px solid rgba(255,255,255,0.1); border-radius: 9px; background: rgba(255,255,255,0.03); color: #EDEDED; text-align: left; cursor: pointer; user-select: none; font: 500 12.5px 'IBM Plex Sans', system-ui, sans-serif; transition: border-color 0.15s, background 0.15s, transform 0.12s; }
+.obx-poll.v3 .pv3:hover:not(:disabled) { border-color: rgba(67,217,255,0.5); background: rgba(67,217,255,0.06); }
+.obx-poll.v3 .pv3:active:not(:disabled) { transform: scale(0.98); }
+.obx-poll.v3 .pv3:disabled { cursor: default; }
+.obx-poll.v3 .pf { position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); background: rgba(67,217,255,0.13); transition: width 0.45s cubic-bezier(0.22,0.61,0.36,1); pointer-events: none; }
+.obx-poll.v3 .pv3 > span:not(.pf) { position: relative; }
+.obx-poll.v3 .pc { font-size: 15px; color: rgba(230,230,230,0.4); display: inline-flex; }
+.obx-poll.v3 .pt { flex: 1; min-width: 0; font-weight: 600; }
+.obx-poll.v3 .pa { display: inline-flex; } .obx-poll.v3 .pa .obx-avatar + .obx-avatar { margin-left: -5px; }
+.obx-poll.v3 .pn { min-width: 10px; text-align: right; font: 600 11.5px 'IBM Plex Mono', monospace; color: #fff; }
+.obx-poll.v3 .po3.mine .pv3 { border-color: rgba(67,217,255,0.6); } .obx-poll.v3 .po3.mine .pc { color: #43D9FF; }
+.obx-poll.v3 .po3.win .pv3 { border-color: rgba(57,217,138,0.75); background: rgba(57,217,138,0.08); } .obx-poll.v3 .po3.win .pf { background: rgba(57,217,138,0.2); } .obx-poll.v3 .po3.win .pc { color: #39D98A; }
+.obx-poll.v3 .po3.lose { opacity: 0.45; }
+.obx-poll.v3 .pg { flex: none; width: 28px; border: 1px solid rgba(255,200,60,0.25); border-radius: 9px; background: transparent; color: rgba(255,200,60,0.55); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; opacity: 0; transition: opacity 0.15s, background 0.15s, color 0.15s; }
+.obx-poll.v3 .po3:hover .pg, .obx-poll.v3 .pg.on { opacity: 1; } .obx-poll.v3 .pg:hover { background: rgba(255,200,60,0.15); color: #FFC83C; } .obx-poll.v3 .pg.on { color: #39D98A; border-color: rgba(57,217,138,0.6); background: rgba(57,217,138,0.12); }
+/* feedback: a tap ripple on vote, a gavel stamp on decide */
+.obx-poll.v3 .po3.tap .pv3 { animation: obxPollTap 0.35s ease-out; }
+@keyframes obxPollTap { 0% { box-shadow: 0 0 0 0 rgba(67,217,255,0.55); } 100% { box-shadow: 0 0 0 8px rgba(67,217,255,0); } }
+.obx-poll.v3 .po3.stamp .pv3 { animation: obxPollStamp 0.5s cubic-bezier(0.2,1.4,0.4,1); }
+.obx-poll.v3 .po3.stamp .pg i { animation: obxGavel 0.5s ease-out; }
+@keyframes obxPollStamp { 0% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(57,217,138,0.7); } 60% { transform: scale(1.02); } 100% { transform: none; box-shadow: 0 0 0 10px rgba(57,217,138,0); } }
+@keyframes obxGavel { 0% { transform: rotate(0); } 35% { transform: rotate(-35deg); } 60% { transform: rotate(12deg); } 100% { transform: rotate(0); } }
