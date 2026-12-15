@@ -9565,7 +9565,12 @@ function ckNext(t) {
   const it = ckItems(t), open = it.map((x, k) => [x, k]).filter(([x]) => !x.done); if (!open.length) { toast('Every checklist item is done.'); return; }
   const nx = open.find(([, k]) => k > CK_AT) || open[0]; CK_AT = nx[1]; const x = nx[0];
   const flash = el => { if (!el) return; el.classList.remove('obx-cknext'); void el.offsetWidth; el.classList.add('obx-cknext'); setTimeout(() => el.classList.remove('obx-cknext'), 1800); };
-  if (x.where === 'page') { const sc = byId('obx-docscroll'); if (sc && x.el.isConnected) { const d = x.el.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight / 3; sc.scrollTo({ top: sc.scrollTop + d, behavior: 'smooth' }); } flash(x.el); return; }
+  // page item: comments fold away so nothing covers it; comment item: comments open full
+  const cbox = byId('obx-cmts'), fold = () => { const f = cbox && cbox.querySelector('.cmfold'); if (f) f.click(); };
+  const setFull = on => { document.body.classList.toggle('obx-cm-full', on); try { LS.set('obx_cm_full', on); if (typeof cmFullBtn === 'function') cmFullBtn(cbox); } catch (e) {} };
+  if (x.where === 'page') { setFull(false); if (cbox && !cbox.classList.contains('min')) fold(); }
+  else { if (cbox && cbox.classList.contains('min')) fold(); setFull(true); }
+  if (x.where === 'page') { const sc = byId('obx-docscroll'); if (sc && x.el.isConnected) setTimeout(() => { const d = x.el.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight / 3; sc.scrollTo({ top: sc.scrollTop + d, behavior: 'smooth' }); }, 260); flash(x.el); return; }
   if (typeof cmGo === 'function') cmGo(t.id, x.cid);
   setTimeout(() => { const b = document.querySelector(`.obx-cm[data-cid="${CSS.escape(x.cid)}"]`) || document.querySelector(`[data-cid="${CSS.escape(x.cid)}"]`); const lis = b ? [...b.querySelectorAll('li')].filter(li => /\[ \]|ckb|input/.test(li.innerHTML) || li.querySelector('.ckb, input')) : []; flash(lis[x.i] || b); }, 700);
 }
