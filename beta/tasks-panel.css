@@ -5377,3 +5377,7 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 /* v520: resize bar is glass, just a little less see-through than the panel (not solid) */
 #obx-findp .fgrip { background: rgba(19,19,19,0.38) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 #obx-findp .fgrip:hover, #obx-findp .fgrip.on { background: rgba(26,30,34,0.46) !important; }
+/* v521: hovering or holding the resize bar outlines the whole bar; the fold-away is smoother */
+#obx-findp .fgrip { border-radius: 0 0 6px 6px; transition: box-shadow 0.15s ease, background 0.15s ease; }
+#obx-findp .fgrip:hover, #obx-findp .fgrip.on { border-top-color: transparent !important; box-shadow: inset 0 0 0 1px rgba(67,217,255,0.6), 0 0 10px rgba(67,217,255,0.15) !important; }
+#obx-findp.shrink { animation: obxFindShrink 0.2s cubic-bezier(.4,0,.2,1) both !important; }
