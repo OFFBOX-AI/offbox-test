@@ -5415,3 +5415,5 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-status-menu .obx-msmall button:hover { background: rgba(255,255,255,0.09); color: #fff; }
 .obx-status-menu .obx-msmall button.danger { color: #FF6B6B; border-color: rgba(255,107,107,0.3); }
 .obx-status-menu .obx-msmall button.danger:hover { background: rgba(255,107,107,0.12); }
+/* v533: status chips keep their own colour on hover (the menu's generic grey hover was darkening Done and the blockers) */
+.obx-status-menu button.obx-mchip:not([style*="E6E6E6"]):hover { background-color: var(--s) !important; }
