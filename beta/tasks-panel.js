@@ -5765,7 +5765,6 @@ function mergeIncoming0(inc) {
     gn.forEach((t, id) => { delete b[id]; });
   }
   const orderChanged = JSON.stringify(order) !== JSON.stringify(prev.order || []);
-  if (window.__obxDocLog) { const io = inc.order || [], po = prev.order || []; window.__obxDocLog.push({ at: Math.round(performance.now() % 100000), pend: DOC._snapPending, cache: DOC._snapCache, od: DOC.orderDirty, dirty: DOC.dirty.size, miss: po.filter(x => !io.includes(x)).length, extra: io.filter(x => !po.includes(x)).length, ch: orderChanged }); }
   DOC.data = Object.assign({}, inc, { b, order });
   if (orderChanged) renderDoc(true);
   else {   /* the database hands fields back in a different order: compare content, not key order (every save used to redraw every block) */
@@ -6247,7 +6246,7 @@ function typingCalm() {
   clearTimeout(DOC._calmT); DOC._calmT = setTimeout(() => { (DOC._calm || []).forEach(a => { try { if (a.playState === 'paused') a.play(); } catch (e) {} }); DOC._calm = null; }, DOC._calmMs || 1200); DOC._calmMs = 0;
 }
 /* the same calm while scrolling anywhere (lists, All tasks, the page): scrolling ran at ~27ms a frame with every decoration moving, 16ms without */
-{ const onScroll = () => { if (!DOC._calm) DOC._calmMs = 500; else if (DOC._calmMs !== 0) DOC._calmMs = 500; typingCalm(); };
+{ const onScroll = () => { DOC._calmMs = 500; typingCalm(); };
   document.addEventListener('scroll', onScroll, { capture: true, passive: true }); document.addEventListener('wheel', onScroll, { capture: true, passive: true }); }
 function onDocInput(e) {
   const ed = curEd();
@@ -10050,70 +10049,3 @@ document.addEventListener('click', e => {   // crumbs outside the task rows too 
   e.preventDefault(); e.stopPropagation(); crumbGo(piece.dataset.node, null);
 }, true);
 
-/* performance probe: only with ?perf=1 in the address. Times the main painting steps; read window.__obxPerf. Off for everyone else. */
-if (/[?&]perf=1/.test(location.search)) { window.__obxPerf = {}; const P = window.__obxPerf; let depth = 0;
-  const W = (n, f) => function () { depth++; const t = performance.now(); try { return f.apply(this, arguments); } finally { depth--; const d = performance.now() - t, e = P[n] || (P[n] = { n: 0, ms: 0, max: 0, self: 0 }); e.n++; e.ms += d; if (d > e.max) e.max = d; } };
-  try { paintTab = W('paintTab', paintTab); } catch (e) {}
-  try { applySide = W('applySide', applySide); } catch (e) {}
-  try { rolledStatus = W('rolledStatus', rolledStatus); } catch (e) {}
-  try { rollupParents = W('rollupParents', rollupParents); } catch (e) {}
-  try { healGoals = W('healGoals', healGoals); } catch (e) {}
-  try { render = W('render', render); } catch (e) {}
-  try { renderTree = W('renderTree', renderTree); } catch (e) {}
-  try { paintUndo = W('paintUndo', paintUndo); } catch (e) {}
-  try { selectTask = W('selectTask', selectTask); } catch (e) {}
-  try { paintInfo = W('paintInfo', paintInfo); } catch (e) {}
-  try { drawBlockLinks = W('drawBlockLinks', drawBlockLinks); } catch (e) {}
-  try { paintBlHot = W('paintBlHot', paintBlHot); } catch (e) {}
-  try { paintTreeFold = W('paintTreeFold', paintTreeFold); } catch (e) {}
-  try { paintFoldAll = W('paintFoldAll', paintFoldAll); } catch (e) {}
-  try { paintRow = W('paintRow', paintRow); } catch (e) {}
-  try { renderViewers = W('renderViewers', renderViewers); } catch (e) {}
-  try { renderOnline = W('renderOnline', renderOnline); } catch (e) {}
-  try { paintPresCard = W('paintPresCard', paintPresCard); } catch (e) {}
-  try { applyPresRings = W('applyPresRings', applyPresRings); } catch (e) {}
-  try { syncMyDay = W('syncMyDay', syncMyDay); } catch (e) {}
-  try { renderToday = W('renderToday', renderToday); } catch (e) {}
-  try { paintParents = W('paintParents', paintParents); } catch (e) {}
-  try { syncWhatGotDone = W('syncWhatGotDone', syncWhatGotDone); } catch (e) {}
-  try { paintMe = W('paintMe', paintMe); } catch (e) {}
-  try { paintFoot = W('paintFoot', paintFoot); } catch (e) {}
-  try { paintFilter = W('paintFilter', paintFilter); } catch (e) {}
-  try { paintZones = W('paintZones', paintZones); } catch (e) {}
-  try { paintIslLog = W('paintIslLog', paintIslLog); } catch (e) {}
-  try { paintTimeline = W('paintTimeline', paintTimeline); } catch (e) {}
-  try { paintMain = W('paintMain', paintMain); } catch (e) {}
-  try { paintBlockers = W('paintBlockers', paintBlockers); } catch (e) {}
-  try { cmLayout = W('cmLayout', cmLayout); } catch (e) {}
-  try { paintPolls = W('paintPolls', paintPolls); } catch (e) {}
-  try { docOpen = W('docOpen', docOpen); } catch (e) {}
-  try { docClose = W('docClose', docClose); } catch (e) {}
-  try { fillTaskLinks = W('fillTaskLinks', fillTaskLinks); } catch (e) {}
-  try { renderDoc = W('renderDoc', renderDoc); } catch (e) {}
-  try { snapGrid = W('snapGrid', snapGrid); } catch (e) {}
-  try { drawDecor = W('drawDecor', drawDecor); } catch (e) {}
-  try { renderBlockAt = W('renderBlockAt', renderBlockAt); } catch (e) {}
-  try { snapMedia = W('snapMedia', snapMedia); } catch (e) {}
-  try { syncAnims = W('syncAnims', syncAnims); } catch (e) {}
-  try { paintCaret = W('paintCaret', paintCaret); } catch (e) {}
-  try { paintDocPeople = W('paintDocPeople', paintDocPeople); } catch (e) {}
-  try { fitDock = W('fitDock', fitDock); } catch (e) {}
-  try { placeInfo = W('placeInfo', placeInfo); } catch (e) {}
-  try { fitSide = W('fitSide', fitSide); } catch (e) {}
-  try { paintComments = W('paintComments', paintComments); } catch (e) {}
-  try { layoutMedia = W('layoutMedia', layoutMedia); } catch (e) {}
-  try { drawPageMarks = W('drawPageMarks', drawPageMarks); } catch (e) {}
-  try { fitCrumb = W('fitCrumb', fitCrumb); } catch (e) {}
-  try { fitCrumbs = W('fitCrumbs', fitCrumbs); } catch (e) {}
-  try { paintCur = W('paintCur', paintCur); } catch (e) {}
-  try { fitGrips = W('fitGrips', fitGrips); } catch (e) {}
-  try { paintRemoteCarets = W('paintRemoteCarets', paintRemoteCarets); } catch (e) {}
-  try { paintDay = W('paintDay', paintDay); } catch (e) {}
-  try { cmReaders = W('cmReaders', cmReaders); } catch (e) {}
-  try { cmMarkSeen = W('cmMarkSeen', cmMarkSeen); } catch (e) {}
-  try { paintBell = W('paintBell', paintBell); } catch (e) {}
-  try { paintUnread = W('paintUnread', paintUnread); } catch (e) {}
-  try { paintInbox = W('paintInbox', paintInbox); } catch (e) {}
-  try { healBlockers = W('healBlockers', healBlockers); } catch (e) {}
-  try { tmPaint = W('tmPaint', tmPaint); } catch (e) {}
-}
