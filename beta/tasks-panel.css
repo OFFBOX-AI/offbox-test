@@ -5343,3 +5343,7 @@ body.obx-finding #obx-menu, body.obx-finding .obx-menu, body.obx-finding .obx-pi
 #obx-findp .fr { scrollbar-width: thin; scrollbar-color: rgba(67,217,255,0.45) transparent; }
 #obx-findp .fr::-webkit-scrollbar { width: 6px; } #obx-findp .fr::-webkit-scrollbar-track { background: transparent; margin: 6px 0; }
 #obx-findp .fr::-webkit-scrollbar-thumb { background: rgba(67,217,255,0.35); border-radius: 3px; } #obx-findp .fr::-webkit-scrollbar-thumb:hover { background: rgba(67,217,255,0.65); }
+/* v510: picked / hovered card outline follows the card's own shape; while dragging a card the search steps aside */
+#obx-findp .it.card.on, #obx-findp .it.card:hover { box-shadow: none !important; filter: drop-shadow(1px 0 0 #43D9FF) drop-shadow(-1px 0 0 #43D9FF) drop-shadow(0 1px 0 #43D9FF) drop-shadow(0 -1px 0 #43D9FF) drop-shadow(0 0 6px rgba(67,217,255,0.35)); }
+body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0.15s ease; }
+#obx-findp .it.card { cursor: grab; }

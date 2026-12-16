@@ -1541,7 +1541,7 @@ function openFind() {
   let p = byId('obx-findp');
   if (!p) {
     p = document.createElement('div'); p.id = 'obx-findp';
-    p.innerHTML = '<span class="fbg"><i></i><i></i><i></i><i></i></span><span class="fglow"></span><div class="fi"><i class="ti ti-search"></i><input id="obx-findq" placeholder="Search tasks, pages, comments, people…" autocomplete="off" spellcheck="false"><span class="ld"><i></i><i></i><i></i></span><div class="ftabs" id="obx-ftabs"><button data-t="all" class="on" title="Everything"><i class="ti ti-layout-grid"></i></button><button data-t="tk" title="Tasks only"><i class="ti ti-checklist"></i></button><button data-t="cm" title="Comments only"><i class="ti ti-message-circle"></i></button><button data-t="pg" title="Task details only"><i class="ti ti-file-text"></i></button></div><kbd title="Tap Shift once to close">⇧ Shift</kbd></div><div class="fr" id="obx-findr"></div>';
+    p.innerHTML = '<span class="fbg"><i></i><i></i><i></i><i></i></span><span class="fglow"></span><div class="fi"><i class="ti ti-search"></i><input id="obx-findq" placeholder="Search anything…   (tap ⇧ Shift to close)" autocomplete="off" spellcheck="false"><span class="ld"><i></i><i></i><i></i></span><div class="ftabs" id="obx-ftabs"><button data-t="all" class="on" title="Everything"><i class="ti ti-layout-grid"></i></button><button data-t="tk" title="Tasks only"><i class="ti ti-checklist"></i></button><button data-t="cm" title="Comments only"><i class="ti ti-message-circle"></i></button><button data-t="pg" title="Task details only"><i class="ti ti-file-text"></i></button></div></div><div class="fr" id="obx-findr"></div>';
     document.body.appendChild(p);
     const q = byId('obx-findq'), r = byId('obx-findr'); let sel = 0, flat = [];
     const STAT = { blocked: 'blocked', waiting: 'blocked', active: 'active', doing: 'active', done: 'done', finished: 'done', todo: 'todo', paused: 'parked', backlog: 'backlog' };
@@ -1594,7 +1594,7 @@ function openFind() {
       flat = groups.flatMap(g => g[3]); sel = Math.min(sel, Math.max(0, flat.length - 1));
       const chips = (fLate ? '<span class="fc">LATE</span>' : '') + (fStat ? `<span class="fc">${esc(LABEL[fStat] || fStat)}</span>` : '') + (fWho ? `<span class="fc">${esc(String(nameOf(fWho) || '').split(' ')[0])}</span>` : '');
       let i = -1; const row = h => { i++; const on = i === sel ? ' on' : '', b = stOf(h.t), col = COLOR[b] || '#888', tn = esc(h.t.name);
-        if (h.kind === 'tk') return `<div class="it card${on}" data-i="${i}"><div class="obx-row fr-row" data-id="${esc(h.tid)}"></div></div>`;
+        if (h.kind === 'tk') return `<div class="it card${on}" data-i="${i}" data-id="${esc(h.tid)}"><div class="obx-row fr-row" data-id="${esc(h.tid)}"></div></div>`;
         if (h.kind === 'pg') return `<div class="it${on}" data-i="${i}"><i class="ti ti-file-text ic"></i><div class="tx"><b class="sn">${fMark(h.txt, ws, 90)}</b><span>${tn}</span></div></div>`;
         const kd = h.c.kind === 'block' ? '<i class="k bl">BLOCKER</i>' : h.c.kind === 'unblock' ? '<i class="k ok">SOLVED</i>' : '';
         return `<div class="it cmi${on}" data-i="${i}">${typeof avatarHTML === 'function' ? avatarHTML(h.c.by, 'sm') : '<i class="ti ti-message-circle ic"></i>'}<div class="tx"><span class="who">${esc(String(h.c.byName || nameOf(h.c.by) || '').split(' ')[0])} ${kd}<small>${h.ms ? esc(agoShort(h.ms)) + ' ago' : ''}</small></span><b class="sn">${fMark(fPlain(h.c.text), ws, 140)}</b><span class="on-t"><i class="dot" style="background:${col}"></i>${tn}</span></div></div>`; };
@@ -1614,13 +1614,15 @@ function openFind() {
       else if (ev.key === 'Enter' && flat[sel]) { ev.preventDefault(); go(flat[sel]); }
     });
     r.addEventListener('mousedown', ev => { const it = ev.target.closest('.it'); if (!it) return; const h = flat[Number(it.dataset.i)];
-      if (it.classList.contains('card')) { if (ev.target.closest('.obx-chip, .obx-more, button, input, a, .obx-crumb, .obx-av, .obx-act')) return; ev.preventDefault(); go(h); return; }   // status chip, menu etc. work exactly like This week
+      if (it.classList.contains('card')) return;   // cards: a click opens (below); pressing and moving drags it like This week
       ev.preventDefault(); go(h); });
+    r.addEventListener('click', ev => { const it = ev.target.closest('.it.card'); if (!it || document.body.classList.contains('obx-dd')) return; if (ev.target.closest('.obx-chip, .obx-more, button, input, a, .obx-crumb, .obx-av, .obx-act')) return; go(flat[Number(it.dataset.i)]); });
     document.addEventListener('mousedown', ev => { const pp = byId('obx-findp'); if (pp && !pp.hidden && !pp.contains(ev.target) && !ev.target.closest('#obx-findb, #obx-menu, .obx-menu, .obx-pick, .obx-toast, [role="dialog"]')) closeFind(); }, true);
     addEventListener('resize', () => { const pp = byId('obx-findp'); if (pp && !pp.hidden) findPlace(); });
     document.addEventListener('click', ev => { const pp = byId('obx-findp'); if (pp && !pp.hidden && ev.target.closest('#obx-menu, .obx-menu')) setTimeout(() => { if (!pp.hidden) paint(); }, 450); }, true);   // a status picked from a card's menu shows at once
     byId('obx-ftabs').addEventListener('mousedown', ev => { const bt = ev.target.closest('button'); if (!bt) return; ev.preventDefault(); FIND.tab = bt.dataset.t; byId('obx-ftabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt)); sel = 0; paint(); q.focus(); });
     findCloneRowCss();
+    try { ddSortable(r, 'row', { draggable: '.it.card', filter: '.obx-chip, .obx-more, input, button' }); } catch (e) {}   // drag a result card anywhere, like from This week
     p._paint = paint;
   }
   findPlace(); p.hidden = false; document.body.classList.add('obx-finding'); byId('obx-findb') && byId('obx-findb').classList.add('on');
