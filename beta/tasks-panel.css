@@ -5279,3 +5279,19 @@ body.obx-finding .obx-hdr .obx-isl-cap { opacity: 0; transition: opacity 0.15s e
 .obx-flines i { height: 2px; width: 14px; }
 .obx-flines b { font-size: 8.5px; line-height: 5px; margin-left: 3px; }
 .obx-dlist.obx-fold1 { margin-bottom: 0 !important; }
+/* search: quick actions on a task card (show on hover or when picked with the arrows) */
+#obx-findp .it.card { position: relative; }
+#obx-findp .it.card .fa { position: absolute; right: 44px; top: 50%; transform: translateY(-50%) scale(0.9); display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s ease, transform 0.15s ease; pointer-events: none; }
+#obx-findp .it.card:hover .fa, #obx-findp .it.card.on .fa { opacity: 1; transform: translateY(-50%) scale(1); pointer-events: auto; }
+#obx-findp .it.card .fa button { width: 26px; height: 26px; border-radius: 5px; border: 1px solid rgba(67,217,255,0.5); background: #06080b; color: #43D9FF; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+#obx-findp .it.card .fa button:hover { background: #43D9FF; color: #06080b; }
+#obx-findp .em b { color: #43D9FF; font-weight: 600; }
+/* v502: the folded strip mirrors each status like its row bar: Active glides, Blocked dashes, Paused shows, Done green */
+.obx-flines i { height: 3px; position: relative; overflow: hidden; border-radius: 1px; }
+.obx-flines i.k-parked { --k: #7D93A8; background: repeating-linear-gradient(90deg, #7D93A8 0 4px, rgba(125,147,168,0.35) 4px 6px) !important; opacity: 1; }
+.obx-flines i.k-blocked { background: repeating-linear-gradient(90deg, #FFB800 0 3px, #141414 3px 5px) !important; }
+.obx-flines i.k-unblock { background: #FFB800 !important; }
+.obx-flines i.k-active { background: #43D9FF !important; animation: obxBreatheBar 4s ease-in-out infinite !important; }
+.obx-flines i.k-active::before { content: ''; position: absolute; top: 0; bottom: 0; left: -100%; width: 200%; background: linear-gradient(90deg, rgba(255,255,255,0) 25%, rgba(255,255,255,0.85) 45%, rgba(255,255,255,0) 65%) 0 0 / 50% 100% repeat-x; animation: obxStripGlide 1.8s linear infinite; }
+@keyframes obxStripGlide { from { transform: translateX(0); } to { transform: translateX(50%); } }
+@media (prefers-reduced-motion: reduce) { .obx-flines i::before { animation: none !important; } }

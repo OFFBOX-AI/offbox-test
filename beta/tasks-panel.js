@@ -1547,15 +1547,18 @@ function openFind() {
     const STAT = { blocked: 'blocked', waiting: 'blocked', active: 'active', doing: 'active', done: 'done', finished: 'done', todo: 'todo', paused: 'parked', backlog: 'backlog' };
     const go = h => { closeFind(); if (!h) return; selectTask(h.tid); try { revealInTree(h.tid, true); } catch (e) {}
       if (h.kind === 'pg') { try { aiShowOpen('page'); aiHighlight(h.tid, { bids: [h.bid], phrase: h.ph || '' }); } catch (e) {} }
-      else if (h.kind === 'cm') { try { aiShowOpen('cm'); cmGo(h.tid, h.cid); } catch (e) {} } };
+      else if (h.kind === 'cm') { try { aiShowOpen('cm'); cmGo(h.tid, h.cid); } catch (e) {} }
+      else if (h.kind === 'cmo') { try { aiShowOpen('cm'); } catch (e) {} } };
     const paint = () => {
       const raw = fNorm(q.value).split(/\s+/).filter(Boolean), pool = new Map(st.open); st.closedToday.forEach((v, k) => pool.set(k, v));
       const tOk = id => { const t = pool.get(id); return t && !t.archived; };
       // filters: a status word, or a teammate's first name, narrows instead of matching text
-      let fStat = '', fWho = ''; const ws = [];
-      raw.forEach(w => { if (!fStat && STAT[w]) { fStat = STAT[w]; return; } const pp = !fWho && w.length >= 3 && (st.people || []).find(x => fNorm(String(x.name || '').split(' ')[0]).startsWith(w)); if (pp) { fWho = canonical(pp.email); return; } ws.push(w); });
+      let fStat = '', fWho = '', fLate = false; const ws = [];
+      const FILL = new Set(['on', 'by', 'for', 'of', 'the', 'is', 'in', 'with', 'tasks', 'task', 'show', 'me', 'all']);
+      raw.forEach(w => { if (!fStat && STAT[w]) { fStat = STAT[w]; return; } if (/^(late|overdue)$/.test(w)) { fLate = true; return; } if (!fWho && /^(mine|my|me)$/.test(w)) { fWho = canonical(st.me); return; } if (FILL.has(w) && raw.length > 1) return; const pp = !fWho && w.length >= 3 && (st.people || []).find(x => fNorm(String(x.name || '').split(' ')[0]).startsWith(w)); if (pp) { fWho = canonical(pp.email); return; } ws.push(w); });
       const stOf = t => (t.parked && bucket(t.status) === 'todo') ? 'parked' : bucket(t.status);
-      const whoOk = t => !fWho || (t.assigneeEmails || []).some(e => canonical(e) === fWho) || (t.block && canonical(t.block.by) === fWho);
+      const lateOk = t => !fLate || (t.deadline && t.deadline < todayStr() && stOf(t) !== 'done');
+      const whoOk = t => lateOk(t) && (!fWho || (t.assigneeEmails || []).some(e => canonical(e) === fWho) || (t.block && canonical(t.block.by) === fWho));
       const score = (hay, prim) => { if (!ws.length) return 1; const H = fNorm(hay), P = fNorm(prim || ''), words = H.split(/[^a-z0-9؀-ۿ]+/).filter(Boolean); let sc = 0; for (const w of ws) { const m = fWord(w, H, words); if (!m) return 0; sc += m * 3 + (P.includes(w) ? 6 : 0) + (P.startsWith(w) ? 4 : 0); } return sc; };
       const T = [], PG = [], CMs = [];
       if (raw.length) {
@@ -1578,13 +1581,13 @@ function openFind() {
       FIND.counts = { tk: T.length, cm: CMs.length, pg: PG.length };
       const groups = [['tk', 'Tasks', 'ti-checklist', T.slice(0, one ? 40 : 6), T.length], ['cm', 'Comments', 'ti-message-circle', CMs.slice(0, one ? 40 : 5), CMs.length], ['pg', 'Task details', 'ti-file-text', PG.slice(0, one ? 40 : 5), PG.length]].filter(g => g[3].length && (tab === 'all' || tab === g[0]));
       flat = groups.flatMap(g => g[2]); sel = Math.min(sel, Math.max(0, flat.length - 1));
-      const chips = (fStat ? `<span class="fc">${esc(LABEL[fStat] || fStat)}</span>` : '') + (fWho ? `<span class="fc">${esc(String(nameOf(fWho) || '').split(' ')[0])}</span>` : '');
+      const chips = (fLate ? '<span class="fc">LATE</span>' : '') + (fStat ? `<span class="fc">${esc(LABEL[fStat] || fStat)}</span>` : '') + (fWho ? `<span class="fc">${esc(String(nameOf(fWho) || '').split(' ')[0])}</span>` : '');
       let i = -1; const row = h => { i++; const on = i === sel ? ' on' : '', b = stOf(h.t), col = COLOR[b] || '#888', tn = esc(h.t.name);
-        if (h.kind === 'tk') return `<div class="it card${on}" data-i="${i}"><div class="obx-row fr-row" data-id="${esc(h.tid)}"></div></div>`;
+        if (h.kind === 'tk') return `<div class="it card${on}" data-i="${i}"><div class="obx-row fr-row" data-id="${esc(h.tid)}"></div><div class="fa">${b !== 'active' ? '<button data-a="ACTIVE" title="Set Active"><i class="ti ti-player-play-filled"></i></button>' : ''}${b !== 'done' ? '<button data-a="DONE" title="Mark Done"><i class="ti ti-check"></i></button>' : ''}<button data-a="cm" title="Open its comments"><i class="ti ti-message-circle"></i></button></div></div>`;
         if (h.kind === 'pg') return `<div class="it${on}" data-i="${i}"><i class="ti ti-file-text ic"></i><div class="tx"><b class="sn">${fMark(h.txt, ws, 90)}</b><span>${tn}</span></div></div>`;
         const kd = h.c.kind === 'block' ? '<i class="k bl">BLOCKER</i>' : h.c.kind === 'unblock' ? '<i class="k ok">SOLVED</i>' : '';
         return `<div class="it cmi${on}" data-i="${i}">${typeof avatarHTML === 'function' ? avatarHTML(h.c.by, 'sm') : '<i class="ti ti-message-circle ic"></i>'}<div class="tx"><span class="who">${esc(String(h.c.byName || nameOf(h.c.by) || '').split(' ')[0])} ${kd}<small>${h.ms ? esc(agoShort(h.ms)) + ' ago' : ''}</small></span><b class="sn">${fMark(fPlain(h.c.text), ws, 140)}</b><span class="on-t"><i class="dot" style="background:${col}"></i>${tn}</span></div></div>`; };
-      r.innerHTML = (chips ? `<div class="fcs">Only ${chips}</div>` : '') + (!raw.length ? '<div class="em">Type a task, a word from a page or a comment, a status (blocked, active, done) or a name</div>'
+      r.innerHTML = (chips ? `<div class="fcs">Only ${chips}</div>` : '') + (!raw.length ? '<div class="em">Type anything: a task, words from a page or a comment.<br>Plain words work too: <b>blocked rakan</b> · <b>mine active</b> · <b>late</b> · <b>done mishal</b></div>'
         : !flat.length ? `<div class="em">${FIND.busy ? 'Searching pages and comments…' : 'Nothing found'}</div>`
         : groups.map(g => `<div class="gh"><i class="ti ${g[2]}"></i>${g[1]}<s>${g[4]}</s></div>` + g[3].map(row).join('')).join(''));
       r.querySelectorAll('.fr-row').forEach(el => { const t = pool.get(el.dataset.id); if (t) { try { paintRow(el, t); } catch (e) { el.textContent = t.name; } el.classList.add('settled'); } });
@@ -1599,7 +1602,9 @@ function openFind() {
       else if (ev.key === 'ArrowUp') { ev.preventDefault(); sel = Math.max(sel - 1, 0); paint(); }
       else if (ev.key === 'Enter' && flat[sel]) { ev.preventDefault(); go(flat[sel]); }
     });
-    r.addEventListener('mousedown', ev => { const it = ev.target.closest('.it'); if (it) { ev.preventDefault(); go(flat[Number(it.dataset.i)]); } });
+    r.addEventListener('mousedown', ev => { const it = ev.target.closest('.it'); if (!it) return; ev.preventDefault(); const h = flat[Number(it.dataset.i)], fa = ev.target.closest('.fa button');
+      if (fa && h) { const a = fa.dataset.a; if (a === 'cm') { go({ ...h, kind: 'cmo' }); return; } const t = find(h.tid); if (t) { setStatus(t, a); setTimeout(paint, 350); } q.focus(); return; }
+      go(h); });
     document.addEventListener('mousedown', ev => { const pp = byId('obx-findp'); if (pp && !pp.hidden && !pp.contains(ev.target) && !ev.target.closest('#obx-findb')) closeFind(); }, true);
     addEventListener('resize', () => { const pp = byId('obx-findp'); if (pp && !pp.hidden) findPlace(); });
     byId('obx-ftabs').addEventListener('mousedown', ev => { const bt = ev.target.closest('button'); if (!bt) return; ev.preventDefault(); FIND.tab = bt.dataset.t; byId('obx-ftabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt)); sel = 0; paint(); q.focus(); });
