@@ -6244,8 +6244,11 @@ function stripLead(ed, n) {
    so every key gets the whole frame; they carry on 1.2s after the last key. No class toggles: those restyle the whole page. */
 function typingCalm() {
   if (!DOC._calm) { try { DOC._calm = document.getAnimations().filter(a => a.playState === 'running' && typeof CSSAnimation !== 'undefined' && a instanceof CSSAnimation && !(a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#obx-doc, #obx-docscroll'))); DOC._calm.forEach(a => { try { a.pause(); } catch (e) {} }); } catch (e) { DOC._calm = []; } }
-  clearTimeout(DOC._calmT); DOC._calmT = setTimeout(() => { (DOC._calm || []).forEach(a => { try { if (a.playState === 'paused') a.play(); } catch (e) {} }); DOC._calm = null; }, 1200);
+  clearTimeout(DOC._calmT); DOC._calmT = setTimeout(() => { (DOC._calm || []).forEach(a => { try { if (a.playState === 'paused') a.play(); } catch (e) {} }); DOC._calm = null; }, DOC._calmMs || 1200); DOC._calmMs = 0;
 }
+/* the same calm while scrolling anywhere (lists, All tasks, the page): scrolling ran at ~27ms a frame with every decoration moving, 16ms without */
+{ const onScroll = () => { if (!DOC._calm) DOC._calmMs = 500; else if (DOC._calmMs !== 0) DOC._calmMs = 500; typingCalm(); };
+  document.addEventListener('scroll', onScroll, { capture: true, passive: true }); document.addEventListener('wheel', onScroll, { capture: true, passive: true }); }
 function onDocInput(e) {
   const ed = curEd();
   DOC.typedAt = Date.now();
@@ -7037,7 +7040,9 @@ function paintCaret() {
   paintDocPeople();
 }
 // heads in the left margin: one per person, sliding to the line they're on
-function paintDocPeople() {
+let _pdpRaf = 0;
+function paintDocPeople() { if (!_pdpRaf) _pdpRaf = requestAnimationFrame(() => { _pdpRaf = 0; paintDocPeopleNow(); }); }   /* once per frame: opening a page used to run this ~7 times in a row */
+function paintDocPeopleNow() {
   try { paintRemoteCarets(); } catch (e) {}
   const sc = byId('obx-docscroll'), box = docBox(); if (!sc || !box || !DOC.id) return;
   const pr = sc.getBoundingClientRect(), want = [];
