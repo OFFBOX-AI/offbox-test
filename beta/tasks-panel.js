@@ -2491,7 +2491,7 @@ function renderToday() {
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
     else if (off && off.kind === 'off') goal = '';
-    else { goal = '<div class="goal missing">No tasks planned</div>'; missing++; }
+    else { goal = '<div class="goal missing">No tasks</div>'; missing++; }
     // One clear status pill: time off, logged out, logged in, or not in yet.
     const pillS = off && off.kind === 'off' ? `<span class="obx-st off" title="${esc((off.reason || 'Time off') + (off.full ? '' : ', back at ' + t12(off.to)))}">${off.full ? 'OFF TODAY' : `<span class="obx-offbar" data-from="${esc(off.from || '')}" style="--p:${offPct(off.from, off.to)}"><span class="obx-offtx"><b>OFF</b> <span class="obx-cd obx-cdh" data-to="${esc(off.to)}">${cdHTML(off.to)}</span></span></span>`}</span>`
       : d.loggedOut ? `<span class="obx-st out">OUT ${esc(t12(d.logoutAt))}</span>`
