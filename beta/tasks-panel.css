@@ -5315,3 +5315,12 @@ body.obx-finding .obx-hdr .obx-isl-cap { opacity: 0; transition: opacity 0.15s e
 #obx-findp .ftabs button { background: rgba(255,255,255,0.05); backdrop-filter: blur(6px); }
 #obx-findp .it:not(.card) { background: rgba(255,255,255,0.045) !important; backdrop-filter: blur(4px); }
 @media (prefers-reduced-motion: reduce) { #obx-findp .fbg i, #obx-findp .fbg::after { animation: none !important; } }
+/* v506: the search button itself expands: first sideways across the bar, then the results unfold down */
+#obx-findp { animation: none; }
+#obx-findp.grow { animation: obxFindGrow 0.42s cubic-bezier(.2,.85,.25,1) both; }
+@keyframes obxFindGrow {
+  0% { clip-path: inset(0 calc(100% - var(--bw, 28px)) calc(100% - var(--fh, 34px)) 0 round 6px); }
+  45% { clip-path: inset(0 0 calc(100% - var(--fh, 34px)) 0 round 6px); }
+  100% { clip-path: inset(0 0 0 0 round 6px); } }
+#obx-findp .fi { padding-left: 7px; }
+body.obx-finding .obx-hdr .obx-isl, body.obx-finding #obx-findb { visibility: hidden; }

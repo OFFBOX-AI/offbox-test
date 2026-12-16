@@ -1620,10 +1620,12 @@ function findCloneRowCss() {   // the This week card styles live under #obx-list
   for (const sh of document.styleSheets) { try { walk(sh.cssRules, ''); } catch (e) {} }
   const el = document.createElement('style'); el.id = 'obx-find-rowcss'; el.textContent = out.join('\n'); document.head.appendChild(el);
 }
-function findPlace() {   // sits exactly on the dynamic bar, same size and shape, results drop below it
-  const p = byId('obx-findp'), cap = byId('obx-isl-cap') || byId('obx-isl'); if (!p || !cap) return;
-  const r = cap.getBoundingClientRect(), w = Math.max(r.width, 420);
-  p.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px'; p.style.top = r.top + 'px'; p.style.width = w + 'px'; p.style.setProperty('--fh', r.height + 'px');
+function findPlace() {   // starts as the search button and stretches right across the dynamic bar; results unfold below
+  const p = byId('obx-findp'), btn = byId('obx-findb'), cap = byId('obx-isl-cap') || byId('obx-isl'); if (!p || !btn || !cap) return;
+  const rb = btn.getBoundingClientRect(), rc = cap.getBoundingClientRect(), right = Math.max(rc.right, rb.left + 460), w = Math.min(right, innerWidth - 8) - rb.left;
+  p.style.left = rb.left + 'px'; p.style.top = Math.min(rb.top, rc.top) + 'px'; p.style.width = w + 'px';
+  p.style.setProperty('--fh', Math.max(rb.height, rc.height) + 'px'); p.style.setProperty('--bw', rb.width + 'px');
+  p.classList.remove('grow'); void p.offsetWidth; p.classList.add('grow');
 }
 function closeFind() { const p = byId('obx-findp'); if (p) p.hidden = true; document.body.classList.remove('obx-finding'); const b = byId('obx-findb'); if (b) b.classList.remove('on'); }
 { let lastShift = 0, other = false, opening = false, held = false;   // tap Shift twice to open search; one tap of Shift (alone) closes it
