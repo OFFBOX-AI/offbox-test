@@ -727,7 +727,7 @@ async function callTool0(env, me, name, a = {}) {
       `Owner: ${who[0] || '-'}${who.length > 1 ? ' · Helpers: ' + who.slice(1).join(', ') : ''}`,
       `Hours booked (day sheets / Log Out, from the timer and log_hours): ${Number(t.hours) || 0}h${t.estimate ? ' of ' + t.estimate + 'h estimated' : ''}${tm && tm.task === t.id ? ' · your timer is ' + (tm.paused ? 'paused' : 'running') + ' on it' : ''}`,
       (() => { const pp = tmPeopleW(t, kids.length > 0); return pp.length ? 'Time in status (the clock the site shows: Active all the time, Blocked only in work hours): ' + fmtMs(actTotalW(t, kids.length > 0)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
-      t.block && t.block.by ? `Blocked by ${nameOfEmail(list, t.block.by)} since ${t.block.day || '?'}: ${t.block.why}` : '',
+      t.block && t.block.by ? (bucket(t.status) === 'blocked' ? `Blocked by ${nameOfEmail(list, t.block.by)}${t.block.day ? ' since ' + t.block.day : ''}: ${t.block.why}` : `Blocker on record (not active now, the task left Blocked without solving): ${nameOfEmail(list, t.block.by)}: ${t.block.why}`) : '',
       `Created ${String(t.createdAt || '').slice(0, 10) || '?'} by ${nameOfEmail(list, t.createdBy) || '?'} · Last change ${String(t.updatedAt || '').slice(0, 16).replace('T', ' ')} UTC by ${nameOfEmail(list, t.updatedBy) || '?'}${t.closedDay ? ' · Closed ' + t.closedDay : ''}`,
       kids.length ? 'Subtasks:\n' + kids.map(k => line(ix, list, k, { path: false, who: true })).join('\n') : '',
       'Context:\n' + (ctx || '(empty)'),
