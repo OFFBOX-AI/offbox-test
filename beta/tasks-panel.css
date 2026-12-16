@@ -5329,3 +5329,17 @@ body.obx-finding .obx-hdr .obx-isl, body.obx-finding #obx-findb { visibility: hi
 body.obx-finding #obx-menu, body.obx-finding .obx-menu, body.obx-finding .obx-pick { z-index: 10060 !important; }
 #obx-findp { background: linear-gradient(135deg, rgba(67,217,255,0.10), rgba(255,68,131,0.06) 40%, rgba(72,255,162,0.05) 70%, rgba(255,221,67,0.06)), rgba(8,10,14,0.55) !important; -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); }
 #obx-findp .fbg i { opacity: 0.32; } #obx-findp .fbg i:nth-child(2) { opacity: 0.22; } #obx-findp .fbg i:nth-child(3) { opacity: 0.18; } #obx-findp .fbg i:nth-child(4) { opacity: 0.16; }
+/* v509: clearer glass; filters as icons on the right of the search line; Shift hint; slim scrollbar */
+#obx-findp { background: linear-gradient(135deg, rgba(67,217,255,0.07), rgba(255,68,131,0.04) 40%, rgba(72,255,162,0.035) 70%, rgba(255,221,67,0.04)), rgba(8,10,14,0.28) !important; -webkit-backdrop-filter: blur(16px) saturate(1.7); backdrop-filter: blur(16px) saturate(1.7); }
+#obx-findp .fi { background: rgba(255,255,255,0.02); }
+#obx-findp .fi .ftabs { display: flex; gap: 2px; padding: 0; margin-left: 4px; }
+#obx-findp .fi .ftabs button { position: relative; width: 26px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; border: 1px solid transparent; background: transparent; color: rgba(230,230,230,0.55); font-size: 14px; }
+#obx-findp .fi .ftabs button .ti { color: inherit; font-size: 14px; }
+#obx-findp .fi .ftabs button:hover { color: #E6E6E6; background: rgba(255,255,255,0.06); }
+#obx-findp .fi .ftabs button.on { color: #06080b; background: #43D9FF; border-color: #43D9FF; }
+#obx-findp .fi .ftabs button[data-n]:not([data-n=""])::after { content: attr(data-n); position: absolute; top: -5px; right: -4px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 7px; background: #06080b; color: #43D9FF; font: 700 8.5px/13px 'IBM Plex Mono', monospace; margin: 0; box-shadow: 0 0 0 1px rgba(67,217,255,0.5); }
+#obx-findp .fi .ftabs button.on::after { color: #43D9FF !important; }
+#obx-findp kbd { white-space: nowrap; color: rgba(230,230,230,0.55); }
+#obx-findp .fr { scrollbar-width: thin; scrollbar-color: rgba(67,217,255,0.45) transparent; }
+#obx-findp .fr::-webkit-scrollbar { width: 6px; } #obx-findp .fr::-webkit-scrollbar-track { background: transparent; margin: 6px 0; }
+#obx-findp .fr::-webkit-scrollbar-thumb { background: rgba(67,217,255,0.35); border-radius: 3px; } #obx-findp .fr::-webkit-scrollbar-thumb:hover { background: rgba(67,217,255,0.65); }

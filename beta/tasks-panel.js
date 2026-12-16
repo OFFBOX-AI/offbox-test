@@ -1541,7 +1541,7 @@ function openFind() {
   let p = byId('obx-findp');
   if (!p) {
     p = document.createElement('div'); p.id = 'obx-findp';
-    p.innerHTML = '<span class="fbg"><i></i><i></i><i></i><i></i></span><span class="fglow"></span><div class="fi"><i class="ti ti-search"></i><input id="obx-findq" placeholder="Search tasks, pages, comments, people…" autocomplete="off" spellcheck="false"><span class="ld"><i></i><i></i><i></i></span><kbd>Esc</kbd></div><div class="ftabs" id="obx-ftabs"><button data-t="all" class="on">All</button><button data-t="tk">Tasks</button><button data-t="cm">Comments</button><button data-t="pg">Details</button></div><div class="fr" id="obx-findr"></div>';
+    p.innerHTML = '<span class="fbg"><i></i><i></i><i></i><i></i></span><span class="fglow"></span><div class="fi"><i class="ti ti-search"></i><input id="obx-findq" placeholder="Search tasks, pages, comments, people…" autocomplete="off" spellcheck="false"><span class="ld"><i></i><i></i><i></i></span><div class="ftabs" id="obx-ftabs"><button data-t="all" class="on" title="Everything"><i class="ti ti-layout-grid"></i></button><button data-t="tk" title="Tasks only"><i class="ti ti-checklist"></i></button><button data-t="cm" title="Comments only"><i class="ti ti-message-circle"></i></button><button data-t="pg" title="Task details only"><i class="ti ti-file-text"></i></button></div><kbd title="Tap Shift once to close">⇧ Shift</kbd></div><div class="fr" id="obx-findr"></div>';
     document.body.appendChild(p);
     const q = byId('obx-findq'), r = byId('obx-findr'); let sel = 0, flat = [];
     const STAT = { blocked: 'blocked', waiting: 'blocked', active: 'active', doing: 'active', done: 'done', finished: 'done', todo: 'todo', paused: 'parked', backlog: 'backlog' };
