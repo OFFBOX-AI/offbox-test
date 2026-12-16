@@ -4851,6 +4851,7 @@ var DOC = { topen: new Set(), id: '', unsub: null, data: null, blocks: [], dirty
   focus: '', typedAt: 0, slash: null, seeded: {}, lastLocal: 0, closed: new Set(), cur: '' };
 const DOC_TEXT = new Set(['paragraph', 'heading_1', 'heading_2', 'heading_3', 'bulleted_list_item', 'numbered_list_item', 'to_do', 'quote', 'callout', 'toggle']);
 const LISTY = new Set(['bulleted_list_item', 'numbered_list_item', 'to_do', 'toggle']);
+const SLASH_ALIAS = { to_do: ['todo', 'checkbox', 'check', 'task list'], bulleted_list_item: ['bullet', 'list', 'ul'], numbered_list_item: ['number', 'ol', 'list'], heading_1: ['h1', 'title'], heading_2: ['h2'], heading_3: ['h3'], toggle: ['toggle', 'fold', 'collapse'], toggle_h1: ['th1'], toggle_h2: ['th2'], toggle_h3: ['th3'], divider: ['hr', 'line', 'separator'], image: ['img', 'picture', 'photo'], callout: ['note', 'info'], code: ['snippet'], paragraph: ['text', 'plain'], tasklink: ['link', 'button'], poll: ['vote', 'decision'], quote: ['blockquote'] };
 const SLASH = [
   ['task', 'Task toggle', 'ti-file-text', 'A task that opens inside this page, with its own page'],
   ['paragraph', 'Text', 'ti-letter-t', 'Just start writing'],
@@ -6536,7 +6537,11 @@ function onDocPaste(e) {
 function slashCheck(ed, b) {
   const off = caretOffset(ed), txt = ed.textContent.slice(0, off), m = txt.match(/(?:^|\s)\/([\w ]{0,20})$/);
   if (!m || b.k === 'code') { closeSlash(); return; }
-  const q = m[1].toLowerCase().trim(), items = SLASH.filter(s => !q || s[1].toLowerCase().includes(q) || s[0].includes(q.replace(/\s/g, '_')));
+  /* "/todo" finds "To-do list", "/h2" finds "Heading 2": compare letters and digits only; names that start with what you typed come first */
+  const nz = x => String(x).toLowerCase().replace(/[^a-z0-9]/g, ''), q = nz(m[1]);
+  const rank = s => { const nm = nz(s[1]), words = s[1].toLowerCase().split(/[^a-z0-9]+/).filter(Boolean), al = SLASH_ALIAS[s[0]] || [];
+    if (!q) return 1; if (nm.startsWith(q) || al.some(a => a.startsWith(q))) return 3; if (words.some(w => w.startsWith(q))) return 2; if (nm.includes(q) || nz(s[0]).includes(q)) return 1; return 0; };
+  const items = SLASH.map((s, i) => [s, rank(s), i]).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
   if (!items.length) { closeSlash(); return; }
   DOC.slash = { b: b.id, items, i: Math.min(DOC.slash && DOC.slash.b === b.id ? DOC.slash.i : 0, items.length - 1), cut: m[1].length + 1 };
   let menu = byId('obx-slash'); if (!menu) { menu = document.createElement('div'); menu.id = 'obx-slash'; document.body.appendChild(menu); menu.addEventListener('mousedown', ev => { ev.preventDefault(); const it = ev.target.closest('[data-i]'); if (it) { DOC.slash.i = +it.dataset.i; slashPick(); } }); }
