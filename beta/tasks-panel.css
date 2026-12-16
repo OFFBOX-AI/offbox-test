@@ -5347,3 +5347,11 @@ body.obx-finding #obx-menu, body.obx-finding .obx-menu, body.obx-finding .obx-pi
 #obx-findp .it.card.on, #obx-findp .it.card:hover { box-shadow: none !important; filter: drop-shadow(1px 0 0 #43D9FF) drop-shadow(-1px 0 0 #43D9FF) drop-shadow(0 1px 0 #43D9FF) drop-shadow(0 -1px 0 #43D9FF) drop-shadow(0 0 6px rgba(67,217,255,0.35)); }
 body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0.15s ease; }
 #obx-findp .it.card { cursor: grab; }
+/* v511: quick close (folds back into the button); comments carry their task as a small Today-style chip beside the name */
+#obx-findp.shrink { animation: obxFindShrink 0.15s cubic-bezier(.5,0,.75,0) both; pointer-events: none; }
+@keyframes obxFindShrink { 0% { clip-path: inset(0 0 0 0 round 6px); opacity: 1; } 60% { clip-path: inset(0 0 calc(100% - var(--fh, 34px)) 0 round 6px); opacity: 1; } 100% { clip-path: inset(0 calc(100% - var(--bw, 28px)) calc(100% - var(--fh, 34px)) 0 round 6px); opacity: 0.4; } }
+#obx-findp .it .who { display: flex; align-items: center; gap: 7px; white-space: nowrap; min-width: 0; }
+#obx-findp .ftask { display: inline-flex; align-items: center; gap: 6px; height: 19px; padding: 0 8px 0 0; max-width: 260px; min-width: 0; overflow: hidden; background: rgba(34,34,34,0.92); border-radius: 2px; font: 500 11px 'Inter', 'IBM Plex Sans', sans-serif; color: #E6E6E6; cursor: pointer; transition: background 0.12s ease, box-shadow 0.12s ease; }
+#obx-findp .ftask .bar { width: 3px; align-self: stretch; background: var(--k); flex: 0 0 3px; }
+#obx-findp .ftask:hover { background: rgba(48,48,48,0.95); box-shadow: 0 0 0 1px var(--k); }
+#obx-findp .ftask { text-overflow: ellipsis; }

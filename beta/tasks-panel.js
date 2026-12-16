@@ -1597,7 +1597,7 @@ function openFind() {
         if (h.kind === 'tk') return `<div class="it card${on}" data-i="${i}" data-id="${esc(h.tid)}"><div class="obx-row fr-row" data-id="${esc(h.tid)}"></div></div>`;
         if (h.kind === 'pg') return `<div class="it${on}" data-i="${i}"><i class="ti ti-file-text ic"></i><div class="tx"><b class="sn">${fMark(h.txt, ws, 90)}</b><span>${tn}</span></div></div>`;
         const kd = h.c.kind === 'block' ? '<i class="k bl">BLOCKER</i>' : h.c.kind === 'unblock' ? '<i class="k ok">SOLVED</i>' : '';
-        return `<div class="it cmi${on}" data-i="${i}">${typeof avatarHTML === 'function' ? avatarHTML(h.c.by, 'sm') : '<i class="ti ti-message-circle ic"></i>'}<div class="tx"><span class="who">${esc(String(h.c.byName || nameOf(h.c.by) || '').split(' ')[0])} ${kd}<small>${h.ms ? esc(agoShort(h.ms)) + ' ago' : ''}</small></span><b class="sn">${fMark(fPlain(h.c.text), ws, 140)}</b><span class="on-t"><i class="dot" style="background:${col}"></i>${tn}</span></div></div>`; };
+        return `<div class="it cmi${on}" data-i="${i}">${typeof avatarHTML === 'function' ? avatarHTML(h.c.by, 'sm') : '<i class="ti ti-message-circle ic"></i>'}<div class="tx"><span class="who">${esc(String(h.c.byName || nameOf(h.c.by) || '').split(' ')[0])}<span class="ftask" title="Open this task" style="--k:${col}"><i class="bar"></i>${tn}</span>${kd}<small>${h.ms ? esc(agoShort(h.ms)) + ' ago' : ''}</small></span><b class="sn">${fMark(fPlain(h.c.text), ws, 140)}</b></div></div>`; };
       r.innerHTML = (chips ? `<div class="fcs">Only ${chips}</div>` : '') + (!raw.length && !flat.length ? '<div class="em">Type anything: a task, words from a page or a comment.<br>Plain words work too: <b>blocked rakan</b> · <b>mine active</b> · <b>late</b> · <b>done mishal</b></div>'
         : !flat.length ? `<div class="em">${FIND.busy ? 'Searching pages and comments…' : 'Nothing found'}</div>`
         : groups.map(g => `<div class="gh"><i class="ti ${g[2]}"></i>${!raw.length ? (g[0] === 'tk' ? 'Hot right now' : 'Latest comments') : g[1]}<s>${raw.length ? g[4] : ''}</s></div>` + g[3].map(row).join('')).join(''));
@@ -1614,6 +1614,7 @@ function openFind() {
       else if (ev.key === 'Enter' && flat[sel]) { ev.preventDefault(); go(flat[sel]); }
     });
     r.addEventListener('mousedown', ev => { const it = ev.target.closest('.it'); if (!it) return; const h = flat[Number(it.dataset.i)];
+      if (ev.target.closest('.ftask') && h) { ev.preventDefault(); go({ kind: 'tk', tid: h.tid }); return; }   // the small task chip on a comment opens the task itself
       if (it.classList.contains('card')) return;   // cards: a click opens (below); pressing and moving drags it like This week
       ev.preventDefault(); go(h); });
     r.addEventListener('click', ev => { const it = ev.target.closest('.it.card'); if (!it || document.body.classList.contains('obx-dd')) return; if (ev.target.closest('.obx-chip, .obx-more, button, input, a, .obx-crumb, .obx-av, .obx-act')) return; go(flat[Number(it.dataset.i)]); });
@@ -1625,7 +1626,7 @@ function openFind() {
     try { ddSortable(r, 'row', { draggable: '.it.card', filter: '.obx-chip, .obx-more, input, button' }); } catch (e) {}   // drag a result card anywhere, like from This week
     p._paint = paint;
   }
-  findPlace(); p.hidden = false; document.body.classList.add('obx-finding'); byId('obx-findb') && byId('obx-findb').classList.add('on');
+  clearTimeout(FIND.cT); p.classList.remove('shrink'); findPlace(); p.hidden = false; document.body.classList.add('obx-finding'); byId('obx-findb') && byId('obx-findb').classList.add('on');
   const q = byId('obx-findq'); q.select(); q.focus(); p._paint(); findLoad();
 }
 function findCloneRowCss() {   // the This week card styles live under #obx-list: copy them once for the search results so cards look identical
@@ -1641,7 +1642,7 @@ function findPlace() {   // starts as the search button and stretches right acro
   p.style.setProperty('--fh', Math.max(rb.height, rc.height) + 'px'); p.style.setProperty('--bw', rb.width + 'px');
   p.classList.remove('grow'); void p.offsetWidth; p.classList.add('grow');
 }
-function closeFind() { const p = byId('obx-findp'); if (p) p.hidden = true; document.body.classList.remove('obx-finding'); const b = byId('obx-findb'); if (b) b.classList.remove('on'); }
+function closeFind() { const p = byId('obx-findp'); if (p && !p.hidden) { p.classList.remove('grow'); p.classList.add('shrink'); clearTimeout(FIND.cT); FIND.cT = setTimeout(() => { p.hidden = true; p.classList.remove('shrink'); }, 150); } document.body.classList.remove('obx-finding'); const b = byId('obx-findb'); if (b) b.classList.remove('on'); }
 { let lastShift = 0, other = false, opening = false, held = false;   // tap Shift twice to open search; one tap of Shift (alone) closes it
   document.addEventListener('keydown', ev => { if (ev.key !== 'Shift') { other = true; return; } if (ev.repeat) return; held = true;
     const p = byId('obx-findp'), open = p && !p.hidden;
