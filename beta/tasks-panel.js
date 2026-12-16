@@ -1522,7 +1522,7 @@ function aiHighlight(tid, hl, n = 0) {
 // "blocked" / "active" / "done" or a teammate's name narrow it. Open with the search button or by tapping Shift twice.
 const FIND = { cm: [], cmAt: 0, dc: [], dcAt: 0, busy: false };
 const fNorm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
-const fPlain = s => String(s || '').replace(/\{[a-z_]+\}|\{\/\}|\*\*|__|~~|`|\[\[task:[^|\]]*\|([^\]]*)\]\]/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+const fPlain = s => String(s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/https?:\/\/\S+/g, ' ').replace(/\{[a-z_]+\}|\{\/\}|\*\*|__|~~|`|\[\[task:[^|\]]*\|([^\]]*)\]\]/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
 function fLev1(a, b) { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return e + (a.length - i) + (b.length - j) <= 1; }
 function fWord(w, hay, words) { if (hay.includes(w)) return 2; if (w.length >= 4 && words.some(x => fLev1(w, x.slice(0, w.length + 1)) || fLev1(w, x))) return 1; return 0; }
 function findLoad() {   // comments and pages are read once, then kept for 10 minutes (search only; the rest of the site never reads them this way)
