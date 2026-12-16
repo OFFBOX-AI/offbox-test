@@ -2717,9 +2717,8 @@ function openMenu(id, anchor, blockOnly) {
   const it = (s, label, color, cls) => `<button type="button" data-s="${esc(s)}" class="obx-chip obx-mchip${cls ? ' ' + cls : ''}${s === cur ? ' cur' : ''}" style="--s:${color}">${esc(label)}</button>`;
   const blockers = BLOCK_KINDS.map(x => it(x.status + '|' + x.k, x.k === 'waiting' ? x.label.toUpperCase() : 'NEEDS ' + x.label.toUpperCase(), COLOR.blocked, (bucket(cur) === 'blocked' && blockKind(t) === x.k ? 'cur' : ''))).join('');
   const inToday = st.plan.ids.includes(id), canPlan = ['todo', 'active', 'blocked'].includes(bucket(t.status));
-  const small = (inToday ? '<button type="button" data-a="untoday" title="Remove from today"><i class="ti ti-calendar-minus"></i>Today</button>' : canPlan ? '<button type="button" data-a="today" title="Add to today"><i class="ti ti-calendar-plus"></i>Today</button>' : '')
-    + (t.notionUrl ? '<button type="button" data-a="notion" title="Open in Notion"><img src="notion-logo.png" alt="" width="12" height="12">Notion</button>' : '')
-    + '<button type="button" data-a="cancel" class="danger" title="Cancel task"><i class="ti ti-circle-x"></i>Cancel</button>';
+  const small = (t.notionUrl ? '<button type="button" data-a="notion" title="Open in Notion"><img src="notion-logo.png" alt="" width="12" height="12">Notion</button>' : '')
+    + '<button type="button" data-a="trash" class="danger" title="Move to the trash (restorable)"><i class="ti ti-trash"></i>Trash</button>';
   m.innerHTML = blockOnly ? `<div class="obx-mlist">${blockers}</div>` : `<div class="obx-mlist">${it('TODO', 'TO DO', COLOR.todo) + it('ACTIVE', 'ACTIVE', COLOR.active) + it('PARKED', 'PAUSED', COLOR.parked) + blockers + it('DONE', 'DONE', COLOR.done) + it('Backlog', 'BACKLOG', COLOR.backlog)}</div><div class="obx-msmall">${small}</div>`;
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect();
@@ -2734,7 +2733,7 @@ function openMenu(id, anchor, blockOnly) {
     else if (b.dataset.s && b.dataset.s !== cur) setStatus(t, b.dataset.s, el);
     if (b.dataset.a === 'today') { if (bucket(t.status) === 'todo') setStatus(t, 'ACTIVE', el); addToday(id); }
     if (b.dataset.a === 'notion') window.open(t.notionUrl, '_blank', 'noopener');
-    if (b.dataset.a === 'cancel') { setStatus(t, 'Cancelled', el); toast('Cancelled. It stays in Notion as Cancelled.'); }
+    if (b.dataset.a === 'trash') { if (isParent(t)) toast('It has subtasks: trash those first.'); else archiveTask(id); }
     if (b.dataset.a === 'untoday') removeToday(id);
     closeMenu();
   };
