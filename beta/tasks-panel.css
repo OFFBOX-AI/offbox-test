@@ -5489,7 +5489,7 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
   filter: drop-shadow(0 0 2px rgba(255,255,255,0.9)); }
 .obx-row[style*="E6E6E6"] > .obx-chip::after { display: none !important; }
 .obx-row[style*="E6E6E6"] > .obx-chip {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cline x1='0.2' y1='2' x2='10' y2='11.8' stroke='rgba(242,242,242,0.6)' stroke-width='1.2'/%3E%3C/svg%3E"), radial-gradient(rgba(242,242,242,0.22) 0.8px, transparent 1.1px) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cline x1='0' y1='0.9' x2='11.1' y2='12' stroke='rgba(242,242,242,0.6)' stroke-width='1.2'/%3E%3C/svg%3E"), radial-gradient(rgba(242,242,242,0.22) 0.8px, transparent 1.1px) !important;
   background-size: 12px 12px, 7px 7px !important; background-position: left bottom, 3px 3px !important; background-repeat: no-repeat, repeat !important; }
 /* v544: Done = slow, quiet diamond glints that twinkle at the corners, plus a very soft slow sheen (no fast swipe) */
 .obx-chip[style*="39D98A"], .obx-row[style*="39D98A"] .obx-chip, .obx-ix-pill[style*="39D98A"], .obx-status-menu .obx-mchip[style*="39D98A"] {
