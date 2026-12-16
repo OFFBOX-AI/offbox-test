@@ -5543,3 +5543,6 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 
 /* v562: the add-row strip lives in its own grid row under the table instead of covering the next line */
 #obx-doc > .obx-pb.k-table { padding-bottom: var(--g) !important; }
+
+/* v564: quote text starts on the next dot column (it sat half a grid step in, between two dots) */
+#obx-doc .obx-pb.k-quote > .tx.quote, #obx-doc .obx-pb .tx.quote { padding-left: calc(var(--g) - 1.6px) !important; }
