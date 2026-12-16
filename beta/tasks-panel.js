@@ -5745,9 +5745,13 @@ function mergeIncoming0(inc) {
   const orderChanged = JSON.stringify(order) !== JSON.stringify(prev.order || []);
   DOC.data = Object.assign({}, inc, { b, order });
   if (orderChanged) renderDoc(true);
-  else order.forEach(id => { const nb = b[id], ob = prev.b && prev.b[id]; if (nb && JSON.stringify(nb) !== JSON.stringify(ob) && id !== (editing ? DOC.cur : '')) renderBlockAt(id); });
+  else {   /* the database hands fields back in a different order: compare content, not key order (every save used to redraw every block) */
+    const ch = order.filter(id => { const nb = b[id], ob = prev.b && prev.b[id]; return nb && id !== (editing ? DOC.cur : '') && canonJ(nb) !== canonJ(ob); });
+    if (ch.length > 3) renderDoc(true); else ch.forEach(renderBlockAt);
+  }
   paintDocPeople();
 }
+function canonJ(o) { if (o === undefined) return 'u'; if (o === null || typeof o !== 'object') return JSON.stringify(o); if (Array.isArray(o)) return '[' + o.map(canonJ).join(',') + ']'; return '{' + Object.keys(o).filter(k => o[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canonJ(o[k])).join(',') + '}'; }
 // Notion is the weekly backup: page and comment syncing with Notion happens on Fridays only (Riyadh), so work days stay light.
 const notionDay = () => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', weekday: 'short' }).format(new Date()) === 'Fri';
 async function pullNotion(id) {
@@ -6289,6 +6293,7 @@ function onDocKey(e) {
     e.preventDefault();
     const empty = !ed.textContent.replace(/ /g, '').trim();
     // an empty list line: Enter steps out (first out of nesting, then out of the list)
+    if (empty && b.k === 'toggle') { DOC.closed.delete(b.id); setKind(b, 'paragraph'); focusBlock(b.id, 'start'); return; }   /* an empty toggle: Enter turns it back into a plain line */
     if (empty && (LISTY.has(b.k) || ['quote', 'callout'].includes(b.k) || (b.k === 'paragraph' && b.d))) { if (b.d) { b.d--; touch(b.id); renderBlockAt(b.id); renumber(); focusBlock(b.id, 'start'); return; } setKind(b, 'paragraph'); focusBlock(b.id, 'start'); return; }
     const [before, after] = splitAtCaret(ed);
     b.t = before; touch(b.id);
@@ -6316,13 +6321,19 @@ function onDocKey(e) {
       return;
     }
     if (prev.k === 'raw' || prev.k === 'table' || prev.k === 'code') { if (!plainOf(b.t)) { removeBlock(b.id); renderDoc(); focusBlock(prevId, 'end'); } return; }
-    if (hiddenSet(docList()).has(prevId)) return;
+    if (hiddenSet(docList()).has(prevId)) {   /* the line above is folded inside a closed toggle: join this line onto the toggle's title */
+      const list = docList(), hid = hiddenSet(list); let j = list.findIndex(x => x.id === prevId); while (j > 0 && hid.has(list[j].id)) j--;
+      const tg = list[j]; if (!tg || !DOC_TEXT.has(tg.k)) return;
+      const tEl = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(tg.id)}"] .tx`), at2 = tEl ? tEl.textContent.length : 0;
+      tg.t = (tg.t || '') + (b.t || ''); touch(tg.id); removeBlock(b.id); renderDoc(); focusBlock(tg.id, at2); return;
+    }
     const pEl = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(prevId)}"] .tx`), at = pEl ? pEl.textContent.length : 0;
     prev.t = (prev.t || '') + (b.t || ''); touch(prevId); removeBlock(b.id); renderDoc(); focusBlock(prevId, at);
     return;
   }
   if (e.key === 'Delete' && caretAtEnd(ed)) {
     const i = idx(b.id), nextId = DOC.data.order[i + 1], next = nextId && DOC.data.b[nextId];
+    if (next && hiddenSet(docList()).has(nextId)) { e.preventDefault(); return; }   /* never pull a folded line into a closed toggle's title */
     if (next && DOC_TEXT.has(next.k)) { e.preventDefault(); const at = ed.textContent.length; b.t = (b.t || '') + (next.t || ''); touch(b.id); removeBlock(nextId); renderDoc(); focusBlock(b.id, at); }
     else if (next && (next.k === 'divider' || next.k === 'pagebreak')) { e.preventDefault(); removeBlock(nextId); renderDoc(); focusBlock(b.id, 'end'); }
     return;
@@ -6331,7 +6342,12 @@ function onDocKey(e) {
     e.preventDefault();
     const i = idx(b.id), prev = DOC.data.b[DOC.data.order[i - 1]];
     const max = 8, off = caretOffset(ed);
-    b.d = e.shiftKey ? Math.max(0, (b.d || 0) - 1) : Math.min(max, (b.d || 0) + 1); touch(b.id); renderBlockAt(b.id); renumber(); focusBlock(b.id, off); return;
+    const d0 = b.d || 0, d1 = e.shiftKey ? Math.max(0, d0 - 1) : Math.min(max, d0 + 1); if (d1 === d0) return;
+    /* a toggle (or any line with lines nested under it) moves together with everything inside it */
+    const list = docList(), at = list.indexOf(b), kids = []; for (let j = at + 1; j < list.length && (list[j].d || 0) > d0; j++) kids.push(list[j]);
+    b.d = d1; touch(b.id); kids.forEach(k => { k.d = Math.max(0, Math.min(max, (k.d || 0) + (d1 - d0))); touch(k.id); });
+    if (kids.length || DOC.closed.size) renderDoc(); else { renderBlockAt(b.id); renumber(); }
+    focusBlock(b.id, off); return;
   }
 }
 function cellKey(e, ed, b) {
