@@ -5457,3 +5457,19 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
   background-color: #FFB800 !important; background-image: repeating-linear-gradient(-45deg, rgba(15,15,15,0.18) 0 6px, transparent 6px 12px) !important; background-size: 16.97px 16.97px !important;
   animation: obxMenuStripes 1.1s linear infinite !important; }
 @media (prefers-reduced-motion: reduce) { .obx-chip[style*="FFB800"], .obx-row[style*="FFB800"] .obx-chip, .obx-ix-pill[style*="FFB800"] { animation: none !important; } }
+/* v541: ACTIVE = plain cyan fill that keeps breathing, no texture; a bright streak runs around its outline (it's moving).
+   DONE = a soft golden-metal glint passes now and then: rewarding, never loud. */
+@property --obxRun { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.obx-chip[style*="43D9FF"], .obx-row[style*="43D9FF"] .obx-chip, .obx-ix-pill[style*="43D9FF"], .obx-status-menu .obx-mchip[style*="43D9FF"] { background-image: none !important; position: relative; }
+.obx-chip[style*="43D9FF"]::before, .obx-row[style*="43D9FF"] .obx-chip::before, .obx-ix-pill[style*="43D9FF"]::before, .obx-status-menu .obx-mchip[style*="43D9FF"]::before {
+  content: '' !important; position: absolute !important; inset: 0 !important; padding: 1.5px !important; border-radius: inherit; pointer-events: none; z-index: 2; transform: none !important; opacity: 1 !important;
+  background: conic-gradient(from var(--obxRun), transparent 0deg, transparent 250deg, rgba(255,255,255,0.15) 290deg, #ffffff 340deg, rgba(255,255,255,0.15) 355deg, transparent 360deg) !important;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: obxRunEdge 2.4s linear infinite !important; }
+@keyframes obxRunEdge { to { --obxRun: 360deg; } }
+.obx-chip[style*="39D98A"], .obx-row[style*="39D98A"] .obx-chip, .obx-ix-pill[style*="39D98A"], .obx-status-menu .obx-mchip[style*="39D98A"] {
+  background-color: #39D98A !important;
+  background-image: linear-gradient(100deg, transparent 38%, rgba(255,226,140,0.0) 42%, rgba(255,226,140,0.55) 47%, rgba(255,250,230,0.85) 50%, rgba(255,205,90,0.5) 53%, transparent 60%) !important;
+  background-size: 300% 100% !important; background-repeat: no-repeat !important; animation: obxGoldGlint 6s cubic-bezier(.4,0,.2,1) infinite !important; }
+@keyframes obxGoldGlint { 0%, 62% { background-position: 120% 0; } 85%, 100% { background-position: -20% 0; } }
+@media (prefers-reduced-motion: reduce) { .obx-chip::before, .obx-ix-pill::before { animation: none !important; } .obx-chip[style*="39D98A"], .obx-row[style*="39D98A"] .obx-chip { animation: none !important; } }
