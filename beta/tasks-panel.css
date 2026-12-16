@@ -5273,3 +5273,9 @@ body.obx-finding .obx-hdr .obx-isl-cap { opacity: 0; transition: opacity 0.15s e
 #obx-findp .it .k { font-style: normal; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; padding: 0 5px; border-radius: 3px; } #obx-findp .it .k.bl { background: #FFB800; color: #111; } #obx-findp .it .k.ok { background: #39D98A; color: #111; }
 #obx-findp .it .dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px; }
 #obx-findp mark { background: rgba(255,221,67,0.28); color: #FFDD43; border-radius: 2px; padding: 0 1px; }
+/* v501: Today: no fold arrow for one task (a spacer keeps names aligned); the folded strip is thin and tight */
+.obx-pfold-sp { display: inline-block; width: 16px; margin: 0 2px 0 -2px; flex: 0 0 16px; }
+.obx-flines { margin-top: 2px !important; height: 5px; gap: 3px; line-height: 5px; }
+.obx-flines i { height: 2px; width: 14px; }
+.obx-flines b { font-size: 8.5px; line-height: 5px; margin-left: 3px; }
+.obx-dlist.obx-fold1 { margin-bottom: 0 !important; }
