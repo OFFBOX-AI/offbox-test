@@ -5389,3 +5389,4 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-crumb span { border-radius: 3px; }
 #obx-findr .obx-crumb, #obx-findr .obx-crumb [data-node] { cursor: pointer; pointer-events: auto; }
 #obx-findr .obx-crumb span[data-node]:hover { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
+.obx-crumb span { border-radius: 2px; }   /* same soft corner as the timer blocks */
