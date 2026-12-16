@@ -5536,7 +5536,7 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-took .ti{font-size:12px;opacity:.8}
 
 /* v558: page text no longer shows through the comments bar (the input was hard to read over moving page lines) */
-.obx-cmts { background-color: rgba(12,12,12,0.95) !important; -webkit-backdrop-filter: blur(12px) !important; backdrop-filter: blur(12px) !important; }
+#obx-info-body > .obx-cmts, body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: rgba(12,12,12,0.95) !important; }   /* keep the light 6px blur: a big blur caused lag before */
 
 /* v559: the last column's resize handle stayed 4px outside the table and made a scrollbar on every table */
 .obx-pb .tbli .colh:last-of-type { margin-left: -4px; }
