@@ -5540,3 +5540,6 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 
 /* v559: the last column's resize handle stayed 4px outside the table and made a scrollbar on every table */
 .obx-pb .tbli .colh:last-of-type { margin-left: -4px; }
+
+/* v562: the add-row strip lives in its own grid row under the table instead of covering the next line */
+#obx-doc > .obx-pb.k-table { padding-bottom: var(--g) !important; }
