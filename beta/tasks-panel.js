@@ -1541,7 +1541,7 @@ function openFind() {
   let p = byId('obx-findp');
   if (!p) {
     p = document.createElement('div'); p.id = 'obx-findp';
-    p.innerHTML = '<span class="fbg"><i></i><i></i><i></i><i></i></span><span class="fglow"></span><div class="fi"><i class="ti ti-search"></i><input id="obx-findq" placeholder="Search anything…   (tap ⇧ Shift to close)" autocomplete="off" spellcheck="false"><span class="ld"><i></i><i></i><i></i></span><div class="ftabs" id="obx-ftabs"><button data-t="all" class="on" title="Everything"><i class="ti ti-layout-grid"></i></button><button data-t="tk" title="Tasks only"><i class="ti ti-checklist"></i></button><button data-t="cm" title="Comments only"><i class="ti ti-message-circle"></i></button><button data-t="pg" title="Task details only"><i class="ti ti-file-text"></i></button></div></div><div class="fr" id="obx-findr"></div><div class="fgrip" id="obx-fgrip" title="Drag to resize (flick it!)"><i></i></div>';
+    p.innerHTML = '<span class="fbg"><i></i><i></i><i></i><i></i></span><span class="fglow"></span><div class="fi"><i class="ti ti-search"></i><input id="obx-findq" placeholder="Search anything…   (tap ⇧ Shift to close)" autocomplete="off" spellcheck="false"><span class="ld"><i></i><i></i><i></i></span><div class="ftabs" id="obx-ftabs"><button data-t="tk" title="Tasks only"><i class="ti ti-checklist"></i></button><button data-t="cm" title="Comments only"><i class="ti ti-message-circle"></i></button><button data-t="pg" title="Task details only"><i class="ti ti-file-text"></i></button></div></div><div class="fr" id="obx-findr"></div><div class="fgrip" id="obx-fgrip" title="Drag to resize (flick it!)"><i></i></div>';
     document.body.appendChild(p);
     const q = byId('obx-findq'), r = byId('obx-findr'); let sel = 0, flat = [];
     const STAT = { blocked: 'blocked', waiting: 'blocked', active: 'active', doing: 'active', done: 'done', finished: 'done', todo: 'todo', paused: 'parked', backlog: 'backlog' };
@@ -1621,7 +1621,7 @@ function openFind() {
     document.addEventListener('mousedown', ev => { const pp = byId('obx-findp'); if (pp && !pp.hidden && !pp.contains(ev.target) && !ev.target.closest('#obx-findb, #obx-menu, .obx-menu, .obx-pick, .obx-toast, [role="dialog"]')) closeFind(); }, true);
     addEventListener('resize', () => { const pp = byId('obx-findp'); if (pp && !pp.hidden) findPlace(); });
     document.addEventListener('click', ev => { const pp = byId('obx-findp'); if (pp && !pp.hidden && ev.target.closest('#obx-menu, .obx-menu')) setTimeout(() => { if (!pp.hidden) paint(); }, 450); }, true);   // a status picked from a card's menu shows at once
-    byId('obx-ftabs').addEventListener('mousedown', ev => { const bt = ev.target.closest('button'); if (!bt) return; ev.preventDefault(); FIND.tab = bt.dataset.t; byId('obx-ftabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt)); sel = 0; paint(); q.focus(); });
+    byId('obx-ftabs').addEventListener('mousedown', ev => { const bt = ev.target.closest('button'); if (!bt) return; ev.preventDefault(); FIND.tab = FIND.tab === bt.dataset.t ? 'all' : bt.dataset.t; byId('obx-ftabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.t === FIND.tab));   /* tap one to show only that; tap it again for everything */ sel = 0; paint(); q.focus(); });
     findCloneRowCss();
     { // resize bar: drag to set the height; let go while moving and it keeps going with momentum (friction slows it, the ends stop it)
       const g = byId('obx-fgrip'); let drag = null, raf = 0;
