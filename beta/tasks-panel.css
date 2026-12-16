@@ -5421,3 +5421,10 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-status-menu .obx-mchip { transition: filter 0.12s ease, margin 0.16s cubic-bezier(.2,.9,.3,1.2), width 0.16s cubic-bezier(.2,.9,.3,1.2), box-shadow 0.12s ease !important; }
 .obx-status-menu .obx-mchip:hover { transform: none !important; width: calc(100% + 12px); margin: 0 -6px; filter: brightness(1.12); box-shadow: 0 4px 14px rgba(0,0,0,0.45); z-index: 1; }
 .obx-status-menu .obx-mlist { overflow: visible; }
+/* v535: picking a status feels like pulling a card: it widens, lifts with a shadow and a light sweep; Done carries a round check */
+.obx-status-menu .obx-mchip .ti { font-size: 13px; margin-right: 6px; }
+.obx-status-menu .obx-mchip { isolation: isolate; }
+.obx-status-menu .obx-mchip:hover { width: calc(100% + 14px); margin: 0 -7px; filter: brightness(1.14); box-shadow: 0 6px 18px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.18); }
+.obx-status-menu .obx-mchip:not(.cur)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.35) 50%, transparent 70%); transform: translateX(-120%); pointer-events: none; z-index: 1; }
+.obx-status-menu .obx-mchip:not(.cur):hover::after { transform: translateX(120%); transition: transform 0.45s ease; }
+.obx-status-menu .obx-mchip:active { transform: scale(0.96) !important; }
