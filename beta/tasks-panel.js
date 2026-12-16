@@ -228,7 +228,7 @@ function mount() {
   byId('obx-sound').onclick = () => { st.sound = !st.sound; LS.set('obx_sound', st.sound); paintSound(); if (st.sound) chime(); };
   window.addEventListener('online', paintFoot); window.addEventListener('offline', paintFoot);
   document.addEventListener('pointerdown', unlockAudio, { once: true });
-  setInterval(() => { paintFoot(); renderToday(); scheduleRender(); }, 20000);
+  setInterval(() => { paintFoot(); renderTodaySoon(); scheduleRender(); }, 20000);
   setInterval(publishActivity, 2000);
   const qgrid = byId('questions-grid');
   if (qgrid) new MutationObserver(() => enhanceCards()).observe(qgrid, { childList: true, subtree: true });
@@ -395,7 +395,7 @@ function joinPresence() {
       if (c.edit && c.edit.t && (!cur.edit || (Number(c.edit.u) || 0) > (Number(cur.edit.u) || 0))) cur.edit = c.edit;
       byEmail[c.email] = cur;
     }));
-    st.presence = byEmail; renderOnline(); renderViewers(); renderToday(); islIngest();
+    st.presence = byEmail; presenceSoon(); islIngest();
     if (typeof VO !== 'undefined' && ROOM.id) paintVoice();
     if (typeof DOC !== 'undefined' && DOC.id) paintDocPeople();
   }, e => console.warn('[OBX] presence read', e.code || e)));
@@ -455,8 +455,8 @@ function listen() {
   };
   listenTasks(opts, apply, onErr);
   st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('closedDay', '==', todayStr())), opts, apply(st.closedToday, 'closed'), onErr));
-  st.unsubs.push(onSnapshot(collection(db, 'activity'), s => { s.forEach(d => { st.activity[d.id] = d.data(); }); renderToday(); }, () => {}));
-  st.unsubs.push(onSnapshot(collection(db, 'days'), s => { st.days = st.days || {}; s.docChanges().forEach(c => { if (c.type === 'removed') delete st.days[c.doc.id]; else st.days[c.doc.id] = c.doc.data(); }); syncMyDay(); renderToday(); aiFocus(); }, e => console.warn('[OBX] days', e.code || e)));
+  st.unsubs.push(onSnapshot(collection(db, 'activity'), s => { s.forEach(d => { st.activity[d.id] = d.data(); }); renderTodaySoon(); }, () => {}));
+  st.unsubs.push(onSnapshot(collection(db, 'days'), s => { st.days = st.days || {}; s.docChanges().forEach(c => { if (c.type === 'removed') delete st.days[c.doc.id]; else st.days[c.doc.id] = c.doc.data(); }); syncMyDay(); renderTodaySoon(); aiFocus(); }, e => console.warn('[OBX] days', e.code || e)));
   st.unsubs.push(onSnapshot(collection(db, 'profiles'), s => { s.forEach(d => { st.profiles[d.id] = d.data(); }); scheduleRender(); paintMe(); renderOnline(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'objectives'), s => { st.objectives = (s.data() || {}).list || []; paintParents(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'people'), s => {
@@ -2520,6 +2520,11 @@ function publishActivity() {
   const sig = JSON.stringify(data); if (sig === _actSig) return; _actSig = sig;
   setDoc(doc(db, 'activity', st.me), { ...data, updatedAt: serverTimestamp() }).catch(e => { _actSig = ''; console.warn('activity', e.code || e); });
 }
+/* the frequent triggers (the 2s clock, presence, activity, days) ask for one redraw per frame instead of one each:
+   opening a task used to rebuild Today 4 to 5 times in a row */
+let _rtRaf = 0, _prRaf = 0;
+function renderTodaySoon() { if (!_rtRaf) _rtRaf = requestAnimationFrame(() => { _rtRaf = 0; renderToday(); }); }
+function presenceSoon() { if (!_prRaf) _prRaf = requestAnimationFrame(() => { _prRaf = 0; renderOnline(); renderViewers(); renderToday(); }); }
 function renderToday() {
   const box = byId('obx-people'); if (!box || !st.user || st.dd) return;
   const now = riyadhNow(), workday = WORK.days.includes(now.day);
@@ -2603,8 +2608,8 @@ function renderToday() {
     }); paintFilter(); applyPresRings();
     box.querySelectorAll('.obx-dlist:not(.obx-ublist):not(.obx-fold1)').forEach(peopleListSortable);
     [...box.children].forEach(c => { if (prev[c.dataset.email] !== undefined && prev[c.dataset.email] !== c.dataset.sig && fs[c.dataset.email] === !!c.querySelector('.obx-pfold.on')) c.classList.add('changed'); });   // folding or opening someone is not news: no flash
+    drawBlockLinks(); setTimeout(drawBlockLinks, 300);   /* only when Today changed: a resize watcher redraws the lines on size changes */
   }
-  drawBlockLinks(); setTimeout(drawBlockLinks, 300);
   const pill = byId('obx-goal-count');
   pill.textContent = workday ? `${withGoal}/${founders.length}` : 'OFF';
   pill.classList.toggle('warn', missing > 0);
@@ -8268,9 +8273,12 @@ function fitCrumb(c) {
   for (let k = ps.length - 1; k >= 0 && tight(); k--) ps[k].classList.add('sq');
 }
 let _crT = 0;
-function fitCrumbs() { _crT = 0; document.querySelectorAll('.obx-crumb').forEach(c => { if (c.offsetParent) fitCrumb(c); }); }
-const fitCrumbsSoon = () => { if (!_crT) _crT = setTimeout(() => requestAnimationFrame(fitCrumbs), 80); };
-new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.classList.contains('obx-crumb') || (n.querySelector && n.querySelector('.obx-crumb')))))) fitCrumbsSoon(); }).observe(document.documentElement, { childList: true, subtree: true });
+/* new crumbs are fitted on their own; only a resize refits every crumb on the page (opening a task used to refit ~100) */
+let _crNew = new Set(), _crAll = false;
+function fitCrumbs() { _crT = 0; const all = _crAll; _crAll = false; const list = all ? document.querySelectorAll('.obx-crumb') : [..._crNew].filter(c => c.isConnected); _crNew = new Set(); list.forEach(c => { if (c.offsetParent) fitCrumb(c); }); }
+const fitCrumbsSoon = () => { _crAll = true; if (!_crT) _crT = setTimeout(() => requestAnimationFrame(fitCrumbs), 80); };
+const fitNewSoon = () => { if (!_crT) _crT = setTimeout(() => requestAnimationFrame(fitCrumbs), 80); };
+new MutationObserver(ms => { let any = false; ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.classList.contains('obx-crumb')) { _crNew.add(n); any = true; } else if (n.querySelector) n.querySelectorAll('.obx-crumb').forEach(c => { _crNew.add(c); any = true; }); })); if (any) fitNewSoon(); }).observe(document.documentElement, { childList: true, subtree: true });
 window.addEventListener('resize', fitCrumbsSoon);
 try { new ResizeObserver(fitCrumbsSoon).observe(document.body); } catch (e) {}
 
