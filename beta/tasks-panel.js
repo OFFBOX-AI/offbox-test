@@ -7550,7 +7550,7 @@ function paintComments() {
   const list = CM.list.filter(c => !c.deleted).sort((a, b) => ((a.at && a.at.seconds) || 0) - ((b.at && b.at.seconds) || 0));
   const real = list.filter(x => !x._pending); const seen = new Set(real.map(x => x.text + '|' + x.by)); const shown = list.filter(x => !x._pending || !seen.has(x.text + '|' + x.by));
   box.querySelector('.n').textContent = shown.length || '';
-  { let rb = box.querySelector('.obx-cmts-ring'); const tt = find(CM.id), h = tt && ringHTML(tt); if (h) { if (!rb) { rb = document.createElement('div'); rb.className = 'obx-cmts-ring'; box.querySelector('.obx-cmts-h').after(rb); rb.addEventListener('click', e => { const b = e.target.closest('.obx-ring'); if (b) { e.stopPropagation(); ringBlocker(find(b.dataset.id), b); } }); } if (rb.dataset.h !== h) { rb.dataset.h = h; rb.innerHTML = h + `<span>Waiting on ${esc(String(nameOf(tt.block.by) || '').split(' ')[0])} · ring to remind them</span>`; } } else if (rb) rb.remove(); }
+  { let rb = box.querySelector('.obx-cmts-ring'); const tt = find(CM.id), h = ''; if (h) { if (!rb) { rb = document.createElement('div'); rb.className = 'obx-cmts-ring'; box.querySelector('.obx-cmts-h').after(rb); rb.addEventListener('click', e => { const b = e.target.closest('.obx-ring'); if (b) { e.stopPropagation(); ringBlocker(find(b.dataset.id), b); } }); } if (rb.dataset.h !== h) { rb.dataset.h = h; rb.innerHTML = h + `<span>Waiting on ${esc(String(nameOf(tt.block.by) || '').split(' ')[0])} · ring to remind them</span>`; } } else if (rb) rb.remove(); }
   if (!box.classList.contains('min')) cmMarkSeen(CM.id);
   const html = shown.length ? shown.map(c => {
     const k = c.kind === 'unblock' ? `<span class="tag ok"><i class="ti ti-circle-check"></i>Blocker solved${c.blocker ? ' · ' + esc(c.blocker) : ''}</span>` : c.kind === 'block' ? `<span class="tag bl"><i class="ti ti-hand-stop"></i>Blocked${c.blocker ? ' · ' + esc(c.blocker) : ''}${c.on ? ' · on ' + esc(String(c.on).split(/\s+/)[0]) : ''}</span>` : '';
@@ -9821,6 +9821,10 @@ function tmPaint() {
   const t = find(tid); if (!t) return;
   const old = body.querySelector('.obx-ix-tm'); if (old) old.remove();
   { const ob = bar.querySelector('[data-act="owner"]'), ow = ownerOf(t); if (ob && ow) { const e = canonical(ow), nm = String(nameOf(e) || '').split(/\s+-\s+|\s+/)[0] || 'Owner', h = `${avatarHTML(e, 'sm')}<span>${esc(nm)}</span>`; if (ob.dataset.h !== h) { ob.dataset.h = h; ob.innerHTML = h; } } }   // the team name and photo, also when people load after the page
+  { let rg = bar.querySelector('.obx-ix-ring'); const rh = ringHTML(t);   // blocked: a ring button (icon only) beside the people, to remind the blocker
+    if (rh) { if (!rg) { rg = document.createElement('span'); rg.className = 'obx-ix-ring'; rg.addEventListener('click', e => { const b = e.target.closest('.obx-ring'); if (b) { e.stopPropagation(); ringBlocker(find(b.dataset.id), b); } }); }
+      const after = bar.querySelector('.obx-ix-helpers') || bar.querySelector('[data-act="owner"]'); if (after && rg.previousElementSibling !== after) after.after(rg); if (rg.dataset.h !== rh) { rg.dataset.h = rh; rg.innerHTML = rh; } }
+    else if (rg) rg.remove(); }
   const h = ckChipHTML(t) + tmChipHTML(t); let box = bar.querySelector('.obx-ix-right');
   if (!box) { box = document.createElement('span'); box.className = 'obx-ix-right'; bar.appendChild(box); }
   if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; }

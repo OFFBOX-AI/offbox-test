@@ -5393,3 +5393,6 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 /* v525: To do chip: draw its outline along the cut corner too (the row's diagonal clip used to swallow it) */
 .obx-row[style*="E6E6E6"] > .obx-chip { position: relative; }
 .obx-row[style*="E6E6E6"] > .obx-chip::after { content: ''; position: absolute; left: 0; top: calc(100% - 10.5px); width: 14.85px; height: 1px; background: rgba(242,242,242,0.42); transform-origin: 0 50%; transform: rotate(45deg); pointer-events: none; z-index: 2; }
+/* v528: the ring button lives in the task details top row (icon only), not in the comments */
+.obx-cmts-ring { display: none !important; }
+.obx-ix-ring { display: inline-flex; align-items: center; margin-left: 4px; } .obx-ix-ring .obx-ring { margin: 0; }
