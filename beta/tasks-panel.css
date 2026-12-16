@@ -5477,3 +5477,17 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-chip[style*="FFB800"], .obx-row[style*="FFB800"] .obx-chip, .obx-ix-pill[style*="FFB800"], .obx-pb .tls.s-blocked, .obx-status-menu .obx-mchip[style*="FFB800"] {
   background-image: repeating-linear-gradient(-45deg, rgba(15,15,15,0.2) 0 12px, transparent 12px 24px) !important; background-size: 33.94px 33.94px !important; animation: obxBlkStripes 1.6s linear infinite !important; }
 @keyframes obxBlkStripes { from { background-position: 0 0; } to { background-position: 33.94px 0; } }
+/* v543: Active's running streak is brighter and thicker, and on cards it follows the cut corner (ring drawn with the card's own shape).
+   To do's cut corner gets its line drawn inside the shape (a small diagonal stroke the clip can't swallow). */
+.obx-chip[style*="43D9FF"]::before, .obx-ix-pill[style*="43D9FF"]::before, .obx-status-menu .obx-mchip[style*="43D9FF"]::before {
+  padding: 2px !important;
+  background: conic-gradient(from var(--obxRun), transparent 0deg, transparent 220deg, rgba(255,255,255,0.25) 270deg, #ffffff 330deg, #E9FCFF 345deg, rgba(255,255,255,0.3) 356deg, transparent 360deg) !important; }
+.obx-row[style*="43D9FF"] > .obx-chip::before {
+  padding: 0 !important; -webkit-mask: none !important; mask: none !important;
+  background: conic-gradient(from var(--obxRun), transparent 0deg, transparent 220deg, rgba(255,255,255,0.25) 270deg, #ffffff 330deg, #E9FCFF 345deg, rgba(255,255,255,0.3) 356deg, transparent 360deg) !important;
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px), 0 0, 2px 2px, 2px calc(100% - 10.83px), 10.83px calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 2px, 2px 2px) !important;
+  filter: drop-shadow(0 0 2px rgba(255,255,255,0.9)); }
+.obx-row[style*="E6E6E6"] > .obx-chip::after { display: none !important; }
+.obx-row[style*="E6E6E6"] > .obx-chip {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cline x1='0.2' y1='2' x2='10' y2='11.8' stroke='rgba(242,242,242,0.6)' stroke-width='1.2'/%3E%3C/svg%3E"), radial-gradient(rgba(242,242,242,0.22) 0.8px, transparent 1.1px) !important;
+  background-size: 12px 12px, 7px 7px !important; background-position: left bottom, 3px 3px !important; background-repeat: no-repeat, repeat !important; }
