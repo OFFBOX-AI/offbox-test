@@ -9823,7 +9823,7 @@ function tmPaint() {
   { const ob = bar.querySelector('[data-act="owner"]'), ow = ownerOf(t); if (ob && ow) { const e = canonical(ow), nm = String(nameOf(e) || '').split(/\s+-\s+|\s+/)[0] || 'Owner', h = `${avatarHTML(e, 'sm')}<span>${esc(nm)}</span>`; if (ob.dataset.h !== h) { ob.dataset.h = h; ob.innerHTML = h; } } }   // the team name and photo, also when people load after the page
   { let rg = bar.querySelector('.obx-ix-ring'); const rh = ringHTML(t);   // blocked: a ring button (icon only) beside the people, to remind the blocker
     if (rh) { if (!rg) { rg = document.createElement('span'); rg.className = 'obx-ix-ring'; rg.addEventListener('click', e => { const b = e.target.closest('.obx-ring'); if (b) { e.stopPropagation(); ringBlocker(find(b.dataset.id), b); } }); }
-      const after = bar.querySelector('.obx-ix-helpers') || bar.querySelector('[data-act="owner"]'); if (after && rg.previousElementSibling !== after) after.after(rg); if (rg.dataset.h !== rh) { rg.dataset.h = rh; rg.innerHTML = rh; } }
+      const by = t.block && canonical(t.block.by), after = [...bar.querySelectorAll('.obx-ix-h[data-email]')].find(x => canonical(x.dataset.email) === by) || bar.querySelector('.obx-ix-helpers') || bar.querySelector('[data-act="owner"]');   /* right beside the blocker's photo */ if (after && rg.previousElementSibling !== after) after.after(rg); if (rg.dataset.h !== rh) { rg.dataset.h = rh; rg.innerHTML = rh; } }
     else if (rg) rg.remove(); }
   const h = ckChipHTML(t) + tmChipHTML(t); let box = bar.querySelector('.obx-ix-right');
   if (!box) { box = document.createElement('span'); box.className = 'obx-ix-right'; bar.appendChild(box); }
