@@ -5517,3 +5517,16 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
   background-position: calc(var(--cut, 10px) * -0.5) calc(100% + var(--cut, 10px) * 0.5), 3px 3px !important; background-repeat: no-repeat, repeat !important; }
 /* task names on the cards: bolder */
 .obx-row .obx-text .obx-name, .obx-row .obx-text > b, .obx-row .obx-text .nm, .obx-row .obx-tname { font-weight: 700 !important; letter-spacing: 0.1px; }
+/* v549: Done glints on their own layers (the old version was blocked by an earlier !important rule and never played).
+   Two small 4-point diamond sparkles twinkle in turn at opposite corners, slowly; the chip itself stays plain green. */
+.obx-chip[style*="39D98A"], .obx-row[style*="39D98A"] .obx-chip, .obx-ix-pill[style*="39D98A"], .obx-status-menu .obx-mchip[style*="39D98A"] { background-image: none !important; animation: none !important; position: relative; overflow: hidden; }
+.obx-chip[style*="39D98A"]::before, .obx-chip[style*="39D98A"]::after, .obx-row[style*="39D98A"] .obx-chip::before, .obx-row[style*="39D98A"] .obx-chip::after,
+.obx-ix-pill[style*="39D98A"]::before, .obx-ix-pill[style*="39D98A"]::after, .obx-status-menu .obx-mchip[style*="39D98A"]::before, .obx-status-menu .obx-mchip[style*="39D98A"]::after {
+  content: '' !important; position: absolute !important; inset: auto !important; width: 12px !important; height: 12px !important; pointer-events: none; z-index: 2; opacity: 0;
+  background: linear-gradient(90deg, transparent 42%, rgba(255,250,225,0.95) 50%, transparent 58%), linear-gradient(0deg, transparent 42%, rgba(255,250,225,0.95) 50%, transparent 58%), radial-gradient(circle, rgba(255,252,235,1) 0 1px, rgba(255,214,110,0.55) 1.8px, transparent 5px) !important;
+  -webkit-mask: radial-gradient(circle, #000 0 3px, transparent 6px); mask: radial-gradient(circle, #000 0 3px, transparent 6px);
+  animation: obxTwinkle 9s ease-in-out infinite !important; transform: scale(0.3); }
+.obx-chip[style*="39D98A"]::after, .obx-row[style*="39D98A"] .obx-chip::after, .obx-ix-pill[style*="39D98A"]::after, .obx-status-menu .obx-mchip[style*="39D98A"]::after { top: 3px !important; right: 4px !important; animation-delay: 0.6s !important; }
+.obx-chip[style*="39D98A"]::before, .obx-row[style*="39D98A"] .obx-chip::before, .obx-ix-pill[style*="39D98A"]::before, .obx-status-menu .obx-mchip[style*="39D98A"]::before { bottom: 4px !important; left: 12px !important; animation-delay: 5.1s !important; }
+@keyframes obxTwinkle { 0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); } 5% { opacity: 1; transform: scale(1) rotate(45deg); } 12% { opacity: 0; transform: scale(0.4) rotate(90deg); } }
+@media (prefers-reduced-motion: reduce) { .obx-chip[style*="39D98A"]::before, .obx-chip[style*="39D98A"]::after, .obx-row[style*="39D98A"] .obx-chip::before, .obx-row[style*="39D98A"] .obx-chip::after { animation: none !important; } }
