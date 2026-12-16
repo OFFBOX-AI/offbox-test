@@ -5534,3 +5534,6 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 /* v551: Today, a Done task shows the time it took */
 .obx-took{display:inline-flex;align-items:center;gap:3px;text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}
 .obx-took .ti{font-size:12px;opacity:.8}
+
+/* v558: page text no longer shows through the comments bar (the input was hard to read over moving page lines) */
+.obx-cmts { background-color: rgba(12,12,12,0.95) !important; -webkit-backdrop-filter: blur(12px) !important; backdrop-filter: blur(12px) !important; }

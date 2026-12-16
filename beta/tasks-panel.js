@@ -5879,7 +5879,12 @@ function blockInner(b, num) {
 }
 const COLHEX = { gray: '#9B9B9B', brown: '#C29A7A', orange: '#FF9A3C', yellow: '#FFDD43', green: '#48FFA2', blue: '#43D9FF', purple: '#A78BFA', pink: '#FF6FB0', red: '#FF5A5A' };
 const BGHEX = { gray: 'rgba(155,155,155,0.16)', brown: 'rgba(194,154,122,0.16)', orange: 'rgba(255,154,60,0.15)', yellow: 'rgba(255,221,67,0.14)', green: 'rgba(72,255,162,0.12)', blue: 'rgba(67,217,255,0.13)', purple: 'rgba(167,139,250,0.15)', pink: 'rgba(255,111,176,0.15)', red: 'rgba(255,90,90,0.15)' };
-function lineColors(t) { const s = String(t || ''); const fg = (s.match(/data-c="([a-z]+)"/) || [])[1], bg = (s.match(/data-c="([a-z]+)_background"/) || [])[1]; return { fg: COLHEX[fg] || '', bg: BGHEX[bg] || '' }; }
+/* a whole line takes a colour only when the colour covers all its text; a coloured word stays just that word */
+const _lcT = document.createElement('template');
+function lineColors(t) { const s = String(t || ''); if (s.indexOf('data-c="') < 0) return { fg: '', bg: '' };
+  _lcT.innerHTML = s; const all = _lcT.content.textContent.replace(/\s+/g, ''); let fg = '', bg = '';
+  _lcT.content.querySelectorAll('[data-c]').forEach(e => { if (e.textContent.replace(/\s+/g, '') !== all) return; const c = e.getAttribute('data-c'); if (/_background$/.test(c)) bg = bg || c.replace(/_background$/, ''); else fg = fg || c; });
+  return { fg: COLHEX[fg] || '', bg: BGHEX[bg] || '' }; }
 function lineStyle(b) { const c = lineColors(b.t); return (c.fg ? `--bc:${c.fg};` : '') + (c.bg ? `--bgc:${c.bg};` : ''); }
 function paintLineColors(el, b) { const c = lineColors(b.t); el.style.setProperty('--bc', c.fg || ''); if (!c.fg) el.style.removeProperty('--bc'); if (c.bg) el.style.setProperty('--bgc', c.bg); else el.style.removeProperty('--bgc'); el.classList.toggle('has-fg', !!c.fg); el.classList.toggle('has-bg', !!c.bg); }
 // ---- a task inside a page: opens like a toggle and shows that task's own page; nest pages as deep as you like
