@@ -2655,6 +2655,7 @@ function setStatus(t, status, el, force) {
   // Parked is To do in Notion, with a flag here: the task keeps its time and sits under Parked
   if (status === 'PARKED') { if (!t) return; if (bucket(t.status) === 'active' && typeof tmCloseAct === 'function') { tmSave(t, { ...tmCloseAct(t, Date.now()), parked: true }); } else if (typeof tmSave === 'function') tmSave(t, { parked: true }); status = 'TODO'; force = true; if (bucket(t.status) === 'todo') { scheduleRender(); return; } }
   else if (t && t.parked && status !== 'TODO' || (t && t.parked && status === 'TODO' && !force)) { if (typeof tmSave === 'function') tmSave(t, { parked: false }); }
+  if (!force && t && t.block && t.block.by && bucket(t.status) === 'blocked' && bucket(status) !== 'blocked' && !isMeEmail(canonical(t.block.by))) { toast(`Only ${String(nameOf(t.block.by) || 'the blocker').split(' ')[0]} can solve this blocker. Ring them instead.`); scheduleRender(); return; }   // studio rule: the person it waits on solves it, not the owner
   if (!force && t && t.block && t.block.by && bucket(t.status) === 'blocked' && bucket(status) !== 'blocked' && canEdit(t)) { openSolveForm(t, status, el); return; }   // solving a blocker: say how, it's logged as a comment
   if (!force && isParent(t) && status === 'DONE') {   // Done on a parent closes everything under it
     const all = [], walk = id => kidsOf(id).forEach(k => { walk(k.id); if (bucket(k.status) !== 'done' && !k.archived) all.push(k); }); walk(t.id);

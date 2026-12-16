@@ -855,6 +855,7 @@ async function callTool0(env, me, name, a = {}) {
         pendingComments.push({ text: f.block.why, kind: 'block', blocker: kd.k === 'waiting' ? 'WAITING' : 'NEEDS ' + kd.label.toUpperCase(), on: String(by.name || '').split(' ')[0] });
       } else {
         if (wasBlocked) {   // the site's rule: a blocker is only solved with a written note on how it was solved
+          if (!(me.emails || [me.email]).includes(t.block.by) && !/^Closed with its parent/.test(String(a.solved_how || ''))) return `Not changed: only ${nameOfEmail(list, t.block.by)} (the person it is waiting on) can solve this blocker. Ring or message them instead.`;   // studio rule: the blocker solves it, not the owner
           const how = String(a.solved_how || '').trim();
           if (how.length < 5) return `"${t.name}" is blocked (${blockLabelOf(t)} · ${nameOfEmail(list, t.block.by)}: ${t.block.why || '-'}). Ask how it was solved, then pass solved_how. It goes back to ${LABEL[bucket(t.block.prev || 'ACTIVE')] || 'Active'} unless you give another status.`;
           const kl = blockLabelOf(t), on = nameOfEmail(list, t.block.by);
