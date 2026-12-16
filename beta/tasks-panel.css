@@ -5399,3 +5399,19 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 /* v530: status buttons are plain buttons: no dropdown arrow (pressing still opens the status choices) */
 .obx-chip > .ti-chevron-down, .obx-chip-s > .ti-chevron-down, .obx-ix-pill > .ti-chevron-down, .obx-pb .tls > .ti-chevron-down { display: none !important; }
 .obx-chip, .obx-chip-s, .obx-ix-pill { gap: 0 !important; justify-content: center; }
+/* v531: status menu = one list of real status chips (same look as the cards), small actions at the bottom */
+.obx-menu.obx-status-menu { padding: 6px; min-width: 0; width: 168px; }
+.obx-status-menu .obx-mlist { display: flex; flex-direction: column; gap: 4px; }
+.obx-status-menu .obx-mchip { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 26px; padding: 0 8px; margin: 0; border: none; border-radius: 2px;
+  background: var(--s, #8A8F98); color: #0F0F0F; font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: 1.4px; text-transform: uppercase; cursor: pointer; overflow: hidden;
+  transition: filter 0.12s ease, transform 0.1s ease, box-shadow 0.12s ease; }
+.obx-status-menu .obx-mchip:hover { filter: brightness(1.15); transform: translateX(2px); }
+.obx-status-menu .obx-mchip:active { transform: scale(0.97); }
+.obx-status-menu .obx-mchip.cur { box-shadow: 0 0 0 1px #0F0F0F, 0 0 0 2px var(--s, #fff); }
+.obx-status-menu .obx-mchip.cur::after { content: '✓'; position: absolute; right: 8px; font-size: 11px; }
+.obx-status-menu .obx-msmall { display: flex; gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.08); }
+.obx-status-menu .obx-msmall button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 22px; padding: 0 4px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: rgba(230,230,230,0.75); font: 500 10px 'IBM Plex Mono', monospace; cursor: pointer; white-space: nowrap; }
+.obx-status-menu .obx-msmall button .ti { font-size: 12px; }
+.obx-status-menu .obx-msmall button:hover { background: rgba(255,255,255,0.09); color: #fff; }
+.obx-status-menu .obx-msmall button.danger { color: #FF6B6B; border-color: rgba(255,107,107,0.3); }
+.obx-status-menu .obx-msmall button.danger:hover { background: rgba(255,107,107,0.12); }

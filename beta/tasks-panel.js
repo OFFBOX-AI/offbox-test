@@ -2713,15 +2713,14 @@ function openMenu(id, anchor, blockOnly) {
   const m = document.createElement('div'); m.className = 'obx-menu'; m.id = 'obx-menu';
   m.classList.add('obx-status-menu');
   const cur = t.status;
-  const it = (s, label, color, cls) => `<button type="button" data-s="${esc(s)}" class="${cls || ''}${s === cur ? ' cur' : ''}"><i class="sw" style="--s:${color}"></i><span>${esc(label)}</span>${s === cur ? '<i class="ti ti-check tick"></i>' : ''}</button>`;
-  const blockers = `<div class="obx-menu-h" style="--s:${COLOR.blocked}">BLOCKED · WHAT KIND?</div>`
-    + BLOCK_KINDS.map(x => it(x.status + '|' + x.k, x.label, COLOR.blocked, 'sub' + (bucket(cur) === 'blocked' && blockKind(t) === x.k ? ' cur' : ''))).join('');
+  // one list of real status chips (same colours, textures and outlines as the cards); small actions at the bottom
+  const it = (s, label, color, cls) => `<button type="button" data-s="${esc(s)}" class="obx-chip obx-mchip${cls ? ' ' + cls : ''}${s === cur ? ' cur' : ''}" style="--s:${color}">${esc(label)}</button>`;
+  const blockers = BLOCK_KINDS.map(x => it(x.status + '|' + x.k, x.k === 'waiting' ? x.label.toUpperCase() : 'NEEDS ' + x.label.toUpperCase(), COLOR.blocked, (bucket(cur) === 'blocked' && blockKind(t) === x.k ? 'cur' : ''))).join('');
   const inToday = st.plan.ids.includes(id), canPlan = ['todo', 'active', 'blocked'].includes(bucket(t.status));
-  m.innerHTML = blockOnly ? blockers : it('TODO', 'To do', COLOR.todo) + it('ACTIVE', 'Active', COLOR.active) + it('PARKED', 'Paused', COLOR.parked) + blockers + it('DONE', 'Done', COLOR.done)
-    + '<hr>' + it('Backlog', 'Back to backlog', COLOR.backlog)
-    + (inToday ? '<button type="button" data-a="untoday"><i class="ti ti-calendar-minus"></i><span>Remove from today</span></button>' : canPlan ? '<button type="button" data-a="today"><i class="ti ti-calendar-plus"></i><span>Add to today</span></button>' : '')
-    + '<hr>' + (t.notionUrl ? '<button type="button" data-a="notion"><img src="notion-logo.png" alt="" width="16" height="16"><span>Open in Notion</span></button>' : '')
-    + '<button type="button" data-a="cancel" class="danger"><i class="ti ti-circle-x"></i><span>Cancel task</span></button>';
+  const small = (inToday ? '<button type="button" data-a="untoday" title="Remove from today"><i class="ti ti-calendar-minus"></i>Today</button>' : canPlan ? '<button type="button" data-a="today" title="Add to today"><i class="ti ti-calendar-plus"></i>Today</button>' : '')
+    + (t.notionUrl ? '<button type="button" data-a="notion" title="Open in Notion"><img src="notion-logo.png" alt="" width="12" height="12">Notion</button>' : '')
+    + '<button type="button" data-a="cancel" class="danger" title="Cancel task"><i class="ti ti-circle-x"></i>Cancel</button>';
+  m.innerHTML = blockOnly ? `<div class="obx-mlist">${blockers}</div>` : `<div class="obx-mlist">${it('TODO', 'TO DO', COLOR.todo) + it('ACTIVE', 'ACTIVE', COLOR.active) + it('PARKED', 'PAUSED', COLOR.parked) + blockers + it('DONE', 'DONE', COLOR.done) + it('Backlog', 'BACKLOG', COLOR.backlog)}</div><div class="obx-msmall">${small}</div>`;
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect();
   m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8)) + 'px';
