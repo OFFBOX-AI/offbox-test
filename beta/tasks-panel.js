@@ -5707,6 +5707,7 @@ function docOpen(t) {
   DOC.unsub = onSnapshot(docRef(id), snap => {
     if (DOC.id !== id) return;
     if (!snap.exists()) { if (!DOC.seeded[id]) { DOC.seeded[id] = 1; seedDoc(id); } return; }
+    DOC._snapPending = !!(snap.metadata && snap.metadata.hasPendingWrites); DOC._snapCache = !!(snap.metadata && snap.metadata.fromCache);
     mergeIncoming(loadDocData(snap.data()));
     if (!DOC.pulled) { DOC.pulled = id; setTimeout(() => pullNotion(id), 400); }
   }, e => { box.innerHTML = `<div class="obx-info-err" contenteditable="false"><i class="ti ti-alert-circle"></i>${e.code === 'permission-denied' ? 'The live pages are not switched on yet.' : 'Could not open this page.'}</div>`; });
@@ -5748,6 +5749,7 @@ function mergeIncoming0(inc) {
   if (editing && prev.b && prev.b[DOC.cur]) b[DOC.cur] = prev.b[DOC.cur];
   const order = DOC.orderDirty ? prev.order : (inc.order || []);
   const orderChanged = JSON.stringify(order) !== JSON.stringify(prev.order || []);
+  if (window.__obxDocLog) { const io = inc.order || [], po = prev.order || []; window.__obxDocLog.push({ at: Math.round(performance.now() % 100000), pend: DOC._snapPending, cache: DOC._snapCache, od: DOC.orderDirty, dirty: DOC.dirty.size, miss: po.filter(x => !io.includes(x)).length, extra: io.filter(x => !po.includes(x)).length, ch: orderChanged }); }
   DOC.data = Object.assign({}, inc, { b, order });
   if (orderChanged) renderDoc(true);
   else {   /* the database hands fields back in a different order: compare content, not key order (every save used to redraw every block) */
