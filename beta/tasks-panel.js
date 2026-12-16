@@ -6877,8 +6877,8 @@ function paintFmt() {
     <div class="pal"><span class="l">Text</span>${COLORS.map(([c, n]) => `<button type="button" data-f="c" data-c="${c}" title="${n}"><span class="sw nc-${c || 'default'}">A</span></button>`).join('')}<span class="l">Background</span>${COLORS.slice(1).map(([c, n]) => `<button type="button" data-f="c" data-c="${c}_background" title="${n} background"><span class="sw nc-${c}_background">A</span></button>`).join('')}</div>`;
   const rr = sel.getRangeAt(0).getBoundingClientRect();
   const w = bar.offsetWidth || 260;
-  bar.style.left = Math.max(8, Math.min(rr.left + rr.width / 2 - w / 2, innerWidth - w - 8)) + 'px';
-  const scr = byId('obx-docscroll'), lim = scr ? scr.getBoundingClientRect().top : 8;
+  const scr = byId('obx-docscroll'), sb = scr ? scr.getBoundingClientRect() : { left: 8, right: innerWidth - 8, top: 8 }, lim = sb.top;   /* the bar stays inside the page, never over the next panel */
+  bar.style.left = Math.max(sb.left + 4, Math.min(rr.left + rr.width / 2 - w / 2, sb.right - w - 4)) + 'px';
   bar.style.top = (rr.top - 44 < lim ? rr.bottom + 8 : rr.top - 44) + 'px';
 }
 function closeFmt() { const b = byId('obx-fmt'); if (b) b.remove(); }
