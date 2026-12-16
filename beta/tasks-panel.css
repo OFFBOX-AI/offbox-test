@@ -5299,3 +5299,19 @@ body.obx-finding .obx-hdr .obx-isl-cap { opacity: 0; transition: opacity 0.15s e
 .obx-flines i.k-parked { background: #7D93A8 !important; }
 .obx-flines i.k-blocked { background: #FFB800 !important; }
 .obx-flines i.k-plan, .obx-flines i.k-todo { background: #E6E6E6 !important; }
+/* v505: search wears the dynamic bar's skin: frosted glass with the same drifting cyan / pink / green / yellow glow and dot grid */
+#obx-findp { isolation: isolate; background: rgba(8,10,14,0.58) !important; -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.10), inset 0 1px 0 rgba(255,255,255,0.14), 0 24px 64px rgba(0,0,0,0.6) !important; }
+#obx-findp:focus-within { box-shadow: inset 0 0 0 1px rgba(67,217,255,0.38), inset 0 1px 0 rgba(255,255,255,0.16), 0 24px 64px rgba(0,0,0,0.6), 0 0 28px rgba(67,217,255,0.12) !important; }
+#obx-findp .fbg { position: absolute; inset: 0; z-index: -2; overflow: hidden; border-radius: inherit; pointer-events: none; }
+#obx-findp .fbg i { position: absolute; width: 260px; height: 180px; border-radius: 50%; filter: blur(46px); opacity: 0.24; }
+#obx-findp .fbg i:nth-child(1) { background: #43D9FF; left: -60px; top: -70px; animation: hdrWander1 26s ease-in-out infinite alternate; }
+#obx-findp .fbg i:nth-child(2) { background: #FF4483; left: 30%; top: -80px; opacity: 0.17; animation: hdrWander2 31s ease-in-out infinite alternate; }
+#obx-findp .fbg i:nth-child(3) { background: #48FFA2; left: 55%; top: 35%; opacity: 0.13; animation: hdrWander1 37s ease-in-out infinite alternate-reverse; }
+#obx-findp .fbg i:nth-child(4) { background: #FFDD43; right: -70px; bottom: -60px; opacity: 0.12; animation: hdrWander2 29s ease-in-out infinite alternate-reverse; }
+#obx-findp .fbg::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,0.08) 0.7px, transparent 0.8px); background-size: 5px 5px; animation: hdrGrid 60s linear infinite; }
+#obx-findp .fglow { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(100deg, transparent 25%, rgba(67,217,255,0.18) 50%, transparent 75%); background-size: 220% 100%; animation: islShine 1.1s ease-out; }
+#obx-findp .fi { background: rgba(255,255,255,0.035); }
+#obx-findp .ftabs button { background: rgba(255,255,255,0.05); backdrop-filter: blur(6px); }
+#obx-findp .it:not(.card) { background: rgba(255,255,255,0.045) !important; backdrop-filter: blur(4px); }
+@media (prefers-reduced-motion: reduce) { #obx-findp .fbg i, #obx-findp .fbg::after { animation: none !important; } }

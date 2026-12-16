@@ -1541,7 +1541,7 @@ function openFind() {
   let p = byId('obx-findp');
   if (!p) {
     p = document.createElement('div'); p.id = 'obx-findp';
-    p.innerHTML = '<div class="fi"><i class="ti ti-search"></i><input id="obx-findq" placeholder="Search tasks, pages, comments, people…" autocomplete="off" spellcheck="false"><span class="ld"><i></i><i></i><i></i></span><kbd>Esc</kbd></div><div class="ftabs" id="obx-ftabs"><button data-t="all" class="on">All</button><button data-t="tk">Tasks</button><button data-t="cm">Comments</button><button data-t="pg">Details</button></div><div class="fr" id="obx-findr"></div>';
+    p.innerHTML = '<span class="fbg"><i></i><i></i><i></i><i></i></span><span class="fglow"></span><div class="fi"><i class="ti ti-search"></i><input id="obx-findq" placeholder="Search tasks, pages, comments, people…" autocomplete="off" spellcheck="false"><span class="ld"><i></i><i></i><i></i></span><kbd>Esc</kbd></div><div class="ftabs" id="obx-ftabs"><button data-t="all" class="on">All</button><button data-t="tk">Tasks</button><button data-t="cm">Comments</button><button data-t="pg">Details</button></div><div class="fr" id="obx-findr"></div>';
     document.body.appendChild(p);
     const q = byId('obx-findq'), r = byId('obx-findr'); let sel = 0, flat = [];
     const STAT = { blocked: 'blocked', waiting: 'blocked', active: 'active', doing: 'active', done: 'done', finished: 'done', todo: 'todo', paused: 'parked', backlog: 'backlog' };
@@ -1626,10 +1626,14 @@ function findPlace() {   // sits exactly on the dynamic bar, same size and shape
   p.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px'; p.style.top = r.top + 'px'; p.style.width = w + 'px'; p.style.setProperty('--fh', r.height + 'px');
 }
 function closeFind() { const p = byId('obx-findp'); if (p) p.hidden = true; document.body.classList.remove('obx-finding'); const b = byId('obx-findb'); if (b) b.classList.remove('on'); }
-{ let lastShift = 0, other = false;   // tap Shift twice (nothing pressed in between) to search
-  document.addEventListener('keydown', ev => { if (ev.key !== 'Shift') { other = true; return; } if (ev.repeat) return;
-    const now = Date.now(); if (!other && now - lastShift < 400) { lastShift = 0; const p = byId('obx-findp'); if (p && !p.hidden) closeFind(); else { ev.preventDefault(); openFind(); } return; }
-    lastShift = now; other = false; }, true); }
+{ let lastShift = 0, other = false, opening = false, held = false;   // tap Shift twice to open search; one tap of Shift (alone) closes it
+  document.addEventListener('keydown', ev => { if (ev.key !== 'Shift') { other = true; return; } if (ev.repeat) return; held = true;
+    const p = byId('obx-findp'), open = p && !p.hidden;
+    if (!open) { const now = Date.now(); if (!other && now - lastShift < 400) { lastShift = 0; opening = true; ev.preventDefault(); openFind(); return; } lastShift = now; }
+    other = false; }, true);
+  document.addEventListener('keyup', ev => { if (ev.key !== 'Shift') return; const p = byId('obx-findp');
+    if (opening) { opening = false; other = false; return; }   // the tap that opened it
+    if (held && !other && p && !p.hidden) closeFind(); held = false; }, true); }
 function selectTask(id) {
   if (st.sel === id) { paintInfo(); return; }
   st.sel = id; LS.set('obx_sel', id);
