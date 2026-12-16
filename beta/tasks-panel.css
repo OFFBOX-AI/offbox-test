@@ -5452,3 +5452,8 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 @keyframes obxMenuStripes { from { background-position: 0 0; } to { background-position: 16.97px 0; } }
 .obx-status-menu .obx-mchip:hover { transform: translateX(4px) !important; }
 .obx-status-menu .obx-mchip:active { transform: translateX(4px) scale(0.97) !important; }
+/* v540: anything blocked always shows moving diagonal stripes: status chips on cards, the task page pill and the menu */
+.obx-chip[style*="FFB800"], .obx-row[style*="FFB800"] .obx-chip, .obx-ix-pill[style*="FFB800"], .obx-pb .tls.s-blocked, .obx-status-menu .obx-mchip[style*="FFB800"] {
+  background-color: #FFB800 !important; background-image: repeating-linear-gradient(-45deg, rgba(15,15,15,0.18) 0 6px, transparent 6px 12px) !important; background-size: 16.97px 16.97px !important;
+  animation: obxMenuStripes 1.1s linear infinite !important; }
+@media (prefers-reduced-motion: reduce) { .obx-chip[style*="FFB800"], .obx-row[style*="FFB800"] .obx-chip, .obx-ix-pill[style*="FFB800"] { animation: none !important; } }

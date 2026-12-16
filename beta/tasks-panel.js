@@ -2720,7 +2720,7 @@ function openMenu(id, anchor, blockOnly) {
   const inToday = st.plan.ids.includes(id), canPlan = ['todo', 'active', 'blocked'].includes(bucket(t.status));
   const small = (t.notionUrl ? '<button type="button" data-a="notion" title="Open in Notion"><img src="notion-logo.png" alt="" width="12" height="12">Notion</button>' : '')
     + '<button type="button" data-a="trash" class="danger" title="Move to the trash (restorable)"><i class="ti ti-trash"></i>Trash</button>';
-  m.innerHTML = blockOnly ? `<div class="obx-mlist">${blockers}</div>` : `<div class="obx-mlist">${it('TODO', 'TO DO', COLOR.todo) + it('ACTIVE', 'ACTIVE', COLOR.active) + it('PARKED', 'PAUSED', COLOR.parked) + blockers + it('DONE', 'DONE', COLOR.done) + it('Backlog', 'BACKLOG', COLOR.backlog)}</div><div class="obx-msmall">${small}</div>`;
+  m.innerHTML = blockOnly ? `<div class="obx-mlist">${blockers}</div>` : `<div class="obx-mlist">${it('DONE', 'DONE', COLOR.done) + it('ACTIVE', 'ACTIVE', COLOR.active) + it('PARKED', 'PAUSED', COLOR.parked) + blockers + it('TODO', 'TO DO', COLOR.todo) + it('Backlog', 'BACKLOG', COLOR.backlog)}</div><div class="obx-msmall">${small}</div>`;
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect();
   m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8)) + 'px';
