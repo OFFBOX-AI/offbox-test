@@ -5324,3 +5324,8 @@ body.obx-finding .obx-hdr .obx-isl-cap { opacity: 0; transition: opacity 0.15s e
   100% { clip-path: inset(0 0 0 0 round 6px); } }
 #obx-findp .fi { padding-left: 7px; }
 body.obx-finding .obx-hdr .obx-isl, body.obx-finding #obx-findb { visibility: hidden; }
+/* v507: search cards are live like This week (status menu, rename); menus sit above the search; stronger gradient + glass mix */
+#obx-findp .it.card .obx-row { pointer-events: auto !important; }
+body.obx-finding #obx-menu, body.obx-finding .obx-menu, body.obx-finding .obx-pick { z-index: 10060 !important; }
+#obx-findp { background: linear-gradient(135deg, rgba(67,217,255,0.10), rgba(255,68,131,0.06) 40%, rgba(72,255,162,0.05) 70%, rgba(255,221,67,0.06)), rgba(8,10,14,0.55) !important; -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); }
+#obx-findp .fbg i { opacity: 0.32; } #obx-findp .fbg i:nth-child(2) { opacity: 0.22; } #obx-findp .fbg i:nth-child(3) { opacity: 0.18; } #obx-findp .fbg i:nth-child(4) { opacity: 0.16; }

@@ -1583,14 +1583,14 @@ function openFind() {
       flat = groups.flatMap(g => g[2]); sel = Math.min(sel, Math.max(0, flat.length - 1));
       const chips = (fLate ? '<span class="fc">LATE</span>' : '') + (fStat ? `<span class="fc">${esc(LABEL[fStat] || fStat)}</span>` : '') + (fWho ? `<span class="fc">${esc(String(nameOf(fWho) || '').split(' ')[0])}</span>` : '');
       let i = -1; const row = h => { i++; const on = i === sel ? ' on' : '', b = stOf(h.t), col = COLOR[b] || '#888', tn = esc(h.t.name);
-        if (h.kind === 'tk') return `<div class="it card${on}" data-i="${i}"><div class="obx-row fr-row" data-id="${esc(h.tid)}"></div><div class="fa">${b !== 'active' ? '<button data-a="ACTIVE" title="Set Active"><i class="ti ti-player-play-filled"></i></button>' : ''}${b !== 'done' ? '<button data-a="DONE" title="Mark Done"><i class="ti ti-check"></i></button>' : ''}<button data-a="cm" title="Open its comments"><i class="ti ti-message-circle"></i></button></div></div>`;
+        if (h.kind === 'tk') return `<div class="it card${on}" data-i="${i}"><div class="obx-row fr-row" data-id="${esc(h.tid)}"></div></div>`;
         if (h.kind === 'pg') return `<div class="it${on}" data-i="${i}"><i class="ti ti-file-text ic"></i><div class="tx"><b class="sn">${fMark(h.txt, ws, 90)}</b><span>${tn}</span></div></div>`;
         const kd = h.c.kind === 'block' ? '<i class="k bl">BLOCKER</i>' : h.c.kind === 'unblock' ? '<i class="k ok">SOLVED</i>' : '';
         return `<div class="it cmi${on}" data-i="${i}">${typeof avatarHTML === 'function' ? avatarHTML(h.c.by, 'sm') : '<i class="ti ti-message-circle ic"></i>'}<div class="tx"><span class="who">${esc(String(h.c.byName || nameOf(h.c.by) || '').split(' ')[0])} ${kd}<small>${h.ms ? esc(agoShort(h.ms)) + ' ago' : ''}</small></span><b class="sn">${fMark(fPlain(h.c.text), ws, 140)}</b><span class="on-t"><i class="dot" style="background:${col}"></i>${tn}</span></div></div>`; };
       r.innerHTML = (chips ? `<div class="fcs">Only ${chips}</div>` : '') + (!raw.length ? '<div class="em">Type anything: a task, words from a page or a comment.<br>Plain words work too: <b>blocked rakan</b> · <b>mine active</b> · <b>late</b> · <b>done mishal</b></div>'
         : !flat.length ? `<div class="em">${FIND.busy ? 'Searching pages and comments…' : 'Nothing found'}</div>`
         : groups.map(g => `<div class="gh"><i class="ti ${g[2]}"></i>${g[1]}<s>${g[4]}</s></div>` + g[3].map(row).join('')).join(''));
-      r.querySelectorAll('.fr-row').forEach(el => { const t = pool.get(el.dataset.id); if (t) { try { paintRow(el, t); } catch (e) { el.textContent = t.name; } el.classList.add('settled'); } });
+      r.querySelectorAll('.fr-row').forEach(el => { const t = pool.get(el.dataset.id); if (t) { try { paintRow(el, t); bindRow(el); } catch (e) { el.textContent = t.name; } el.classList.add('settled'); } });
       const tb = byId('obx-ftabs'); if (tb) tb.querySelectorAll('button').forEach(x => { const n = x.dataset.t === 'all' ? '' : (FIND.counts || {})[x.dataset.t]; x.dataset.n = raw.length && n ? n : ''; });
       const on = r.querySelector('.it.on'); if (on) on.scrollIntoView({ block: 'nearest' });
     };
@@ -1602,11 +1602,12 @@ function openFind() {
       else if (ev.key === 'ArrowUp') { ev.preventDefault(); sel = Math.max(sel - 1, 0); paint(); }
       else if (ev.key === 'Enter' && flat[sel]) { ev.preventDefault(); go(flat[sel]); }
     });
-    r.addEventListener('mousedown', ev => { const it = ev.target.closest('.it'); if (!it) return; ev.preventDefault(); const h = flat[Number(it.dataset.i)], fa = ev.target.closest('.fa button');
-      if (fa && h) { const a = fa.dataset.a; if (a === 'cm') { go({ ...h, kind: 'cmo' }); return; } const t = find(h.tid); if (t) { setStatus(t, a); setTimeout(paint, 350); } q.focus(); return; }
-      go(h); });
-    document.addEventListener('mousedown', ev => { const pp = byId('obx-findp'); if (pp && !pp.hidden && !pp.contains(ev.target) && !ev.target.closest('#obx-findb')) closeFind(); }, true);
+    r.addEventListener('mousedown', ev => { const it = ev.target.closest('.it'); if (!it) return; const h = flat[Number(it.dataset.i)];
+      if (it.classList.contains('card')) { if (ev.target.closest('.obx-chip, .obx-more, button, input, a, .obx-crumb, .obx-av, .obx-act')) return; ev.preventDefault(); go(h); return; }   // status chip, menu etc. work exactly like This week
+      ev.preventDefault(); go(h); });
+    document.addEventListener('mousedown', ev => { const pp = byId('obx-findp'); if (pp && !pp.hidden && !pp.contains(ev.target) && !ev.target.closest('#obx-findb, #obx-menu, .obx-menu, .obx-pick, .obx-toast, [role="dialog"]')) closeFind(); }, true);
     addEventListener('resize', () => { const pp = byId('obx-findp'); if (pp && !pp.hidden) findPlace(); });
+    document.addEventListener('click', ev => { const pp = byId('obx-findp'); if (pp && !pp.hidden && ev.target.closest('#obx-menu, .obx-menu')) setTimeout(() => { if (!pp.hidden) paint(); }, 450); }, true);   // a status picked from a card's menu shows at once
     byId('obx-ftabs').addEventListener('mousedown', ev => { const bt = ev.target.closest('button'); if (!bt) return; ev.preventDefault(); FIND.tab = bt.dataset.t; byId('obx-ftabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt)); sel = 0; paint(); q.focus(); });
     findCloneRowCss();
     p._paint = paint;
