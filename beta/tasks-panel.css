@@ -5230,19 +5230,46 @@ body.obx-break .obx-act.bk .s, body.obx-offhrs .obx-act.bk .s { display: none; }
 #obx-card .obx-hdr .obx-undo-btns { margin-left: 2px !important; }
 .obx-ur.obx-findb:not([disabled]) { opacity: 1; }
 .obx-ur.obx-findb.on { color: #43D9FF; box-shadow: inset 0 0 0 1px rgba(67,217,255,0.55); }
-#obx-findp { position: absolute; top: 44px; left: 8px; width: min(560px, calc(100% - 16px)); z-index: 9999; background: #121417; border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; box-shadow: 0 18px 48px rgba(0,0,0,0.6); overflow: hidden; font-family: inherit; }
+/* (old search box styles replaced below) */
+
+/* v499: smart search grows out of the dynamic bar: same place, size, font and colours; it expands down smoothly */
+#obx-findp { position: fixed; z-index: 9999; border-radius: 6px; background: #06080b; box-shadow: inset 0 0 0 1px rgba(67,217,255,0.45), 0 0 0 0 rgba(67,217,255,0); overflow: hidden; font-family: 'IBM Plex Mono', monospace; color: #E6E6E6;
+  transform-origin: 50% 0; animation: obxFindIn 0.28s cubic-bezier(.2,.9,.25,1.15) both; transition: box-shadow 0.3s ease; }
+#obx-findp:focus-within { box-shadow: inset 0 0 0 1px rgba(67,217,255,0.6), 0 22px 60px rgba(0,0,0,0.65), 0 0 24px rgba(67,217,255,0.12); }
 #obx-findp[hidden] { display: none; }
-#obx-findp .fi { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.08); }
-#obx-findp .fi .ti { color: #43D9FF; font-size: 16px; }
-#obx-findp input { flex: 1; background: transparent; border: 0; outline: 0; color: #F2F2F2; font-size: 14px; font-family: inherit; }
-#obx-findp kbd { font-size: 10px; color: rgba(230,230,230,0.5); border: 1px solid rgba(230,230,230,0.2); border-radius: 4px; padding: 1px 5px; }
-#obx-findp .fr { max-height: 380px; overflow-y: auto; padding: 4px; }
-#obx-findp .em { padding: 14px; color: rgba(230,230,230,0.45); font-size: 12px; text-align: center; }
-#obx-findp .it { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
-#obx-findp .it.on, #obx-findp .it:hover { background: rgba(67,217,255,0.10); }
-#obx-findp .it .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; }
-#obx-findp .it .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-#obx-findp .it .tx b { color: #F2F2F2; font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#obx-findp .it .tx span { color: rgba(230,230,230,0.45); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#obx-findp .it em { font-style: normal; font-size: 10px; letter-spacing: 0.08em; font-weight: 700; }
-#obx-findp .it small { color: rgba(230,230,230,0.5); font-size: 11px; min-width: 52px; text-align: right; }
+@keyframes obxFindIn { from { clip-path: inset(0 0 calc(100% - var(--fh, 34px)) 0 round 6px); opacity: 0.6; } to { clip-path: inset(0 0 0 0 round 6px); opacity: 1; } }
+body.obx-finding .obx-hdr .obx-isl-cap { opacity: 0; transition: opacity 0.15s ease; }
+#obx-findp .fi { display: flex; align-items: center; gap: 9px; height: var(--fh, 34px); padding: 0 10px; position: relative; }
+#obx-findp .fi::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(67,217,255,0.55), transparent); background-size: 200% 100%; animation: obxFindScan 2.4s linear infinite; }
+@keyframes obxFindScan { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+#obx-findp .fi .ti { color: #43D9FF; font-size: 15px; }
+#obx-findp input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #F2F2F2; font: 500 12px 'IBM Plex Mono', monospace; letter-spacing: 0.1px; }
+#obx-findp input::placeholder { color: rgba(230,230,230,0.38); }
+#obx-findp kbd { font: 10px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.45); border: 1px solid rgba(230,230,230,0.18); border-radius: 4px; padding: 1px 5px; }
+#obx-findp .fi .ld { display: none; gap: 3px; } #obx-findp.ld .fi .ld { display: inline-flex; }
+#obx-findp .fi .ld i { width: 4px; height: 4px; border-radius: 50%; background: #43D9FF; animation: obxFindDot 0.9s ease-in-out infinite; } #obx-findp .fi .ld i:nth-child(2) { animation-delay: 0.15s; } #obx-findp .fi .ld i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes obxFindDot { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2px); } }
+#obx-findp .ftabs { display: flex; gap: 4px; padding: 6px 8px 4px; }
+#obx-findp .ftabs button { font: 600 10px 'IBM Plex Mono', monospace; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(230,230,230,0.55); background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 4px; padding: 3px 8px; cursor: pointer; transition: all 0.15s ease; }
+#obx-findp .ftabs button[data-n]:not([data-n=""])::after { content: attr(data-n); margin-left: 6px; color: #43D9FF; }
+#obx-findp .ftabs button:hover { color: #E6E6E6; }
+#obx-findp .ftabs button.on { color: #06080b; background: #43D9FF; border-color: #43D9FF; } #obx-findp .ftabs button.on::after { color: #06080b; }
+#obx-findp .fr { max-height: min(64vh, 560px); overflow-y: auto; padding: 2px 8px 8px; scrollbar-width: thin; }
+#obx-findp .em { padding: 16px 8px; color: rgba(230,230,230,0.42); font-size: 11px; text-align: center; }
+#obx-findp .fcs { font-size: 10px; color: rgba(230,230,230,0.5); padding: 4px 2px; } #obx-findp .fc { color: #06080b; background: #FFB800; border-radius: 3px; padding: 1px 6px; margin-left: 4px; font-weight: 700; }
+#obx-findp .gh { display: flex; align-items: center; gap: 6px; padding: 10px 2px 5px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(230,230,230,0.5); }
+#obx-findp .gh s { text-decoration: none; margin-left: auto; color: #43D9FF; }
+#obx-findp .it { border-radius: 6px; cursor: pointer; animation: obxFindRow 0.22s ease both; transition: background 0.12s ease, box-shadow 0.12s ease; }
+@keyframes obxFindRow { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+#obx-findp .it.card { margin-bottom: 4px; } #obx-findp .it.card .obx-row { pointer-events: none; margin: 0; }
+#obx-findp .it.card.on, #obx-findp .it.card:hover { box-shadow: 0 0 0 1px #43D9FF, 0 0 14px rgba(67,217,255,0.18); }
+#obx-findp .it.cmi, #obx-findp .it:not(.card) { display: flex; gap: 10px; align-items: flex-start; padding: 8px 9px; background: rgba(255,255,255,0.03); margin-bottom: 4px; border: 1px solid rgba(255,255,255,0.05); }
+#obx-findp .it:not(.card).on, #obx-findp .it:not(.card):hover { background: rgba(67,217,255,0.08); border-color: rgba(67,217,255,0.5); }
+#obx-findp .it .ic { color: #43D9FF; font-size: 15px; margin-top: 1px; }
+#obx-findp .it .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#obx-findp .it .tx b { color: #F2F2F2; font: 400 12px/1.45 'Inter', 'IBM Plex Sans', sans-serif; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+#obx-findp .it .tx > span { color: rgba(230,230,230,0.5); font-size: 10.5px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#obx-findp .it .who { color: #E6E6E6 !important; font-weight: 600; } #obx-findp .it .who small { color: rgba(230,230,230,0.4); font-weight: 400; margin-left: auto; }
+#obx-findp .it .k { font-style: normal; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; padding: 0 5px; border-radius: 3px; } #obx-findp .it .k.bl { background: #FFB800; color: #111; } #obx-findp .it .k.ok { background: #39D98A; color: #111; }
+#obx-findp .it .dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px; }
+#obx-findp mark { background: rgba(255,221,67,0.28); color: #FFDD43; border-radius: 2px; padding: 0 1px; }

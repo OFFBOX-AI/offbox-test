@@ -139,7 +139,7 @@ function mount() {
     <div class="q-header-block obx-hdr"><span class="obx-isl-bg"><i></i><i></i><i></i><i></i></span><span class="obx-isl-shine"></span><span class="obx-isl-glow"></span>
       <i class="ti ti-checklist q-icon" aria-hidden="true"></i>
       <div class="title">Tasks<span class="obx-scope" id="obx-scope">MINE</span></div>
-      <div class="obx-undo-btns"><button type="button" class="obx-ur" id="obx-undo" title="Undo (Ctrl+Z)" disabled><i class="ti ti-arrow-back-up"></i></button><button type="button" class="obx-ur" id="obx-redo" title="Redo (Ctrl+Y)" disabled><i class="ti ti-arrow-forward-up"></i></button><button type="button" class="obx-ur obx-findb" id="obx-findb" title="Search (press /)"><i class="ti ti-search"></i></button></div>
+      <div class="obx-undo-btns"><button type="button" class="obx-ur" id="obx-undo" title="Undo (Ctrl+Z)" disabled><i class="ti ti-arrow-back-up"></i></button><button type="button" class="obx-ur" id="obx-redo" title="Redo (Ctrl+Y)" disabled><i class="ti ti-arrow-forward-up"></i></button><button type="button" class="obx-ur obx-findb" id="obx-findb" title="Search (tap Shift twice)"><i class="ti ti-search"></i></button></div>
       <div class="obx-isl" id="obx-isl"><div class="obx-isl-cap" id="obx-isl-cap"><div class="obx-stack" id="obx-online"></div><div class="obx-isl-feed" id="obx-isl-feed"></div></div></div>
       <div class="q-actions">
         <button type="button" class="q-act obx-bell" id="obx-bell" title="Messages"><i class="ti ti-bell"></i><b class="obx-bell-n" hidden></b></button>
@@ -1518,49 +1518,113 @@ function aiHighlight(tid, hl, n = 0) {
   };
   run(0);
 }
-// ---- search: one box for every task (open and done today), by name, path or owner. Button in the header, or press /
+// ---- smart search: lives in the dynamic bar. Tasks, page text and comments together; typo-tolerant; words like
+// "blocked" / "active" / "done" or a teammate's name narrow it. Open with the search button or by tapping Shift twice.
+const FIND = { cm: [], cmAt: 0, dc: [], dcAt: 0, busy: false };
+const fNorm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
+const fPlain = s => String(s || '').replace(/\{[a-z_]+\}|\{\/\}|\*\*|__|~~|`|\[\[task:[^|\]]*\|([^\]]*)\]\]/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+function fLev1(a, b) { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return e + (a.length - i) + (b.length - j) <= 1; }
+function fWord(w, hay, words) { if (hay.includes(w)) return 2; if (w.length >= 4 && words.some(x => fLev1(w, x.slice(0, w.length + 1)) || fLev1(w, x))) return 1; return 0; }
+function findLoad() {   // comments and pages are read once, then kept for 10 minutes (search only; the rest of the site never reads them this way)
+  if (FIND.busy) return; const now = Date.now(), jobs = [];
+  if (now - FIND.cmAt > 600000) jobs.push(getDocs(query(collection(db, 'comments'), orderBy('at', 'desc'), limit(500))).then(sn => { FIND.cm = sn.docs.map(d => ({ id: d.id, ...d.data() })).filter(c => !c.deleted && c.text && c.taskId); FIND.cmAt = Date.now(); }));
+  if (now - FIND.dcAt > 600000) jobs.push(getDocs(collection(db, 'docs')).then(sn => { FIND.dc = []; sn.docs.forEach(d => { const x = d.data() || {}, bb = x.b || {}; (x.order || Object.keys(bb)).forEach(bid => { const blk = bb[bid]; const t = blk && fPlain(blk.t); if (t) FIND.dc.push({ tid: d.id, bid, t, k: blk.k || '' }); }); }); FIND.dcAt = Date.now(); }));
+  if (!jobs.length) return; FIND.busy = true; const p = byId('obx-findp'); if (p) p.classList.add('ld');
+  Promise.allSettled(jobs).then(() => { FIND.busy = false; const pp = byId('obx-findp'); if (pp) { pp.classList.remove('ld'); if (!pp.hidden && pp._paint) pp._paint(); } });
+}
+function fMark(txt, ws, max) {
+  let t = String(txt || ''); const low = fNorm(t); let at = -1; for (const w of ws) { const i = low.indexOf(w); if (i >= 0 && (at < 0 || i < at)) at = i; }
+  if (max && t.length > max) { const st0 = Math.max(0, Math.min(at < 0 ? 0 : at - 30, t.length - max)); t = (st0 > 0 ? '…' : '') + t.slice(st0, st0 + max) + (st0 + max < t.length ? '…' : ''); }
+  let h = esc(t); ws.filter(w => w.length > 1).forEach(w => { h = h.replace(new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); }); return h;
+}
 function openFind() {
   let p = byId('obx-findp');
   if (!p) {
     p = document.createElement('div'); p.id = 'obx-findp';
-    p.innerHTML = '<div class="fi"><i class="ti ti-search"></i><input id="obx-findq" placeholder="Search tasks, paths or people" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div><div class="fr" id="obx-findr"></div>';
-    (byId('obx-card') || document.body).appendChild(p);
-    const q = byId('obx-findq'), r = byId('obx-findr'); let sel = 0, hits = [];
-    const go = id => { closeFind(); selectTask(id); try { revealInTree(id, true); } catch (e) {} };
+    p.innerHTML = '<div class="fi"><i class="ti ti-search"></i><input id="obx-findq" placeholder="Search tasks, pages, comments, people…" autocomplete="off" spellcheck="false"><span class="ld"><i></i><i></i><i></i></span><kbd>Esc</kbd></div><div class="ftabs" id="obx-ftabs"><button data-t="all" class="on">All</button><button data-t="tk">Tasks</button><button data-t="cm">Comments</button><button data-t="pg">Details</button></div><div class="fr" id="obx-findr"></div>';
+    document.body.appendChild(p);
+    const q = byId('obx-findq'), r = byId('obx-findr'); let sel = 0, flat = [];
+    const STAT = { blocked: 'blocked', waiting: 'blocked', active: 'active', doing: 'active', done: 'done', finished: 'done', todo: 'todo', paused: 'parked', backlog: 'backlog' };
+    const go = h => { closeFind(); if (!h) return; selectTask(h.tid); try { revealInTree(h.tid, true); } catch (e) {}
+      if (h.kind === 'pg') { try { aiShowOpen('page'); aiHighlight(h.tid, { bids: [h.bid], phrase: h.ph || '' }); } catch (e) {} }
+      else if (h.kind === 'cm') { try { aiShowOpen('cm'); cmGo(h.tid, h.cid); } catch (e) {} } };
     const paint = () => {
-      const w = q.value.toLowerCase().split(/\s+/).filter(Boolean);
-      const pool = new Map(st.open); st.closedToday.forEach((v, k) => pool.set(k, v));
-      hits = !w.length ? [] : [...pool.values()].filter(t => !t.archived && Number(t.level) >= 1).map(t => {
-        const nm = String(t.name || ''), path = [t.pillarName, t.parentName].filter(Boolean).join(' › '), own = (t.assigneeEmails || []).map(e => nameOf(e)).join(' ');
-        const hay = (nm + ' ' + path + ' ' + own).toLowerCase(); if (!w.every(x => hay.includes(x))) return null;
-        const n = nm.toLowerCase(); let sc = w.every(x => n.includes(x)) ? 10 : 0; if (n.startsWith(w[0])) sc += 5; const b = bucket(t.status); if (b === 'active' || b === 'blocked') sc += 2; if (b === 'done') sc -= 3;
-        return { t, sc, path, own };
-      }).filter(Boolean).sort((x, y) => y.sc - x.sc).slice(0, 30);
-      sel = Math.min(sel, Math.max(0, hits.length - 1));
-      r.innerHTML = !w.length ? '<div class="em">Type to search</div>' : !hits.length ? '<div class="em">Nothing found</div>' : hits.map((h, i) => { const b = (h.t.parked && bucket(h.t.status) === 'todo') ? 'parked' : bucket(h.t.status);
-        return `<div class="it${i === sel ? ' on' : ''}" data-id="${esc(h.t.id)}"><i class="dot" style="background:${COLOR[b] || '#888'}"></i><div class="tx"><b>${esc(h.t.name)}</b><span>${esc(h.path)}</span></div><em style="color:${COLOR[b] || '#888'}">${esc(LABEL[b] || h.t.status || '')}</em><small>${esc(String(h.own).split(' ')[0] || '')}</small></div>`; }).join('');
+      const raw = fNorm(q.value).split(/\s+/).filter(Boolean), pool = new Map(st.open); st.closedToday.forEach((v, k) => pool.set(k, v));
+      const tOk = id => { const t = pool.get(id); return t && !t.archived; };
+      // filters: a status word, or a teammate's first name, narrows instead of matching text
+      let fStat = '', fWho = ''; const ws = [];
+      raw.forEach(w => { if (!fStat && STAT[w]) { fStat = STAT[w]; return; } const pp = !fWho && w.length >= 3 && (st.people || []).find(x => fNorm(String(x.name || '').split(' ')[0]).startsWith(w)); if (pp) { fWho = canonical(pp.email); return; } ws.push(w); });
+      const stOf = t => (t.parked && bucket(t.status) === 'todo') ? 'parked' : bucket(t.status);
+      const whoOk = t => !fWho || (t.assigneeEmails || []).some(e => canonical(e) === fWho) || (t.block && canonical(t.block.by) === fWho);
+      const score = (hay, prim) => { if (!ws.length) return 1; const H = fNorm(hay), P = fNorm(prim || ''), words = H.split(/[^a-z0-9؀-ۿ]+/).filter(Boolean); let sc = 0; for (const w of ws) { const m = fWord(w, H, words); if (!m) return 0; sc += m * 3 + (P.includes(w) ? 6 : 0) + (P.startsWith(w) ? 4 : 0); } return sc; };
+      const T = [], PG = [], CMs = [];
+      if (raw.length) {
+        pool.forEach(t => { if (t.archived || Number(t.level) < 1) return; const b = stOf(t); if (fStat && b !== fStat) return; if (!whoOk(t)) return;
+          const path = [t.pillarName, t.parentName].filter(Boolean).join(' › '), own = (t.assigneeEmails || []).map(e => nameOf(e)).join(' ');
+          let sc = score(t.name + ' ' + path + ' ' + own + ' ' + ((t.block && t.block.why) || ''), t.name); if (!sc) return;
+          if (b === 'active' || b === 'blocked') sc += 3; if (b === 'done') sc -= 2; if (t.id === st.sel) sc += 1;
+          T.push({ kind: 'tk', tid: t.id, sc, t, path, b }); });
+        if (ws.length) {
+          const seenTask = new Map();
+          FIND.dc.forEach(d => { if (!tOk(d.tid)) return; const t = pool.get(d.tid); if ((fStat && stOf(t) !== fStat) || !whoOk(t)) return; const sc = score(d.t, d.k.startsWith('heading') ? d.t : ''); if (!sc) return;
+            const n = seenTask.get(d.tid) || 0; if (n >= 2) return; seenTask.set(d.tid, n + 1); PG.push({ kind: 'pg', tid: d.tid, bid: d.bid, sc, t, txt: d.t, ph: ws.find(w => fNorm(d.t).includes(w)) || '' }); });
+          FIND.cm.forEach(c => { if (!tOk(c.taskId)) return; const t = pool.get(c.taskId); if (fStat && stOf(t) !== fStat) return; if (fWho && canonical(c.by) !== fWho && !whoOk(t)) return;
+            const sc = score(fPlain(c.text) + ' ' + (c.byName || nameOf(c.by) || ''), ''); if (!sc) return; const ms = c.at && c.at.toMillis ? c.at.toMillis() : 0;
+            CMs.push({ kind: 'cm', tid: c.taskId, cid: c.id, sc: sc + (Date.now() - ms < 3 * 864e5 ? 2 : 0), t, c, ms }); });
+        }
+      }
+      T.sort((x, y) => y.sc - x.sc); PG.sort((x, y) => y.sc - x.sc); CMs.sort((x, y) => y.sc - x.sc || y.ms - x.ms);
+      const tab = FIND.tab || 'all', one = tab !== 'all';
+      FIND.counts = { tk: T.length, cm: CMs.length, pg: PG.length };
+      const groups = [['tk', 'Tasks', 'ti-checklist', T.slice(0, one ? 40 : 6), T.length], ['cm', 'Comments', 'ti-message-circle', CMs.slice(0, one ? 40 : 5), CMs.length], ['pg', 'Task details', 'ti-file-text', PG.slice(0, one ? 40 : 5), PG.length]].filter(g => g[3].length && (tab === 'all' || tab === g[0]));
+      flat = groups.flatMap(g => g[2]); sel = Math.min(sel, Math.max(0, flat.length - 1));
+      const chips = (fStat ? `<span class="fc">${esc(LABEL[fStat] || fStat)}</span>` : '') + (fWho ? `<span class="fc">${esc(String(nameOf(fWho) || '').split(' ')[0])}</span>` : '');
+      let i = -1; const row = h => { i++; const on = i === sel ? ' on' : '', b = stOf(h.t), col = COLOR[b] || '#888', tn = esc(h.t.name);
+        if (h.kind === 'tk') return `<div class="it card${on}" data-i="${i}"><div class="obx-row fr-row" data-id="${esc(h.tid)}"></div></div>`;
+        if (h.kind === 'pg') return `<div class="it${on}" data-i="${i}"><i class="ti ti-file-text ic"></i><div class="tx"><b class="sn">${fMark(h.txt, ws, 90)}</b><span>${tn}</span></div></div>`;
+        const kd = h.c.kind === 'block' ? '<i class="k bl">BLOCKER</i>' : h.c.kind === 'unblock' ? '<i class="k ok">SOLVED</i>' : '';
+        return `<div class="it cmi${on}" data-i="${i}">${typeof avatarHTML === 'function' ? avatarHTML(h.c.by, 'sm') : '<i class="ti ti-message-circle ic"></i>'}<div class="tx"><span class="who">${esc(String(h.c.byName || nameOf(h.c.by) || '').split(' ')[0])} ${kd}<small>${h.ms ? esc(agoShort(h.ms)) + ' ago' : ''}</small></span><b class="sn">${fMark(fPlain(h.c.text), ws, 140)}</b><span class="on-t"><i class="dot" style="background:${col}"></i>${tn}</span></div></div>`; };
+      r.innerHTML = (chips ? `<div class="fcs">Only ${chips}</div>` : '') + (!raw.length ? '<div class="em">Type a task, a word from a page or a comment, a status (blocked, active, done) or a name</div>'
+        : !flat.length ? `<div class="em">${FIND.busy ? 'Searching pages and comments…' : 'Nothing found'}</div>`
+        : groups.map(g => `<div class="gh"><i class="ti ${g[2]}"></i>${g[1]}<s>${g[4]}</s></div>` + g[3].map(row).join('')).join(''));
+      r.querySelectorAll('.fr-row').forEach(el => { const t = pool.get(el.dataset.id); if (t) { try { paintRow(el, t); } catch (e) { el.textContent = t.name; } el.classList.add('settled'); } });
+      const tb = byId('obx-ftabs'); if (tb) tb.querySelectorAll('button').forEach(x => { const n = x.dataset.t === 'all' ? '' : (FIND.counts || {})[x.dataset.t]; x.dataset.n = raw.length && n ? n : ''; });
       const on = r.querySelector('.it.on'); if (on) on.scrollIntoView({ block: 'nearest' });
     };
+    const agoShort = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'; };
     q.addEventListener('input', () => { sel = 0; paint(); });
     q.addEventListener('keydown', ev => {
       if (ev.key === 'Escape') { ev.preventDefault(); closeFind(); }
-      else if (ev.key === 'ArrowDown') { ev.preventDefault(); sel = Math.min(sel + 1, hits.length - 1); paint(); }
+      else if (ev.key === 'ArrowDown') { ev.preventDefault(); sel = Math.min(sel + 1, flat.length - 1); paint(); }
       else if (ev.key === 'ArrowUp') { ev.preventDefault(); sel = Math.max(sel - 1, 0); paint(); }
-      else if (ev.key === 'Enter' && hits[sel]) { ev.preventDefault(); go(hits[sel].t.id); }
+      else if (ev.key === 'Enter' && flat[sel]) { ev.preventDefault(); go(flat[sel]); }
     });
-    r.addEventListener('mousedown', ev => { const it = ev.target.closest('.it'); if (it) { ev.preventDefault(); go(it.dataset.id); } });
+    r.addEventListener('mousedown', ev => { const it = ev.target.closest('.it'); if (it) { ev.preventDefault(); go(flat[Number(it.dataset.i)]); } });
     document.addEventListener('mousedown', ev => { const pp = byId('obx-findp'); if (pp && !pp.hidden && !pp.contains(ev.target) && !ev.target.closest('#obx-findb')) closeFind(); }, true);
+    addEventListener('resize', () => { const pp = byId('obx-findp'); if (pp && !pp.hidden) findPlace(); });
+    byId('obx-ftabs').addEventListener('mousedown', ev => { const bt = ev.target.closest('button'); if (!bt) return; ev.preventDefault(); FIND.tab = bt.dataset.t; byId('obx-ftabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt)); sel = 0; paint(); q.focus(); });
+    findCloneRowCss();
     p._paint = paint;
   }
-  p.hidden = false; byId('obx-findb') && byId('obx-findb').classList.add('on');
-  const q = byId('obx-findq'); q.select(); q.focus(); p._paint();
+  findPlace(); p.hidden = false; document.body.classList.add('obx-finding'); byId('obx-findb') && byId('obx-findb').classList.add('on');
+  const q = byId('obx-findq'); q.select(); q.focus(); p._paint(); findLoad();
 }
-function closeFind() { const p = byId('obx-findp'); if (p) p.hidden = true; const b = byId('obx-findb'); if (b) b.classList.remove('on'); }
-document.addEventListener('keydown', ev => {
-  if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-  const a = document.activeElement; if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
-  ev.preventDefault(); openFind();
-});
+function findCloneRowCss() {   // the This week card styles live under #obx-list: copy them once for the search results so cards look identical
+  if (FIND.css) return; FIND.css = true; const out = [];
+  const walk = (rules, wrap) => { for (const r of rules) { if (r.cssRules && r.media) walk(r.cssRules, '@media ' + r.media.mediaText); else if (r.selectorText && r.selectorText.includes('#obx-list')) { const sel = r.selectorText.split(',').filter(x => x.includes('#obx-list')).map(x => x.replace(/#obx-list/g, '#obx-findr')).join(','); const txt = sel + '{' + r.style.cssText + '}'; out.push(wrap ? wrap + '{' + txt + '}' : txt); } } };
+  for (const sh of document.styleSheets) { try { walk(sh.cssRules, ''); } catch (e) {} }
+  const el = document.createElement('style'); el.id = 'obx-find-rowcss'; el.textContent = out.join('\n'); document.head.appendChild(el);
+}
+function findPlace() {   // sits exactly on the dynamic bar, same size and shape, results drop below it
+  const p = byId('obx-findp'), cap = byId('obx-isl-cap') || byId('obx-isl'); if (!p || !cap) return;
+  const r = cap.getBoundingClientRect(), w = Math.max(r.width, 420);
+  p.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px'; p.style.top = r.top + 'px'; p.style.width = w + 'px'; p.style.setProperty('--fh', r.height + 'px');
+}
+function closeFind() { const p = byId('obx-findp'); if (p) p.hidden = true; document.body.classList.remove('obx-finding'); const b = byId('obx-findb'); if (b) b.classList.remove('on'); }
+{ let lastShift = 0, other = false;   // tap Shift twice (nothing pressed in between) to search
+  document.addEventListener('keydown', ev => { if (ev.key !== 'Shift') { other = true; return; } if (ev.repeat) return;
+    const now = Date.now(); if (!other && now - lastShift < 400) { lastShift = 0; const p = byId('obx-findp'); if (p && !p.hidden) closeFind(); else { ev.preventDefault(); openFind(); } return; }
+    lastShift = now; other = false; }, true); }
 function selectTask(id) {
   if (st.sel === id) { paintInfo(); return; }
   st.sel = id; LS.set('obx_sel', id);
