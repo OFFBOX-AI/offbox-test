@@ -5417,3 +5417,7 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-status-menu .obx-msmall button.danger:hover { background: rgba(255,107,107,0.12); }
 /* v533: status chips keep their own colour on hover (the menu's generic grey hover was darkening Done and the blockers) */
 .obx-status-menu button.obx-mchip:not([style*="E6E6E6"]):hover { background-color: var(--s) !important; }
+/* v534: hovering a status in the menu widens it in place, like picking a card (no sideways shift) */
+.obx-status-menu .obx-mchip { transition: filter 0.12s ease, margin 0.16s cubic-bezier(.2,.9,.3,1.2), width 0.16s cubic-bezier(.2,.9,.3,1.2), box-shadow 0.12s ease !important; }
+.obx-status-menu .obx-mchip:hover { transform: none !important; width: calc(100% + 12px); margin: 0 -6px; filter: brightness(1.12); box-shadow: 0 4px 14px rgba(0,0,0,0.45); z-index: 1; }
+.obx-status-menu .obx-mlist { overflow: visible; }
