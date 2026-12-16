@@ -1654,7 +1654,7 @@ function openFind() {
     try { ddSortable(r, 'row', { draggable: '.it.card', filter: '.obx-chip, .obx-more, input, button', onEnd: e => { try { ddEnd(e); } finally { closeFind(); } } }); } catch (e) {}   // drag a result card anywhere, like from This week
     p._paint = paint;
   }
-  clearTimeout(FIND.cT); p.classList.remove('shrink'); findPlace(); p.hidden = false; document.body.classList.add('obx-finding'); byId('obx-findb') && byId('obx-findb').classList.add('on');
+  clearTimeout(FIND.cT); p.classList.remove('shrink'); findPlace(); p.hidden = false; (document.querySelector('#obx-card .obx-hdr') || document.body).classList.add('finding'); byId('obx-findb') && byId('obx-findb').classList.add('on');
   const q = byId('obx-findq'); q.select(); q.focus(); p._paint(); findLoad();
   { const h0 = Number(LS.get('obx_find_h', 0)); if (h0 && p._setH) requestAnimationFrame(() => p._setH(h0)); }
 }
@@ -1671,15 +1671,21 @@ function findPlace() {   // starts as the search button and stretches right acro
   p.style.setProperty('--fh', Math.max(rb.height, rc.height) + 'px'); p.style.setProperty('--bw', rb.width + 'px');
   p.classList.remove('grow'); void p.offsetWidth; p.classList.add('grow');
 }
-function closeFind() { const p = byId('obx-findp'); if (p && !p.hidden) { p.classList.remove('grow'); p.classList.add('shrink'); clearTimeout(FIND.cT); FIND.cT = setTimeout(() => { p.hidden = true; p.classList.remove('shrink'); }, 150); } document.body.classList.remove('obx-finding'); const b = byId('obx-findb'); if (b) b.classList.remove('on'); }
+function closeFind(fast) {   // folds back into the button; only the header is touched (a page-wide class change made the close stutter)
+  const p = byId('obx-findp'), h = (document.querySelector('#obx-card .obx-hdr') || document.body), b = byId('obx-findb'); if (!p || p.hidden) { h.classList.remove('finding'); return; }
+  p.classList.remove('grow'); p.classList.add('shrink'); if (b) b.classList.remove('on'); clearTimeout(FIND.cT);
+  FIND.cT = setTimeout(() => { p.hidden = true; p.classList.remove('shrink'); h.classList.remove('finding'); }, fast ? 0 : 140); }
 { let lastShift = 0, other = false, opening = false, held = false;   // tap Shift twice to open search; one tap of Shift (alone) closes it
-  document.addEventListener('keydown', ev => { if (ev.key !== 'Shift') { other = true; return; } if (ev.repeat) return; held = true;
-    const p = byId('obx-findp'), open = p && !p.hidden;
+  document.addEventListener('keydown', ev => { if (ev.key !== 'Shift') { other = true;
+      if (FIND.shClose && ev.shiftKey && ev.key.length === 1) { FIND.shClose = false; clearTimeout(FIND.cT); const p = byId('obx-findp'); if (p) { p.classList.remove('shrink'); p.hidden = false; (document.querySelector('#obx-card .obx-hdr') || document.body).classList.add('finding'); byId('obx-findq').focus(); } }   // it was Shift + a letter (typing a capital): stay open
+      return; } if (ev.repeat) return; held = true;
+    const p = byId('obx-findp'), open = p && !p.hidden && !p.classList.contains('shrink');
+    if (open && !other) { FIND.shClose = true; closeFind(); return; }   // closes the moment Shift goes down (no waiting for the key to come up)
     if (!open) { const now = Date.now(); if (!other && now - lastShift < 400) { lastShift = 0; opening = true; ev.preventDefault(); openFind(); return; } lastShift = now; }
     other = false; }, true);
   document.addEventListener('keyup', ev => { if (ev.key !== 'Shift') return; const p = byId('obx-findp');
     if (opening) { opening = false; other = false; return; }   // the tap that opened it
-    if (held && !other && p && !p.hidden) closeFind(); held = false; }, true); }
+    FIND.shClose = false; held = false; }, true); }
 function selectTask(id) {
   if (st.sel === id) { paintInfo(); return; }
   st.sel = id; LS.set('obx_sel', id);
