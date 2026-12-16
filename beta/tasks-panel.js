@@ -6206,9 +6206,16 @@ function stripLead(ed, n) {
   const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT); let t;
   while (n > 0 && (t = w.nextNode())) { const k = Math.min(n, t.data.length); t.data = t.data.slice(k); n -= k; }
 }
+/* While you write in a page, the decorations elsewhere on the screen (glows, stripes, moving lines) hold still,
+   so every key gets the whole frame; they carry on 1.2s after the last key. No class toggles: those restyle the whole page. */
+function typingCalm() {
+  if (!DOC._calm) { try { DOC._calm = document.getAnimations().filter(a => a.playState === 'running' && typeof CSSAnimation !== 'undefined' && a instanceof CSSAnimation && !(a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#obx-doc, #obx-docscroll'))); DOC._calm.forEach(a => { try { a.pause(); } catch (e) {} }); } catch (e) { DOC._calm = []; } }
+  clearTimeout(DOC._calmT); DOC._calmT = setTimeout(() => { (DOC._calm || []).forEach(a => { try { if (a.playState === 'paused') a.play(); } catch (e) {} }); DOC._calm = null; }, 1200);
+}
 function onDocInput(e) {
   const ed = curEd();
   DOC.typedAt = Date.now();
+  typingCalm();
   if (ed && ed.querySelector('.gap')) layoutGaps(ed);
   if (ed) setTimeout(mentionCheck, 0); else closeMention();
   if (!ed) { const els = selBlocks(); if (els.length) els.forEach(syncBlockFromDom); else repairDoc(); moveCaretSoon(); return; }
