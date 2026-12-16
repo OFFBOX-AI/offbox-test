@@ -5385,3 +5385,7 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 #obx-findp .fx { width: 26px; height: 26px; margin-left: -3px; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; border: 1px solid rgba(67,217,255,0.55); background: rgba(67,217,255,0.12); color: #43D9FF; cursor: pointer; padding: 0; transition: background 0.12s ease; }
 #obx-findp .fx:hover { background: rgba(67,217,255,0.28); }
 #obx-findp .fx .ti { font-size: 15px; color: inherit; }
+/* v523: breadcrumbs: slightly rounded corners everywhere; clickable inside search too */
+.obx-crumb span { border-radius: 3px; }
+#obx-findr .obx-crumb, #obx-findr .obx-crumb [data-node] { cursor: pointer; pointer-events: auto; }
+#obx-findr .obx-crumb span[data-node]:hover { color: #fff; text-decoration: underline; text-underline-offset: 2px; }

@@ -1624,7 +1624,10 @@ function openFind() {
       if (ev.target.closest('.ftask') && h) { ev.preventDefault(); go({ kind: 'tk', tid: h.tid }); return; }   // the small task chip on a comment opens the task itself
       if (it.classList.contains('card')) return;   // cards: a click opens (below); pressing and moving drags it like This week
       ev.preventDefault(); go(h); });
-    r.addEventListener('click', ev => { const it = ev.target.closest('.it.card'); if (!it || document.body.classList.contains('obx-dd')) return; if (ev.target.closest('.obx-chip, .obx-more, button, input, a, .obx-crumb, .obx-av, .obx-act')) return; go(flat[Number(it.dataset.i)]); });
+    r.addEventListener('click', ev => { const cr = ev.target.closest('.obx-crumb'); if (cr) {   // a breadcrumb in a result: go to that place, like in This week
+        ev.stopPropagation(); const piece = ev.target.closest('[data-node]'), row = cr.closest('.obx-row'), t = row && find(row.dataset.id);
+        const nid = piece && piece.dataset.node ? piece.dataset.node : (t && (t.objectiveId || t.parentId)) || ''; closeFind(); if (nid) setTimeout(() => crumbGo(nid, t), 60); return; }
+      const it = ev.target.closest('.it.card'); if (!it || document.body.classList.contains('obx-dd')) return; if (ev.target.closest('.obx-chip, .obx-more, button, input, a, .obx-crumb, .obx-av, .obx-act')) return; go(flat[Number(it.dataset.i)]); });
     document.addEventListener('mousedown', ev => { const pp = byId('obx-findp'); if (pp && !pp.hidden && !pp.contains(ev.target) && !ev.target.closest('#obx-findb, #obx-menu, .obx-menu, .obx-pick, .obx-toast, [role="dialog"]')) closeFind(); }, true);
     addEventListener('resize', () => { const pp = byId('obx-findp'); if (pp && !pp.hidden) findPlace(); });
     document.addEventListener('click', ev => { const pp = byId('obx-findp'); if (pp && !pp.hidden && ev.target.closest('#obx-menu, .obx-menu')) setTimeout(() => { if (!pp.hidden) paint(); }, 450); }, true);   // a status picked from a card's menu shows at once
@@ -1679,6 +1682,7 @@ function closeFind(fast) {   // folds back into the button; only the header is t
   FIND.cT = setTimeout(() => { p.hidden = true; p.classList.remove('shrink'); h.classList.remove('finding'); }, fast ? 0 : 140); }
 { let lastShift = 0, other = false, opening = false, held = false;   // tap Shift twice to open search; one tap of Shift (alone) closes it
   document.addEventListener('keydown', ev => { if (ev.key !== 'Shift') { other = true;
+      if (ev.key === 'Escape') { const p = byId('obx-findp'); if (p && !p.hidden && !p.classList.contains('shrink') && !document.getElementById('obx-menu')) { ev.preventDefault(); closeFind(); return; } }
       if (FIND.shClose && ev.shiftKey && ev.key.length === 1) { FIND.shClose = false; clearTimeout(FIND.cT); const p = byId('obx-findp'); if (p) { p.classList.remove('shrink'); p.hidden = false; (document.querySelector('#obx-card .obx-hdr') || document.body).classList.add('finding'); byId('obx-findq').focus(); } }   // it was Shift + a letter (typing a capital): stay open
       return; } if (ev.repeat) return; held = true;
     const p = byId('obx-findp'), open = p && !p.hidden && !p.classList.contains('shrink');
