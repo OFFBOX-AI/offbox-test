@@ -5390,3 +5390,6 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 #obx-findr .obx-crumb, #obx-findr .obx-crumb [data-node] { cursor: pointer; pointer-events: auto; }
 #obx-findr .obx-crumb span[data-node]:hover { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
 .obx-crumb span { border-radius: 2px; }   /* same soft corner as the timer blocks */
+/* v525: To do chip: draw its outline along the cut corner too (the row's diagonal clip used to swallow it) */
+.obx-row[style*="E6E6E6"] > .obx-chip { position: relative; }
+.obx-row[style*="E6E6E6"] > .obx-chip::after { content: ''; position: absolute; left: 0; top: calc(100% - 10.5px); width: 14.85px; height: 1px; background: rgba(242,242,242,0.42); transform-origin: 0 50%; transform: rotate(45deg); pointer-events: none; z-index: 2; }
