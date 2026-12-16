@@ -5747,7 +5747,18 @@ function mergeIncoming0(inc) {
   DOC.dirty.forEach(id => { if (prev.b && prev.b[id]) b[id] = prev.b[id]; });
   DOC.del.forEach(id => { delete b[id]; });
   if (editing && prev.b && prev.b[DOC.cur]) b[DOC.cur] = prev.b[DOC.cur];
-  const order = DOC.orderDirty ? prev.order : (inc.order || []);
+  let order = DOC.orderDirty ? prev.order : (inc.order || []);
+  /* an older copy of the page can arrive after you made or deleted a line: keep your own lines until the database has them
+     (that older copy used to delete the line you were typing in, and the cursor fell to the top of the page) */
+  { const now = Date.now(), fr = DOC.fresh || (DOC.fresh = new Map()), gn = DOC.gone || (DOC.gone = new Map()), io = new Set(inc.order || []);
+    fr.forEach((t, id) => { if (now - t > 20000 || (io.has(id) && !DOC._snapPending)) fr.delete(id); });
+    gn.forEach((t, id) => { if (now - t > 20000 || (!io.has(id) && !DOC._snapPending)) gn.delete(id); });
+    if (!DOC.orderDirty) {
+      const lost = [...fr.keys()].filter(id => !io.has(id) && prev.b && prev.b[id] && (prev.order || []).includes(id)), back = order.filter(id => gn.has(id));
+      if (lost.length || back.length) { order = prev.order; lost.forEach(id => { b[id] = prev.b[id]; }); }
+    }
+    gn.forEach((t, id) => { delete b[id]; });
+  }
   const orderChanged = JSON.stringify(order) !== JSON.stringify(prev.order || []);
   if (window.__obxDocLog) { const io = inc.order || [], po = prev.order || []; window.__obxDocLog.push({ at: Math.round(performance.now() % 100000), pend: DOC._snapPending, cache: DOC._snapCache, od: DOC.orderDirty, dirty: DOC.dirty.size, miss: po.filter(x => !io.includes(x)).length, extra: io.filter(x => !po.includes(x)).length, ch: orderChanged }); }
   DOC.data = Object.assign({}, inc, { b, order });
@@ -5915,8 +5926,10 @@ function renderDoc() {
   const caret = saveCaret(), nums = numbers(list), hid = hiddenSet(list);
   box.setAttribute('contenteditable', 'true'); box.spellcheck = true;
   const scr = byId('obx-docscroll'), st0 = scr ? scr.scrollTop : 0;
+  const was = (DOC._lastIds || []); DOC._lastIds = list.map(b => b.id);
   box.innerHTML = list.map(b => blockHTML(b, nums[b.id], hid.has(b.id))).join('');
-  if (caret) restoreCaret(caret);
+  if (caret) { if (box.querySelector(`.obx-pb[data-b="${CSS.escape(caret.b)}"]`)) restoreCaret(caret);
+    else { /* the line you were on is gone: go to the nearest line above it, never the top of the page */ let k = was.indexOf(caret.b) - 1; while (k >= 0 && !DOC.data.b[was[k]]) k--; const to = k >= 0 ? was[k] : list[0] && list[0].id; if (to) focusBlock(to, 'end'); } }
   if (scr && Math.abs(scr.scrollTop - st0) > 1) scr.scrollTop = st0;
   fillTaskLinks(box);
   snapMedia(box);
@@ -6179,8 +6192,8 @@ function splitAtCaret(ed) {
 function blkOf(el) { const b = el && el.closest && el.closest('#obx-doc .obx-pb'); return b && DOC.data ? DOC.data.b[b.dataset.b] : null; }
 function idx(id) { return DOC.data.order.indexOf(id); }
 function insertAfter(id, nb) { let i = id ? idx(id) : DOC.data.order.length - 1; if (i < 0) i = DOC.data.order.length - 1;   // an unknown spot means the end, never the top
-  DOC.data.b[nb.id] = nb; DOC.data.order.splice(i + 1, 0, nb.id); touch(nb.id); touchOrder(); }
-function removeBlock(id) { const i = idx(id); if (i < 0) return; DOC.data.order.splice(i, 1); delete DOC.data.b[id]; DOC.dirty.delete(id); DOC.del.add(id); touchOrder(); }
+  DOC.data.b[nb.id] = nb; DOC.data.order.splice(i + 1, 0, nb.id); (DOC.fresh = DOC.fresh || new Map()).set(nb.id, Date.now()); touch(nb.id); touchOrder(); }
+function removeBlock(id) { const i = idx(id); if (i < 0) return; DOC.data.order.splice(i, 1); delete DOC.data.b[id]; DOC.dirty.delete(id); DOC.del.add(id); (DOC.gone = DOC.gone || new Map()).set(id, Date.now()); if (DOC.fresh) DOC.fresh.delete(id); touchOrder(); }
 function setKind(b, k) {
   b.k = k; if (k === 'to_do') b.x = !!b.x; else delete b.x;
   if (k === 'callout') b.em = b.em || '💡';
