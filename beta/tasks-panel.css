@@ -5433,3 +5433,7 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-status-menu .obx-mchip { justify-content: flex-start; padding-left: 10px; }
 .obx-status-menu .obx-mchip .ti { width: 14px; text-align: center; }
 .obx-status-menu .obx-mchip:hover { width: calc(100% + 14px) !important; margin: 0 -14px 0 0 !important; }
+/* v537: the current status keeps its colour (it went grey); one line per status; Paused uses its own pause mark */
+.obx-menu.obx-status-menu { width: 188px; }
+.obx-status-menu .obx-mchip { white-space: nowrap; }
+.obx-status-menu button.obx-mchip.cur:not([style*="E6E6E6"]) { background-color: var(--s) !important; color: #0F0F0F !important; opacity: 1 !important; }
