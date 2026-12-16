@@ -5396,3 +5396,6 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 /* v528: the ring button lives in the task details top row (icon only), not in the comments */
 .obx-cmts-ring { display: none !important; }
 .obx-ix-ring { display: inline-flex; align-items: center; margin-left: 4px; } .obx-ix-ring .obx-ring { margin: 0; }
+/* v530: status buttons are plain buttons: no dropdown arrow (pressing still opens the status choices) */
+.obx-chip > .ti-chevron-down, .obx-chip-s > .ti-chevron-down, .obx-ix-pill > .ti-chevron-down, .obx-pb .tls > .ti-chevron-down { display: none !important; }
+.obx-chip, .obx-chip-s, .obx-ix-pill { gap: 0 !important; justify-content: center; }
