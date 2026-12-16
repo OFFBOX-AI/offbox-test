@@ -139,7 +139,7 @@ function mount() {
     <div class="q-header-block obx-hdr"><span class="obx-isl-bg"><i></i><i></i><i></i><i></i></span><span class="obx-isl-shine"></span><span class="obx-isl-glow"></span>
       <i class="ti ti-checklist q-icon" aria-hidden="true"></i>
       <div class="title">Tasks<span class="obx-scope" id="obx-scope">MINE</span></div>
-      <div class="obx-undo-btns"><button type="button" class="obx-ur" id="obx-undo" title="Undo (Ctrl+Z)" disabled><i class="ti ti-arrow-back-up"></i></button><button type="button" class="obx-ur" id="obx-redo" title="Redo (Ctrl+Y)" disabled><i class="ti ti-arrow-forward-up"></i></button></div>
+      <div class="obx-undo-btns"><button type="button" class="obx-ur" id="obx-undo" title="Undo (Ctrl+Z)" disabled><i class="ti ti-arrow-back-up"></i></button><button type="button" class="obx-ur" id="obx-redo" title="Redo (Ctrl+Y)" disabled><i class="ti ti-arrow-forward-up"></i></button><button type="button" class="obx-ur obx-findb" id="obx-findb" title="Search (press /)"><i class="ti ti-search"></i></button></div>
       <div class="obx-isl" id="obx-isl"><div class="obx-isl-cap" id="obx-isl-cap"><div class="obx-stack" id="obx-online"></div><div class="obx-isl-feed" id="obx-isl-feed"></div></div></div>
       <div class="q-actions">
         <button type="button" class="q-act obx-bell" id="obx-bell" title="Messages"><i class="ti ti-bell"></i><b class="obx-bell-n" hidden></b></button>
@@ -1445,6 +1445,7 @@ function initInfo() {
 function initUndo() {
   UNDO.planSnap = planCopy(st.plan || { day: '', ids: [], check: {}, removed: [] });
   byId('obx-undo').onclick = () => undoRedo(-1);
+  { const fb = byId('obx-findb'); if (fb) fb.onclick = () => { const p = byId('obx-findp'); if (p && !p.hidden) closeFind(); else openFind(); }; }
   byId('obx-redo').onclick = () => undoRedo(1);
   document.addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || !st.user) return;
@@ -1517,6 +1518,49 @@ function aiHighlight(tid, hl, n = 0) {
   };
   run(0);
 }
+// ---- search: one box for every task (open and done today), by name, path or owner. Button in the header, or press /
+function openFind() {
+  let p = byId('obx-findp');
+  if (!p) {
+    p = document.createElement('div'); p.id = 'obx-findp';
+    p.innerHTML = '<div class="fi"><i class="ti ti-search"></i><input id="obx-findq" placeholder="Search tasks, paths or people" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div><div class="fr" id="obx-findr"></div>';
+    (byId('obx-card') || document.body).appendChild(p);
+    const q = byId('obx-findq'), r = byId('obx-findr'); let sel = 0, hits = [];
+    const go = id => { closeFind(); selectTask(id); try { revealInTree(id, true); } catch (e) {} };
+    const paint = () => {
+      const w = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+      const pool = new Map(st.open); st.closedToday.forEach((v, k) => pool.set(k, v));
+      hits = !w.length ? [] : [...pool.values()].filter(t => !t.archived && Number(t.level) >= 1).map(t => {
+        const nm = String(t.name || ''), path = [t.pillarName, t.parentName].filter(Boolean).join(' › '), own = (t.assigneeEmails || []).map(e => nameOf(e)).join(' ');
+        const hay = (nm + ' ' + path + ' ' + own).toLowerCase(); if (!w.every(x => hay.includes(x))) return null;
+        const n = nm.toLowerCase(); let sc = w.every(x => n.includes(x)) ? 10 : 0; if (n.startsWith(w[0])) sc += 5; const b = bucket(t.status); if (b === 'active' || b === 'blocked') sc += 2; if (b === 'done') sc -= 3;
+        return { t, sc, path, own };
+      }).filter(Boolean).sort((x, y) => y.sc - x.sc).slice(0, 30);
+      sel = Math.min(sel, Math.max(0, hits.length - 1));
+      r.innerHTML = !w.length ? '<div class="em">Type to search</div>' : !hits.length ? '<div class="em">Nothing found</div>' : hits.map((h, i) => { const b = (h.t.parked && bucket(h.t.status) === 'todo') ? 'parked' : bucket(h.t.status);
+        return `<div class="it${i === sel ? ' on' : ''}" data-id="${esc(h.t.id)}"><i class="dot" style="background:${COLOR[b] || '#888'}"></i><div class="tx"><b>${esc(h.t.name)}</b><span>${esc(h.path)}</span></div><em style="color:${COLOR[b] || '#888'}">${esc(LABEL[b] || h.t.status || '')}</em><small>${esc(String(h.own).split(' ')[0] || '')}</small></div>`; }).join('');
+      const on = r.querySelector('.it.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+    };
+    q.addEventListener('input', () => { sel = 0; paint(); });
+    q.addEventListener('keydown', ev => {
+      if (ev.key === 'Escape') { ev.preventDefault(); closeFind(); }
+      else if (ev.key === 'ArrowDown') { ev.preventDefault(); sel = Math.min(sel + 1, hits.length - 1); paint(); }
+      else if (ev.key === 'ArrowUp') { ev.preventDefault(); sel = Math.max(sel - 1, 0); paint(); }
+      else if (ev.key === 'Enter' && hits[sel]) { ev.preventDefault(); go(hits[sel].t.id); }
+    });
+    r.addEventListener('mousedown', ev => { const it = ev.target.closest('.it'); if (it) { ev.preventDefault(); go(it.dataset.id); } });
+    document.addEventListener('mousedown', ev => { const pp = byId('obx-findp'); if (pp && !pp.hidden && !pp.contains(ev.target) && !ev.target.closest('#obx-findb')) closeFind(); }, true);
+    p._paint = paint;
+  }
+  p.hidden = false; byId('obx-findb') && byId('obx-findb').classList.add('on');
+  const q = byId('obx-findq'); q.select(); q.focus(); p._paint();
+}
+function closeFind() { const p = byId('obx-findp'); if (p) p.hidden = true; const b = byId('obx-findb'); if (b) b.classList.remove('on'); }
+document.addEventListener('keydown', ev => {
+  if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const a = document.activeElement; if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+  ev.preventDefault(); openFind();
+});
 function selectTask(id) {
   if (st.sel === id) { paintInfo(); return; }
   st.sel = id; LS.set('obx_sel', id);
