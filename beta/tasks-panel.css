@@ -5437,3 +5437,13 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-menu.obx-status-menu { width: 188px; }
 .obx-status-menu .obx-mchip { white-space: nowrap; }
 .obx-status-menu button.obx-mchip.cur:not([style*="E6E6E6"]) { background-color: var(--s) !important; color: #0F0F0F !important; opacity: 1 !important; }
+/* v538: menu chips: Backlog and To do stay as they are on hover (Backlog's text vanished); Paused shows the filled pause icon instead of drawn bars;
+   animations: Active breathes, Paused keeps its own, Done has a soft shine; To do and Backlog are still */
+.obx-status-menu button.obx-mchip[style*="8A8F98"]:hover, .obx-status-menu button.obx-mchip.cur[style*="8A8F98"] { background-color: rgba(138,143,152,0.14) !important; color: #E6E6E6 !important; }
+.obx-status-menu .obx-mchip[style*="7D93A8"]::before { display: none !important; }
+.obx-status-menu .obx-mchip[style*="43D9FF"] { animation: obxMenuBreathe 2.6s ease-in-out infinite; }
+@keyframes obxMenuBreathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(67,217,255,0); } 50% { box-shadow: 0 0 10px 1px rgba(67,217,255,0.45); } }
+.obx-status-menu .obx-mchip[style*="39D98A"] { background-image: linear-gradient(100deg, transparent 42%, rgba(255,255,255,0.38) 50%, transparent 58%) !important; background-size: 260% 100% !important; background-repeat: no-repeat !important; animation: obxDoneShine 3.4s ease-in-out infinite; }
+@keyframes obxDoneShine { 0% { background-position: 130% 0; } 55%, 100% { background-position: -30% 0; } }
+.obx-status-menu .obx-mchip[style*="E6E6E6"], .obx-status-menu .obx-mchip[style*="8A8F98"] { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .obx-status-menu .obx-mchip { animation: none !important; } }

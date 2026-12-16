@@ -2706,7 +2706,7 @@ function startRename(id, el) {
   inp.onkeydown = e => { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); };
   inp.onblur = () => finish(true);
 }
-const MENU_IC = { TODO: 'ti-circle-dashed', ACTIVE: 'ti-player-play-filled', PARKED: '', DONE: 'ti-circle-check-filled', Backlog: 'ti-archive', review: 'ti-eye', changes: 'ti-arrow-back-up', decision: 'ti-scale', dependency: 'ti-link', waiting: 'ti-hourglass-high' };   // one icon per status in the menu
+const MENU_IC = { TODO: 'ti-circle-dashed', ACTIVE: 'ti-player-play-filled', PARKED: 'ti-player-pause-filled', DONE: 'ti-circle-check-filled', Backlog: 'ti-archive', review: 'ti-eye', changes: 'ti-arrow-back-up', decision: 'ti-scale', dependency: 'ti-link', waiting: 'ti-hourglass-high' };   // one icon per status in the menu
 function openMenu(id, anchor, blockOnly) {
   { const t = find(id); if (!t || !canEdit(t)) { scheduleRender(); return; } }
   closeMenu(true);
