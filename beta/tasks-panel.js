@@ -2433,7 +2433,9 @@ function offText(o) {
 // Founder detail (click a founder in Today's goals): log, tasks and What Got Done as they write it.
 function activityOf(p) { const ids = [p.email, ...(p.alt || [])]; let best = null; ids.forEach(e => { const a = st.activity[e]; if (a && (!best || ((a.updatedAt && a.updatedAt.seconds) || 0) > ((best.updatedAt && best.updatedAt.seconds) || 0))) best = a; }); return best; }
 function agoTxt(ts) { const sec = ts && (ts.seconds || (Date.parse(ts) / 1000)); if (!sec) return ''; const m = Math.max(0, Math.round((Date.now() / 1000 - sec) / 60)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + 'h ago'; }
-const HEAD_LBL = { blocked: 'BLOCKED', active: 'ACTIVE', parked: 'PAUSED', plan: 'TODAY', tomorrow: 'TOMORROW', done: 'DONE' };
+const HEAD_LBL = { blocked: 'BLOCKED', active: 'ACTIVE', parked: 'PAUSED', plan: 'TODAY', tomorrow: 'TOMORROW', done: 'DONE' }; /* Today: a Done task shows how long it took (time on the clock while Active) instead of the word DONE */
+function tookTxt(t) { const ms = actTotal(t); if (!(ms > 0)) return ''; const m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60), r = m % 60; return h ? (r ? h + 'h ' + r + 'm' : h + 'h') : m + 'm'; }
+function headLbl(t, k) { if (k === 'done') { const x = tookTxt(t); if (x) return `<span class="obx-took" title="Took ${x} on the clock"><i class="ti ti-clock-check"></i>${x}</span>`; } return HEAD_LBL[k] || ''; };
 // One person's day, most important first: blocked, active, planned, pushed to tomorrow, done (struck through).
 function dayItems(p, tday) {
   const act = activityOf(p), mine = [p.email, ...(p.alt || [])].some(e => isMeEmail(e));
@@ -2548,7 +2550,7 @@ function renderToday() {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
       const showAll = st.expanded.has(p.email), cut = showAll ? items.length : 5;
-      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}<span class="kl">${k === 'blocked' ? ringHTML(t) : ''}${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : HEAD_LBL[k]}</span></li>${solNote(t, k)}`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
+      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}<span class="kl">${k === 'blocked' ? ringHTML(t) : ''}${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : headLbl(t, k)}</span></li>${solNote(t, k)}`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
@@ -2580,7 +2582,7 @@ function renderToday() {
     if (folded) {   // folded: their first task, plus one small line for each OTHER task (the first one is already shown)
       const all = allP;
       const first = all[0];
-      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.k === 'unblock' ? (first.t.block.why || first.t.name) : first.t.name)}</span>${first.k === 'unblock' ? '' : blkNote(first.t, first.k)}<span class="kl">${first.k === 'unblock' ? 'BLOCKER' : first.k === 'blocked' ? (hasBlock(first.t) ? esc(blockLabel(first.t)) : '<span class="nob">NO BLOCKER</span>') : (HEAD_LBL[first.k] || '')}</span></li></ul><div class="obx-flines" data-ub="${esc(all.filter(i => i.k === 'unblock').map(i => i.t.id).join(' '))}" data-w="${esc(all.filter(i => i.k === 'blocked').map(i => i.t.id).join(' '))}" title="${all.length - 1} more task${all.length === 2 ? '' : 's'} today">${all.slice(1).map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}${all.length > 2 ? `<b>+${all.length - 1}</b>` : ''}</div>` : goal;
+      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.k === 'unblock' ? (first.t.block.why || first.t.name) : first.t.name)}</span>${first.k === 'unblock' ? '' : blkNote(first.t, first.k)}<span class="kl">${first.k === 'unblock' ? 'BLOCKER' : first.k === 'blocked' ? (hasBlock(first.t) ? esc(blockLabel(first.t)) : '<span class="nob">NO BLOCKER</span>') : headLbl(first.t, first.k)}</span></li></ul><div class="obx-flines" data-ub="${esc(all.filter(i => i.k === 'unblock').map(i => i.t.id).join(' '))}" data-w="${esc(all.filter(i => i.k === 'blocked').map(i => i.t.id).join(' '))}" title="${all.length - 1} more task${all.length === 2 ? '' : 's'} today">${all.slice(1).map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}${all.length > 2 ? `<b>+${all.length - 1}</b>` : ''}</div>` : goal;
     }
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;

@@ -5530,3 +5530,7 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-chip[style*="39D98A"]::before, .obx-row[style*="39D98A"] .obx-chip::before, .obx-ix-pill[style*="39D98A"]::before, .obx-status-menu .obx-mchip[style*="39D98A"]::before { bottom: 4px !important; left: 12px !important; animation-delay: 5.1s !important; }
 @keyframes obxTwinkle { 0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); } 5% { opacity: 1; transform: scale(1) rotate(45deg); } 12% { opacity: 0; transform: scale(0.4) rotate(90deg); } }
 @media (prefers-reduced-motion: reduce) { .obx-chip[style*="39D98A"]::before, .obx-chip[style*="39D98A"]::after, .obx-row[style*="39D98A"] .obx-chip::before, .obx-row[style*="39D98A"] .obx-chip::after { animation: none !important; } }
+
+/* v551: Today, a Done task shows the time it took */
+.obx-took{display:inline-flex;align-items:center;gap:3px;text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}
+.obx-took .ti{font-size:12px;opacity:.8}
