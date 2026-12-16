@@ -7519,14 +7519,22 @@ function paintComments() {
       apply(LS.get('obx_cmts_h', 0));
       hd.addEventListener('pointerdown', e => {
         if (e.button !== 0 || e.target.closest('button')) return; e.preventDefault(); hd.setPointerCapture(e.pointerId);
-        const y0 = e.clientY, r0 = box.getBoundingClientRect(), par = box.parentElement.getBoundingClientRect().height, top = parseFloat(box.style.getPropertyValue('--cmtop')) || 64; let moved = false;
-        const mv = ev => {
+        const y0 = e.clientY, r0 = box.getBoundingClientRect(), par = box.parentElement.getBoundingClientRect().height, top = parseFloat(box.style.getPropertyValue('--cmtop')) || 64; let moved = false; const pts = [[performance.now(), e.clientY]];
+        const mv = ev => { const nw = performance.now(); pts.push([nw, ev.clientY]); while (pts.length > 2 && nw - pts[0][0] > 90) pts.shift();
           if (!moved && Math.abs(ev.clientY - y0) < 4) return;
           if (!moved) { moved = true; if (box._cmA) box._cmA.cancel(); if (full()) setFull(false); if (box.classList.contains('min')) setMin(false); document.body.classList.add('obx-resizing'); }
           apply(Math.max(cmMinH(box), Math.min(par - top, r0.height + (y0 - ev.clientY))));   // all the way down to the bar + message box
         };
         const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); document.body.classList.remove('obx-resizing');
           if (moved) { const hh = Math.round(box.getBoundingClientRect().height);
+            { // a flick keeps going (momentum with friction) until it slows down or hits an end, like the search bar
+              const p0 = pts[0], p1 = pts[pts.length - 1], dt = Math.max(1, p1[0] - p0[0]); let v = (performance.now() - p1[0] > 60) ? 0 : -(p1[1] - p0[1]) / dt;   // + = taller
+              if (Math.abs(v) > 0.05) { let h = hh, last = performance.now(); const lo = cmMinH(box), hi = par - top, fold = v < -1.1;
+                const step = now => { const d = Math.min(32, now - last); last = now; h += v * d; v *= Math.pow(0.9945, d);
+                  if (h <= lo) { apply(lo); if (fold || v < 0) { const keep = LS.get('obx_cmts_h', 0) || hh; cmAnim(box, () => { box.style.setProperty('--cmh', keep ? keep + 'px' : ''); setMin(true); }); } else LS.set('obx_cmts_h', lo); return; }
+                  if (h >= hi) { apply(hi); LS.set('obx_cmts_h', Math.round(hi)); return; }
+                  apply(h); if (Math.abs(v) > 0.02) requestAnimationFrame(step); else LS.set('obx_cmts_h', Math.round(h)); };
+                requestAnimationFrame(step); return; } }
             if (hh < cmMinH(box) + 40) { const keep = LS.get('obx_cmts_h', 0); cmAnim(box, () => { box.style.setProperty('--cmh', keep ? keep + 'px' : ''); setMin(true); }); return; }   // dragged to the bottom: closed (unfolding brings back the last height)
             LS.set('obx_cmts_h', hh); return; }
           cmAnim(box, () => { if (full()) setFull(false); setMin(!box.classList.contains('min')); const l = box.querySelector('.obx-cmts-l'); if (l && !box.classList.contains('min')) l.scrollTop = l.scrollHeight; });   // a press: fold down / back up to the last height you dragged to
