@@ -1548,7 +1548,7 @@ function openFind() {
   let p = byId('obx-findp');
   if (!p) {
     p = document.createElement('div'); p.id = 'obx-findp';
-    p.innerHTML = '<span class="fbg"><i></i><i></i><i></i><i></i></span><span class="fglow"></span><div class="fi"><i class="ti ti-search"></i><input id="obx-findq" placeholder="Search anything…   (tap ⇧ Shift to close)" autocomplete="off" spellcheck="false"><span class="ld"><i></i><i></i><i></i></span><div class="ftabs" id="obx-ftabs"><button data-t="tk" class="on" title="Tasks only"><i class="ti ti-checklist"></i></button><button data-t="cm" class="on" title="Comments only"><i class="ti ti-message-circle"></i></button><button data-t="pg" class="on" title="Task details only"><i class="ti ti-file-text"></i></button></div></div><div class="fr" id="obx-findr"></div><div class="fgrip" id="obx-fgrip" title="Drag to resize (flick it!)"><i></i></div>';
+    p.innerHTML = '<span class="fbg"><i></i><i></i><i></i><i></i></span><span class="fglow"></span><div class="fi"><button type="button" class="fx" id="obx-findx" title="Close search"><i class="ti ti-search"></i></button><input id="obx-findq" placeholder="Search anything…   (tap ⇧ Shift to close)" autocomplete="off" spellcheck="false"><span class="ld"><i></i><i></i><i></i></span><div class="ftabs" id="obx-ftabs"><button data-t="tk" class="on" title="Tasks only"><i class="ti ti-checklist"></i></button><button data-t="cm" class="on" title="Comments only"><i class="ti ti-message-circle"></i></button><button data-t="pg" class="on" title="Task details only"><i class="ti ti-file-text"></i></button></div></div><div class="fr" id="obx-findr"></div><div class="fgrip" id="obx-fgrip" title="Drag to resize (flick it!)"><i></i></div>';
     document.body.appendChild(p);
     const q = byId('obx-findq'), r = byId('obx-findr'); let sel = 0, flat = [];
     const STAT = { blocked: 'blocked', waiting: 'blocked', active: 'active', doing: 'active', done: 'done', finished: 'done', todo: 'todo', paused: 'parked', backlog: 'backlog' };
@@ -1631,6 +1631,7 @@ function openFind() {
     byId('obx-ftabs').addEventListener('mousedown', ev => { const bt = ev.target.closest('button'); if (!bt) return; ev.preventDefault(); const on = FIND.on || (FIND.on = new Set(['tk', 'cm', 'pg'])), k = bt.dataset.t; if (on.has(k)) { if (on.size > 1) on.delete(k); } else on.add(k); LS.set('obx_find_on', [...on]); byId('obx-ftabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', on.has(x.dataset.t)));   /* saved; all three on by default; tap one to hide or show it */ sel = 0; paint(); q.focus(); });
     { const sv = LS.get('obx_find_on', null); if (Array.isArray(sv) && sv.length) FIND.on = new Set(sv.filter(x => ['tk', 'cm', 'pg'].includes(x))); if (!FIND.on || !FIND.on.size) FIND.on = new Set(['tk', 'cm', 'pg']);
       byId('obx-ftabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', FIND.on.has(x.dataset.t))); }   // your filter choice is remembered
+    byId('obx-findx').addEventListener('mousedown', ev => { ev.preventDefault(); closeFind(); });   // the search button sits right here while open: press it again to close
     findCloneRowCss();
     { // resize bar: drag to set the height; let go while moving and it keeps going with momentum (friction slows it, the ends stop it)
       const g = byId('obx-fgrip'); let drag = null, raf = 0;

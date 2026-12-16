@@ -5381,3 +5381,7 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 #obx-findp .fgrip { border-radius: 0 0 6px 6px; transition: box-shadow 0.15s ease, background 0.15s ease; }
 #obx-findp .fgrip:hover, #obx-findp .fgrip.on { border-top-color: transparent !important; box-shadow: inset 0 0 0 1px rgba(67,217,255,0.6), 0 0 10px rgba(67,217,255,0.15) !important; }
 #obx-findp.shrink { animation: obxFindShrink 0.2s cubic-bezier(.4,0,.2,1) both !important; }
+/* v522: the search icon at the start of the search line is the same button: press it again to close */
+#obx-findp .fx { width: 26px; height: 26px; margin-left: -3px; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; border: 1px solid rgba(67,217,255,0.55); background: rgba(67,217,255,0.12); color: #43D9FF; cursor: pointer; padding: 0; transition: background 0.12s ease; }
+#obx-findp .fx:hover { background: rgba(67,217,255,0.28); }
+#obx-findp .fx .ti { font-size: 15px; color: inherit; }
