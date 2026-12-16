@@ -5537,3 +5537,6 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 
 /* v558: page text no longer shows through the comments bar (the input was hard to read over moving page lines) */
 .obx-cmts { background-color: rgba(12,12,12,0.95) !important; -webkit-backdrop-filter: blur(12px) !important; backdrop-filter: blur(12px) !important; }
+
+/* v559: the last column's resize handle stayed 4px outside the table and made a scrollbar on every table */
+.obx-pb .tblw tr > :last-child .colh { right: 0 !important; }

@@ -6087,7 +6087,10 @@ function drawDecor() {
     // a toggle inside a toggle sits a little inside its parent's box, so the two outlines never share a line
     let nest = 0; for (let k = i - 1, dd = d; k >= 0 && dd > 0; k--) { const pd = list[k].b.d || 0; if (pd < dd) { if (list[k].b.k === 'toggle') nest++; dd = pd; } }
     const inR = nest * 5, inB = nest * 4;
-    html += `<div class="tgbox${open ? ' open' : ''}${kids ? '' : ' empty'}" style="left:${X(r.left)}px;width:${Math.round(br.right - r.left - inR)}px;top:${Y(r.top)}px;height:${Math.round(lastR.bottom - r.top - (open && kids ? inB : 0))}px;--hh:${Math.round(r.height)}px"></div>`;
+    /* a toggle box right on top of another one leaves a small gap, so the two outlines never double into one thick line */
+    let nv = j; while (nv < list.length && list[nv].el.classList.contains('tg-hidden')) nv++;
+    const gapB = nv < list.length && list[nv].b.k === 'toggle' && (list[nv].b.d || 0) === d ? 3 : 0;
+    html += `<div class="tgbox${open ? ' open' : ''}${kids ? '' : ' empty'}" style="left:${X(r.left)}px;width:${Math.round(br.right - r.left - inR)}px;top:${Y(r.top)}px;height:${Math.round(lastR.bottom - r.top - (open && kids ? inB : 0)) - gapB}px;--hh:${Math.round(r.height)}px"></div>`;
   });
   const last = els[els.length - 1];
   if (last) { const lr = last.getBoundingClientRect(); html += `<div class="docend" style="left:${X(br.left)}px;width:${Math.round(br.width)}px;top:${Y(lr.bottom)}px;height:${Math.max(0, Math.round(br.bottom - lr.bottom))}px"></div>`; }
