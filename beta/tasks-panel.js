@@ -1641,9 +1641,11 @@ function openFind() {
       g.addEventListener('pointermove', ev => { if (!drag) return; setH(drag.h + ev.clientY - drag.y); const now = performance.now(); drag.pts.push([now, ev.clientY]); while (drag.pts.length > 2 && now - drag.pts[0][0] > 90) drag.pts.shift(); });
       const end = () => { if (!drag) return; g.classList.remove('on');
         const p0 = drag.pts[0], p1 = drag.pts[drag.pts.length - 1], dt = Math.max(1, p1[0] - p0[0]); let v = (performance.now() - p1[0] > 60) ? 0 : (p1[1] - p0[1]) / dt;   // px per ms at release
+        const throwUp = v < -1.1, keep = Number(LS.get('obx_find_h', 0)) || drag.h;   // a hard flick upward closes the search when it hits the top
         drag = null; let last = performance.now(), h = r.getBoundingClientRect().height;
         const step = now => { const d = Math.min(32, now - last); last = now; h += v * d; v *= Math.pow(0.9945, d);   // friction
-          const [lo, hi] = lim(); if (h <= lo || h >= hi) { setH(h); g.classList.add('hit'); setTimeout(() => g.classList.remove('hit'), 220); LS.set('obx_find_h', Math.round(Math.max(lo, Math.min(hi, h)))); return; }
+          const [lo, hi] = lim(); if (h <= lo && throwUp) { setH(lo); closeFind(); setTimeout(() => setH(keep), 200); return; }
+          if (h <= lo || h >= hi) { setH(h); g.classList.add('hit'); setTimeout(() => g.classList.remove('hit'), 220); LS.set('obx_find_h', Math.round(Math.max(lo, Math.min(hi, h)))); return; }
           setH(h); if (Math.abs(v) > 0.02) raf = requestAnimationFrame(step); else LS.set('obx_find_h', Math.round(h)); };
         if (Math.abs(v) > 0.05) raf = requestAnimationFrame(step); else LS.set('obx_find_h', Math.round(h)); };
       g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
