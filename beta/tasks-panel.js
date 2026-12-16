@@ -1561,35 +1561,46 @@ function openFind() {
       const whoOk = t => lateOk(t) && (!fWho || (t.assigneeEmails || []).some(e => canonical(e) === fWho) || (t.block && canonical(t.block.by) === fWho));
       const score = (hay, prim) => { if (!ws.length) return 1; const H = fNorm(hay), P = fNorm(prim || ''), words = H.split(/[^a-z0-9؀-ۿ]+/).filter(Boolean); let sc = 0; for (const w of ws) { const m = fWord(w, H, words); if (!m) return 0; sc += m * 3 + (P.includes(w) ? 6 : 0) + (P.startsWith(w) ? 4 : 0); } return sc; };
       const T = [], PG = [], CMs = [];
+      // heat = how recent + how much attention: last change, time on the clock and how many messages it has
+      const cmN = new Map(); FIND.cm.forEach(c => cmN.set(c.taskId, (cmN.get(c.taskId) || 0) + 1));
+      const heat = t => { const age = (Date.now() - (tsMs2(t.updatedAt) || Date.parse(t.updatedAt || '') || 0)) / 864e5, b = stOf(t);
+        let act = 0; try { act = actTotal(t) / 3.6e6; } catch (e) {}
+        return 10 * Math.exp(-Math.max(0, age) / 3) + Math.min(6, 2 * Math.log2(1 + act + (cmN.get(t.id) || 0))) + (b === 'active' ? 4 : b === 'blocked' ? 3 : 0); };
+      const cmHeat = ms => 8 * Math.exp(-Math.max(0, (Date.now() - ms) / 864e5) / 2);
+      if (!raw.length) {   // nothing typed yet: what is hot right now
+        pool.forEach(t => { if (t.archived || Number(t.level) < 2 || (typeof isParent === 'function' && isParent(t))) return; const b = stOf(t); if (b === 'backlog') return;
+          T.push({ kind: 'tk', tid: t.id, sc: heat(t), t, path: '', b }); });
+        FIND.cm.forEach(c => { if (!tOk(c.taskId)) return; const ms = c.at && c.at.toMillis ? c.at.toMillis() : 0; CMs.push({ kind: 'cm', tid: c.taskId, cid: c.id, sc: ms, t: pool.get(c.taskId), c, ms }); });
+      }
       if (raw.length) {
         pool.forEach(t => { if (t.archived || Number(t.level) < 1) return; const b = stOf(t); if (fStat && b !== fStat) return; if (!whoOk(t)) return;
           const path = [t.pillarName, t.parentName].filter(Boolean).join(' › '), own = (t.assigneeEmails || []).map(e => nameOf(e)).join(' ');
           let sc = score(t.name + ' ' + path + ' ' + own + ' ' + ((t.block && t.block.why) || ''), t.name); if (!sc) return;
-          if (b === 'active' || b === 'blocked') sc += 3; if (b === 'done') sc -= 2; if (t.id === st.sel) sc += 1;
+          sc += heat(t); if (b === 'done') sc -= 2; if (t.id === st.sel) sc += 1;
           T.push({ kind: 'tk', tid: t.id, sc, t, path, b }); });
         if (ws.length) {
           const seenTask = new Map();
-          FIND.dc.forEach(d => { if (!tOk(d.tid)) return; const t = pool.get(d.tid); if ((fStat && stOf(t) !== fStat) || !whoOk(t)) return; const sc = score(d.t, d.k.startsWith('heading') ? d.t : ''); if (!sc) return;
+          FIND.dc.forEach(d => { if (!tOk(d.tid)) return; const t = pool.get(d.tid); if ((fStat && stOf(t) !== fStat) || !whoOk(t)) return; let sc = score(d.t, d.k.startsWith('heading') ? d.t : ''); if (!sc) return; sc += heat(t);
             const n = seenTask.get(d.tid) || 0; if (n >= 2) return; seenTask.set(d.tid, n + 1); PG.push({ kind: 'pg', tid: d.tid, bid: d.bid, sc, t, txt: d.t, ph: ws.find(w => fNorm(d.t).includes(w)) || '' }); });
           FIND.cm.forEach(c => { if (!tOk(c.taskId)) return; const t = pool.get(c.taskId); if (fStat && stOf(t) !== fStat) return; if (fWho && canonical(c.by) !== fWho && !whoOk(t)) return;
             const sc = score(fPlain(c.text) + ' ' + (c.byName || nameOf(c.by) || ''), ''); if (!sc) return; const ms = c.at && c.at.toMillis ? c.at.toMillis() : 0;
-            CMs.push({ kind: 'cm', tid: c.taskId, cid: c.id, sc: sc + (Date.now() - ms < 3 * 864e5 ? 2 : 0), t, c, ms }); });
+            CMs.push({ kind: 'cm', tid: c.taskId, cid: c.id, sc: sc + cmHeat(ms), t, c, ms }); });
         }
       }
       T.sort((x, y) => y.sc - x.sc); PG.sort((x, y) => y.sc - x.sc); CMs.sort((x, y) => y.sc - x.sc || y.ms - x.ms);
       const tab = FIND.tab || 'all', one = tab !== 'all';
       FIND.counts = { tk: T.length, cm: CMs.length, pg: PG.length };
       const groups = [['tk', 'Tasks', 'ti-checklist', T.slice(0, one ? 40 : 6), T.length], ['cm', 'Comments', 'ti-message-circle', CMs.slice(0, one ? 40 : 5), CMs.length], ['pg', 'Task details', 'ti-file-text', PG.slice(0, one ? 40 : 5), PG.length]].filter(g => g[3].length && (tab === 'all' || tab === g[0]));
-      flat = groups.flatMap(g => g[2]); sel = Math.min(sel, Math.max(0, flat.length - 1));
+      flat = groups.flatMap(g => g[3]); sel = Math.min(sel, Math.max(0, flat.length - 1));
       const chips = (fLate ? '<span class="fc">LATE</span>' : '') + (fStat ? `<span class="fc">${esc(LABEL[fStat] || fStat)}</span>` : '') + (fWho ? `<span class="fc">${esc(String(nameOf(fWho) || '').split(' ')[0])}</span>` : '');
       let i = -1; const row = h => { i++; const on = i === sel ? ' on' : '', b = stOf(h.t), col = COLOR[b] || '#888', tn = esc(h.t.name);
         if (h.kind === 'tk') return `<div class="it card${on}" data-i="${i}"><div class="obx-row fr-row" data-id="${esc(h.tid)}"></div></div>`;
         if (h.kind === 'pg') return `<div class="it${on}" data-i="${i}"><i class="ti ti-file-text ic"></i><div class="tx"><b class="sn">${fMark(h.txt, ws, 90)}</b><span>${tn}</span></div></div>`;
         const kd = h.c.kind === 'block' ? '<i class="k bl">BLOCKER</i>' : h.c.kind === 'unblock' ? '<i class="k ok">SOLVED</i>' : '';
         return `<div class="it cmi${on}" data-i="${i}">${typeof avatarHTML === 'function' ? avatarHTML(h.c.by, 'sm') : '<i class="ti ti-message-circle ic"></i>'}<div class="tx"><span class="who">${esc(String(h.c.byName || nameOf(h.c.by) || '').split(' ')[0])} ${kd}<small>${h.ms ? esc(agoShort(h.ms)) + ' ago' : ''}</small></span><b class="sn">${fMark(fPlain(h.c.text), ws, 140)}</b><span class="on-t"><i class="dot" style="background:${col}"></i>${tn}</span></div></div>`; };
-      r.innerHTML = (chips ? `<div class="fcs">Only ${chips}</div>` : '') + (!raw.length ? '<div class="em">Type anything: a task, words from a page or a comment.<br>Plain words work too: <b>blocked rakan</b> · <b>mine active</b> · <b>late</b> · <b>done mishal</b></div>'
+      r.innerHTML = (chips ? `<div class="fcs">Only ${chips}</div>` : '') + (!raw.length && !flat.length ? '<div class="em">Type anything: a task, words from a page or a comment.<br>Plain words work too: <b>blocked rakan</b> · <b>mine active</b> · <b>late</b> · <b>done mishal</b></div>'
         : !flat.length ? `<div class="em">${FIND.busy ? 'Searching pages and comments…' : 'Nothing found'}</div>`
-        : groups.map(g => `<div class="gh"><i class="ti ${g[2]}"></i>${g[1]}<s>${g[4]}</s></div>` + g[3].map(row).join('')).join(''));
+        : groups.map(g => `<div class="gh"><i class="ti ${g[2]}"></i>${!raw.length ? (g[0] === 'tk' ? 'Hot right now' : 'Latest comments') : g[1]}<s>${raw.length ? g[4] : ''}</s></div>` + g[3].map(row).join('')).join(''));
       r.querySelectorAll('.fr-row').forEach(el => { const t = pool.get(el.dataset.id); if (t) { try { paintRow(el, t); bindRow(el); } catch (e) { el.textContent = t.name; } el.classList.add('settled'); } });
       const tb = byId('obx-ftabs'); if (tb) tb.querySelectorAll('button').forEach(x => { const n = x.dataset.t === 'all' ? '' : (FIND.counts || {})[x.dataset.t]; x.dataset.n = raw.length && n ? n : ''; });
       const on = r.querySelector('.it.on'); if (on) on.scrollIntoView({ block: 'nearest' });
