@@ -5295,3 +5295,7 @@ body.obx-finding .obx-hdr .obx-isl-cap { opacity: 0; transition: opacity 0.15s e
 .obx-flines i.k-active::before { content: ''; position: absolute; top: 0; bottom: 0; left: -100%; width: 200%; background: linear-gradient(90deg, rgba(255,255,255,0) 25%, rgba(255,255,255,0.85) 45%, rgba(255,255,255,0) 65%) 0 0 / 50% 100% repeat-x; animation: obxStripGlide 1.8s linear infinite; }
 @keyframes obxStripGlide { from { transform: translateX(0); } to { transform: translateX(50%); } }
 @media (prefers-reduced-motion: reduce) { .obx-flines i::before { animation: none !important; } }
+/* v504: strip = plain solid lines, no textures (Active keeps its glow animation) */
+.obx-flines i.k-parked { background: #7D93A8 !important; }
+.obx-flines i.k-blocked { background: #FFB800 !important; }
+.obx-flines i.k-plan, .obx-flines i.k-todo { background: #E6E6E6 !important; }
