@@ -2706,6 +2706,7 @@ function startRename(id, el) {
   inp.onkeydown = e => { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); };
   inp.onblur = () => finish(true);
 }
+const MENU_IC = { TODO: 'ti-circle-dashed', ACTIVE: 'ti-player-play-filled', PARKED: 'ti-player-pause-filled', DONE: 'ti-circle-check-filled', Backlog: 'ti-archive', review: 'ti-eye', changes: 'ti-arrow-back-up', decision: 'ti-scale', dependency: 'ti-link', waiting: 'ti-hourglass-high' };   // one icon per status in the menu
 function openMenu(id, anchor, blockOnly) {
   { const t = find(id); if (!t || !canEdit(t)) { scheduleRender(); return; } }
   closeMenu(true);
@@ -2714,7 +2715,7 @@ function openMenu(id, anchor, blockOnly) {
   m.classList.add('obx-status-menu');
   const cur = t.status;
   // one list of real status chips (same colours, textures and outlines as the cards); small actions at the bottom
-  const it = (s, label, color, cls) => `<button type="button" data-s="${esc(s)}" class="obx-chip obx-mchip${cls ? ' ' + cls : ''}${s === cur ? ' cur' : ''}" style="--s:${color}">${s === 'DONE' ? '<i class="ti ti-circle-check-filled"></i>' : ''}${esc(label)}</button>`;
+  const it = (s, label, color, cls) => `<button type="button" data-s="${esc(s)}" class="obx-chip obx-mchip${cls ? ' ' + cls : ''}${s === cur ? ' cur' : ''}" style="--s:${color}"><i class="ti ${MENU_IC[String(s).split('|').pop()] || 'ti-point'}"></i>${esc(label)}</button>`;
   const blockers = BLOCK_KINDS.map(x => it(x.status + '|' + x.k, x.k === 'waiting' ? x.label.toUpperCase() : 'NEEDS ' + x.label.toUpperCase(), COLOR.blocked, (bucket(cur) === 'blocked' && blockKind(t) === x.k ? 'cur' : ''))).join('');
   const inToday = st.plan.ids.includes(id), canPlan = ['todo', 'active', 'blocked'].includes(bucket(t.status));
   const small = (t.notionUrl ? '<button type="button" data-a="notion" title="Open in Notion"><img src="notion-logo.png" alt="" width="12" height="12">Notion</button>' : '')

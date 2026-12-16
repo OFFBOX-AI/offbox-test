@@ -5428,3 +5428,8 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-status-menu .obx-mchip:not(.cur)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.35) 50%, transparent 70%); transform: translateX(-120%); pointer-events: none; z-index: 1; }
 .obx-status-menu .obx-mchip:not(.cur):hover::after { transform: translateX(120%); transition: transform 0.45s ease; }
 .obx-status-menu .obx-mchip:active { transform: scale(0.96) !important; }
+/* v536: every status has its icon; hover grows the chip to the right only; the menu never scrolls sideways (that made Backlog flicker) */
+.obx-menu.obx-status-menu { overflow: visible !important; }
+.obx-status-menu .obx-mchip { justify-content: flex-start; padding-left: 10px; }
+.obx-status-menu .obx-mchip .ti { width: 14px; text-align: center; }
+.obx-status-menu .obx-mchip:hover { width: calc(100% + 14px) !important; margin: 0 -14px 0 0 !important; }
