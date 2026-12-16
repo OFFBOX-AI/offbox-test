@@ -5355,3 +5355,10 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 #obx-findp .ftask .bar { width: 3px; align-self: stretch; background: var(--k); flex: 0 0 3px; }
 #obx-findp .ftask:hover { background: rgba(48,48,48,0.95); box-shadow: 0 0 0 1px var(--k); }
 #obx-findp .ftask { text-overflow: ellipsis; }
+/* v512: slim resize bar under the search (drag, or flick it: it carries on with momentum until friction or an edge stops it) */
+#obx-findp .fgrip { height: 12px; display: flex; align-items: center; justify-content: center; cursor: ns-resize; touch-action: none; position: relative; }
+#obx-findp .fgrip i { width: 44px; height: 4px; border-radius: 2px; background-image: radial-gradient(rgba(230,230,230,0.55) 0.9px, transparent 1.1px); background-size: 4px 4px; opacity: 0.7; transition: opacity 0.15s ease, width 0.2s ease, filter 0.15s ease; }
+#obx-findp .fgrip:hover i, #obx-findp .fgrip.on i { opacity: 1; width: 60px; background-image: radial-gradient(#43D9FF 0.9px, transparent 1.1px); filter: drop-shadow(0 0 3px rgba(67,217,255,0.7)); }
+#obx-findp .fgrip.hit i { animation: obxGripHit 0.22s ease; }
+@keyframes obxGripHit { 0% { transform: scaleX(1); } 40% { transform: scaleX(1.35) scaleY(0.6); } 100% { transform: scaleX(1); } }
+#obx-findp .fr { padding-bottom: 2px; }
