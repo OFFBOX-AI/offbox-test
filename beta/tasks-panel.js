@@ -1537,6 +1537,13 @@ function fMark(txt, ws, max) {
   if (max && t.length > max) { const st0 = Math.max(0, Math.min(at < 0 ? 0 : at - 30, t.length - max)); t = (st0 > 0 ? '…' : '') + t.slice(st0, st0 + max) + (st0 + max < t.length ? '…' : ''); }
   let h = esc(t); ws.filter(w => w.length > 1).forEach(w => { h = h.replace(new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); }); return h;
 }
+function fMarkEl(root, ws) {   // mark the typed words inside a rendered card (name, path), same yellow as comments and details
+  const words = (ws || []).filter(w => w.length > 1); if (!words.length) return;
+  const re = new RegExp('(' + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'ig');
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && !n.parentElement.closest('.obx-chip, .obx-act, .obx-av, mark') && re.test(n.nodeValue) ? (re.lastIndex = 0, NodeFilter.FILTER_ACCEPT) : (re.lastIndex = 0, NodeFilter.FILTER_REJECT) });
+  const nodes = []; while (tw.nextNode()) nodes.push(tw.currentNode);
+  nodes.forEach(n => { const sp = document.createElement('span'); sp.innerHTML = esc(n.nodeValue).replace(re, '<mark>$1</mark>'); n.replaceWith(...sp.childNodes); });
+}
 function openFind() {
   let p = byId('obx-findp');
   if (!p) {
@@ -1601,7 +1608,7 @@ function openFind() {
       r.innerHTML = (chips ? `<div class="fcs">Only ${chips}</div>` : '') + (!raw.length && !flat.length ? '<div class="em">Type anything: a task, words from a page or a comment.<br>Plain words work too: <b>blocked rakan</b> · <b>mine active</b> · <b>late</b> · <b>done mishal</b></div>'
         : !flat.length ? `<div class="em">${FIND.busy ? 'Searching pages and comments…' : 'Nothing found'}</div>`
         : groups.map(g => `<div class="gh"><i class="ti ${g[2]}"></i>${!raw.length ? (g[0] === 'tk' ? 'Hot right now' : 'Latest comments') : g[1]}<s>${raw.length ? g[4] : ''}</s></div>` + g[3].map(row).join('')).join(''));
-      r.querySelectorAll('.fr-row').forEach(el => { const t = pool.get(el.dataset.id); if (t) { try { paintRow(el, t); bindRow(el); } catch (e) { el.textContent = t.name; } el.classList.add('settled'); } });
+      r.querySelectorAll('.fr-row').forEach(el => { const t = pool.get(el.dataset.id); if (t) { try { paintRow(el, t); bindRow(el); fMarkEl(el, ws); } catch (e) { el.textContent = t.name; } el.classList.add('settled'); } });
       const tb = byId('obx-ftabs'); if (tb) tb.querySelectorAll('button').forEach(x => { const n = x.dataset.t === 'all' ? '' : (FIND.counts || {})[x.dataset.t]; x.dataset.n = raw.length && n ? n : ''; });
       const on = r.querySelector('.it.on'); if (on) on.scrollIntoView({ block: 'nearest' });
     };
