@@ -5702,6 +5702,7 @@ function docOpen(t) {
   if (DOC.id === t.id && DOC.data) { renderDoc(true); if (HIST.id !== DOC.id) histReset(); return; }
   docClose();
   DOC.id = t.id; DOC.data = null; DOC.blocks = []; box.innerHTML = '<div class="obx-info-load" contenteditable="false"><i></i><i></i><i></i></div>';
+  DOC.closed = tgLoad(t.id);   /* closed toggles stay closed when you come back (this device) */
   const id = t.id;
   DOC.unsub = onSnapshot(docRef(id), snap => {
     if (DOC.id !== id) return;
@@ -5710,6 +5711,9 @@ function docOpen(t) {
     if (!DOC.pulled) { DOC.pulled = id; setTimeout(() => pullNotion(id), 400); }
   }, e => { box.innerHTML = `<div class="obx-info-err" contenteditable="false"><i class="ti ti-alert-circle"></i>${e.code === 'permission-denied' ? 'The live pages are not switched on yet.' : 'Could not open this page.'}</div>`; });
 }
+class TgSet extends Set { add(v) { super.add(v); if (this._on) tgSave(); return this; } delete(v) { const r = super.delete(v); if (this._on && r) tgSave(); return r; } }
+function tgLoad(id) { let ids = []; try { ids = (LS.get('obx_tg_closed', {}) || {})[id] || []; } catch (e) {} const s = new TgSet(ids); s._on = true; return s; }
+function tgSave() { try { const m = LS.get('obx_tg_closed', {}) || {}; const id = DOC.id; if (!id) return; delete m[id]; if (DOC.closed.size) m[id] = [...DOC.closed].slice(0, 300); const ks = Object.keys(m); if (ks.length > 150) ks.slice(0, ks.length - 150).forEach(k => delete m[k]); LS.set('obx_tg_closed', m); } catch (e) {} }
 function docClose() {
   if (DOC.id) flushDoc();
   if (DOC.unsub) { try { DOC.unsub(); } catch (e) {} DOC.unsub = null; }
@@ -5747,7 +5751,8 @@ function mergeIncoming0(inc) {
   DOC.data = Object.assign({}, inc, { b, order });
   if (orderChanged) renderDoc(true);
   else {   /* the database hands fields back in a different order: compare content, not key order (every save used to redraw every block) */
-    const ch = order.filter(id => { const nb = b[id], ob = prev.b && prev.b[id]; return nb && id !== (editing ? DOC.cur : '') && canonJ(nb) !== canonJ(ob); });
+    const live = (() => { const e = curEd(), p = e && e.closest('.obx-pb'); return p ? p.dataset.b : ''; })();   /* never redraw the line the cursor is in */
+    const ch = order.filter(id => { const nb = b[id], ob = prev.b && prev.b[id]; return nb && id !== (editing ? DOC.cur : '') && id !== live && canonJ(nb) !== canonJ(ob); });
     if (ch.length > 3) renderDoc(true); else ch.forEach(renderBlockAt);
   }
   paintDocPeople();
