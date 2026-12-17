@@ -304,11 +304,15 @@ async function writeContext(env, id, md, mode, who) {
 // ---------- time: one running timer per founder (timers/<email>); minutes go into today's day sheet (hours/<day>_<email>),
 // the same sheet the Log Out uses; the task's total hours move too (like log_hours).
 const minsBetween = (a, b) => Math.max(0, Math.round((b - a) / 60000));
-async function addDayMinutes(env, email, day, items) {   // items: [{id, name, min}] (min may be negative to correct)
-  const path = 'hours/' + day + '_' + email, cur = await getDoc(env, path), map = new Map(((cur && cur.items) || []).map(i => [i.id, { ...i }]));
+function dayMinutesWrite(env, email, day, cur, items) {   // items: [{id, name, min}] (min may be negative to correct)
+  const path = 'hours/' + day + '_' + email, map = new Map(((cur && cur.items) || []).map(i => [i.id, { ...i }]));
   items.forEach(i => { const o = map.get(i.id) || { id: i.id, name: String(i.name || '').slice(0, 200), min: 0 }; o.min = Math.max(0, (Number(o.min) || 0) + i.min); if (i.name) o.name = String(i.name).slice(0, 200); map.set(i.id, o); });
   const list = [...map.values()].filter(i => i.min > 0 || (cur && (cur.items || []).some(x => x.id === i.id))), total = list.reduce((x, i) => x + (i.min || 0), 0);
-  await commit(env, [setWrite(env, path, { day, email, total, other: (cur && cur.other) || 0, items: list })]);
+  const w = setWrite(env, path, { day, email, total, other: (cur && cur.other) || 0, items: list }); w._list = list; return w;
+}
+async function addDayMinutes(env, email, day, items) {
+  const cur = await getDoc(env, 'hours/' + day + '_' + email), w = dayMinutesWrite(env, email, day, cur, items), list = w._list; delete w._list;
+  await commit(env, [w]);
   return list;
 }
 async function getTimer(env, email) { return await getDoc(env, 'timers/' + email); }
@@ -316,23 +320,27 @@ async function getTimer(env, email) { return await getDoc(env, 'timers/' + email
 async function liveTimer(env, email) { const tm = await getTimer(env, email); if (!tm || !tm.task) return tm;
   const t = await getDoc(env, 'tasks/' + tm.task); if (t && bucket(t.status) === 'active' && !t.parked) return tm; await stopTimer(env, email); return null; }   // the timer follows the task: Paused, Done or To do stops and books it
 // stops the running timer (if any) and books its minutes on the day it started. Returns a short note or ''.
-async function stopTimer(env, email, why) {
+async function stopTimer(env, email, why, next) {   /* reads side by side, then one write: hours, the task's total, and the timer (ended, or replaced by the next one) */
   const tm = await getTimer(env, email); if (!tm || !tm.task) return '';
   const end = tm.paused ? tm.pausedAt : Date.now(); let min = (tm.acc || 0) + (tm.paused ? 0 : minsBetween(tm.start, end));
   let capped = ''; if (min > 600) { capped = ' (capped at 10h; it ran ' + Math.round(min / 60) + 'h, so it was probably left on)'; min = 600; }
+  const writes = [];
   if (min > 0) {   // same as log_hours: the task's total and the day's Log Out both get it
-    await addDayMinutes(env, email, tm.day || riyadhDay(new Date(tm.start)), [{ id: tm.task, name: tm.name, min }]);
-    const t = await getDoc(env, 'tasks/' + tm.task);
-    if (t) await commit(env, [updateWrite(env, t.id, { hours: Math.round(((Number(t.hours) || 0) + min / 60) * 100) / 100 }, ['hours'], email)]);
+    const day = tm.day || riyadhDay(new Date(tm.start)), path = 'hours/' + day + '_' + email;
+    const [cur, t] = await Promise.all([getDoc(env, path), getDoc(env, 'tasks/' + tm.task)]);
+    { const hw = dayMinutesWrite(env, email, day, cur, [{ id: tm.task, name: tm.name, min }]); delete hw._list; writes.push(hw); }
+    if (t) writes.push(updateWrite(env, t.id, { hours: Math.round(((Number(t.hours) || 0) + min / 60) * 100) / 100 }, ['hours'], email));
   }
-  await commit(env, [{ delete: docName(env, 'timers/' + email) }]);
+  writes.push(next ? setWrite(env, 'timers/' + email, next) : { delete: docName(env, 'timers/' + email) });
+  await commit(env, writes);
   return min > 0 ? `Timer stopped on "${tm.name}": ${fmtMin(min)} booked${capped}.` : '';
 }
 async function startTimer(env, email, t) {
   const tm = await getTimer(env, email); let note = '';
   if (tm && tm.task === t.id) { if (tm.paused) { await commit(env, [setWrite(env, 'timers/' + email, { ...tm, paused: false, start: Date.now(), pausedAt: 0 })]); return `Timer resumed on "${t.name}".`; } return ''; }
-  if (tm) note = await stopTimer(env, email, 'switch');
-  await commit(env, [setWrite(env, 'timers/' + email, { task: t.id, name: String(t.name || '').slice(0, 200), start: Date.now(), acc: 0, paused: false, pausedAt: 0, day: riyadhDay() })]);
+  const next = { task: t.id, name: String(t.name || '').slice(0, 200), start: Date.now(), acc: 0, paused: false, pausedAt: 0, day: riyadhDay() };
+  if (tm) note = await stopTimer(env, email, 'switch', next);   /* the old timer is booked and the new one starts in the same write */
+  else await commit(env, [setWrite(env, 'timers/' + email, next)]);
   return (note ? note + ' ' : '') + `Timer started on "${t.name}".`;
 }
 
@@ -920,15 +928,18 @@ async function callTool0(env, me, name, a = {}) {
         .sort((x, y) => (Number(y.actAt) || Date.parse(y.updatedAt || '') || 0) - (Number(x.actAt) || Date.parse(x.updatedAt || '') || 0));
       paused = others.slice(ACT_MAX - 1);   // up to ACT_MAX Active per person: past that, the oldest are paused
       paused.forEach(x => writes.push(updateWrite(env, x.id, { status: 'TODO', parked: true, open: true, closedDay: '', ...closeAct(x) }, ['status'], me.email))); }
-    { const cw = pendingComments.length ? pendingComments.map(c => setWrite(env, 'comments/mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { ...((c.kind === 'block' || c.kind === 'unblock') ? cmPair(t, f, me, list) : cmTo({ ...t, ...f, block: f.block || t.block }, me, c.text, list)), taskId: t.id, text: c.text, kind: c.kind, blocker: c.blocker, on: c.on, by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])) : []; const all = [...writes, ...cw]; if (all.length) await commit(env, all); }   /* one round trip for the task and its notes */
-    if (a.context && a.context_mode === 'patch') { const r = await patchContext(env, t.id, a.find, a.context, me.email); if (r) return r; }
-    else if (a.context) await writeContext(env, t.id, a.context, a.context_mode, me.email);
-    let tnote = '';
-    if (f.status) {
+    let statusP = Promise.resolve();
+    { const cw = pendingComments.length ? pendingComments.map(c => setWrite(env, 'comments/mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { ...((c.kind === 'block' || c.kind === 'unblock') ? cmPair(t, f, me, list) : cmTo({ ...t, ...f, block: f.block || t.block }, me, c.text, list)), taskId: t.id, text: c.text, kind: c.kind, blocker: c.blocker, on: c.on, by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])) : []; const all = [...writes, ...cw]; if (all.length) statusP = commit(env, all); }   /* one round trip for the task and its notes */
+    /* the timer runs side by side with the status write (it touches other documents), instead of after it */
+    const timerP = (async () => { if (!f.status) return '';
       const own = (f.assigneeEmails || t.assigneeEmails || [])[0] || '';
-      if (f.status === 'ACTIVE' && me.emails.includes(own)) tnote = await startTimer(env, me.email, { ...t, ...f });
-      else { const tm = await getTimer(env, me.email); if (tm && tm.task === t.id) tnote = await stopTimer(env, me.email); }
-    }
+      if (f.status === 'ACTIVE' && me.emails.includes(own)) return await startTimer(env, me.email, { ...t, ...f });
+      const tm = await getTimer(env, me.email); return tm && tm.task === t.id ? await stopTimer(env, me.email) : ''; })();
+    timerP.catch(() => {});
+    if (a.context && a.context_mode === 'patch') { const r = await patchContext(env, t.id, a.find, a.context, me.email); if (r) { await statusP; await timerP.catch(() => {}); return r; } }
+    else if (a.context) await writeContext(env, t.id, a.context, a.context_mode, me.email);
+    await statusP;
+    let tnote = await timerP;
     const after = { ...t, ...f };
     return 'Updated: ' + line(index([...tasks.filter(x => x.id !== t.id), after]), list, after) + (a.context ? ' · context written' : '') + (paused.length ? '\nPaused (max ' + ACT_MAX + ' Active at a time): ' + paused.map(x => x.name).join(', ') : '') + (tnote ? '\n' + tnote : '');
   }
