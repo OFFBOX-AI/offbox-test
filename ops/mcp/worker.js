@@ -373,7 +373,7 @@ async function startTimer(env, email, t) {
 
 // ---------- tools ----------
 const TOOLS = [
-  { name: 'ops', description: 'FAST one-call tool for quick asks, voice especially. action: add | done | active | paused | todo | backlog | block | solve | tick | show | search | status | brief | now | comment. search: opens the site search, text = words to type in. close_search: closes it. add: text = the new task name, under = parent id or a few words of the parent (left out: the Quick tasks folder), start = todo (default) | active | backlog, context optional. Give id, or task = a few words of its name (the most likely open task is used; if several fit equally it lists them). text: comment text; block: why / how to unblock (with who = the teammate it waits on, kind optional); solve: how it was solved; tick: the checkbox (number or words); or what to point at for show (text:<phrase>, line:<n>, section:<heading>, page, or any element: table, link, emoji, image, code, callout, checkbox, toggle, quote, heading, divider, mention, file (add :<words or number>, e.g. table:2)). Replies in one line.', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['add', 'done', 'active', 'paused', 'todo', 'backlog', 'block', 'solve', 'tick', 'show', 'search', 'close_search', 'status', 'brief', 'now', 'comment'] }, under: { type: 'string', description: 'add: parent id or words of the parent' }, start: { type: 'string', enum: ['todo', 'active', 'backlog'], description: 'add: starting status' }, context: { type: 'string', description: 'add: short page text (optional)' }, who: { type: 'string', description: 'block: teammate it waits on' }, kind: { type: 'string', enum: ['review', 'changes', 'decision', 'dependency', 'waiting'] }, id: { type: 'string' }, task: { type: 'string', description: 'Words of the task name, when you have no id' }, text: { type: 'string' }, founder: { type: 'string', description: 'Who is talking, if the account is shared' } }, required: ['action'] } },
+  { name: 'ops', description: 'FAST one-call tool for quick asks, voice especially. action: add | done | active | paused | todo | backlog | block | solve | tick | show | search | status | brief | now | comment | undo | redo. undo: takes back the last task change made through the AI by this founder (no id needed; repeat to go further back). redo: puts it back. search: opens the site search, text = words to type in. close_search: closes it. add: text = the new task name, under = parent id or a few words of the parent (left out: the Quick tasks folder), start = todo (default) | active | backlog, context optional. Give id, or task = a few words of its name (the most likely open task is used; if several fit equally it lists them). text: comment text; block: why / how to unblock (with who = the teammate it waits on, kind optional); solve: how it was solved; tick: the checkbox (number or words); or what to point at for show (text:<phrase>, line:<n>, section:<heading>, page, or any element: table, link, emoji, image, code, callout, checkbox, toggle, quote, heading, divider, mention, file (add :<words or number>, e.g. table:2)). Replies in one line.', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['add', 'done', 'active', 'paused', 'todo', 'backlog', 'block', 'solve', 'tick', 'show', 'search', 'close_search', 'status', 'brief', 'now', 'comment'] }, under: { type: 'string', description: 'add: parent id or words of the parent' }, start: { type: 'string', enum: ['todo', 'active', 'backlog'], description: 'add: starting status' }, context: { type: 'string', description: 'add: short page text (optional)' }, who: { type: 'string', description: 'block: teammate it waits on' }, kind: { type: 'string', enum: ['review', 'changes', 'decision', 'dependency', 'waiting'] }, id: { type: 'string' }, task: { type: 'string', description: 'Words of the task name, when you have no id' }, text: { type: 'string' }, founder: { type: 'string', description: 'Who is talking, if the account is shared' } }, required: ['action'] } },
   { name: 'brief', description: 'Short picture of one founder: Active (today), Blocked, what they must unblock for others, To do this week, overdue. At the start of a chat call now instead (it includes this). Use brief alone to look at another person (person=name) or to re-check before changing tasks.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, person: { type: 'string', description: 'Optional: another founder (name or email). Default: you.' } } } },
   { name: 'map', description: 'Where tasks live: pillars > objectives > parent tasks, with ids. Use it to pick the right parent before add_task. Give under=<id> to open one branch.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, under: { type: 'string' }, depth: { type: 'number', description: 'Levels to show (default 2, max 4)' } } } },
   { name: 'find', description: 'Search open tasks by words in the name. Returns path, status and id.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, text: { type: 'string' } }, required: ['text'] } },
@@ -407,6 +407,7 @@ const TOOLS = [
 const INSTRUCTIONS = `This is the OFF BOX Studios live task system (the founders' own ops system). You already know how to use it; never ask the founder which tool to use.
 Quick asks (done, active, pause, block, solve, tick, show, comment, status): use ops, one call, id or a few words of the task name.
 BLOCKERS FIRST (top priority, every chat): before any other work, clear what holds people up. Order: 1) YOU MUST UNBLOCK (someone waits on this founder), 2) TO REVIEW (a teammate sent work back; the founder approves it by marking the task Done, or sends it back by blocking it again on that person with a short reason), 3) BLOCKED (this founder waits on someone: chase them). Only then Active work. When the founder starts a chat, opens the day or asks what to do, name these first, in that order, in plain words.
+Undo / redo: when the founder says undo (or "take that back", "the last one"), call ops action=undo at once, no questions; redo the same way. It reverses the last task change made through the AI by this founder; say what was undone.
 Priority: new tasks have no priority. P0 = Optional, P1 Low, P2 Medium, P3 High, P4 = CRITICAL: a red flag that needs everyone's attention; name critical tasks first whenever they exist. Milestone is a task type, never a priority.
 Review rule: the person named as a task's blocker can never mark that task Done. When they finish their part they use solve_blocker with a note on what they did: the task goes back to the owner as Ready for review (a review clock starts on the owner). Only the owner closes it: marking it Done = approved, and the blocker gets it as solved. Tell people this plainly when they hit it (e.g. "Sent back to Abdullah for review. He approves it when he marks it Done.").
 Start of every chat: call now once (one call = your brief + the team today + what is waiting for you). Answer from it; only open single tasks with get_task.
@@ -461,6 +462,7 @@ async function opsTool(env, me, a) {
   const t0 = Date.now(), act = String(a.action || '').toLowerCase(), base = a.founder ? { founder: a.founder } : {};
   const took = r => String(r) + ` (took ${((Date.now() - t0) / 1000).toFixed(1)}s)`;
   if (act === 'brief' || act === 'now') return took(await callTool(env, me, act, base));
+  if (act === 'undo' || act === 'redo') return took(await callTool(env, me, act, base));
   if (act === 'close_search' || (act === 'search' && /^\s*close\s*$/i.test(a.text || ''))) return took(await callTool(env, me, 'show', { ...base, close_search: true }));
   if (act === 'search') return took(await callTool(env, me, 'show', { ...base, search: a.text || a.task || '' }));
   if (act === 'show' && !a.id && (/^\s*search\b/i.test(a.text || '') || /^\s*(the )?search\b/i.test(a.task || ''))) return took(await callTool(env, me, 'show', { ...base, search: String(a.text || '').replace(/^\s*search\s*:?\s*/i, '') }));   /* older chats: show + text "search:<words>" */
@@ -507,12 +509,44 @@ async function opsTool(env, me, a) {
   if (act === 'show') return took(await callTool(env, me, 'show', { ...base, id, cid: a.text || '' }));
   if (act === 'comment') return a.text ? took(await callTool(env, me, 'comment', { ...base, id, text: a.text })) : 'comment needs text.';
   if (act === 'status') { const r = String(await callTool(env, me, 'get_task', { ...base, id })); return took(r.split('\n').slice(0, 6).join('\n')); }
-  return 'Unknown action. Use add, done, active, paused, todo, backlog, block, solve, tick, show, status, brief, now or comment.';
+  return 'Unknown action. Use add, done, active, paused, todo, backlog, block, solve, tick, show, status, brief, now, comment, undo or redo.';
 }
 let CUR_CTX = null;
+/* ---- undo / redo for changes made through the AI: per founder, last 20, kept in Cloudflare KV (free, not Google) ---- */
+const H_KEYS = ['status', 'open', 'closedDay', 'parked', 'block', 'review', 'solved', 'name', 'deadline', 'start', 'startTime', 'dueTime', 'priority', 'assigneeEmails', 'assigneeNames', 'parentId', 'parentName', 'objectiveId', 'pillarName', 'level', 'archived', 'type', 'rep', 'occ', 'estimate', 'icon'];
+const H_MUT = ['update_task', 'add_task', 'trash_task', 'restore_task', 'solve_blocker'];
+const hKey = em => 'hist:' + String(em || '').toLowerCase();
+async function histGet(env, em) { try { return (env.OPS_KV && await env.OPS_KV.get(hKey(em), 'json')) || { u: [], r: [] }; } catch (e) { return { u: [], r: [] }; } }
+async function histPut(env, em, h) { try { if (env.OPS_KV) await env.OPS_KV.put(hKey(em), JSON.stringify({ u: h.u.slice(-20), r: h.r.slice(-20) })); } catch (e) {} }
+const hPick = d => { const o = {}; H_KEYS.forEach(k => { o[k] = d && d[k] !== undefined ? d[k] : null; }); return o; };
+async function histRecord(env, me, id, before, label) {
+  const after = await getDoc(env, 'tasks/' + id).catch(() => null); if (!after) return;
+  const b = hPick(before), aa = hPick(after), prev = {}, next = {};
+  H_KEYS.forEach(k => { if (JSON.stringify(b[k]) !== JSON.stringify(aa[k])) { prev[k] = b[k]; next[k] = aa[k]; } });
+  if (!Object.keys(prev).length) return;
+  const h = await histGet(env, me.email); h.u.push({ id, name: after.name || '', label, prev, next, created: !before, at: Date.now() }); h.r = []; await histPut(env, me.email, h);
+}
+async function histApply(env, me, dir) {
+  const h = await histGet(env, me.email), from = dir === 'undo' ? h.u : h.r, to = dir === 'undo' ? h.r : h.u;
+  const e = from.pop(); if (!e) return dir === 'undo' ? 'Nothing to undo: no task change made through the AI yet.' : 'Nothing to redo.';
+  const fields = dir === 'undo' ? e.prev : e.next, dirty = ['status', 'name', 'deadline'].filter(k => k in fields);
+  if (e.created && dir === 'undo') { fields.open = false; fields.archived = true; fields.status = 'Archived'; }
+  await commit(env, [updateWrite(env, e.id, fields, dirty, me.email)]);
+  try { CACHE.tasks = null; CACHE.full = 0; } catch (x) {}
+  to.push(e); await histPut(env, me.email, h);
+  const what = e.created ? (dir === 'undo' ? 'removed the new task' : 'brought the new task back') : Object.keys(fields).filter(k => !['assigneeNames', 'parentName', 'objectiveId', 'pillarName', 'level', 'closedDay', 'open', 'parked'].includes(k)).join(', ');
+  return `${dir === 'undo' ? 'Undone' : 'Redone'}: "${e.name}" (${e.label}; ${what}).${dir === 'undo' && from.length ? ' ' + from.length + ' more to undo.' : ''}`;
+}
 async function callTool(env, me, name, a = {}) {
   if (name === 'ops') return opsTool(env, me, a);
+  if (name === 'undo' || name === 'redo') return histApply(env, me, name);
+  const tracked = H_MUT.includes(name) && !(name === 'update_task' && a.context && Object.keys(a).filter(k => !['id', 'context', 'context_mode', 'find', 'founder'].includes(k)).length === 0);
+  const before = tracked && a.id ? await getDoc(env, 'tasks/' + a.id).catch(() => null) : null;
   const out = await callTool0(env, me, name, a);
+  if (tracked && /^(Updated|Created|Moved|Restored|Trashed|Done|Skipped|Solved|Timer stopped|Sent|Marked|Blocked|Paused|Active|Moved to)/i.test(String(out))) {
+    let hid = a.id; if (name === 'add_task') { const m = String(out).match(/id:(\S+?)\./); hid = m && m[1]; }
+    if (hid) { const p = histRecord(env, me, hid, name === 'add_task' ? null : before, name.replace('_task', '').replace('_', ' ')).catch(e => console.log('hist', e.message)); try { if (CUR_CTX && CUR_CTX.waitUntil) CUR_CTX.waitUntil(p); else await p; } catch (x) { await p; } }
+  }
   if (['update_task', 'add_task', 'trash_task', 'restore_task'].includes(name) && (name !== 'update_task' || a.status || a.parent_id || a.roll) && /^(Updated|Created|Moved|Restored|Timer stopped)/.test(String(out))) {
     let id = a.id; if (name === 'add_task') { const m = String(out).match(/id:(\S+?)\./); id = m && m[1]; }
     if (id) { const ru = rollUp(env, me, id).catch(e => console.log('rollUp', e.message)); let bg = false; try { if (CUR_CTX && CUR_CTX.waitUntil) { CUR_CTX.waitUntil(ru); bg = true; } } catch (e) {} if (!bg) await ru; }   // parents update in the background so the reply comes back at once
