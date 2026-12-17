@@ -6039,3 +6039,10 @@ body.obx-backpick .obx-dlist li.obx-bpli { animation: none !important; box-shado
 .obx-status-menu .obx-mset .seg.three button i { margin-right: 4px; font-size: 10px; }
 /* Today: an Active routine keeps its Active look, in the routine shape */
 #obx-today li.ty-routine.k-active { clip-path: polygon(0 0, calc(50% - 11px) 0, calc(50% - 7px) 4px, calc(50% + 7px) 4px, calc(50% + 11px) 0, 100% 0, 100% 100%, calc(50% + 11px) 100%, calc(50% + 7px) calc(100% - 4px), calc(50% - 7px) calc(100% - 4px), calc(50% - 11px) 100%, 0 100%); }
+
+/* v624 Today routine rows: the notch outline shows in every state, in the status colour */
+#obx-today li.ty-routine.k-active { clip-path: none !important; position: relative; isolation: isolate; background: transparent !important; box-shadow: none !important; }
+#obx-today li.ty-routine.k-active::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; clip-path: polygon(0 0, calc(50% - 11px) 0, calc(50% - 7px) 4px, calc(50% + 7px) 4px, calc(50% + 11px) 0, 100% 0, 100% 100%, calc(50% + 11px) 100%, calc(50% + 7px) calc(100% - 4px), calc(50% - 7px) calc(100% - 4px), calc(50% - 11px) 100%, 0 100%); background: rgba(67,217,255,0.10); }
+#obx-today li.ty-routine.k-active::after, #obx-today li.k-rdone::after { content: '' !important; position: absolute; inset: 0; z-index: -1; pointer-events: none; clip-path: polygon(evenodd, 0 0, calc(50% - 11px) 0, calc(50% - 7px) 4px, calc(50% + 7px) 4px, calc(50% + 11px) 0, 100% 0, 100% 100%, calc(50% + 11px) 100%, calc(50% + 7px) calc(100% - 4px), calc(50% - 7px) calc(100% - 4px), calc(50% - 11px) 100%, 0 100%, 0 0, 1px 1px, 1px calc(100% - 1px), calc(50% - 11.41px) calc(100% - 1px), calc(50% - 7.41px) calc(100% - 5px), calc(50% + 7.41px) calc(100% - 5px), calc(50% + 11.41px) calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 1px, calc(50% + 11.41px) 1px, calc(50% + 7.41px) 5px, calc(50% - 7.41px) 5px, calc(50% - 11.41px) 1px, 1px 1px); }
+#obx-today li.ty-routine.k-active::after { background: rgba(67,217,255,0.55); }
+#obx-today li.k-rdone::after { background: rgba(57,217,138,0.4); }
