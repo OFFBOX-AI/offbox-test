@@ -5688,3 +5688,5 @@ body.obx-has-daybar { padding-bottom: 14px; }
 .obx-status-menu .obx-mset .stp.tm button[data-rtm="-60"], .obx-status-menu .obx-mset .stp.tm button[data-rtm="60"] { width: 28px; font-size: 8px; letter-spacing: 0.5px; color: rgba(230,230,230,0.45); }
 .obx-status-menu .obx-mset .rh .rmtm { margin-left: auto; height: 12px; padding: 0 2px; border: none; background: transparent; color: rgba(230,230,230,0.35); font: 700 7px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; cursor: pointer; }
 .obx-status-menu .obx-mset .rh .rmtm:hover { color: #FF8A8A; }
+/* v584 day bar shows the work day only (9 AM to 5 PM) */
+.obx-daybar .dprog { background: linear-gradient(90deg, rgba(67,217,255,0.22) 0 50%, rgba(255,255,255,0.14) 50% 62.5%, rgba(255,184,0,0.22) 62.5% 100%) 0 0 / 100vw 100% no-repeat !important; }

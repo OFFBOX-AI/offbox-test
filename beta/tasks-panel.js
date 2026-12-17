@@ -3558,7 +3558,7 @@ function dsGrad(a, b, al) { const pc = m => ((m - a) / (b - a) * 100).toFixed(3)
   segs.forEach(([s0, e0, c, k]) => { const col = 'rgba(' + c + ',' + (0.9 * al * k).toFixed(3) + ')'; parts.push(col + ' ' + pc(Math.max(a, s0)), col + ' ' + pc(Math.min(b, e0))); });
   return 'linear-gradient(90deg, transparent calc(100% - 2px), rgba(0,0,0,' + (al < 1 ? 0.6 : 0.85) + ') calc(100% - 2px)) 0 0 / calc(100% / ' + ((b - a) / 60) + ') 100% repeat-x, linear-gradient(90deg, ' + parts.join(', ') + ') 0 0 / 100% 100% no-repeat'; }
 function dayStripPaint(force) {
-  // the whole day, 12 AM to midnight, as a thin strip along the bottom of the screen: the twin of the month-days strip at the top
+  // the work day, 9 AM to 5 PM, as a thin strip along the bottom of the screen: the twin of the month-days strip at the top
   let box = byId('obx-daystrip');
   if (!box) { if (!document.body || !st.user) return; box = document.createElement('div'); box.id = 'obx-daystrip'; box.className = 'obx-daybar'; document.body.appendChild(box); document.body.classList.add('obx-has-daybar'); }
   const tday = todayStr(), marks = [];
@@ -3568,11 +3568,11 @@ function dayStripPaint(force) {
   if (box.dataset.sig !== sig || force) {
     box.dataset.sig = sig;
     const seg = h => h >= 9 && h < 13 ? 's1' : h === 13 ? 'brk' : h >= 14 && h < 17 ? 's2' : 'off', lab = h => h === 0 ? '12 AM' : h === 12 ? '12 PM' : String(h % 12);
-    const cells = Array.from({ length: 24 }, (_, h) => `<i class="${seg(h)}${h < nh ? ' past' : ''}${h === nh ? ' now' : ''}">${lab(h)}</i>`).join('');
-    const mk = marks.sort((x, y) => x.m - y.m).map(x => `<button type="button" class="ds-mk ${x.o || 'up'}" data-id="${esc(x.t.id)}" style="left:${(x.m / 14.4).toFixed(3)}%" title="${esc(t12(x.tm) + ' · ' + x.t.name + ' · ' + nameOf(ownerOf(x.t)) + (x.o === 'done' ? ' · done' : x.o === 'skip' ? ' · skipped' : ''))}"></button>`).join('');
+    const cells = Array.from({ length: 8 }, (_, k) => k + 9).map(h => `<i class="${seg(h)}${h < nh ? ' past' : ''}${h === nh ? ' now' : ''}">${lab(h)}</i>`).join('');
+    const mk = marks.filter(x => x.m >= 540 && x.m < 1020).sort((x, y) => x.m - y.m).map(x => `<button type="button" class="ds-mk ${x.o || 'up'}" data-id="${esc(x.t.id)}" style="left:${((x.m - 540) / 4.8).toFixed(3)}%" title="${esc(t12(x.tm) + ' · ' + x.t.name + ' · ' + nameOf(ownerOf(x.t)) + (x.o === 'done' ? ' · done' : x.o === 'skip' ? ' · skipped' : ''))}"></button>`).join('');
     box.innerHTML = `${cells}<span class="dprog"><span class="dhead"></span></span>${mk}<span class="dlbl"></span>`;
   }
-  const p = Math.max(0, Math.min(100, now / 14.4)), pr = box.querySelector('.dprog'), lb = box.querySelector('.dlbl');
+  const p = Math.max(0, Math.min(100, (now - 540) / 4.8)), pr = box.querySelector('.dprog'), lb = box.querySelector('.dlbl');
   if (pr) pr.style.width = p.toFixed(3) + '%';
   const sg = now >= 540 && now < 780 ? ['1ST SHIFT', 's1', 780] : now >= 780 && now < 840 ? ['BREAK', 'brk', 840] : now >= 840 && now < 1020 ? ['2ND SHIFT', 's2', 1020] : ['OFF', 'off', 0];
   box.dataset.seg = sg[1];
