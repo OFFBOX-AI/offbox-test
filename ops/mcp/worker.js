@@ -52,8 +52,16 @@ async function importPk(pem) {
   const bytes = Uint8Array.from(b, c => c.charCodeAt(0));
   return crypto.subtle.importKey('pkcs8', bytes, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
 }
+let TOKEN_P = null;
 async function accessToken(env) {
   if (TOKEN.v && Date.now() < TOKEN.exp - 60000) return TOKEN.v;
+  if (TOKEN_P) return TOKEN_P;   // one sign-in shared by every read that starts at once
+  TOKEN_P = accessToken0(env).finally(() => { TOKEN_P = null; });
+  return TOKEN_P;
+}
+async function accessToken0(env) {
+  /* speed: a fresh server copy reuses the Google token kept in Cloudflare KV (a few ms) instead of signing in again (~0.4s) */
+  try { if (env.OPS_KV) { const c = await env.OPS_KV.get('gtoken', 'json'); if (c && c.v && Date.now() < c.exp - 120000) { TOKEN = c; return c.v; } } } catch (e) {}
   const sa = await saKey(env), now = Math.floor(Date.now() / 1000);
   const head = b64uStr(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
   const body = b64uStr(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
@@ -62,6 +70,7 @@ async function accessToken(env) {
     body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + head + '.' + body + '.' + b64u(sig) });
   const j = await r.json(); if (!j.access_token) throw new Error('Google sign-in failed: ' + (j.error_description || j.error || r.status));
   TOKEN = { v: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  try { if (env.OPS_KV) { const p = env.OPS_KV.put('gtoken', JSON.stringify(TOKEN), { expirationTtl: 3500 }).catch(() => {}); if (CUR_CTX && CUR_CTX.waitUntil) CUR_CTX.waitUntil(p); } } catch (e) {}
   return TOKEN.v;
 }
 
@@ -541,6 +550,7 @@ async function callTool(env, me, name, a = {}) {
   if (name === 'ops') return opsTool(env, me, a);
   if (name === 'undo' || name === 'redo') return histApply(env, me, name);
   const tracked = H_MUT.includes(name) && !(name === 'update_task' && a.context && Object.keys(a).filter(k => !['id', 'context', 'context_mode', 'find', 'founder'].includes(k)).length === 0);
+  if (tracked) prefetch(env, me, name, a);   // start every read now, together (the snapshot below shares them)
   const before = tracked && a.id ? await getDoc(env, 'tasks/' + a.id).catch(() => null) : null;
   const out = await callTool0(env, me, name, a);
   if (tracked && /^(Updated|Created|Moved|Restored|Trashed|Done|Skipped|Solved|Timer stopped|Sent|Marked|Blocked|Paused|Active|Moved to)/i.test(String(out))) {
