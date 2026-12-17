@@ -5697,3 +5697,10 @@ body.obx-has-daybar { padding-bottom: 14px; }
 /* v586 day-start lock: the Log In form always shows; the wide Task details page never covers it (its tab is hidden during the lock) */
 body.obx-daygate #obx-wide { display: none !important; }
 body.obx-daygate.obx-side-on .container > #obx-logscroll, body.obx-daygate .container > #obx-logscroll { visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; }
+/* v587 dates in the task menu: the site's own stepper, like the time */
+.obx-status-menu .obx-mset .rdates { flex-direction: column; gap: 5px; }
+.obx-status-menu .obx-mset .rdates label { gap: 3px; }
+.obx-status-menu .obx-mset .stp.dt { display: flex; width: 100%; }
+.obx-status-menu .obx-mset .stp.dt b { flex: 1; min-width: 0; font-size: 9px; letter-spacing: 0.5px; white-space: nowrap; }
+.obx-status-menu .obx-mset .stp.dt button { width: 22px; }
+.obx-status-menu .obx-mset .stp.dt button[data-dd="-7"], .obx-status-menu .obx-mset .stp.dt button[data-dd="7"] { width: 26px; font-size: 8px; letter-spacing: 0.5px; color: rgba(230,230,230,0.45); }

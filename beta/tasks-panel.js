@@ -2759,6 +2759,9 @@ function repText(t, short) { const r = repOf(t); let x;
 function setOcc(t, day, v) { const o = { ...((t && t.occ) || {}) }; if (!v || o[day] === v) delete o[day]; else o[day] = v; write(t.id, { occ: o }, ['occ']); scheduleRender(); try { renderTodaySoon(); } catch (e) {} try { dayStripPaint(true); } catch (e) {} }
 // what a task's status chip says, by its type
 function typeLbl(t, b) { const ty = taskType(t); if (ty === 'milestone') return b === 'done' ? 'DONE' : b === 'backlog' ? 'BACKLOG' : msIsNow(t) ? 'NOW' : 'UPCOMING'; if (ty === 'routine' && !['done', 'backlog', 'cancelled'].includes(b)) return 'ROUTINE'; return null; }
+// the site's own date stepper (no browser date box): −W  −  Thu 17 Dec  +  +W
+const dStep = (key, v) => { const lbl = v ? new Date(dnum(v) * 864e5).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).toUpperCase() : 'PICK A DAY';
+  return `<span class="stp dt"><button type="button" data-ds="${key}" data-dd="-7" title="A week earlier">−W</button><button type="button" data-ds="${key}" data-dd="-1" title="A day earlier">−</button><b>${esc(lbl)}</b><button type="button" data-ds="${key}" data-dd="1" title="A day later">+</button><button type="button" data-ds="${key}" data-dd="7" title="A week later">+W</button></span>`; };
 function setTaskType(t, nt, extra) {
   if (!TASK_TYPES.includes(nt)) return;
   const patch = { type: nt, ...(extra || {}) };
@@ -2797,7 +2800,7 @@ function openMenu(id, anchor, blockOnly) {
       const now = msIsNow(MS), range = !!MS.start, b0 = pr ? '' : bucket(cur2);
       left = `<div class="obx-mlist">${(pr ? it2('DONE', 'DONE', COLOR.milestone).replace(' cur"', '"') : it2('DONE', 'DONE', COLOR.milestone)) + `<button type="button" data-s="TODO" class="obx-chip obx-mchip ms-open${now ? ' ms-now' : ''}${b0 !== 'done' && b0 !== 'backlog' ? ' cur' : ''}" style="--s:${COLOR.milestone}"><i class="ti ${now ? 'ti-flag-filled' : 'ti-flag'}"></i>${now ? 'NOW' : 'UPCOMING'}</button>` + (pr ? it2('Backlog', 'BACKLOG', COLOR.backlog).replace(' cur"', '"') : it2('Backlog', 'BACKLOG', COLOR.backlog))}</div>
         <div class="obx-mset"><div class="rh">WHEN</div><div class="seg"><button type="button" data-ms="day" class="${range ? '' : 'on'}">ONE DAY</button><button type="button" data-ms="range" class="${range ? 'on' : ''}">RANGE</button></div>
-        <div class="rdates">${range ? `<label><span>FROM</span><input type="date" data-mf="start" value="${esc(MS.start)}"></label>` : ''}<label><span>${range ? 'TO' : 'ON'}</span><input type="date" data-mf="deadline" value="${esc(MS.deadline)}"></label></div>
+        <div class="rdates">${range ? `<label><span>FROM</span>${dStep('start', MS.start)}</label>` : ''}<label><span>${range ? 'TO' : 'ON'}</span>${dStep('deadline', MS.deadline)}</label></div>
         <div class="rnote">No timer, no hours: it marks a moment.</div></div>`;
     } else if (ty === 'routine') {
       const r = RP, tday = todayStr(), tt = pr ? { ...t, rep: RP, start: todayStr() } : t, due = !pr && routineHits(tt, dnum(tday), dnum(tday)).length > 0, oc = occOf(t, tday);
@@ -2806,7 +2809,7 @@ function openMenu(id, anchor, blockOnly) {
         ${r.u === 'm' ? `<div class="rh">ON DAY</div><div class="rrow"><span class="stp"><button type="button" data-rmd="-1">−</button><b>${r.md}</b><button type="button" data-rmd="1">+</button></span><span class="rnote">${r.md > 28 ? 'short months: their last day' : 'of the month'}</span></div>` : ''}
         ${r.u === 'w' ? `<div class="rh">ON</div><div class="rdays">${DOW1.map((d, k) => `<button type="button" data-rd="${k}" class="${r.days.includes(k) ? 'on' : ''}${k >= 5 ? ' we' : ''}" title="${DOW3[k]}">${d}</button>`).join('')}</div>` : ''}
         <div class="rh">ENDS</div><div class="seg three"><button type="button" data-re="never" class="${r.end === 'never' ? 'on' : ''}">NEVER</button><button type="button" data-re="date" class="${r.end === 'date' ? 'on' : ''}">ON A DATE</button><button type="button" data-re="count" class="${r.end === 'count' ? 'on' : ''}">AFTER</button></div>
-        ${r.end === 'date' ? `<div class="rdates"><label><span>LAST DAY</span><input type="date" data-rf="until" value="${esc(r.until)}"></label></div>` : r.end === 'count' ? `<div class="rrow"><span class="stp"><button type="button" data-rc="-1">−</button><b>${r.count}</b><button type="button" data-rc="1">+</button></span><span class="rnote">TIMES</span></div>` : ''}
+        ${r.end === 'date' ? `<div class="rdates"><label><span>LAST DAY</span>${dStep('until', r.until)}</label></div>` : r.end === 'count' ? `<div class="rrow"><span class="stp"><button type="button" data-rc="-1">−</button><b>${r.count}</b><button type="button" data-rc="1">+</button></span><span class="rnote">TIMES</span></div>` : ''}
         <div class="rh">TIME <em>optional</em>${r.time ? '<button type="button" class="rmtm" data-rtclr="1" title="No time">REMOVE</button>' : ''}</div><div class="rrow">${r.time ? `<span class="stp tm"><button type="button" data-rtm="-60" title="An hour earlier">−1H</button><button type="button" data-rtm="-15" title="15 minutes earlier">−</button><b>${esc(t12(r.time))}</b><button type="button" data-rtm="15" title="15 minutes later">+</button><button type="button" data-rtm="60" title="An hour later">+1H</button></span>` : '<button type="button" class="addtm" data-rtm="0"><i class="ti ti-clock-plus"></i>ADD A TIME</button>'}</div>
         ${pr ? `<div class="rnote">First time: ${(d => d ? fmtDay(dstr(d)) : 'none')(routineHits(tt, dnum(tday), dnum(tday) + 400)[0])}</div>` : `<div class="rh">TODAY</div>`}${pr ? '' : due ? `<div class="seg two"><button type="button" data-ro="done" class="ok${oc === 'done' ? ' on' : ''}"><i class="ti ti-check"></i>DONE</button><button type="button" data-ro="skip" class="sk${oc === 'skip' ? ' on' : ''}">SKIPPED</button></div>` : `<div class="rnote">Not on today. Next: ${(d => d ? fmtDay(dstr(d)) : 'none')(routineHits(tt, dnum(tday) + 1, dnum(tday) + 400)[0])}</div>`}
         <div class="rfoot">${pr ? '<button type="button" data-apply="routine" class="go"><i class="ti ti-repeat"></i>SET AS ROUTINE</button>' : '<button type="button" data-s="DONE" class="end">END ROUTINE</button>'}</div></div>`;
@@ -2854,6 +2857,12 @@ function openMenu(id, anchor, blockOnly) {
     if (b.dataset.ru) { setRep({ u: b.dataset.ru }); return; }
     if (b.dataset.rd) { const k = Number(b.dataset.rd), d0 = (isPv() ? dr.rep : repOf(t)).days, d1 = d0.includes(k) ? d0.filter(x => x !== k) : d0.concat(k).sort((a, c) => a - c); if (d1.length) setRep({ days: d1 }); return; }
     if (b.dataset.re) { setRep({ end: b.dataset.re, until: b.dataset.re === 'date' ? ((isPv() ? dr.rep : repOf(t)).until || dstr(dnum(todayStr()) + 28)) : (isPv() ? dr.rep : repOf(t)).until }); return; }
+    if (b.dataset.ds) { const k = b.dataset.ds, base = k === 'until' ? ((isPv() ? dr.rep : repOf(t)).until || todayStr()) : ((isPv() ? dr.ms : t)[k] || (isPv() ? dr.ms : t).deadline || todayStr()), v = dstr(dnum(base) + Number(b.dataset.dd));
+      if (k === 'until') { setRep({ until: v }); return; }
+      if (isPv()) { dr.ms[k] = v; if (dr.ms.start && dr.ms.deadline && dr.ms.start > dr.ms.deadline) { if (k === 'start') dr.ms.deadline = v; else dr.ms.start = v; } paint(); place(); return; }
+      const st0 = k === 'start' ? v : (t.start || ''), dl0 = k === 'deadline' ? v : (t.deadline || '');
+      if (st0 && dl0 && st0 > dl0) write(id, { start: k === 'start' ? v : dl0, deadline: k === 'deadline' ? v : st0 }, ['start', 'deadline']); else write(id, { [k]: v }, [k]);
+      paint(); place(); scheduleRender(); return; }
     if (b.dataset.rtm != null) { const cur0 = (isPv() ? dr.rep : repOf(t)).time, [h0, m0] = (cur0 || '09:00').split(':').map(Number), mins = ((cur0 ? h0 * 60 + m0 + Number(b.dataset.rtm) : 9 * 60) % 1440 + 1440) % 1440; setRep({ time: String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0') }); return; }
     if (b.dataset.rtclr) { setRep({ time: '' }); return; }
     if (b.dataset.ro) { setOcc(t, todayStr(), b.dataset.ro); paint(); place(); return; }
