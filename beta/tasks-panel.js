@@ -3566,6 +3566,9 @@ function dsGrad(a, b, al) { const pc = m => ((m - a) / (b - a) * 100).toFixed(3)
   const segs = [[a, 9 * 60, '255,255,255', 0.35], ...DS_SEG.map(x => [...x, 1]), [17 * 60, b, '255,255,255', 0.35]].filter(x => x[1] > x[0]);
   segs.forEach(([s0, e0, c, k]) => { const col = 'rgba(' + c + ',' + (0.9 * al * k).toFixed(3) + ')'; parts.push(col + ' ' + pc(Math.max(a, s0)), col + ' ' + pc(Math.min(b, e0))); });
   return 'linear-gradient(90deg, transparent calc(100% - 2px), rgba(0,0,0,' + (al < 1 ? 0.6 : 0.85) + ') calc(100% - 2px)) 0 0 / calc(100% / ' + ((b - a) / 60) + ') 100% repeat-x, linear-gradient(90deg, ' + parts.join(', ') + ') 0 0 / 100% 100% no-repeat'; }
+// space kept at the bottom of the screen: with the day bar, its height plus the same gap the page has under the top strip
+function botGap() { const db = byId('obx-daystrip'); if (!db) return 20; const cb = document.querySelector('.colorbar'), hr = document.querySelector('.container > .header-row');
+  const tb = cb ? cb.getBoundingClientRect().bottom : 0, top = hr ? hr.getBoundingClientRect().top : 44; return db.offsetHeight + Math.max(20, Math.min(48, Math.round(top - tb))); }
 function dayStripPaint(force) {
   // the work day, 9 AM to 5 PM, as a thin strip along the bottom of the screen: the twin of the month-days strip at the top
   let box = byId('obx-daystrip');
@@ -3581,6 +3584,7 @@ function dayStripPaint(force) {
     const mk = marks.filter(x => x.m >= 540 && x.m < 1020).sort((x, y) => x.m - y.m).map(x => `<button type="button" class="ds-mk ${x.o || 'up'}" data-id="${esc(x.t.id)}" style="left:${((x.m - 540) / 4.8).toFixed(3)}%" title="${esc(t12(x.tm) + ' · ' + x.t.name + ' · ' + nameOf(ownerOf(x.t)) + (x.o === 'done' ? ' · done' : x.o === 'skip' ? ' · skipped' : ''))}"></button>`).join('');
     box.innerHTML = `${cells}<span class="dprog"><span class="dhead"></span></span>${mk}<span class="dlbl"></span>`;
   }
+  { const g = botGap() + 'px'; if (document.documentElement.style.getPropertyValue('--obx-bgap') !== g) { document.documentElement.style.setProperty('--obx-bgap', g); window.dispatchEvent(new Event('resize')); } }
   const p = Math.max(0, Math.min(100, (now - 540) / 4.8)), pr = box.querySelector('.dprog'), lb = box.querySelector('.dlbl');
   if (pr) pr.style.width = p.toFixed(3) + '%';
   const sg = now >= 540 && now < 780 ? ['1ST SHIFT', 's1', 780] : now >= 780 && now < 840 ? ['BREAK', 'brk', 840] : now >= 840 && now < 1020 ? ['2ND SHIFT', 's2', 1020] : ['OFF', 'off', 0];
@@ -7510,7 +7514,7 @@ function fitSide() {
   if (hr && document.documentElement.classList.contains('obx-fixedpage')) inn.style.top = Math.round(hb + 24) + 'px';
   // tasks panel closed (or still sliding): the page runs to the bottom of the screen instead of shrinking to a closed card
   const kr = card.getBoundingClientRect(), cardOk = document.body.classList.contains('obx-open') && kr.height > 200 && kr.bottom > 300 && kr.right > 0 && kr.left < innerWidth;
-  const top0 = sd.getBoundingClientRect().top, bottom = Math.min(innerHeight - 20, cardOk ? kr.bottom : innerHeight - 20); inn.style.height = Math.max(240, Math.round(bottom - Math.max(parseFloat(inn.style.top) || 20, top0))) + 'px';   // measured from the untransformed holder, so a running glide can't skew it
+  const top0 = sd.getBoundingClientRect().top, bg = botGap(), bottom = Math.min(innerHeight - bg, cardOk ? kr.bottom : innerHeight - bg); inn.style.height = Math.max(240, Math.round(bottom - Math.max(parseFloat(inn.style.top) || 20, top0))) + 'px';   // measured from the untransformed holder, so a running glide can't skew it
 }
 // The page itself never scrolls (on a computer): the log card scrolls on its own and the tasks card stays put,
 // so dragging near the bottom can't drag the whole page down. To undo: LS obx_fixed_page = false.
@@ -7524,7 +7528,7 @@ function initFixedPage() {
     const r = c.getBoundingClientRect(), hr = c.querySelector('.header-row'), top = Math.round(hr ? hr.getBoundingClientRect().top : r.top + 20);   // where the clock sits on screen (it is pinned, so scrolling never moves this)   // top edge level with the clock
     // timeline open: the page scrolls and the panel rides inside the page (placed against the page box, not the screen)
     const tl = document.body.classList.contains('obx-tl-on'), ox = tl ? r.left : 0, oy = tl ? r.top : 0, top2 = top - oy;
-    col.style.top = top2 + 'px'; col.style.height = Math.max(300, innerHeight - (tl ? top2 : top) - 20) + 'px';
+    col.style.top = top2 + 'px'; col.style.height = Math.max(300, innerHeight - (tl ? top2 : top) - (tl ? 20 : botGap())) + 'px';
     if (document.body.classList.contains('obx-right')) { col.style.right = 'auto'; col.style.left = Math.round(r.right + 24 - ox) + 'px'; }
     else { col.style.left = 'auto'; col.style.right = Math.round((tl ? r.width : innerWidth - r.left) + 24) + 'px'; }
   };
@@ -9426,7 +9430,7 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
     const ct = document.querySelector('.container'), cr = ct ? ct.getBoundingClientRect() : { top: 0 }, hr = ct && ct.querySelector('.header-row'), tlOn = document.body.classList.contains('obx-tl-on');
     const top = Math.round(hr ? hr.getBoundingClientRect().top : 20), cb = document.querySelector('.colorbar'), tb = cb ? Math.round(cb.getBoundingClientRect().bottom) : 0, db = byId('obx-daystrip'), bs = db ? db.offsetHeight : 0;
     // the same gap above the bottom day bar as below the top strip
-    const h = Math.max(300, vh - (tlOn ? top - cr.top : top) - (tlOn ? 20 : bs + Math.max(20, top - tb)));
+    const h = Math.max(300, vh - (tlOn ? top - cr.top : top) - (tlOn ? 20 : botGap()));
     c.style.setProperty('--lx', (44 - bx) + 'px'); c.style.setProperty('--ly', (top - by) + 'px');
     c.style.setProperty('--lw', (window.innerWidth - 88) + 'px'); c.style.setProperty('--lh', h + 'px');
   }

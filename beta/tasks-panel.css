@@ -5712,3 +5712,6 @@ body.obx-daygate.obx-side-on .container > #obx-logscroll, body.obx-daygate .cont
 .obx-daybar > i.s1, .obx-daybar > i.s2 { background-color: transparent; }
 .obx-daybar .dprog { background: linear-gradient(90deg, rgba(67,217,255,0.55) 0 50%, rgba(230,230,230,0.45) 50% 62.5%, rgba(255,184,0,0.55) 62.5% 100%) 0 0 / 100vw 100% no-repeat !important; transition: width 0.8s linear; }
 .obx-daybar > i.past { opacity: 1; color: #0E0E0E; }
+/* v591 the page ends the same distance above the bottom day bar as it starts below the top strip */
+body.obx-has-daybar { padding-bottom: 0 !important; }
+body.obx-has-daybar > .container { height: calc(100vh - 24px - var(--obx-bgap, 47px)) !important; }
