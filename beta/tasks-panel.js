@@ -2757,12 +2757,12 @@ function repText(t, short) { const r = repOf(t); let x;
 function setOcc(t, day, v) { const o = { ...((t && t.occ) || {}) }; if (!v || o[day] === v) delete o[day]; else o[day] = v; write(t.id, { occ: o }, ['occ']); scheduleRender(); try { renderTodaySoon(); } catch (e) {} try { dayStripPaint(true); } catch (e) {} }
 // what a task's status chip says, by its type
 function typeLbl(t, b) { const ty = taskType(t); if (ty === 'milestone') return b === 'done' ? 'DONE' : b === 'backlog' ? 'BACKLOG' : msIsNow(t) ? 'NOW' : 'UPCOMING'; if (ty === 'routine' && !['done', 'backlog', 'cancelled'].includes(b)) return 'ROUTINE'; return null; }
-function setTaskType(t, nt) {
+function setTaskType(t, nt, extra) {
   if (!TASK_TYPES.includes(nt)) return;
-  const patch = { type: nt };
+  const patch = { type: nt, ...(extra || {}) };
   if (nt !== 'work' && ['active', 'blocked'].includes(bucket(t.status))) patch.status = 'TODO';   // milestones and routines have no timer
   if (nt === 'routine' && (!t.start || t.start > todayStr())) patch.start = todayStr();   // a routine counts from the day it became one (never a leftover future date)
-  if (nt === 'routine' && !t.rep) patch.rep = { n: 1, u: 'w', days: [new Date(dnum(todayStr()) * 864e5).getUTCDay()], end: 'never' };
+  if (nt === 'routine' && !t.rep && !patch.rep) patch.rep = { n: 1, u: 'w', days: [new Date(dnum(todayStr()) * 864e5).getUTCDay()], end: 'never' };
   write(t.id, patch, Object.keys(patch));
   toast(nt === 'work' ? 'Now a work task' : nt === 'milestone' ? 'Now a milestone' : 'Now a routine');
 }
@@ -2771,6 +2771,7 @@ function openMenu(id, anchor, blockOnly) {
   { const t = find(id); if (!t || !canEdit(t)) { scheduleRender(); return; } }
   closeMenu(true);
   let t = find(id); if (!t) return;
+  let pv = null, dr = null;   // the type being looked at (a preview: nothing is saved until a status is picked or SET AS ROUTINE is pressed) and its draft settings
   const m = document.createElement('div'); m.className = 'obx-menu'; m.id = 'obx-menu';
   m.classList.add('obx-status-menu');
   const cur = t.status;
@@ -2784,33 +2785,38 @@ function openMenu(id, anchor, blockOnly) {
   const tcard = (k, l, ty) => `<button type="button" data-ty="${k}" class="obx-tycard ty-${k}${ty === k ? ' cur' : ''}" title="${l}"><i class="tyi"></i><span>${l}</span></button>`;
   const paint = () => {
     t = find(id) || t;
-    const ty = taskType(t), types = isParent(t) ? '' : `<div class="obx-mtypes"><span class="obx-mth">TYPE</span>${tcard('work', 'WORK', ty) + tcard('milestone', 'MILESTONE', ty) + tcard('routine', 'ROUTINE', ty)}</div>`;
+    const real = taskType(t); if (!pv) pv = real; const ty = pv, pr = ty !== real;
+    const MS = pr ? dr.ms : { start: t.start || '', deadline: t.deadline || '' }, RP = pr ? dr.rep : repOf(t);
+    const types = isParent(t) ? '' : `<div class="obx-mtypes"><span class="obx-mth">TYPE</span>${[['work', 'WORK'], ['milestone', 'MILESTONE'], ['routine', 'ROUTINE']].map(([k, l]) => tcard(k, l, real).replace('class="obx-tycard', `class="obx-tycard${ty === k ? ' pv' : ''}`)).join('')}</div>`;
+    const pvNote = pr ? `<div class="obx-pvnote"><i class="ti ti-eye"></i>PREVIEW · ${ty === 'routine' ? 'set it up, then press SET AS ROUTINE' : 'pick a status to switch'}</div>` : '';
     const cur2 = t.status, it2 = (s2, label, color, cls) => `<button type="button" data-s="${esc(s2)}" class="obx-chip obx-mchip${cls ? ' ' + cls : ''}${s2 === cur2 ? ' cur' : ''}" style="--s:${color}">${MENU_IC[String(s2).split('|').pop()] ? `<i class="ti ${MENU_IC[String(s2).split('|').pop()]}"></i>` : ''}${esc(label)}</button>`;
     let left;
     if (ty === 'milestone') {
-      const now = msIsNow(t), range = !!t.start, b0 = bucket(cur2);
-      left = `<div class="obx-mlist">${it2('DONE', 'DONE', COLOR.milestone) + `<button type="button" data-s="TODO" class="obx-chip obx-mchip ms-open${now ? ' ms-now' : ''}${b0 !== 'done' && b0 !== 'backlog' ? ' cur' : ''}" style="--s:${COLOR.milestone}"><i class="ti ${now ? 'ti-flag-filled' : 'ti-flag'}"></i>${now ? 'NOW' : 'UPCOMING'}</button>` + it2('Backlog', 'BACKLOG', COLOR.backlog)}</div>
+      const now = msIsNow(MS), range = !!MS.start, b0 = pr ? '' : bucket(cur2);
+      left = `<div class="obx-mlist">${(pr ? it2('DONE', 'DONE', COLOR.milestone).replace(' cur"', '"') : it2('DONE', 'DONE', COLOR.milestone)) + `<button type="button" data-s="TODO" class="obx-chip obx-mchip ms-open${now ? ' ms-now' : ''}${b0 !== 'done' && b0 !== 'backlog' ? ' cur' : ''}" style="--s:${COLOR.milestone}"><i class="ti ${now ? 'ti-flag-filled' : 'ti-flag'}"></i>${now ? 'NOW' : 'UPCOMING'}</button>` + (pr ? it2('Backlog', 'BACKLOG', COLOR.backlog).replace(' cur"', '"') : it2('Backlog', 'BACKLOG', COLOR.backlog))}</div>
         <div class="obx-mset"><div class="rh">WHEN</div><div class="seg"><button type="button" data-ms="day" class="${range ? '' : 'on'}">ONE DAY</button><button type="button" data-ms="range" class="${range ? 'on' : ''}">RANGE</button></div>
-        <div class="rdates">${range ? `<label><span>FROM</span><input type="date" data-mf="start" value="${esc(t.start || '')}"></label>` : ''}<label><span>${range ? 'TO' : 'ON'}</span><input type="date" data-mf="deadline" value="${esc(t.deadline || '')}"></label></div>
+        <div class="rdates">${range ? `<label><span>FROM</span><input type="date" data-mf="start" value="${esc(MS.start)}"></label>` : ''}<label><span>${range ? 'TO' : 'ON'}</span><input type="date" data-mf="deadline" value="${esc(MS.deadline)}"></label></div>
         <div class="rnote">No timer, no hours: it marks a moment.</div></div>`;
     } else if (ty === 'routine') {
-      const r = repOf(t), tday = todayStr(), due = routineHits(t, dnum(tday), dnum(tday)).length > 0, oc = occOf(t, tday);
+      const r = RP, tday = todayStr(), tt = pr ? { ...t, rep: RP, start: todayStr() } : t, due = !pr && routineHits(tt, dnum(tday), dnum(tday)).length > 0, oc = occOf(t, tday);
       left = `<div class="obx-mset obx-rtset">
         <div class="rh">EVERY</div><div class="rrow"><span class="stp"><button type="button" data-rn="-1">−</button><b>${r.n}</b><button type="button" data-rn="1">+</button></span><span class="seg"><button type="button" data-ru="d" class="${r.u === 'd' ? 'on' : ''}">${r.n > 1 ? 'DAYS' : 'DAY'}</button><button type="button" data-ru="w" class="${r.u === 'w' ? 'on' : ''}">${r.n > 1 ? 'WEEKS' : 'WEEK'}</button></span></div>
         ${r.u === 'w' ? `<div class="rh">ON</div><div class="rdays">${DOW1.map((d, k) => `<button type="button" data-rd="${k}" class="${r.days.includes(k) ? 'on' : ''}${k >= 5 ? ' we' : ''}" title="${DOW3[k]}">${d}</button>`).join('')}</div>` : ''}
         <div class="rh">ENDS</div><div class="seg three"><button type="button" data-re="never" class="${r.end === 'never' ? 'on' : ''}">NEVER</button><button type="button" data-re="date" class="${r.end === 'date' ? 'on' : ''}">ON A DATE</button><button type="button" data-re="count" class="${r.end === 'count' ? 'on' : ''}">AFTER</button></div>
         ${r.end === 'date' ? `<div class="rdates"><label><span>LAST DAY</span><input type="date" data-rf="until" value="${esc(r.until)}"></label></div>` : r.end === 'count' ? `<div class="rrow"><span class="stp"><button type="button" data-rc="-1">−</button><b>${r.count}</b><button type="button" data-rc="1">+</button></span><span class="rnote">TIMES</span></div>` : ''}
         <div class="rh">TIME <em>optional</em></div><div class="rrow"><input type="time" data-rf="time" value="${esc(r.time)}">${r.time ? '<button type="button" class="clr" data-rtclr="1" title="No time">✕</button>' : ''}</div>
-        <div class="rh">TODAY</div>${due ? `<div class="seg two"><button type="button" data-ro="done" class="ok${oc === 'done' ? ' on' : ''}"><i class="ti ti-check"></i>DONE</button><button type="button" data-ro="skip" class="sk${oc === 'skip' ? ' on' : ''}">SKIPPED</button></div>` : `<div class="rnote">Not on today. Next: ${(d => d ? fmtDay(dstr(d)) : 'none')(routineHits(t, dnum(tday) + 1, dnum(tday) + 400)[0])}</div>`}
-        <div class="rfoot"><button type="button" data-s="DONE" class="end">END ROUTINE</button></div></div>`;
-    } else left = `<div class="obx-mlist">${it2('DONE', 'DONE', COLOR.done) + it2('ACTIVE', 'ACTIVE', COLOR.active) + it2('PARKED', 'PAUSED', COLOR.parked) + blockers + it2('TODO', 'TO DO', COLOR.todo) + it2('Backlog', 'BACKLOG', COLOR.backlog)}</div>`;
-    m.innerHTML = blockOnly ? `<div class="obx-mlist">${blockers}</div>` : `<div class="obx-mrow"><div class="obx-mcol">${left}<div class="obx-msmall">${small}</div></div>${types}</div>`;
-    m.classList.toggle('has-types', !!types); m.dataset.ty = ty;
+        ${pr ? `<div class="rnote">First time: ${(d => d ? fmtDay(dstr(d)) : 'none')(routineHits(tt, dnum(tday), dnum(tday) + 400)[0])}</div>` : `<div class="rh">TODAY</div>`}${pr ? '' : due ? `<div class="seg two"><button type="button" data-ro="done" class="ok${oc === 'done' ? ' on' : ''}"><i class="ti ti-check"></i>DONE</button><button type="button" data-ro="skip" class="sk${oc === 'skip' ? ' on' : ''}">SKIPPED</button></div>` : `<div class="rnote">Not on today. Next: ${(d => d ? fmtDay(dstr(d)) : 'none')(routineHits(tt, dnum(tday) + 1, dnum(tday) + 400)[0])}</div>`}
+        <div class="rfoot">${pr ? '<button type="button" data-apply="routine" class="go"><i class="ti ti-repeat"></i>SET AS ROUTINE</button>' : '<button type="button" data-s="DONE" class="end">END ROUTINE</button>'}</div></div>`;
+    } else left = `<div class="obx-mlist${pr ? ' pvlist' : ''}">${it2('DONE', 'DONE', COLOR.done) + it2('ACTIVE', 'ACTIVE', COLOR.active) + it2('PARKED', 'PAUSED', COLOR.parked) + blockers + it2('TODO', 'TO DO', COLOR.todo) + it2('Backlog', 'BACKLOG', COLOR.backlog)}</div>`;
+    m.innerHTML = blockOnly ? `<div class="obx-mlist">${blockers}</div>` : `<div class="obx-mrow"><div class="obx-mcol">${pvNote}${left}<div class="obx-msmall">${small}</div></div>${types}</div>`;
+    m.classList.toggle('has-types', !!types); m.classList.toggle('previewing', pr); m.dataset.ty = ty;
   };
   paint();
   const place = () => { const r = anchor.isConnected ? anchor.getBoundingClientRect() : m.getBoundingClientRect(); m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8)) + 'px'; m.style.left = Math.min(Math.max(8, r.left), window.innerWidth - m.offsetWidth - 8) + 'px'; if (r.bottom + 4 + m.offsetHeight > window.innerHeight - 8) m.style.top = Math.max(8, r.top - m.offsetHeight - 4) + 'px'; };
-  const setRep = p => { t = find(id) || t; const r = repOf(t), n = { ...r, ...p }; delete n.x; write(id, { rep: { n: n.n, u: n.u, days: n.days, end: n.end, until: n.until || '', count: n.count, time: n.time || '' } }, ['rep']); paint(); place(); };
+  const isPv = () => pv && pv !== taskType(t);
+  const setRep = p => { t = find(id) || t; if (isPv()) { dr.rep = { ...dr.rep, ...p }; paint(); place(); return; } const r = repOf(t), n = { ...r, ...p }; delete n.x; write(id, { rep: { n: n.n, u: n.u, days: n.days, end: n.end, until: n.until || '', count: n.count, time: n.time || '' } }, ['rep']); paint(); place(); };
   m.addEventListener('change', e => { const x = e.target; t = find(id) || t;
+    if (x.dataset.mf && isPv()) { dr.ms[x.dataset.mf] = x.value || ''; if (dr.ms.start && dr.ms.deadline && dr.ms.start > dr.ms.deadline) dr.ms.deadline = dr.ms.start; paint(); place(); return; }
     if (x.dataset.mf) { const v = x.value || ''; if (x.dataset.mf === 'start' && v && t.deadline && v > t.deadline) write(id, { start: v, deadline: v }, ['start', 'deadline']); else write(id, { [x.dataset.mf]: v }, [x.dataset.mf]); paint(); place(); scheduleRender(); }
     if (x.dataset.rf) setRep({ [x.dataset.rf]: x.value || '' });
   });
@@ -2821,7 +2827,15 @@ function openMenu(id, anchor, blockOnly) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     t = find(id) || t;
     const el = st.rows.get(id);
-    if (b.dataset.ty) { const nt = b.dataset.ty; if (nt !== taskType(t)) { setTaskType(t, nt); paint(); place(); scheduleRender(); } return; }
+    if (b.dataset.ty) { pv = b.dataset.ty; if (pv !== taskType(t)) dr = { ms: { start: '', deadline: t.deadline || '' }, rep: { ...repOf(t), days: t.rep ? repOf(t).days : [new Date(dnum(todayStr()) * 864e5).getUTCDay()] } }; paint(); place(); return; }   // looking only: nothing saved yet
+    if (b.dataset.apply === 'routine') { setTaskType(t, 'routine', { rep: { ...dr.rep } }); pv = null; dr = null; paint(); place(); scheduleRender(); return; }
+    if (b.dataset.ms && isPv()) { if (b.dataset.ms === 'day') dr.ms.start = ''; else if (!dr.ms.start) { dr.ms.start = dr.ms.deadline || todayStr(); dr.ms.deadline = dr.ms.deadline || dr.ms.start; } paint(); place(); return; }
+    if (b.dataset.s && isPv()) {   // a status picked while previewing another type: switch to that type now, then set the status
+      const nt = pv, ex = nt === 'milestone' ? { start: dr.ms.start || '', deadline: dr.ms.deadline || t.deadline || '' } : {};
+      setTaskType(t, nt, ex); pv = null; dr = null; t = find(id) || t;
+      if (b.dataset.s.includes('|')) { const [s2, k2] = b.dataset.s.split('|'); openBlockForm(t, s2, el, k2); }
+      else if (b.dataset.s !== t.status) setStatus(t, b.dataset.s, el);
+      scheduleRender(); closeMenu(); return; }
     if (b.dataset.ms) { if (b.dataset.ms === 'day' && t.start) write(id, { start: '' }, ['start']); if (b.dataset.ms === 'range' && !t.start) write(id, { start: t.deadline || todayStr(), deadline: t.deadline || todayStr() }, ['start', 'deadline']); paint(); place(); scheduleRender(); return; }
     if (b.dataset.rn) { setRep({ n: Math.min(52, Math.max(1, repOf(t).n + Number(b.dataset.rn))) }); return; }
     if (b.dataset.rc) { setRep({ count: Math.min(999, Math.max(1, repOf(t).count + Number(b.dataset.rc))) }); return; }
