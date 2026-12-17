@@ -1480,7 +1480,7 @@ function aiFocus() {
   const go = (n) => { const t = find(f.id); if (!t) { if (n < 10) return setTimeout(() => go(n + 1), 500); toast('Claude pointed at a task that is not on this page.'); return; }
     if (f.cm) { aiShowOpen('cm'); cmGo(f.id, f.cm); toast(`Claude opened a message on "${String(t.name || '').slice(0, 40)}"`); return; }
     if (f.hl && (f.hl.bids || f.hl.page)) { selectTask(f.id); try { revealInTree(f.id, true); } catch (e) {} aiShowOpen('page'); aiHighlight(f.id, f.hl); toast(`Claude is showing you something on "${String(t.name || '').slice(0, 40)}"`); return; }
-    selectTask(f.id); try { revealInTree(f.id, true); } catch (e) {}
+    selectTask(f.id); try { revealInTree(f.id, true); } catch (e) {} try { aiShowOpen('page'); } catch (e) {}   /* any show folds the comments down unless a comment was asked for */
     const row = st.rows.get(f.id); if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('obx-bump'); void row.offsetWidth; row.classList.add('obx-bump'); }
     toast(`Claude opened "${String(t.name || '').slice(0, 40)}"`); };
   go(0);
