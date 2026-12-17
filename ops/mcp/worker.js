@@ -720,8 +720,9 @@ async function aiTool(env, me, list, name, a) {
   if (name === 'critical') {
     const tasks = await openTasks(env), cr = tasks.filter(t => String(t.priority || '') === 'P4'), live = cr.filter(t => bucket(t.status) !== 'backlog'), bl = cr.filter(t => bucket(t.status) === 'backlog');
     if (!cr.length) return 'No critical (P4) tasks.';
-    const rows = await Promise.all(live.map(async t => { const ck = await taskChecklist(env, t, []);
-      return `- ${t.name} · ${bucket(t.status) === 'blocked' && t.block ? 'Blocked on ' + nm(t.block.by) : LABEL[bucket(t.status)] || t.status} · owner ${ownerOf(t) ? nm(ownerOf(t)) : 'NO OWNER (data gap: set one)'} · last update ${daysAgo(t.updatedAt)} · next: ${bucket(t.status) === 'blocked' && t.block && t.block.by ? 'unblock (' + nm(t.block.by) + '): ' + String(t.block.why || '').replace(/\s*\n\s*/g, ' / ') : ck.firstOpen || 'no open checklist item'} (id:${t.id})`; }));
+    const ixc = index(tasks), subBlk = t => { const ks = [...(ixc.kids.get(t.id) || []), ...(t.notionId ? ixc.kids.get(t.notionId) || [] : [])], out = []; const walk = k => { if (bucket(k.status) === 'blocked' && k.block && k.block.by) out.push(k); [...(ixc.kids.get(k.id) || []), ...(k.notionId ? ixc.kids.get(k.notionId) || [] : [])].forEach(walk); }; ks.forEach(walk); return out; };
+    const rows = await Promise.all(live.map(async t => { const ck = await taskChecklist(env, t, []), sb = bucket(t.status) === 'blocked' && !(t.block && t.block.by) ? subBlk(t) : [];
+      return `- ${t.name} · ${bucket(t.status) === 'blocked' && t.block ? 'Blocked on ' + nm(t.block.by) : LABEL[bucket(t.status)] || t.status} · owner ${ownerOf(t) ? nm(ownerOf(t)) : 'NO OWNER (data gap: set one)'} · last update ${daysAgo(t.updatedAt)} · next: ${bucket(t.status) === 'blocked' && t.block && t.block.by ? 'unblock (' + nm(t.block.by) + '): ' + String(t.block.why || '').replace(/\s*\n\s*/g, ' / ') : sb.length ? sb.slice(0, 3).map(k => `subtask "${k.name}" waits on ${nm(k.block.by)}: ${String(k.block.why || '').replace(/\s*\n\s*/g, ' / ')} (id:${k.id})`).join(' | ') + (sb.length > 3 ? ` (+${sb.length - 3} more)` : '') : ck.firstOpen || 'no open checklist item'} (id:${t.id})`; }));
     return [`CRITICAL P4, live (${live.length})`, ...(rows.length ? rows : ['- none']), ...(bl.length ? [a.include_backlog ? `In Backlog marked P4 (${bl.length}): ` + bl.map(t => `${t.name} (id:${t.id})`).join(', ') : `Plus ${bl.length} P4 task(s) sitting in Backlog (include_backlog=true lists them).`] : [])].join('\n');
   }
   return undefined;
@@ -1272,7 +1273,7 @@ async function callTool0(env, me, name, a = {}) {
         if (why.length < 5) return 'Not blocked. A blocker needs why: how to unblock it, in a few words (e.g. "Rakan sends the Q1 numbers").';
         const kd = BLOCK_KINDS.find(x => x.k === String(a.kind || 'waiting').toLowerCase()) || BLOCK_KINDS[4];
         const prev = bucket(t.status) !== 'blocked' ? t.status : ((t.block && t.block.prev) || 'ACTIVE');
-        f.status = kd.status; f.block = { by: by.email, why: why.slice(0, 300), owner: ownerOf(t) || me.email, from: me.email, day: riyadhDay(), added: !(t.assigneeEmails || []).includes(by.email), kind: kd.k, prev }; f.solved = null;
+        f.status = kd.status; f.block = { by: by.email, why: why.slice(0, 1500), owner: ownerOf(t) || me.email, from: me.email, day: riyadhDay(), added: !(t.assigneeEmails || []).includes(by.email), kind: kd.k, prev }; f.solved = null;
         if (!(t.assigneeEmails || []).includes(by.email)) { f.assigneeEmails = [...(t.assigneeEmails || []), by.email]; f.assigneeNames = f.assigneeEmails.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee'); }
         pendingComments.push({ text: f.block.why, kind: 'block', blocker: kd.k === 'waiting' ? 'WAITING' : 'NEEDS ' + kd.label.toUpperCase(), on: String(by.name || '').split(' ')[0] });
       } else {
