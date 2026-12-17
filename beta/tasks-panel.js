@@ -44,7 +44,7 @@ const bucket = s => {
   if (s === 'Cancelled' || s === 'Archived') return 'hidden';
   return 'todo';                                    // TODO, no status
 };
-const COLOR = { active: '#43D9FF', parked: '#7D93A8', blocked: '#FFB800', todo: '#E6E6E6', done: '#39D98A', backlog: '#8A8F98' };
+const COLOR = { active: '#43D9FF', parked: '#7D93A8', blocked: '#FFB800', todo: '#E6E6E6', done: '#39D98A', backlog: '#8A8F98', milestone: '#A78BFA' };
 // Priority, exactly as Notion has it (colours too): P4 red, P3 orange, P2 yellow, P1 green, P0 grey, Milestone red
 function prioOf(t) {
   const v = String((t && t.priority) || '').trim(); if (!v) return null;
@@ -2719,6 +2719,17 @@ function startRename(id, el) {
   inp.onkeydown = e => { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); };
   inp.onblur = () => finish(true);
 }
+// task types (agreed Types board): work = a span (default), milestone = a moment (one day or a range, no timer), routine = repeats
+const TASK_TYPES = ['work', 'milestone', 'routine'];
+function taskType(t) { const v = String((t && t.type) || '').toLowerCase(); return TASK_TYPES.includes(v) ? v : 'work'; }
+function msIsNow(t) { const d = todayStr(), a = String(t.start || t.deadline || '').slice(0, 10), b = String(t.deadline || t.start || '').slice(0, 10); return !!a && a <= d && d <= b; }
+function setTaskType(t, nt) {
+  if (!TASK_TYPES.includes(nt)) return;
+  const patch = { type: nt };
+  if (nt === 'milestone' && ['active', 'blocked'].includes(bucket(t.status))) patch.status = 'TODO';   // a milestone has no timer: it is Upcoming, Now or Done
+  write(t.id, patch, Object.keys(patch));
+  toast(nt === 'work' ? 'Now a work task' : nt === 'milestone' ? 'Now a milestone' : 'Now a routine');
+}
 const MENU_IC = { TODO: 'ti-circle-dashed', ACTIVE: 'ti-player-play-filled', PARKED: 'ti-player-pause-filled', DONE: 'ti-circle-check-filled', Backlog: 'ti-archive', review: 'ti-eye', changes: 'ti-arrow-back-up', decision: 'ti-scale', dependency: 'ti-link', waiting: 'ti-hourglass-high' };   // one icon per status in the menu
 function openMenu(id, anchor, blockOnly) {
   { const t = find(id); if (!t || !canEdit(t)) { scheduleRender(); return; } }
@@ -2733,7 +2744,14 @@ function openMenu(id, anchor, blockOnly) {
   const inToday = st.plan.ids.includes(id), canPlan = ['todo', 'active', 'blocked'].includes(bucket(t.status));
   const small = (t.notionUrl ? '<button type="button" data-a="notion" title="Open in Notion"><img src="notion-logo.png" alt="" width="12" height="12">Notion</button>' : '')
     + '<button type="button" data-a="trash" class="danger" title="Move to the trash (restorable)"><i class="ti ti-trash"></i>Trash</button>';
-  m.innerHTML = blockOnly ? `<div class="obx-mlist">${blockers}</div>` : `<div class="obx-mlist">${it('DONE', 'DONE', COLOR.done) + it('ACTIVE', 'ACTIVE', COLOR.active) + it('PARKED', 'PAUSED', COLOR.parked) + blockers + it('TODO', 'TO DO', COLOR.todo) + it('Backlog', 'BACKLOG', COLOR.backlog)}</div><div class="obx-msmall">${small}</div>`;
+  // task menu: status on the left, the task's type on the side (Work by default, Milestone, Routine)
+  const ty = taskType(t), tcard = (k, l) => `<button type="button" data-ty="${k}" class="obx-tycard ty-${k}${ty === k ? ' cur' : ''}" title="${l}"><i class="tyi"></i><span>${l}</span></button>`;
+  const types = isParent(t) ? '' : `<div class="obx-mtypes"><span class="obx-mth">TYPE</span>${tcard('work', 'WORK') + tcard('milestone', 'MILESTONE') + tcard('routine', 'ROUTINE')}</div>`;
+  const msNow = ty === 'milestone' && msIsNow(t);
+  const list = ty === 'milestone' ? it('DONE', 'DONE', COLOR.milestone) + it('TODO', msNow ? 'NOW' : 'UPCOMING', COLOR.milestone, 'ms-open' + (msNow ? ' ms-now' : '')) + it('Backlog', 'BACKLOG', COLOR.backlog)
+    : it('DONE', 'DONE', COLOR.done) + it('ACTIVE', 'ACTIVE', COLOR.active) + it('PARKED', 'PAUSED', COLOR.parked) + blockers + it('TODO', 'TO DO', COLOR.todo) + it('Backlog', 'BACKLOG', COLOR.backlog);
+  m.innerHTML = blockOnly ? `<div class="obx-mlist">${blockers}</div>` : `<div class="obx-mrow"><div class="obx-mcol"><div class="obx-mlist">${list}</div><div class="obx-msmall">${small}</div></div>${types}</div>`;
+  if (types) m.classList.add('has-types');
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect();
   m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8)) + 'px';
@@ -2743,6 +2761,7 @@ function openMenu(id, anchor, blockOnly) {
   m.onclick = e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const el = st.rows.get(id);
+    if (b.dataset.ty) { const nt = b.dataset.ty; if (nt !== taskType(t)) { setTaskType(t, nt); closeMenu(true); setTimeout(() => { const a2 = document.querySelector(`[data-id="${id}"] .obx-status, [data-id="${id}"] .obx-chip`) || anchor; if (a2 && a2.isConnected) openMenu(id, a2); }, 30); } return; }
     if (b.dataset.s && b.dataset.s.includes('|')) { const [s2, k2] = b.dataset.s.split('|'); if (!(bucket(cur) === 'blocked' && blockKind(t) === k2)) openBlockForm(t, s2, el, k2); }
     else if (b.dataset.s && b.dataset.s !== cur) setStatus(t, b.dataset.s, el);
     if (b.dataset.a === 'today') { if (bucket(t.status) === 'todo') setStatus(t, 'ACTIVE', el); addToday(id); }

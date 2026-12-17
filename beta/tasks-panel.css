@@ -5549,3 +5549,26 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 /* v572 Today panel: every chip's icon (pause, clock, bell, blocker's picture) sits on the right, so icons line up whatever the text length */
 #obx-today li .kl { display: inline-flex !important; flex-direction: row-reverse; align-items: center; gap: 4px; }
 #obx-today li .kl > .obx-kt, #obx-today li .kl > .obx-took { flex-direction: row-reverse; }
+/* v575 TASK MENU: status on the left, the task's type on the side (Types board: Work / Milestone / Routine) */
+.obx-menu.obx-status-menu.has-types { width: auto !important; }
+.obx-status-menu .obx-mrow { display: flex; align-items: stretch; gap: 6px; }
+.obx-status-menu .obx-mcol { width: 176px; flex: none; display: flex; flex-direction: column; }
+.obx-status-menu .obx-mtypes { width: 92px; flex: none; display: flex; flex-direction: column; gap: 4px; padding-left: 6px; border-left: 1px solid rgba(255,255,255,0.08); }
+.obx-status-menu .obx-mth { height: 14px; display: flex; align-items: center; font: 700 8px/1 'IBM Plex Mono', monospace; letter-spacing: 1.5px; color: rgba(230,230,230,0.38); padding-left: 2px; }
+.obx-status-menu .obx-tycard { --ty: #E6E6E6; position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 6px; height: 46px; padding: 7px 8px; margin: 0; border: none; border-radius: 0; background: rgba(255,255,255,0.035); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); color: rgba(230,230,230,0.62); font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; cursor: pointer; overflow: hidden; transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, transform 0.16s cubic-bezier(.2,.9,.3,1.2); }
+.obx-status-menu .obx-tycard.ty-milestone { --ty: #A78BFA; }
+.obx-status-menu .obx-tycard.ty-routine { --ty: #39D98A; }
+.obx-status-menu .obx-tycard .tyi { display: block; width: 22px; height: 12px; background: currentColor; flex: none; }
+.obx-status-menu .obx-tycard.ty-work .tyi { clip-path: polygon(0 0, 100% 0, 100% 100%, 4px 100%, 0 calc(100% - 4px)); }
+.obx-status-menu .obx-tycard.ty-milestone .tyi { clip-path: polygon(0 0, 100% 0, 100% 3px, calc(100% - 9px) 100%, 0 100%); }
+.obx-status-menu .obx-tycard.ty-routine .tyi { clip-path: polygon(0 0, calc(50% - 6px) 0, calc(50% - 4px) 2px, calc(50% + 4px) 2px, calc(50% + 6px) 0, 100% 0, 100% 100%, calc(50% + 6px) 100%, calc(50% + 4px) calc(100% - 2px), calc(50% - 4px) calc(100% - 2px), calc(50% - 6px) 100%, 0 100%); }
+.obx-status-menu .obx-tycard:hover { color: var(--ty); background: color-mix(in srgb, var(--ty) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ty) 45%, transparent); transform: translateX(2px); }
+.obx-status-menu .obx-tycard:active { transform: scale(0.96); }
+.obx-status-menu .obx-tycard.cur { background: var(--ty); color: #0F0F0F; box-shadow: none; }
+.obx-status-menu .obx-tycard.cur::after { content: '✓'; position: absolute; right: 7px; top: 7px; font-size: 10px; }
+.obx-status-menu .obx-tycard:not(.cur)::before { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.18) 50%, transparent 70%); transform: translateX(-120%); pointer-events: none; }
+.obx-status-menu .obx-tycard:not(.cur):hover::before { transform: translateX(120%); transition: transform 0.45s ease; }
+/* milestone statuses: outline when upcoming, tinted when now, solid when done (Types board) */
+.obx-status-menu button.obx-mchip.ms-open { background: #141414 !important; color: #C9B8FF !important; box-shadow: inset 0 0 0 1px #A78BFA !important; animation: none !important; }
+.obx-status-menu button.obx-mchip.ms-open.ms-now { background: linear-gradient(rgba(167,139,250,0.38), rgba(167,139,250,0.38)), #141414 !important; color: #F1ECFF !important; }
+.obx-status-menu button.obx-mchip[style*="A78BFA"]:not(.ms-open) { background-color: #A78BFA !important; color: #0F0F0F !important; animation: none !important; }
