@@ -1831,37 +1831,48 @@ function openDatePick(t, anchor) {
     m.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
     m.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - 6 - h) : r.bottom + 6) + 'px'; };
   const save = patch => { const tt = find(DP.id); if (!tt) return; write(tt.id, patch, 'deadline' in patch ? ['deadline'] : []); setTimeout(paint, 0); };
+  let drag = null;   // press on a day and drag to another: start to due in one move
   function paint() {
     const tt = find(DP.id); if (!tt) { dpClose(); return; }
-    const S = tt.start || '', D = tt.deadline || '', today = todayStr(), [y, mo] = DP.ym.split('-').map(Number);
+    let S = tt.start || '', D = tt.deadline || '';
+    if (drag && drag.b) { S = drag.a < drag.b ? drag.a : drag.b; D = drag.a < drag.b ? drag.b : drag.a; }
+    const today = todayStr(), [y, mo] = DP.ym.split('-').map(Number);
     const first = new Date(Date.UTC(y, mo - 1, 1)), lead = first.getUTCDay(), n = new Date(Date.UTC(y, mo, 0)).getUTCDate();
     let cells = '';
     for (let i = 0; i < lead; i++) cells += '<i></i>';
     for (let d = 1; d <= n; d++) { const k = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const c = [k === today ? 'td' : '', k === S ? 's' : '', k === D ? 'e' : '', S && D && k > S && k < D ? 'in' : '', k < today ? 'past' : ''].filter(Boolean).join(' ');
-      cells += `<button type="button" data-day="${k}" class="${c}">${d}</button>`; }
-    const tm = DP.tab === 'start' ? tt.startTime || '' : tt.dueTime || '', def = DP.tab === 'start' ? 'from midnight' : 'until midnight';
-    m.innerHTML = `<div class="dp-tabs"><button type="button" data-dt="start" class="${DP.tab === 'start' ? 'on' : ''}"><small>START</small><b>${S ? esc(fmtDay(S)) + (tt.startTime ? ' · ' + esc(t12(tt.startTime)) : '') : '—'}</b></button><i class="ti ti-arrow-right"></i><button type="button" data-dt="deadline" class="${DP.tab === 'deadline' ? 'on' : ''}"><small>DUE</small><b>${D ? esc(fmtDay(D)) + (tt.dueTime ? ' · ' + esc(t12(tt.dueTime)) : '') : '—'}</b></button></div>
-      <div class="dp-nav"><button type="button" data-mv="-1"><i class="ti ti-chevron-left"></i></button><span>${DP_MON[mo - 1]} ${y}</span><button type="button" data-mv="1"><i class="ti ti-chevron-right"></i></button></div>
+      const one = S && D && S === D && k === S;
+      const c = [k === today ? 'td' : '', one ? 'one' : (k === S ? 's' : '') + (k === D ? ' e' : ''), S && D && k > S && k < D ? 'in' : '', k < today ? 'past' : ''].join(' ').replace(/\s+/g, ' ').trim();
+      cells += `<button type="button" data-day="${k}" class="${c}"><span>${d}</span></button>`; }
+    const tm = DP.tab === 'start' ? tt.startTime || '' : tt.dueTime || '';
+    const val = (d, t) => d ? `${esc(fmtDay(d))}${t ? `<em>${esc(t12(t))}</em>` : ''}` : '<u>Set</u>';
+    m.innerHTML = `<div class="dp-tabs"><button type="button" data-dt="start" class="${DP.tab === 'start' ? 'on' : ''}"><small>START</small><b>${val(tt.start, tt.startTime)}</b></button><button type="button" data-dt="deadline" class="${DP.tab === 'deadline' ? 'on' : ''}"><small>DUE</small><b>${val(tt.deadline, tt.dueTime)}</b></button></div>
+      <div class="dp-nav"><button type="button" data-mv="-1" title="Previous month"><i class="ti ti-chevron-left"></i></button><span>${DP_MON[mo - 1]} ${y}</span><button type="button" data-mv="1" title="Next month"><i class="ti ti-chevron-right"></i></button></div>
       <div class="dp-dow">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<b>${x}</b>`).join('')}</div>
       <div class="dp-grid">${cells}</div>
-      <div class="dp-time"><small>${DP.tab === 'start' ? 'START TIME' : 'DUE TIME'}</small>${tm ? `<span class="stp"><button type="button" data-tm="-60">−1H</button><button type="button" data-tm="-15">−</button><b>${esc(t12(tm))}</b><button type="button" data-tm="15">+</button><button type="button" data-tm="60">+1H</button></span><button type="button" class="lnk" data-tmclr="1">ALL DAY</button>` : `<span class="all">All day · ${def}</span><button type="button" class="lnk" data-tmadd="1">ADD A TIME</button>`}</div>
-      <div class="dp-quick"><button type="button" data-q="0">TODAY</button><button type="button" data-q="1">TOMORROW</button><button type="button" data-q="7">+1 WEEK</button><span></span><button type="button" class="clr" data-q="clr">CLEAR</button></div>`;
+      <div class="dp-foot">${tm ? `<span class="dp-tm"><button type="button" data-tm="-15" title="15 minutes earlier"><i class="ti ti-minus"></i></button><b>${esc(t12(tm))}</b><button type="button" data-tm="15" title="15 minutes later"><i class="ti ti-plus"></i></button><button type="button" class="x" data-tmclr="1" title="Remove the time"><i class="ti ti-x"></i></button></span>` : `<button type="button" class="dp-btn" data-tmadd="1"><i class="ti ti-clock"></i>TIME</button>`}<span class="sp"></span>${(DP.tab === 'start' ? tt.start : tt.deadline) ? '<button type="button" class="dp-btn clr" data-q="clr">CLEAR</button>' : ''}</div>`;
     place();
   }
+  const dayAt = e => { const el = document.elementFromPoint(e.clientX, e.clientY); const b = el && el.closest && el.closest('#obx-dpick [data-day]'); return b ? b.dataset.day : ''; };
+  m.addEventListener('pointerdown', e => { const b = e.target.closest('[data-day]'); if (!b || e.button) return; e.preventDefault(); drag = { a: b.dataset.day, b: '' };
+    const mv = ev => { const k = dayAt(ev); if (k && k !== drag.a && k !== drag.b) { drag.b = k; paint(); } };
+    const up = ev => { document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); const d0 = drag; drag = null;
+      if (d0.b) { const a = d0.a < d0.b ? d0.a : d0.b, z = d0.a < d0.b ? d0.b : d0.a; save({ start: a, deadline: z }); DP.tab = 'deadline'; }
+      else setDay(d0.a); };
+    document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true); });
   const setDay = k => { const tt = find(DP.id); if (!tt) return;
     if (DP.tab === 'start') { const p = { start: k }; if (tt.deadline && tt.deadline < k) p.deadline = k; save(p); DP.tab = 'deadline'; }
     else { const p = { deadline: k }; if (tt.start && tt.start > k) p.start = k; save(p); } };
-  m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const tt = find(DP.id); if (!tt) return;
+  let hold = 0;
+  const stepTm = (tt, delta) => { const key = DP.tab === 'start' ? 'startTime' : 'dueTime', cur = (tt[key] || '00:00').split(':').map(Number); let mm = cur[0] * 60 + cur[1] + delta; mm = (mm + 1440) % 1440; save({ [key]: String(Math.floor(mm / 60)).padStart(2, '0') + ':' + String(mm % 60).padStart(2, '0') }); };
+  m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.dataset.day) return; e.stopPropagation(); const tt = find(DP.id); if (!tt) return;
     if (b.dataset.dt) { DP.tab = b.dataset.dt; const v = DP.tab === 'start' ? tt.start : tt.deadline; if (v) DP.ym = v.slice(0, 7); paint(); return; }
     if (b.dataset.mv) { const [y, mo] = DP.ym.split('-').map(Number), d = new Date(Date.UTC(y, mo - 1 + Number(b.dataset.mv), 1)); DP.ym = d.toISOString().slice(0, 7); paint(); return; }
-    if (b.dataset.day) { setDay(b.dataset.day); return; }
     const key = DP.tab === 'start' ? 'startTime' : 'dueTime';
     if (b.dataset.tmadd) { save({ [key]: DP.tab === 'start' ? '09:00' : '17:00' }); return; }
     if (b.dataset.tmclr) { save({ [key]: '' }); return; }
-    if (b.dataset.tm) { const cur = (tt[key] || '00:00').split(':').map(Number); let mm = (cur[0] * 60 + cur[1] + Number(b.dataset.tm)); mm = Math.max(0, Math.min(23 * 60 + 59, mm)); save({ [key]: String(Math.floor(mm / 60)).padStart(2, '0') + ':' + String(mm % 60).padStart(2, '0') }); return; }
-    if (b.dataset.q === 'clr') { save(DP.tab === 'start' ? { start: '', startTime: '' } : { deadline: '', dueTime: '' }); return; }
-    if (b.dataset.q) { const k = dpAdd(todayStr(), Number(b.dataset.q)); DP.ym = k.slice(0, 7); setDay(k); }
+    if (b.dataset.tm) { stepTm(tt, Number(b.dataset.tm)); return; }
+    if (b.dataset.q === 'clr') save(DP.tab === 'start' ? { start: '', startTime: '' } : { deadline: '', dueTime: '' });
   });
   paint();
   setTimeout(() => { document.addEventListener('pointerdown', dpOut, true); document.addEventListener('keydown', dpKey, true); }, 0);
@@ -3682,13 +3693,18 @@ function dayStripPaint(force) {
   const tday = todayStr(), marks = [];
   allTasks().forEach(t => { if (taskType(t) !== 'routine' || t.archived || !routineOn(t, tday)) return; const r = repOf(t); if (!r.time) return; const [hh, mm] = r.time.split(':').map(Number); marks.push({ t, m: hh * 60 + mm, o: occOf(t, tday), tm: r.time }); });
   const now = riyadhNow().min + (new Date().getSeconds() / 60), nh = Math.floor(now / 60);
-  const sig = JSON.stringify([nh, marks.map(x => [x.t.id, x.m, x.o, x.t.name, ownerOf(x.t)])]);
+  /* my time off today, drawn over the strip (clipped to 9 AM to 5 PM) */
+  const meDay = (st.today && st.today.day === tday && st.today.people && st.today.people[canonical(st.me)]) || null;
+  const offs = ((meDay && meDay.off) || []).map(w => w.full ? { f: 540, t: 1020, r: w.reason || 'Time off' } : { f: toMin(w.from) ?? 0, t: toMin(w.to) ?? 1440, r: w.reason || 'Time off' }).filter(w => w.t > w.f && w.t > 540 && w.f < 1020).map(w => ({ ...w, f: Math.max(540, w.f), t: Math.min(1020, w.t) }));
+  const sig = JSON.stringify([nh, marks.map(x => [x.t.id, x.m, x.o, x.t.name, ownerOf(x.t)]), offs]);
   if (box.dataset.sig !== sig || force) {
     box.dataset.sig = sig;
     const seg = h => h >= 9 && h < 13 ? 's1' : h === 13 ? 'brk' : h >= 14 && h < 17 ? 's2' : 'off', lab = h => h === 0 ? '12 AM' : h === 12 ? '12 PM' : String(h % 12);
     const cells = Array.from({ length: 8 }, (_, k) => k + 9).map(h => `<i class="${seg(h)}${h < nh ? ' past' : ''}${h === nh ? ' now' : ''}">${lab(h)}</i>`).join('');
     const mk = marks.filter(x => x.m >= 540 && x.m < 1020).sort((x, y) => x.m - y.m).map(x => `<button type="button" class="ds-mk ${x.o || 'up'}" data-id="${esc(x.t.id)}" style="left:${((x.m - 540) / 4.8).toFixed(3)}%" title="${esc(t12(x.tm) + ' · ' + x.t.name + ' · ' + nameOf(ownerOf(x.t)) + (x.o === 'done' ? ' · done' : x.o === 'skip' ? ' · skipped' : ''))}"></button>`).join('');
-    box.innerHTML = `${cells}<span class="dprog"><span class="dhead"></span></span>${mk}<span class="dlbl"></span>`;
+    const hm = m => t12(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
+    const ofs = offs.map(w => `<span class="ds-off" style="left:${((w.f - 540) / 4.8).toFixed(3)}%;width:${((w.t - w.f) / 4.8).toFixed(3)}%" title="${esc(w.r + ' · ' + hm(w.f) + ' to ' + hm(w.t))}"><b>OFF</b></span>`).join('');
+    box.innerHTML = `${cells}<span class="dprog"><span class="dhead"></span></span>${ofs}${mk}<span class="dlbl"></span>`;
   }
   { const g = botGap() + 'px'; if (document.documentElement.style.getPropertyValue('--obx-bgap') !== g) { document.documentElement.style.setProperty('--obx-bgap', g); window.dispatchEvent(new Event('resize')); } }
   const p = Math.max(0, Math.min(100, (now - 540) / 4.8)), pr = box.querySelector('.dprog'), lb = box.querySelector('.dlbl');
