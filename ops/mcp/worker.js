@@ -594,7 +594,7 @@ async function aiTool(env, me, list, name, a) {
     const cms = cm.filter(c => !c.deleted && others(c.by)).sort((x, y) => String(x.at).localeCompare(String(y.at)));
     const solved = cms.filter(c => c.kind === 'unblock'), talk = cms.filter(c => c.kind !== 'unblock');
     const rv = tk.filter(t => t.review && bucket(t.status) === 'todo' && others(t.updatedBy));
-    if (solved.length || rv.length) out.push(`\nBLOCKERS SOLVED -> Ready for review (${new Set([...solved.map(c => c.taskId), ...rv.map(t => t.id)]).size})`, ...rv.map(t => `- ${t.name} · from ${nm(t.review.by)} · owner ${nm(ownerOf(t))} (id:${t.id})`), ...solved.filter(c => !rv.some(t => t.id === c.taskId)).map(c => `- ${names.get(c.taskId) || c.taskId} · ${c.byName || nm(c.by)} solved: ${cmEff(c).replace(/\s+/g, ' ').slice(0, 300)} (id:${c.taskId})`));
+    if (solved.length || rv.length) out.push(`\nBLOCKERS SOLVED -> Ready for review (${new Set([...solved.map(c => c.taskId), ...rv.map(t => t.id)]).size})`, ...rv.map(t => `- ${t.name} · from ${nm(t.review.by)} · owner ${nm(ownerOf(t))} (id:${t.id})`), ...solved.filter(c => !rv.some(t => t.id === c.taskId)).map(c => `- ${names.get(c.taskId) || c.taskId}${(t => t ? (bucket(t.status) === 'done' ? ' · already approved (Done)' : ' · now ' + (LABEL[bucket(t.status)] || t.status)) : '')(tk.find(x => x.id === c.taskId) || all.find(x => x.id === c.taskId))} · ${c.byName || nm(c.by)} solved: ${cmEff(c).replace(/\s+/g, ' ').slice(0, 300)} (id:${c.taskId})`));
     if (talk.length) out.push(`\nNEW COMMENTS (${talk.length})`, ...talk.map(c => `- ${names.get(c.taskId) || c.taskId} · ${c.byName || nm(c.by)} · ${ago(c.at)}${c.kind === 'block' ? ' · BLOCKER SET' : ''}: ${cmEff(c).replace(/\s+/g, ' ').slice(0, 500)} (id:${c.taskId} cid:${c.id})`));
     const created = tk.filter(t => Date.parse(t.createdAt || 0) > from && others(t.createdBy));
     const changed = tk.filter(t => !created.includes(t) && !rv.includes(t) && others(t.updatedBy));
@@ -652,7 +652,7 @@ async function aiTool(env, me, list, name, a) {
     const [tasks, closed] = await Promise.all([openTasks(env), queryEq(env, 'closedDay', day)]), ix = index(tasks);
     const onDay = t => riyadhDay(new Date(Date.parse(t.updatedAt || 0))) === day;
     const minep = t => (t.assigneeEmails || []).some(e => isMe(me, e)) || isMe(me, t.updatedBy);
-    const touched = [...tasks.filter(t => onDay(t) && minep(t)), ...closed.filter(t => t.status !== 'Archived' && minep(t))];
+    const touched = [...tasks.filter(t => onDay(t) && minep(t) && !hasKids(ix, t) && Number(t.level) >= 2), ...closed.filter(t => t.status !== 'Archived' && minep(t))];
     const rvq = tasks.filter(t => t.review && bucket(t.status) === 'todo' && isMe(me, ownerOf(t)));
     const cameBack = rvq.filter(t => t.review.day === day || (t.review.at && riyadhDay(new Date(Number(t.review.at))) === day));
     const cand = tasks.filter(t => isMe(me, ownerOf(t)) && ['active', 'todo'].includes(bucket(t.status)) && !hasKids(ix, t) && !t.review && (onDay(t) || bucket(t.status) === 'active')).slice(0, 15);
@@ -761,7 +761,6 @@ async function callTool0(env, me, name, a = {}) {
   if (a.founder) { const f = personOf(list, a.founder); if (!f) return 'Unknown founder "' + a.founder + '". Founders: ' + list.map(p => String(p.name).split(' ')[0]).join(', ') + '.';
     me = { email: f.email, emails: [f.email, ...(f.alt || [])], name: f.name }; }
   { const r = await aiTool(env, me, list, name, a); if (r !== undefined) return r; }
-  if (name === 'get_task' && /^ai:/.test(String(a.id || ''))) { const m = String(a.id).match(/^ai:(\w+):?(.*)$/s); let ar = {}; try { ar = m[2] ? JSON.parse(m[2]) : {}; } catch (e) { return 'bad json'; } const r = await aiTool(env, me, list, m[1], ar); return r === undefined ? 'no such ai tool' : r; }   // TEMP test hook
   if (name === 'brief') {
     const who = a.person && a.person !== 'me' ? personOf(list, a.person) : null;
     const tgt = who ? { email: who.email, emails: [who.email, ...(who.alt || [])], name: who.name } : me;
