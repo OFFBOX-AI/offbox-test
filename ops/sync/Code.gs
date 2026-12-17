@@ -216,9 +216,13 @@ function syncTick() {
   var T0 = Date.now(), used = ufUsed(), minute = new Date().getMinutes();
   if (used > SYNC_STOP) return;
   if (used > SYNC_SLOW && minute % 5) return;
-  // The Notion backup runs on Fridays only (every 15 minutes), when the team is off: work days stay light.
-  // Today's log-ins still update every minute, every day.
-  var notionNow = isBackupDay() && minute % 15 === 0;
+  // LIGHT SCHEDULE (Abdullah, 17 Dec 2026: "really light"):
+  // - Notion: once a week, Friday 3 AM Riyadh (four passes in that hour so a week of changes always fits). Nothing else touches Notion.
+  // - Today's log-ins: every minute only while people log in or out (Sun-Thu, 6 AM to 7 PM Riyadh); every 15 minutes otherwise, every 30 on weekends.
+  var rH = Number(Utilities.formatDate(new Date(), 'Asia/Riyadh', 'H')), rD = Number(Utilities.formatDate(new Date(), 'Asia/Riyadh', 'u'));   // u: 1 Mon .. 7 Sun
+  var weekend = rD === 5 || rD === 6, busy = !weekend && rH >= 6 && rH < 19;
+  var notionNow = isBackupDay() && rH === 3 && minute % 15 === 0;
+  if (!notionNow && !busy && minute % (weekend ? 30 : 15)) return;
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return;
   try {
@@ -520,10 +524,27 @@ function normDay(x) {
   return x.slice(0, 10);
 }
 
+// The three log sheets in ONE request, and only their newest rows (the header plus the tail around the last known length).
+var TAIL = { Daily_Log_In: 120, Daily_Log_Out: 120, Daily_Log_Off: 200 };
+function sheetsTail(names) {
+  var cache = CacheService.getScriptCache(), ranges = [], plan = [];
+  names.forEach(function (n) { var L = Number(cache.get('len_' + n) || 0), a = L ? Math.max(2, L - TAIL[n]) : 2, b = L ? L + 200 : 5000;
+    plan.push({ n: n, a: a }); ranges.push(n + '!1:1', n + '!A' + a + ':ZZ' + b); });
+  var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + CFG.LOG_SHEET_ID + '/values:batchGet?valueRenderOption=FORMATTED_VALUE&' + ranges.map(function (r) { return 'ranges=' + encodeURIComponent(r); }).join('&');
+  var res = UF.fetch(url, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': CFG.PROJECT_ID } });
+  if (res.getResponseCode() >= 300) throw new Error('Sheets ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200));
+  var vr = JSON.parse(res.getContentText()).valueRanges || [], out = {};
+  plan.forEach(function (p, i) {
+    var head = ((vr[2 * i] || {}).values || [[]])[0].map(String), rows = (vr[2 * i + 1] || {}).values || [];
+    cache.put('len_' + p.n, String(p.a + rows.length - 1), 21600);
+    out[p.n] = rows.map(function (r) { var o = {}; head.forEach(function (k, j) { o[k] = r[j] === undefined ? '' : r[j]; }); return o; });
+  });
+  return out;
+}
 function pushToday() {
-  var t = today();
+  var t = today(), SH = sheetsTail(['Daily_Log_In', 'Daily_Log_Out', 'Daily_Log_Off']);
   function rowsFor(sheetName, dayHeader) {
-    return sheetRows(sheetName).filter(function (r) { return normDay(r[dayHeader]) === t; });
+    return (SH[sheetName] || []).filter(function (r) { return normDay(r[dayHeader]) === t; });
   }
   function who(row) {
     var p = row.Email ? personByEmail(row.Email) : null;
