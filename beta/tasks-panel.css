@@ -5694,3 +5694,6 @@ body.obx-has-daybar { padding-bottom: 14px; }
 .obx-daybar > i.brk { background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0,0,0,0.32) 4px 6px), rgba(255,255,255,0.16) !important; color: #BDBDBD; }
 .obx-daybar > i.brk.past { opacity: 0.45; }
 .obx-daybar > i.now.brk { background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0,0,0,0.32) 4px 6px), #E6E6E6 !important; color: #0E0E0E; }
+/* v586 day-start lock: the Log In form always shows; the wide Task details page never covers it (its tab is hidden during the lock) */
+body.obx-daygate #obx-wide { display: none !important; }
+body.obx-daygate.obx-side-on .container > #obx-logscroll, body.obx-daygate .container > #obx-logscroll { visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; }
