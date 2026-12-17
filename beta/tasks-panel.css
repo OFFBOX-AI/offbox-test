@@ -6004,3 +6004,6 @@ body.obx-backpick .obx-dlist li.obx-bpli { animation: none !important; box-shado
   background: #0C0C0C; padding: 1px 4px; margin-top: 2px; }
 .obx-daybar .ds-mk { top: 3px !important; }
 .obx-daybar::after { content: '5 PM'; position: absolute; right: 5px; top: 4px; z-index: 2; font: 700 8px/1 'IBM Plex Mono', monospace; letter-spacing: 0.6px; color: #5F5F5F; pointer-events: none; }
+
+/* v621: the Today panel scrolls when the list is long (the people list keeps its full height instead of being clipped) */
+#obx-today:not(.collapsed) > .obx-people-wrap { flex: 0 0 auto !important; }
