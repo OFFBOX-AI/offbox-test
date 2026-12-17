@@ -788,7 +788,7 @@ async function callTool0(env, me, name, a = {}) {
     const who = (t.assigneeEmails || []).map(e => nameOfEmail(list, e)), ctx = await readContext(env, t.id);
     const tm = await liveTimer(env, me.email);
     return [`${t.name}  (id:${t.id})`, `Where: ${path(ix, t) || t.pillarName || '-'}`,
-      `Status: ${(t.parked && bucket(t.status) === 'todo') ? 'Paused' : bucket(t.status) === 'blocked' ? (hasKids(ix, t) ? 'Blocked (a subtask under it is waiting)' : 'Blocked (' + blockLabelOf(t) + ')') : t.status}${t.status === 'Archived' ? ' (in the trash)' : ''} · Priority: ${t.priority || '-'} · Deadline: ${t.deadline || '-'}`,
+      `Status: ${(t.parked && bucket(t.status) === 'todo') ? 'Paused' : bucket(t.status) === 'blocked' ? (hasKids(ix, t) ? 'Blocked (a subtask under it is waiting)' : 'Blocked (' + blockLabelOf(t) + ')') : t.status === 'Archived' ? 'In the trash' : (LABEL[bucket(t.status)] || t.status)} · Priority: ${t.priority || '-'} · Deadline: ${t.deadline || '-'}`,
       `Owner: ${who[0] || '-'}${who.length > 1 ? ' · Helpers: ' + who.slice(1).join(', ') : ''}`,
       `Hours booked (day sheets / Log Out, from the timer and log_hours): ${Number(t.hours) || 0}h${t.estimate ? ' of ' + t.estimate + 'h estimated' : ''}${tm && tm.task === t.id ? ' · your timer is ' + (tm.paused ? 'paused' : 'running') + ' on it' : ''}`,
       (() => { const pp = tmPeopleW(t, kids.length > 0); return pp.length ? 'Time in status (the clock the site shows: Active all the time, Blocked only in work hours): ' + fmtMs(actTotalW(t, kids.length > 0)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
@@ -846,7 +846,7 @@ async function callTool0(env, me, name, a = {}) {
       const back = t.trashPrev && t.trashPrev !== 'Archived' ? t.trashPrev : 'TODO', closed = CLOSED.includes(back);
       await commit(env, [updateWrite(env, t.id, { status: bucket(back) === 'active' ? 'TODO' : back, open: !closed, closedDay: closed ? riyadhDay() : '', trashPrev: '' }, ['status'], me.email)]);
       if (bucket(back) === 'active') return `Restored "${t.name}".\n` + await callTool(env, me, 'update_task', { id: t.id, status: 'active' });   // through update_task: one Active rule and its timer
-      return `Restored "${t.name}" as ${LABEL[bucket(back)]}.`;
+      return `Restored "${t.name}" as ${(t.parked && bucket(back) === 'todo') ? 'Paused' : LABEL[bucket(back)]}.`;   /* Paused = To do + the parked flag: the reply must say what the site shows */
     }
     if (a.confirm !== true) return 'Not deleted. Ask the founder, then call again with confirm=true.';
     await commit(env, [tomb(t.id), { delete: docName(env, 'docs/' + t.id) }]);
