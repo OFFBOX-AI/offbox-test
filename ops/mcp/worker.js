@@ -125,6 +125,7 @@ async function openTasks0(env, fresh) {
   return CACHE.tasks;
 }
 const PK = 'https://offbox-ops.cache/people-v1';
+const QUICK_OBJ = '39f7e65326ef81fc82bbfeeae0d71f3d';   // Infrastructure > Operations: home of the Quick tasks folder
 async function people(env) {   /* the team list lives in Cloudflare's shared cache too: every request used to start with a ~1s read of it */
   if (CACHE.people && Date.now() - (CACHE.pAt || 0) < 600000) return CACHE.people;
   try { const r = await caches.default.match(PK); if (r) { const c = await r.json(); if (c && c.list && Date.now() - c.at < 600000) { CACHE.people = c.list; CACHE.pAt = c.at; return c.list; } } } catch (e) {}
@@ -347,7 +348,7 @@ async function startTimer(env, email, t) {
 
 // ---------- tools ----------
 const TOOLS = [
-  { name: 'ops', description: 'FAST one-call tool for quick asks, voice especially. action: done | active | paused | todo | backlog | block | solve | tick | show | status | brief | now | comment. Give id, or task = a few words of its name (the most likely open task is used; if several fit equally it lists them). text: comment text; block: why / how to unblock (with who = the teammate it waits on, kind optional); solve: how it was solved; tick: the checkbox (number or words); or what to point at for show (text:<phrase>, line:<n>, section:<heading>, page). Replies in one line.', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['done', 'active', 'paused', 'todo', 'backlog', 'block', 'solve', 'tick', 'show', 'status', 'brief', 'now', 'comment'] }, who: { type: 'string', description: 'block: teammate it waits on' }, kind: { type: 'string', enum: ['review', 'changes', 'decision', 'dependency', 'waiting'] }, id: { type: 'string' }, task: { type: 'string', description: 'Words of the task name, when you have no id' }, text: { type: 'string' }, founder: { type: 'string', description: 'Who is talking, if the account is shared' } }, required: ['action'] } },
+  { name: 'ops', description: 'FAST one-call tool for quick asks, voice especially. action: add | done | active | paused | todo | backlog | block | solve | tick | show | status | brief | now | comment. add: text = the new task name, under = parent id or a few words of the parent (left out: the Quick tasks folder), start = todo (default) | active | backlog, context optional. Give id, or task = a few words of its name (the most likely open task is used; if several fit equally it lists them). text: comment text; block: why / how to unblock (with who = the teammate it waits on, kind optional); solve: how it was solved; tick: the checkbox (number or words); or what to point at for show (text:<phrase>, line:<n>, section:<heading>, page). Replies in one line.', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['add', 'done', 'active', 'paused', 'todo', 'backlog', 'block', 'solve', 'tick', 'show', 'status', 'brief', 'now', 'comment'] }, under: { type: 'string', description: 'add: parent id or words of the parent' }, start: { type: 'string', enum: ['todo', 'active', 'backlog'], description: 'add: starting status' }, context: { type: 'string', description: 'add: short page text (optional)' }, who: { type: 'string', description: 'block: teammate it waits on' }, kind: { type: 'string', enum: ['review', 'changes', 'decision', 'dependency', 'waiting'] }, id: { type: 'string' }, task: { type: 'string', description: 'Words of the task name, when you have no id' }, text: { type: 'string' }, founder: { type: 'string', description: 'Who is talking, if the account is shared' } }, required: ['action'] } },
   { name: 'brief', description: 'Short picture of one founder: Active (today), Blocked, what they must unblock for others, To do this week, overdue. At the start of a chat call now instead (it includes this). Use brief alone to look at another person (person=name) or to re-check before changing tasks.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, person: { type: 'string', description: 'Optional: another founder (name or email). Default: you.' } } } },
   { name: 'map', description: 'Where tasks live: pillars > objectives > parent tasks, with ids. Use it to pick the right parent before add_task. Give under=<id> to open one branch.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, under: { type: 'string' }, depth: { type: 'number', description: 'Levels to show (default 2, max 4)' } } } },
   { name: 'find', description: 'Search open tasks by words in the name. Returns path, status and id.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, text: { type: 'string' } }, required: ['text'] } },
@@ -424,6 +425,31 @@ async function opsTool(env, me, a) {
   const t0 = Date.now(), act = String(a.action || '').toLowerCase(), base = a.founder ? { founder: a.founder } : {};
   const took = r => String(r) + ` (took ${((Date.now() - t0) / 1000).toFixed(1)}s)`;
   if (act === 'brief' || act === 'now') return took(await callTool(env, me, act, base));
+  if (act === 'add') {   /* one call: name, optional place (under = id or a few words of the parent), optional start status */
+    const nm = String(a.text || '').trim(); if (!nm) return 'add needs text: the task name.';
+    const st = ['active', 'todo', 'backlog'].includes(String(a.start || '').toLowerCase()) ? String(a.start).toLowerCase() : 'todo';
+    const tasks = await openTasks(env), ix = index(tasks); let pid = '', where = '';
+    const u = String(a.under || '').trim();
+    if (u) {
+      if (ix.by.get(u)) pid = u;
+      else { const q = u.toLowerCase().split(/\s+/).filter(Boolean);
+        const sc = t => { const n = String(t.name || '').toLowerCase(), pa = (n + ' ' + path(ix, t)).toLowerCase(); if (!q.every(w => pa.includes(w))) return -1; return (q.every(w => n.includes(w)) ? 4 : 0) + (n === q.join(' ') ? 4 : 0) + (hasKids(ix, t) ? 2 : 0) + (/active|todo/i.test(bucket(t.status)) ? 1 : 0); };
+        const hits = tasks.map(t => [sc(t), t]).filter(x => x[0] >= 0).sort((x, y) => y[0] - x[0]);
+        if (!hits.length) return took(`No open parent matches "${u}". Say it another way, or leave it out to use Quick tasks.`);
+        if (hits.length > 1 && hits[1][0] === hits[0][0]) return took('Which parent? ' + hits.filter(x => x[0] === hits[0][0]).slice(0, 5).map(x => `"${x[1].name}" (id:${x[1].id})`).join(', '));
+        pid = hits[0][1].id; }
+    } else {   // no place named: the Quick tasks folder under Infrastructure > Operations (made once, on first use)
+      const ops = tasks.find(t => t.id === QUICK_OBJ) || tasks.find(t => /^(OBJ:\s*)?Operations$/i.test(String(t.name || '').trim()) && /infrastructure/i.test(String(t.pillarName || '')));
+      const opsId = ops ? ops.id : QUICK_OBJ;
+      const qt = tasks.find(t => /^quick tasks$/i.test(String(t.name || '').trim()) && t.parentId === opsId);
+      if (qt) pid = qt.id;
+      else { const r = String(await callTool(env, me, 'add_task', { ...base, name: 'Quick tasks', parent_id: opsId, status: 'todo', context: 'Tasks added quickly by voice without a place. Move each one to its real parent when there is time.' }));
+        const m = r.match(/id:(\S+?)\./); if (!m) return took('Could not make the Quick tasks folder: ' + r); pid = m[1]; }
+      where = ' (in Quick tasks: move it later)';
+    }
+    const r = String(await callTool(env, me, 'add_task', { ...base, name: nm, parent_id: pid, status: st, context: String(a.context || '').trim() || 'Added by voice.' }));
+    return took(r + where);
+  }
   let id = a.id;
   if (!id) {
     const q = String(a.task || '').toLowerCase().split(/\s+/).filter(Boolean); if (!q.length) return 'Give id or task (words of its name).';
@@ -442,7 +468,7 @@ async function opsTool(env, me, a) {
   if (act === 'show') return took(await callTool(env, me, 'show', { ...base, id, cid: a.text || '' }));
   if (act === 'comment') return a.text ? took(await callTool(env, me, 'comment', { ...base, id, text: a.text })) : 'comment needs text.';
   if (act === 'status') { const r = String(await callTool(env, me, 'get_task', { ...base, id })); return took(r.split('\n').slice(0, 6).join('\n')); }
-  return 'Unknown action. Use done, active, paused, todo, backlog, block, solve, tick, show, status, brief, now or comment.';
+  return 'Unknown action. Use add, done, active, paused, todo, backlog, block, solve, tick, show, status, brief, now or comment.';
 }
 let CUR_CTX = null;
 async function callTool(env, me, name, a = {}) {
