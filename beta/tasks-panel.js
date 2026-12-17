@@ -50,17 +50,18 @@ const COLOR = { review: '#FFB800', active: '#43D9FF', parked: '#7D93A8', blocked
 // Priority, exactly as Notion has it (colours too): P4 red, P3 orange, P2 yellow, P1 green, P0 grey, Milestone red
 function prioOf(t) {
   const v = String((t && t.priority) || '').trim(); if (!v) return null;
-  if (/milestone/i.test(v)) return { c: '#FF5C5C', l: 'Milestone', ms: true };
+  if (/milestone/i.test(v)) return null;   // milestone is a task type now, not a priority
   const m = v.match(/P\s*(\d)/i); if (!m) return { c: '#8A8F98', l: v };
-  return { c: ({ 4: '#FF5C5C', 3: '#FF9A3C', 2: '#FFD43B', 1: '#39D98A', 0: '#8A8F98' })[m[1]] || '#8A8F98', l: ({ 4: 'Critical', 3: 'High', 2: 'Medium', 1: 'Low', 0: 'Lowest' })[m[1]] || v, n: Number(m[1]) };
+  return { c: ({ 4: '#FF5C5C', 3: '#FF9A3C', 2: '#FFD43B', 1: '#39D98A', 0: '#8A8F98' })[m[1]] || '#8A8F98', l: ({ 4: 'Critical', 3: 'High', 2: 'Medium', 1: 'Low', 0: 'Optional' })[m[1]] || v, n: Number(m[1]) };
 }
 function prioHTML(t) {
   const p = prioOf(t);
   if (!p) return canEdit(t) ? `<i class="obx-prio none" style="--p:#8A8F98" data-l="Set priority" data-pid="${esc(t.id)}"></i>` : '';
-  return `<i class="obx-prio${p.ms ? ' ms' : ''}${p.n != null ? ' p' + p.n : ''}" style="--p:${p.c}" data-l="${esc(p.l)}" data-pid="${esc(t.id)}"></i>`;
+  if (p.n === 4) return `<i class="obx-prio p4 crit" style="--p:${p.c}" data-l="Critical · needs everyone" data-pid="${esc(t.id)}"><b class="ti ti-flag-filled"></b></i>`;   // Critical: a red flag
+  return `<i class="obx-prio${p.n != null ? ' p' + p.n : ''}" style="--p:${p.c}" data-l="${esc(p.l)}" data-pid="${esc(t.id)}"></i>`;
 }
 // click a priority square to change it, like status: Critical, High, Medium, Low, Lowest, Milestone, or none
-const PRIOS = [['P4', 'Critical', '#FF5C5C'], ['P3', 'High', '#FF9A3C'], ['P2', 'Medium', '#FFD43B'], ['P1', 'Low', '#39D98A'], ['P0', 'Lowest', '#8A8F98'], ['⬜ Milestone', 'Milestone', '#FF5C5C'], ['', 'No priority', 'transparent']];
+const PRIOS = [['P4', 'Critical', '#FF5C5C'], ['P3', 'High', '#FF9A3C'], ['P2', 'Medium', '#FFD43B'], ['P1', 'Low', '#39D98A'], ['P0', 'Optional', '#8A8F98'], ['', 'No priority', 'transparent']];   // Critical = a red flag for everyone; new tasks start with no priority
 function closePrioMenu() { const m = byId('obx-prio-menu'); if (m) m.remove(); document.removeEventListener('pointerdown', prioAway, true); }
 function prioAway(e) { if (!e.target.closest('#obx-prio-menu')) closePrioMenu(); }
 function openPrioMenu(sq) {

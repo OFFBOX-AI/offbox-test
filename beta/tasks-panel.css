@@ -5952,3 +5952,17 @@ button.obx-ix-date { font: inherit; border: 0; cursor: pointer; }
 /* v616: no resume buttons or glow on Today rows after the break (clutter) */
 .obx-bp { display: none !important; }
 body.obx-backpick .obx-dlist li.obx-bpli { animation: none !important; box-shadow: none !important; }
+/* v617 CRITICAL: a red flag that needs everyone's attention. The flag replaces the priority square, and the whole task gets
+   an emergency outline that pulses, in This week, in Today and in the task details */
+@keyframes obxCritPulse { 0%, 100% { box-shadow: inset 0 0 0 1.5px rgba(255,59,59,0.95), 0 0 0 0 rgba(255,59,59,0); } 50% { box-shadow: inset 0 0 0 1.5px #FF3B3B, 0 0 14px 2px rgba(255,59,59,0.55); } }
+@keyframes obxCritSweep { 0% { background-position: -150% 0; } 60%, 100% { background-position: 250% 0; } }
+@keyframes obxFlagWave { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg); } }
+.obx-prio.crit { width: 16px !important; height: 16px !important; background: transparent !important; box-shadow: none !important; animation: none !important; display: grid !important; place-items: center; overflow: visible !important; }
+.obx-prio.crit b { font-size: 13px; color: #FF3B3B; filter: drop-shadow(0 0 4px rgba(255,59,59,0.9)); transform-origin: 20% 90%; animation: obxFlagWave 0.9s ease-in-out infinite; }
+#obx-list .obx-row:has(.obx-prio.crit) { animation: obxCritPulse 1.6s ease-in-out infinite !important;
+  background-image: linear-gradient(135deg, transparent 40%, rgba(255,59,59,0.16) 50%, transparent 60%) !important; background-size: 250% 100% !important; }
+#obx-list .obx-row:has(.obx-prio.crit) .obx-text { position: relative; }
+#obx-people .obx-dlist li:has(.obx-prio.crit) { box-shadow: inset 0 0 0 1px rgba(255,59,59,0.85) !important; animation: obxCritPulse 1.6s ease-in-out infinite !important; }
+#obx-people .obx-dlist li:has(.obx-prio.crit) .bar { background: #FF3B3B !important; }
+.obx-status-menu ~ #obx-prio-menu .nil, #obx-prio-menu button[data-v="P4"] i { box-shadow: 0 0 6px rgba(255,59,59,0.8); }
+@media (prefers-reduced-motion: reduce) { #obx-list .obx-row:has(.obx-prio.crit), #obx-people .obx-dlist li:has(.obx-prio.crit), .obx-prio.crit b { animation: none !important; } }
