@@ -2736,14 +2736,15 @@ function taskType(t) { const v = String((t && t.type) || '').toLowerCase(); retu
 function msIsNow(t) { const d = todayStr(), a = String(t.start || t.deadline || '').slice(0, 10), b = String(t.deadline || t.start || '').slice(0, 10); return !!a && a <= d && d <= b; }
 const DOW1 = ['S', 'M', 'T', 'W', 'T', 'F', 'S'], DOW3 = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const dnum = d => Math.floor(Date.parse(String(d).slice(0, 10) + 'T00:00:00Z') / 864e5), dstr = n => new Date(n * 864e5).toISOString().slice(0, 10);
-function repOf(t) { const r = (t && t.rep) || {}; return { n: Math.min(52, Math.max(1, Number(r.n) || 1)), u: r.u === 'd' ? 'd' : 'w', days: Array.isArray(r.days) && r.days.length ? r.days.map(Number) : [new Date(dnum(repStart(t)) * 864e5).getUTCDay()], end: ['date', 'count'].includes(r.end) ? r.end : 'never', until: String(r.until || ''), count: Math.min(999, Math.max(1, Number(r.count) || 10)), time: /^\d{2}:\d{2}$/.test(r.time || '') ? r.time : '' }; }
+function repOf(t) { const r = (t && t.rep) || {}; return { md: Math.min(31, Math.max(1, Number(r.md) || new Date(dnum(repStart(t)) * 864e5).getUTCDate() || 1)), n: Math.min(52, Math.max(1, Number(r.n) || 1)), u: ['d', 'm'].includes(r.u) ? r.u : 'w', days: Array.isArray(r.days) && r.days.length ? r.days.map(Number) : [new Date(dnum(repStart(t)) * 864e5).getUTCDay()], end: ['date', 'count'].includes(r.end) ? r.end : 'never', until: String(r.until || ''), count: Math.min(999, Math.max(1, Number(r.count) || 10)), time: /^\d{2}:\d{2}$/.test(r.time || '') ? r.time : '' }; }
 function repStart(t) { return String((t && t.start) || startOf(t) || todayStr()).slice(0, 10); }
 // the days (day numbers) in [from, to] a routine comes up on
 function routineHits(t, from, to) {
   const r = repOf(t), s0 = dnum(repStart(t)), out = []; if (isNaN(s0)) return out;
   const last = r.end === 'date' && r.until ? Math.min(to, dnum(r.until)) : to, wk0 = s0 - new Date(s0 * 864e5).getUTCDay(); let cnt = 0;
   for (let d = s0; d <= last; d++) {
-    const hit = r.u === 'd' ? (d - s0) % r.n === 0 : (r.days.includes(new Date(d * 864e5).getUTCDay()) && Math.floor((d - wk0) / 7) % r.n === 0);
+    const dt = new Date(d * 864e5), mdays = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate(), s0d = new Date(s0 * 864e5);
+    const hit = r.u === 'm' ? (dt.getUTCDate() === Math.min(r.md, mdays) && ((dt.getUTCFullYear() - s0d.getUTCFullYear()) * 12 + dt.getUTCMonth() - s0d.getUTCMonth()) % r.n === 0) : r.u === 'd' ? (d - s0) % r.n === 0 : (r.days.includes(new Date(d * 864e5).getUTCDay()) && Math.floor((d - wk0) / 7) % r.n === 0);
     if (!hit) continue; cnt++; if (r.end === 'count' && cnt > r.count) break; if (d >= from) out.push(d);
   }
   return out;
@@ -2751,7 +2752,9 @@ function routineHits(t, from, to) {
 const routineOn = (t, day) => taskType(t) === 'routine' && !['done', 'cancelled'].includes(bucket(t.status)) && routineHits(t, dnum(day), dnum(day)).length > 0;
 const occOf = (t, day) => ((t && t.occ) || {})[day] || '';
 function repText(t, short) { const r = repOf(t); let x;
-  if (r.u === 'd') x = r.n === 1 ? 'EVERY DAY' : 'EVERY ' + r.n + ' DAYS';
+  const ord = n => n + (n % 10 === 1 && n !== 11 ? 'ST' : n % 10 === 2 && n !== 12 ? 'ND' : n % 10 === 3 && n !== 13 ? 'RD' : 'TH');
+  if (r.u === 'm') x = (r.n === 1 ? 'MONTHLY' : 'EVERY ' + r.n + ' MONTHS') + ' · ' + ord(r.md);
+  else if (r.u === 'd') x = r.n === 1 ? 'EVERY DAY' : 'EVERY ' + r.n + ' DAYS';
   else { const ds = r.days.slice().sort((a, b) => a - b), wd = ds.join() === '0,1,2,3,4' ? 'SUN-THU' : ds.map(d => DOW3[d]).join(' '); x = (r.n === 1 ? 'EVERY ' : 'EVERY ' + r.n + ' WKS · ') + wd; }
   return short ? x : x + (r.time ? ' · ' + t12(r.time) : ''); }
 function setOcc(t, day, v) { const o = { ...((t && t.occ) || {}) }; if (!v || o[day] === v) delete o[day]; else o[day] = v; write(t.id, { occ: o }, ['occ']); scheduleRender(); try { renderTodaySoon(); } catch (e) {} try { dayStripPaint(true); } catch (e) {} }
@@ -2800,7 +2803,8 @@ function openMenu(id, anchor, blockOnly) {
     } else if (ty === 'routine') {
       const r = RP, tday = todayStr(), tt = pr ? { ...t, rep: RP, start: todayStr() } : t, due = !pr && routineHits(tt, dnum(tday), dnum(tday)).length > 0, oc = occOf(t, tday);
       left = `<div class="obx-mset obx-rtset">
-        <div class="rh">EVERY</div><div class="rrow"><span class="stp"><button type="button" data-rn="-1">−</button><b>${r.n}</b><button type="button" data-rn="1">+</button></span><span class="seg"><button type="button" data-ru="d" class="${r.u === 'd' ? 'on' : ''}">${r.n > 1 ? 'DAYS' : 'DAY'}</button><button type="button" data-ru="w" class="${r.u === 'w' ? 'on' : ''}">${r.n > 1 ? 'WEEKS' : 'WEEK'}</button></span></div>
+        <div class="rh">EVERY</div><div class="rrow"><span class="stp"><button type="button" data-rn="-1">−</button><b>${r.n}</b><button type="button" data-rn="1">+</button></span><span class="seg"><button type="button" data-ru="d" class="${r.u === 'd' ? 'on' : ''}">${r.n > 1 ? 'DAYS' : 'DAY'}</button><button type="button" data-ru="w" class="${r.u === 'w' ? 'on' : ''}">${r.n > 1 ? 'WKS' : 'WEEK'}</button><button type="button" data-ru="m" class="${r.u === 'm' ? 'on' : ''}">${r.n > 1 ? 'MOS' : 'MONTH'}</button></span></div>
+        ${r.u === 'm' ? `<div class="rh">ON DAY</div><div class="rrow"><span class="stp"><button type="button" data-rmd="-1">−</button><b>${r.md}</b><button type="button" data-rmd="1">+</button></span><span class="rnote">${r.md > 28 ? 'short months: their last day' : 'of the month'}</span></div>` : ''}
         ${r.u === 'w' ? `<div class="rh">ON</div><div class="rdays">${DOW1.map((d, k) => `<button type="button" data-rd="${k}" class="${r.days.includes(k) ? 'on' : ''}${k >= 5 ? ' we' : ''}" title="${DOW3[k]}">${d}</button>`).join('')}</div>` : ''}
         <div class="rh">ENDS</div><div class="seg three"><button type="button" data-re="never" class="${r.end === 'never' ? 'on' : ''}">NEVER</button><button type="button" data-re="date" class="${r.end === 'date' ? 'on' : ''}">ON A DATE</button><button type="button" data-re="count" class="${r.end === 'count' ? 'on' : ''}">AFTER</button></div>
         ${r.end === 'date' ? `<div class="rdates"><label><span>LAST DAY</span><input type="date" data-rf="until" value="${esc(r.until)}"></label></div>` : r.end === 'count' ? `<div class="rrow"><span class="stp"><button type="button" data-rc="-1">−</button><b>${r.count}</b><button type="button" data-rc="1">+</button></span><span class="rnote">TIMES</span></div>` : ''}
@@ -2812,9 +2816,17 @@ function openMenu(id, anchor, blockOnly) {
     m.classList.toggle('has-types', !!types); m.classList.toggle('previewing', pr); m.dataset.ty = ty;
   };
   paint();
-  const place = () => { const r = anchor.isConnected ? anchor.getBoundingClientRect() : m.getBoundingClientRect(); m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8)) + 'px'; m.style.left = Math.min(Math.max(8, r.left), window.innerWidth - m.offsetWidth - 8) + 'px'; if (r.bottom + 4 + m.offsetHeight > window.innerHeight - 8) m.style.top = Math.max(8, r.top - m.offsetHeight - 4) + 'px'; };
+  let side = null, left0 = null;   // which side of the chip it opened on: it stays there while the content changes (no jumping)
+  const place = () => {
+    const r = anchor.isConnected ? anchor.getBoundingClientRect() : (side && side.r) || m.getBoundingClientRect(), H = window.innerHeight;
+    if (!side) { m.style.maxHeight = ''; const below = H - r.bottom - 12, above = r.top - 12; side = { down: m.offsetHeight <= below || below >= above, r }; left0 = Math.min(Math.max(8, r.left), window.innerWidth - m.offsetWidth - 8); }
+    m.style.left = Math.min(left0, window.innerWidth - m.offsetWidth - 8) + 'px';
+    if (side.down) { m.style.bottom = ''; m.style.top = (side.r.bottom + 4) + 'px'; m.style.maxHeight = (H - side.r.bottom - 12) + 'px'; }
+    else { m.style.top = ''; m.style.bottom = (H - side.r.top + 4) + 'px'; m.style.maxHeight = (side.r.top - 12) + 'px'; }
+    m.style.overflowY = m.scrollHeight > m.clientHeight + 1 ? 'auto' : '';
+  };
   const isPv = () => pv && pv !== taskType(t);
-  const setRep = p => { t = find(id) || t; if (isPv()) { dr.rep = { ...dr.rep, ...p }; paint(); place(); return; } const r = repOf(t), n = { ...r, ...p }; delete n.x; write(id, { rep: { n: n.n, u: n.u, days: n.days, end: n.end, until: n.until || '', count: n.count, time: n.time || '' } }, ['rep']); paint(); place(); };
+  const setRep = p => { t = find(id) || t; if (isPv()) { dr.rep = { ...dr.rep, ...p }; paint(); place(); return; } const r = repOf(t), n = { ...r, ...p }; delete n.x; write(id, { rep: { n: n.n, u: n.u, md: n.md, days: n.days, end: n.end, until: n.until || '', count: n.count, time: n.time || '' } }, ['rep']); paint(); place(); };
   m.addEventListener('change', e => { const x = e.target; t = find(id) || t;
     if (x.dataset.mf && isPv()) { dr.ms[x.dataset.mf] = x.value || ''; if (dr.ms.start && dr.ms.deadline && dr.ms.start > dr.ms.deadline) dr.ms.deadline = dr.ms.start; paint(); place(); return; }
     if (x.dataset.mf) { const v = x.value || ''; if (x.dataset.mf === 'start' && v && t.deadline && v > t.deadline) write(id, { start: v, deadline: v }, ['start', 'deadline']); else write(id, { [x.dataset.mf]: v }, [x.dataset.mf]); paint(); place(); scheduleRender(); }
@@ -2837,11 +2849,12 @@ function openMenu(id, anchor, blockOnly) {
       else if (b.dataset.s !== t.status) setStatus(t, b.dataset.s, el);
       scheduleRender(); closeMenu(); return; }
     if (b.dataset.ms) { if (b.dataset.ms === 'day' && t.start) write(id, { start: '' }, ['start']); if (b.dataset.ms === 'range' && !t.start) write(id, { start: t.deadline || todayStr(), deadline: t.deadline || todayStr() }, ['start', 'deadline']); paint(); place(); scheduleRender(); return; }
-    if (b.dataset.rn) { setRep({ n: Math.min(52, Math.max(1, repOf(t).n + Number(b.dataset.rn))) }); return; }
-    if (b.dataset.rc) { setRep({ count: Math.min(999, Math.max(1, repOf(t).count + Number(b.dataset.rc))) }); return; }
+    if (b.dataset.rn) { setRep({ n: Math.min(52, Math.max(1, (isPv() ? dr.rep : repOf(t)).n + Number(b.dataset.rn))) }); return; }
+    if (b.dataset.rmd) { setRep({ md: Math.min(31, Math.max(1, (isPv() ? dr.rep : (isPv() ? dr.rep : repOf(t))).md + Number(b.dataset.rmd))) }); return; }
+    if (b.dataset.rc) { setRep({ count: Math.min(999, Math.max(1, (isPv() ? dr.rep : repOf(t)).count + Number(b.dataset.rc))) }); return; }
     if (b.dataset.ru) { setRep({ u: b.dataset.ru }); return; }
-    if (b.dataset.rd) { const k = Number(b.dataset.rd), d0 = repOf(t).days, d1 = d0.includes(k) ? d0.filter(x => x !== k) : d0.concat(k).sort((a, c) => a - c); if (d1.length) setRep({ days: d1 }); return; }
-    if (b.dataset.re) { setRep({ end: b.dataset.re, until: b.dataset.re === 'date' ? (repOf(t).until || dstr(dnum(todayStr()) + 28)) : repOf(t).until }); return; }
+    if (b.dataset.rd) { const k = Number(b.dataset.rd), d0 = (isPv() ? dr.rep : repOf(t)).days, d1 = d0.includes(k) ? d0.filter(x => x !== k) : d0.concat(k).sort((a, c) => a - c); if (d1.length) setRep({ days: d1 }); return; }
+    if (b.dataset.re) { setRep({ end: b.dataset.re, until: b.dataset.re === 'date' ? ((isPv() ? dr.rep : repOf(t)).until || dstr(dnum(todayStr()) + 28)) : (isPv() ? dr.rep : repOf(t)).until }); return; }
     if (b.dataset.rtclr) { setRep({ time: '' }); return; }
     if (b.dataset.ro) { setOcc(t, todayStr(), b.dataset.ro); paint(); place(); return; }
     if (b.dataset.s && b.dataset.s.includes('|')) { const [s2, k2] = b.dataset.s.split('|'); if (!(bucket(cur) === 'blocked' && blockKind(t) === k2)) openBlockForm(t, s2, el, k2); }
