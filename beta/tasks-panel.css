@@ -5572,3 +5572,76 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-status-menu button.obx-mchip.ms-open { background: #141414 !important; color: #C9B8FF !important; box-shadow: inset 0 0 0 1px #A78BFA !important; animation: none !important; }
 .obx-status-menu button.obx-mchip.ms-open.ms-now { background: linear-gradient(rgba(167,139,250,0.38), rgba(167,139,250,0.38)), #141414 !important; color: #F1ECFF !important; }
 .obx-status-menu button.obx-mchip[style*="A78BFA"]:not(.ms-open) { background-color: #A78BFA !important; color: #0F0F0F !important; animation: none !important; }
+/* v576 milestone + routine settings inside the task menu */
+.obx-status-menu .obx-mset { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.08); font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; color: rgba(230,230,230,0.8); }
+.obx-status-menu .obx-rtset { margin-top: 0; padding-top: 0; border-top: none; }
+.obx-status-menu .obx-mset .rh { height: 14px; display: flex; align-items: flex-end; gap: 6px; font-size: 8px; letter-spacing: 1.5px; color: rgba(230,230,230,0.38); }
+.obx-status-menu .obx-mset .rh em { font-style: normal; letter-spacing: 0.5px; color: rgba(230,230,230,0.25); text-transform: lowercase; }
+.obx-status-menu .obx-mset .rnote { font: 500 9px/1.35 'IBM Plex Mono', monospace; letter-spacing: 0; color: rgba(230,230,230,0.45); }
+.obx-status-menu .obx-mset .seg { display: flex; gap: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); }
+.obx-status-menu .obx-mset .seg button, .obx-status-menu .obx-mset .rdays button, .obx-status-menu .obx-mset .stp button, .obx-status-menu .obx-mset .clr, .obx-status-menu .obx-mset .rfoot button { flex: 1; height: 24px; padding: 0 6px; margin: 0; border: none; border-radius: 0; background: transparent; color: rgba(230,230,230,0.6); font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px; transition: background 0.12s ease, color 0.12s ease; }
+.obx-status-menu .obx-mset .seg button:hover, .obx-status-menu .obx-mset .rdays button:hover, .obx-status-menu .obx-mset .stp button:hover { background: rgba(255,255,255,0.07); color: #fff; }
+.obx-status-menu .obx-mset .seg button.on { background: var(--tyc, #39D98A); color: #0F0F0F; }
+.obx-status-menu[data-ty="milestone"] .obx-mset { --tyc: #A78BFA; }
+.obx-status-menu .obx-mset .seg.two button.sk.on { background: repeating-linear-gradient(45deg, #E6E6E6 0 5px, #BDBDBD 5px 10px); color: #0F0F0F; }
+.obx-status-menu .obx-mset .rrow { display: flex; align-items: center; gap: 6px; }
+.obx-status-menu .obx-mset .stp { display: inline-flex; align-items: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); }
+.obx-status-menu .obx-mset .stp button { flex: none; width: 22px; padding: 0; font-size: 12px; }
+.obx-status-menu .obx-mset .stp b { min-width: 22px; text-align: center; font-size: 11px; color: #E6E6E6; }
+.obx-status-menu .obx-mset .rrow .seg { flex: 1; }
+.obx-status-menu .obx-mset .rdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.obx-status-menu .obx-mset .rdays button { height: 22px; padding: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); }
+.obx-status-menu .obx-mset .rdays button.we:not(.on) { color: rgba(230,230,230,0.28); }
+.obx-status-menu .obx-mset .rdays button.on { background: #39D98A; color: #0F0F0F; box-shadow: none; }
+.obx-status-menu .obx-mset .rdates { display: flex; gap: 4px; }
+.obx-status-menu .obx-mset .rdates label { flex: 1; display: flex; flex-direction: column; gap: 3px; font-size: 8px; letter-spacing: 1.5px; color: rgba(230,230,230,0.38); }
+.obx-status-menu .obx-mset input[type="date"], .obx-status-menu .obx-mset input[type="time"] { width: 100%; min-width: 0; height: 24px; box-sizing: border-box; padding: 0 6px; border: none; border-radius: 0; background: rgba(255,255,255,0.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); color: #E6E6E6; font: 600 10px/1 'IBM Plex Mono', monospace; color-scheme: dark; }
+.obx-status-menu .obx-mset input:focus { outline: none; box-shadow: inset 0 0 0 1px var(--tyc, #39D98A); }
+.obx-status-menu .obx-mset .rrow input[type="time"] { flex: 1; }
+.obx-status-menu .obx-mset .clr { flex: none; width: 24px; padding: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); }
+.obx-status-menu .obx-mset .rfoot { margin-top: 2px; display: flex; }
+.obx-status-menu .obx-mset .rfoot button { box-shadow: inset 0 0 0 1px rgba(255,107,107,0.3); color: #FF8A8A; }
+.obx-status-menu .obx-mset .rfoot button:hover { background: rgba(255,107,107,0.12); color: #FFB3B3; }
+.obx-status-menu .obx-mset .seg.two button.ok:not(.on):hover { color: #39D98A; }
+/* cards and details: milestone chips purple (upcoming outline, now tinted, done solid); routine chips green, notched */
+.ty-milestone > .obx-chip { --s: #A78BFA !important; background: #141414 !important; color: #C9B8FF !important; box-shadow: inset 0 0 0 1px #A78BFA !important; animation: none !important; }
+.ty-milestone.ms-now > .obx-chip { background: linear-gradient(rgba(167,139,250,0.38), rgba(167,139,250,0.38)), #141414 !important; color: #F1ECFF !important; }
+.ty-milestone.ms-done > .obx-chip { background: #A78BFA !important; color: #0F0F0F !important; }
+.ty-routine > .obx-chip { --s: #39D98A !important; background: rgba(57,217,138,0.16) !important; color: #9BEFC4 !important; box-shadow: inset 0 0 0 1px rgba(57,217,138,0.55) !important; animation: none !important; clip-path: polygon(0 0, calc(50% - 8px) 0, calc(50% - 6px) 2px, calc(50% + 6px) 2px, calc(50% + 8px) 0, 100% 0, 100% 100%, calc(50% + 8px) 100%, calc(50% + 6px) calc(100% - 2px), calc(50% - 6px) calc(100% - 2px), calc(50% - 8px) 100%, 0 100%) !important; }
+.obx-ix-pill.ty-milestone { background: #141414 !important; color: #C9B8FF !important; box-shadow: inset 0 0 0 1px #A78BFA !important; }
+.obx-ix-pill.ty-routine { background: rgba(57,217,138,0.16) !important; color: #9BEFC4 !important; box-shadow: inset 0 0 0 1px rgba(57,217,138,0.55) !important; }
+.obx-ix-rep { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; color: #9BEFC4; background: rgba(57,217,138,0.08); white-space: nowrap; }
+/* Today: a routine row ticks right there: SKIP and ✓ (with its time) on the right */
+#obx-today li.k-routine .bar, #obx-today li.k-rdone .bar, #obx-today li.k-rskip .bar { background: #39D98A !important; }
+#obx-today li.k-rskip .bar { background: repeating-linear-gradient(45deg, rgba(230,230,230,0.5) 0 2px, transparent 2px 4px) !important; }
+#obx-today li.k-rdone .tx, #obx-today li.k-rskip .tx { opacity: 0.55; text-decoration: line-through; }
+#obx-today .obx-rtb, #obx-today .obx-rtd { display: inline-flex; align-items: center; gap: 4px; height: 16px; padding: 0 6px; margin: 0; border: none; border-radius: 0; background: transparent; font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; cursor: pointer; white-space: nowrap; transition: background 0.12s ease, color 0.12s ease; }
+#obx-today .obx-rtb.sk { color: rgba(230,230,230,0.4); }
+#obx-today .obx-rtb.sk:hover { color: #E6E6E6; background: rgba(255,255,255,0.08); }
+#obx-today .obx-rtb.ok { color: #39D98A; box-shadow: inset 0 0 0 1px rgba(57,217,138,0.6); }
+#obx-today .obx-rtb.ok:hover { background: #39D98A; color: #0F0F0F; }
+#obx-today .obx-rtb.ok .tm { font-weight: 600; }
+#obx-today .obx-rtd.ok { color: #39D98A; }
+#obx-today .obx-rtd.sk { color: rgba(230,230,230,0.45); }
+#obx-today .obx-rtd:hover { background: rgba(255,255,255,0.06); }
+/* v576 DAY STRIP at the bottom of Today: slim, grows on hover to show the hours */
+#obx-today { display: flex; flex-direction: column; }
+#obx-today .obx-people-wrap { flex: 1 1 auto; min-height: 0; }
+.obx-daystrip { flex: none; position: relative; padding: 10px 12px 8px; border-top: 1px solid rgba(255,255,255,0.06); }
+#obx-today.collapsed .obx-daystrip { display: none; }
+.obx-daystrip .ds-bar { position: relative; height: 4px; background-color: rgba(255,255,255,0.04); transition: height 0.18s cubic-bezier(.2,.9,.3,1.2); }
+.obx-daystrip:hover .ds-bar { height: 8px; }
+.obx-daystrip .ds-dim, .obx-daystrip .ds-fill { position: absolute; inset: 0; pointer-events: none; }
+.obx-daystrip .ds-fill { clip-path: inset(0 100% 0 0); transition: clip-path 0.6s linear; }
+.obx-daystrip .ds-now { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #FFFFFF; box-shadow: 0 0 6px rgba(255,255,255,0.8); pointer-events: none; z-index: 2; }
+.obx-daystrip .ds-mk { position: absolute; z-index: 3; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; padding: 0; border: none; border-radius: 0; cursor: pointer; background: repeating-linear-gradient(45deg, rgba(57,217,138,0.9) 0 2px, rgba(57,217,138,0.25) 2px 4px); clip-path: polygon(0 0, calc(50% - 4px) 0, calc(50% - 2px) 2px, calc(50% + 2px) 2px, calc(50% + 4px) 0, 100% 0, 100% 100%, calc(50% + 4px) 100%, calc(50% + 2px) calc(100% - 2px), calc(50% - 2px) calc(100% - 2px), calc(50% - 4px) 100%, 0 100%); transition: transform 0.14s cubic-bezier(.2,.9,.3,1.2); }
+.obx-daystrip .ds-mk.done { background: #39D98A; }
+.obx-daystrip .ds-mk.skip { background: repeating-linear-gradient(45deg, rgba(230,230,230,0.7) 0 2px, rgba(230,230,230,0.15) 2px 4px); }
+.obx-daystrip .ds-mk:hover { transform: scale(1.35); }
+.obx-daystrip .ds-mk .av { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -2px); opacity: 0; pointer-events: none; }
+.obx-daystrip .ds-mk { overflow: visible; }
+.obx-daystrip .ds-hrs { position: relative; height: 0; opacity: 0; overflow: hidden; transition: height 0.18s ease, opacity 0.18s ease; }
+.obx-daystrip:hover .ds-hrs { height: 12px; opacity: 1; }
+.obx-daystrip .ds-hrs i { position: absolute; top: 3px; transform: translateX(-50%); font: 600 8px/1 'IBM Plex Mono', monospace; font-style: normal; color: rgba(230,230,230,0.4); }
+.obx-daystrip .ds-hrs i:first-child { transform: none; }
+.obx-daystrip .ds-hrs i:last-child { transform: translateX(-100%); }

@@ -161,7 +161,8 @@ function mount() {
       <div class="obx-today ${st.todayCollapsed ? 'collapsed' : ''}" id="obx-today">
         <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today</span><span class="obx-hgap"></span><button type="button" class="obx-foldall" id="obx-goals-fold" title="Fold everyone"><i class="ti ti-chevrons-up"></i></button><span class="obx-count-pill" id="obx-goal-count">-</span></div>
         <div class="obx-people-wrap"><div id="obx-people"></div></div>
-      </div>
+      <div class="obx-daystrip" id="obx-daystrip"></div>
+    </div>
       <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion" aria-label="Open in Notion"><img src="notion-logo.png" alt="" width="18" height="18"></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
         </div>
       </div>
@@ -1807,9 +1808,9 @@ async function paintInfo(fresh) {
   if (t.notionUrl) { open.href = t.notionUrl; open.hidden = false; } else open.hidden = true;
   const b = bk(t), today = todayStr();
   const owner = ownerOf(t), helpers = (t.assigneeEmails || []).slice(1);
-  const sig = [t.id, t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId].join('|');
+  const sig = [t.id, t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId, t.type || '', JSON.stringify(t.rep || ''), t.start || ''].join('|');
   if (body.dataset.sig !== sig || fresh) {
-    const lbl = b === 'blocked' ? blockLabel(t) : LABEL[b] || t.status;
+    const lbl = typeLbl(t, b) || (b === 'blocked' ? blockLabel(t) : LABEL[b] || t.status), tyc = taskType(t) === 'milestone' ? COLOR.milestone : taskType(t) === 'routine' ? COLOR.done : '';
     const late = b !== 'done' && t.deadline && t.deadline < today, due = b !== 'done' && t.deadline === today;
     const keep = body.querySelector('.obx-info-content'), keepHTML = keep && body.dataset.sig && body.dataset.sig.split('|')[0] === t.id ? keep.innerHTML : '';
     body.dataset.sig = sig;
@@ -1820,7 +1821,7 @@ async function paintInfo(fresh) {
     const html = `
       <div class="obx-ix-title">${iconHTML(t.icon)}<div class="obx-ix-tx"><div class="obx-ix-name" contenteditable="plaintext-only" spellcheck="false" data-ph="Untitled">${esc(t.name)}</div>${crumbHTML(t)}</div></div>
       <div class="obx-ix-bar">
-        <button type="button" class="obx-ix-pill" data-act="status" style="--s:${COLOR[b]}" title="Status">${esc(lbl)}<i class="ti ti-chevron-down"></i></button>
+        <button type="button" class="obx-ix-pill${tyc ? ' ty-' + taskType(t) : ''}" data-act="status" style="--s:${tyc || COLOR[b]}" title="Status and type">${esc(lbl)}<i class="ti ti-chevron-down"></i></button>${taskType(t) === 'routine' ? `<span class="obx-ix-rep" title="Repeats">${esc(repText(t))}</span>` : ''}
         <label class="obx-ix-date${late ? ' late' : due ? ' today' : ''}${t.deadline ? '' : ' empty'}" title="Due date"><i class="ti ti-calendar"></i><span>${esc(due0)}</span><input type="date" data-act="date" value="${esc(t.deadline || '')}"></label>
         <button type="button" class="obx-ix-pick" data-act="owner" title="Owner">${owner ? `${avatarHTML(canonical(owner), 'sm')}<span>${esc(String(nameOf(canonical(owner)) || '').split(/\s+-\s+|\s+/)[0] || 'Owner')}</span>` : '<span class="ph">Owner</span>'}</button>
         <span class="obx-ix-helpers" title="Helpers">${helpers.map(h => `<button type="button" class="obx-ix-h" data-act="rmhelper" data-email="${esc(h)}" title="${esc(nameOf(h))} (click to remove)">${avatarHTML(h, 'sm')}</button>`).join('')}<button type="button" class="obx-ix-add" data-act="addhelper" title="Add a helper"><i class="ti ti-user-plus"></i></button></span>
@@ -2248,7 +2249,8 @@ function paintRow(el, t) {
   if (t._pending) mark = '<i class="obx-mark pending" title="Saving"></i>';
   else if (t.syncError) mark = `<i class="obx-mark err" title="${esc('Notion: ' + t.syncError + ' (retrying)')}"></i>`;
   else if (t.dirty) mark = '<i class="obx-mark live" title="Saved. Notion updates within a minute"></i>';
-  const lbl = b === 'blocked' ? blockLabel(t) : LABEL[b];
+  const lbl = typeLbl(t, b) || (b === 'blocked' ? blockLabel(t) : LABEL[b]);
+  el.classList.toggle('ty-milestone', taskType(t) === 'milestone'); el.classList.toggle('ty-routine', taskType(t) === 'routine'); el.classList.toggle('ms-now', taskType(t) === 'milestone' && b !== 'done' && msIsNow(t)); el.classList.toggle('ms-done', taskType(t) === 'milestone' && b === 'done');
   /* blocked: the blocker's photo sits inside the blocked timer (one element, no name) */
   const off = b !== 'done' ? offState((t.assigneeEmails || [])[0] || '') : null;
   // time off shows once, on the person in Today's goals; the cards stay clean
@@ -2440,19 +2442,24 @@ function activityOf(p) { const ids = [p.email, ...(p.alt || [])]; let best = nul
 function agoTxt(ts) { const sec = ts && (ts.seconds || (Date.parse(ts) / 1000)); if (!sec) return ''; const m = Math.max(0, Math.round((Date.now() / 1000 - sec) / 60)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + 'h ago'; }
 const HEAD_LBL = { blocked: 'BLOCKED', active: 'ACTIVE', parked: 'PAUSED', plan: 'TODAY', tomorrow: 'TOMORROW', done: 'DONE' }; /* Today: a Done task shows how long it took (time on the clock while Active) instead of the word DONE */
 function tookTxt(t) { const ms = actTotal(t); if (!(ms > 0)) return ''; const m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60), r = m % 60; return h ? (r ? h + 'h ' + r + 'm' : h + 'h') : m + 'm'; }
-function headLbl(t, k) { if (k === 'done') { const x = tookTxt(t); if (x) return `<span class="obx-took" title="Took ${x} on the clock"><i class="ti ti-clock-check"></i>${x}</span>`; } return HEAD_LBL[k] || ''; };
+function headLbl(t, k) {
+  if (k === 'routine') { const r = repOf(t); return `<button type="button" class="obx-rtb sk" data-rt="skip" title="Skip this time">SKIP</button><button type="button" class="obx-rtb ok" data-rt="done" title="Done for today">${r.time ? `<span class="tm">${esc(t12(r.time))}</span>` : ''}<i class="ti ti-check"></i></button>`; }
+  if (k === 'rdone') return `<button type="button" class="obx-rtd ok" data-rt="done" title="Done today (click to undo)"><i class="ti ti-repeat"></i>DONE</button>`;
+  if (k === 'rskip') return `<button type="button" class="obx-rtd sk" data-rt="skip" title="Skipped today (click to undo)">SKIPPED</button>`;
+  if (k === 'done') { const x = tookTxt(t); if (x) return `<span class="obx-took" title="Took ${x} on the clock"><i class="ti ti-clock-check"></i>${x}</span>`; } return HEAD_LBL[k] || ''; };
 // One person's day, most important first: blocked, active, planned, pushed to tomorrow, done (struck through).
 function dayItems(p, tday) {
   const act = activityOf(p), mine = [p.email, ...(p.alt || [])].some(e => isMeEmail(e));
   const chk = mine ? (st.plan.check || {}) : ((act && act.day === tday && act.check) || {});
-  const order = { blocked: 0, active: 1, parked: 1.5, plan: 2, tomorrow: 3, done: 4 };
+  const order = { blocked: 0, active: 1, parked: 1.5, routine: 1.8, plan: 2, tomorrow: 3, rskip: 3.9, done: 4, rdone: 4 };
   const pl = planOf(p, tday), has = new Set(pl.map(t => t.id)), who = [p.email, ...(p.alt || [])].map(canonical);
   // a task you own that is blocked always shows under your name, so its blocker has something to point at
   const gone = isMeEmail(p.email) ? new Set((st.plan && st.plan.removed) || []) : new Set();
-  allTasks().forEach(t => { if (!has.has(t.id) && !t.archived && !isParent(t) && (!gone.has(t.id) || bucket(t.status) === 'active') && who.includes(canonical(ownerOf(t))) && (bucket(t.status) === 'active' || bk(t) === 'parked' || (bucket(t.status) === 'blocked' && hasBlock(t)))) { pl.push(t); has.add(t.id); } });   // Paused shows too   // Active is today for everyone, even before they open the page
+  allTasks().forEach(t => { if (!has.has(t.id) && !t.archived && !isParent(t) && (!gone.has(t.id) || bucket(t.status) === 'active') && who.includes(canonical(ownerOf(t))) && (bucket(t.status) === 'active' || bk(t) === 'parked' || (bucket(t.status) === 'blocked' && hasBlock(t)) || routineOn(t, tday))) { pl.push(t); has.add(t.id); } });   // Paused shows too   // Active is today for everyone, even before they open the page
   // a task shows only under its owner: never a second copy under a helper, or under whoever blocked or solved it (the unblocker's row is drawn separately while it is blocked)
   return pl.filter(t => who.includes(canonical(ownerOf(t) || ''))).map(t => {
     const b = bucket(t.status), c = chk[t.id];
+    if (taskType(t) === 'routine' && routineOn(t, tday)) { const o = occOf(t, tday); return { t, k: o === 'done' ? 'rdone' : o === 'skip' ? 'rskip' : 'routine' }; }
     const k = b === 'done' ? 'done' : b === 'blocked' ? 'blocked' : b === 'active' ? 'active' : bk(t) === 'parked' ? 'parked' : (c && c.level && c.level !== 'fully' ? 'tomorrow' : 'plan');
     return { t, k };
   }).sort((a, b) => order[a.k] - order[b.k]);
@@ -2664,6 +2671,10 @@ async function write(id, fields, dirtyFields, quiet) {
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
 function hasBlock(t) { return !!(t && t.block && t.block.by && String(t.block.why || '').trim()); }
 function setStatus(t, status, el, force) {
+  if (t && taskType(t) !== 'work' && ['ACTIVE', 'PARKED'].includes(status)) { toast(taskType(t) === 'milestone' ? 'A milestone has no timer: it is Upcoming, Now or Done.' : 'A routine has no timer: tick it Done or Skipped each time.'); scheduleRender(); return; }
+  return setStatus0(t, status, el, force);
+}
+function setStatus0(t, status, el, force) {
   // Parked is To do in Notion, with a flag here: the task keeps its time and sits under Parked
   if (status === 'PARKED') { if (!t) return; if (bucket(t.status) === 'active' && typeof tmCloseAct === 'function') { tmSave(t, { ...tmCloseAct(t, Date.now()), parked: true }); } else if (typeof tmSave === 'function') tmSave(t, { parked: true }); status = 'TODO'; force = true; if (bucket(t.status) === 'todo') { scheduleRender(); return; } }
   else if (t && t.parked && status !== 'TODO' || (t && t.parked && status === 'TODO' && !force)) { if (typeof tmSave === 'function') tmSave(t, { parked: false }); }
@@ -2723,10 +2734,34 @@ function startRename(id, el) {
 const TASK_TYPES = ['work', 'milestone', 'routine'];
 function taskType(t) { const v = String((t && t.type) || '').toLowerCase(); return TASK_TYPES.includes(v) ? v : 'work'; }
 function msIsNow(t) { const d = todayStr(), a = String(t.start || t.deadline || '').slice(0, 10), b = String(t.deadline || t.start || '').slice(0, 10); return !!a && a <= d && d <= b; }
+const DOW1 = ['S', 'M', 'T', 'W', 'T', 'F', 'S'], DOW3 = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const dnum = d => Math.floor(Date.parse(String(d).slice(0, 10) + 'T00:00:00Z') / 864e5), dstr = n => new Date(n * 864e5).toISOString().slice(0, 10);
+function repOf(t) { const r = (t && t.rep) || {}; return { n: Math.min(52, Math.max(1, Number(r.n) || 1)), u: r.u === 'd' ? 'd' : 'w', days: Array.isArray(r.days) && r.days.length ? r.days.map(Number) : [new Date(dnum(repStart(t)) * 864e5).getUTCDay()], end: ['date', 'count'].includes(r.end) ? r.end : 'never', until: String(r.until || ''), count: Math.min(999, Math.max(1, Number(r.count) || 10)), time: /^\d{2}:\d{2}$/.test(r.time || '') ? r.time : '' }; }
+function repStart(t) { return String((t && t.start) || startOf(t) || todayStr()).slice(0, 10); }
+// the days (day numbers) in [from, to] a routine comes up on
+function routineHits(t, from, to) {
+  const r = repOf(t), s0 = dnum(repStart(t)), out = []; if (isNaN(s0)) return out;
+  const last = r.end === 'date' && r.until ? Math.min(to, dnum(r.until)) : to, wk0 = s0 - new Date(s0 * 864e5).getUTCDay(); let cnt = 0;
+  for (let d = s0; d <= last; d++) {
+    const hit = r.u === 'd' ? (d - s0) % r.n === 0 : (r.days.includes(new Date(d * 864e5).getUTCDay()) && Math.floor((d - wk0) / 7) % r.n === 0);
+    if (!hit) continue; cnt++; if (r.end === 'count' && cnt > r.count) break; if (d >= from) out.push(d);
+  }
+  return out;
+}
+const routineOn = (t, day) => taskType(t) === 'routine' && !['done', 'cancelled'].includes(bucket(t.status)) && routineHits(t, dnum(day), dnum(day)).length > 0;
+const occOf = (t, day) => ((t && t.occ) || {})[day] || '';
+function repText(t, short) { const r = repOf(t); let x;
+  if (r.u === 'd') x = r.n === 1 ? 'EVERY DAY' : 'EVERY ' + r.n + ' DAYS';
+  else { const ds = r.days.slice().sort((a, b) => a - b), wd = ds.join() === '0,1,2,3,4' ? 'SUN-THU' : ds.map(d => DOW3[d]).join(' '); x = (r.n === 1 ? 'EVERY ' : 'EVERY ' + r.n + ' WKS · ') + wd; }
+  return short ? x : x + (r.time ? ' · ' + t12(r.time) : ''); }
+function setOcc(t, day, v) { const o = { ...((t && t.occ) || {}) }; if (!v || o[day] === v) delete o[day]; else o[day] = v; write(t.id, { occ: o }, ['occ']); scheduleRender(); try { renderTodaySoon(); } catch (e) {} try { dayStripPaint(true); } catch (e) {} }
+// what a task's status chip says, by its type
+function typeLbl(t, b) { const ty = taskType(t); if (ty === 'milestone') return b === 'done' ? 'DONE' : b === 'backlog' ? 'BACKLOG' : msIsNow(t) ? 'NOW' : 'UPCOMING'; if (ty === 'routine' && !['done', 'backlog', 'cancelled'].includes(b)) return 'ROUTINE'; return null; }
 function setTaskType(t, nt) {
   if (!TASK_TYPES.includes(nt)) return;
   const patch = { type: nt };
-  if (nt === 'milestone' && ['active', 'blocked'].includes(bucket(t.status))) patch.status = 'TODO';   // a milestone has no timer: it is Upcoming, Now or Done
+  if (nt !== 'work' && ['active', 'blocked'].includes(bucket(t.status))) patch.status = 'TODO';   // milestones and routines have no timer
+  if (nt === 'routine' && !t.rep) patch.rep = { n: 1, u: 'w', days: [new Date(dnum(todayStr()) * 864e5).getUTCDay()], end: 'never' };
   write(t.id, patch, Object.keys(patch));
   toast(nt === 'work' ? 'Now a work task' : nt === 'milestone' ? 'Now a milestone' : 'Now a routine');
 }
@@ -2745,23 +2780,53 @@ function openMenu(id, anchor, blockOnly) {
   const small = (t.notionUrl ? '<button type="button" data-a="notion" title="Open in Notion"><img src="notion-logo.png" alt="" width="12" height="12">Notion</button>' : '')
     + '<button type="button" data-a="trash" class="danger" title="Move to the trash (restorable)"><i class="ti ti-trash"></i>Trash</button>';
   // task menu: status on the left, the task's type on the side (Work by default, Milestone, Routine)
-  const ty = taskType(t), tcard = (k, l) => `<button type="button" data-ty="${k}" class="obx-tycard ty-${k}${ty === k ? ' cur' : ''}" title="${l}"><i class="tyi"></i><span>${l}</span></button>`;
-  const types = isParent(t) ? '' : `<div class="obx-mtypes"><span class="obx-mth">TYPE</span>${tcard('work', 'WORK') + tcard('milestone', 'MILESTONE') + tcard('routine', 'ROUTINE')}</div>`;
-  const msNow = ty === 'milestone' && msIsNow(t);
-  const list = ty === 'milestone' ? it('DONE', 'DONE', COLOR.milestone) + it('TODO', msNow ? 'NOW' : 'UPCOMING', COLOR.milestone, 'ms-open' + (msNow ? ' ms-now' : '')) + it('Backlog', 'BACKLOG', COLOR.backlog)
-    : it('DONE', 'DONE', COLOR.done) + it('ACTIVE', 'ACTIVE', COLOR.active) + it('PARKED', 'PAUSED', COLOR.parked) + blockers + it('TODO', 'TO DO', COLOR.todo) + it('Backlog', 'BACKLOG', COLOR.backlog);
-  m.innerHTML = blockOnly ? `<div class="obx-mlist">${blockers}</div>` : `<div class="obx-mrow"><div class="obx-mcol"><div class="obx-mlist">${list}</div><div class="obx-msmall">${small}</div></div>${types}</div>`;
-  if (types) m.classList.add('has-types');
+  const tcard = (k, l, ty) => `<button type="button" data-ty="${k}" class="obx-tycard ty-${k}${ty === k ? ' cur' : ''}" title="${l}"><i class="tyi"></i><span>${l}</span></button>`;
+  const paint = () => {
+    const ty = taskType(t), types = isParent(t) ? '' : `<div class="obx-mtypes"><span class="obx-mth">TYPE</span>${tcard('work', 'WORK', ty) + tcard('milestone', 'MILESTONE', ty) + tcard('routine', 'ROUTINE', ty)}</div>`;
+    const cur2 = t.status, it2 = (s2, label, color, cls) => `<button type="button" data-s="${esc(s2)}" class="obx-chip obx-mchip${cls ? ' ' + cls : ''}${s2 === cur2 ? ' cur' : ''}" style="--s:${color}">${MENU_IC[String(s2).split('|').pop()] ? `<i class="ti ${MENU_IC[String(s2).split('|').pop()]}"></i>` : ''}${esc(label)}</button>`;
+    let left;
+    if (ty === 'milestone') {
+      const now = msIsNow(t), range = !!t.start, b0 = bucket(cur2);
+      left = `<div class="obx-mlist">${it2('DONE', 'DONE', COLOR.milestone) + `<button type="button" data-s="TODO" class="obx-chip obx-mchip ms-open${now ? ' ms-now' : ''}${b0 !== 'done' && b0 !== 'backlog' ? ' cur' : ''}" style="--s:${COLOR.milestone}"><i class="ti ${now ? 'ti-flag-filled' : 'ti-flag'}"></i>${now ? 'NOW' : 'UPCOMING'}</button>` + it2('Backlog', 'BACKLOG', COLOR.backlog)}</div>
+        <div class="obx-mset"><div class="rh">WHEN</div><div class="seg"><button type="button" data-ms="day" class="${range ? '' : 'on'}">ONE DAY</button><button type="button" data-ms="range" class="${range ? 'on' : ''}">RANGE</button></div>
+        <div class="rdates">${range ? `<label><span>FROM</span><input type="date" data-mf="start" value="${esc(t.start || '')}"></label>` : ''}<label><span>${range ? 'TO' : 'ON'}</span><input type="date" data-mf="deadline" value="${esc(t.deadline || '')}"></label></div>
+        <div class="rnote">No timer, no hours: it marks a moment.</div></div>`;
+    } else if (ty === 'routine') {
+      const r = repOf(t), tday = todayStr(), due = routineHits(t, dnum(tday), dnum(tday)).length > 0, oc = occOf(t, tday);
+      left = `<div class="obx-mset obx-rtset">
+        <div class="rh">EVERY</div><div class="rrow"><span class="stp"><button type="button" data-rn="-1">−</button><b>${r.n}</b><button type="button" data-rn="1">+</button></span><span class="seg"><button type="button" data-ru="d" class="${r.u === 'd' ? 'on' : ''}">${r.n > 1 ? 'DAYS' : 'DAY'}</button><button type="button" data-ru="w" class="${r.u === 'w' ? 'on' : ''}">${r.n > 1 ? 'WEEKS' : 'WEEK'}</button></span></div>
+        ${r.u === 'w' ? `<div class="rh">ON</div><div class="rdays">${DOW1.map((d, k) => `<button type="button" data-rd="${k}" class="${r.days.includes(k) ? 'on' : ''}${k >= 5 ? ' we' : ''}" title="${DOW3[k]}">${d}</button>`).join('')}</div>` : ''}
+        <div class="rh">ENDS</div><div class="seg three"><button type="button" data-re="never" class="${r.end === 'never' ? 'on' : ''}">NEVER</button><button type="button" data-re="date" class="${r.end === 'date' ? 'on' : ''}">ON A DATE</button><button type="button" data-re="count" class="${r.end === 'count' ? 'on' : ''}">AFTER</button></div>
+        ${r.end === 'date' ? `<div class="rdates"><label><span>LAST DAY</span><input type="date" data-rf="until" value="${esc(r.until)}"></label></div>` : r.end === 'count' ? `<div class="rrow"><span class="stp"><button type="button" data-rc="-1">−</button><b>${r.count}</b><button type="button" data-rc="1">+</button></span><span class="rnote">TIMES</span></div>` : ''}
+        <div class="rh">TIME <em>optional</em></div><div class="rrow"><input type="time" data-rf="time" value="${esc(r.time)}">${r.time ? '<button type="button" class="clr" data-rtclr="1" title="No time">✕</button>' : ''}</div>
+        <div class="rh">TODAY</div>${due ? `<div class="seg two"><button type="button" data-ro="done" class="ok${oc === 'done' ? ' on' : ''}"><i class="ti ti-check"></i>DONE</button><button type="button" data-ro="skip" class="sk${oc === 'skip' ? ' on' : ''}">SKIPPED</button></div>` : `<div class="rnote">Not on today. Next: ${(d => d ? fmtDay(dstr(d)) : 'none')(routineHits(t, dnum(tday) + 1, dnum(tday) + 400)[0])}</div>`}
+        <div class="rfoot"><button type="button" data-s="DONE" class="end">END ROUTINE</button></div></div>`;
+    } else left = `<div class="obx-mlist">${it2('DONE', 'DONE', COLOR.done) + it2('ACTIVE', 'ACTIVE', COLOR.active) + it2('PARKED', 'PAUSED', COLOR.parked) + blockers + it2('TODO', 'TO DO', COLOR.todo) + it2('Backlog', 'BACKLOG', COLOR.backlog)}</div>`;
+    m.innerHTML = blockOnly ? `<div class="obx-mlist">${blockers}</div>` : `<div class="obx-mrow"><div class="obx-mcol">${left}<div class="obx-msmall">${small}</div></div>${types}</div>`;
+    m.classList.toggle('has-types', !!types); m.dataset.ty = ty;
+  };
+  paint();
+  const place = () => { const r = anchor.isConnected ? anchor.getBoundingClientRect() : m.getBoundingClientRect(); m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8)) + 'px'; m.style.left = Math.min(Math.max(8, r.left), window.innerWidth - m.offsetWidth - 8) + 'px'; if (r.bottom + 4 + m.offsetHeight > window.innerHeight - 8) m.style.top = Math.max(8, r.top - m.offsetHeight - 4) + 'px'; };
+  const setRep = p => { const r = repOf(t), n = { ...r, ...p }; delete n.x; write(id, { rep: { n: n.n, u: n.u, days: n.days, end: n.end, until: n.until || '', count: n.count, time: n.time || '' } }, ['rep']); paint(); place(); };
+  m.addEventListener('change', e => { const x = e.target;
+    if (x.dataset.mf) { const v = x.value || ''; if (x.dataset.mf === 'start' && v && t.deadline && v > t.deadline) write(id, { start: v, deadline: v }, ['start', 'deadline']); else write(id, { [x.dataset.mf]: v }, [x.dataset.mf]); paint(); place(); scheduleRender(); }
+    if (x.dataset.rf) setRep({ [x.dataset.rf]: x.value || '' });
+  });
   document.body.appendChild(m);
-  const r = anchor.getBoundingClientRect();
-  m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8)) + 'px';
-  m.style.left = Math.min(Math.max(8, r.left), window.innerWidth - m.offsetWidth - 8) + 'px';
-  if (r.bottom + 4 + m.offsetHeight > window.innerHeight - 8) m.style.top = Math.max(8, r.top - m.offsetHeight - 4) + 'px';
+  place();
   setFocus(id); if (typeof haptic === 'function') haptic(6);
   m.onclick = e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const el = st.rows.get(id);
-    if (b.dataset.ty) { const nt = b.dataset.ty; if (nt !== taskType(t)) { setTaskType(t, nt); closeMenu(true); setTimeout(() => { const a2 = document.querySelector(`[data-id="${id}"] .obx-status, [data-id="${id}"] .obx-chip`) || anchor; if (a2 && a2.isConnected) openMenu(id, a2); }, 30); } return; }
+    if (b.dataset.ty) { const nt = b.dataset.ty; if (nt !== taskType(t)) { setTaskType(t, nt); paint(); place(); scheduleRender(); } return; }
+    if (b.dataset.ms) { if (b.dataset.ms === 'day' && t.start) write(id, { start: '' }, ['start']); if (b.dataset.ms === 'range' && !t.start) write(id, { start: t.deadline || todayStr(), deadline: t.deadline || todayStr() }, ['start', 'deadline']); paint(); place(); scheduleRender(); return; }
+    if (b.dataset.rn) { setRep({ n: Math.min(52, Math.max(1, repOf(t).n + Number(b.dataset.rn))) }); return; }
+    if (b.dataset.rc) { setRep({ count: Math.min(999, Math.max(1, repOf(t).count + Number(b.dataset.rc))) }); return; }
+    if (b.dataset.ru) { setRep({ u: b.dataset.ru }); return; }
+    if (b.dataset.rd) { const k = Number(b.dataset.rd), d0 = repOf(t).days, d1 = d0.includes(k) ? d0.filter(x => x !== k) : d0.concat(k).sort((a, c) => a - c); if (d1.length) setRep({ days: d1 }); return; }
+    if (b.dataset.re) { setRep({ end: b.dataset.re, until: b.dataset.re === 'date' ? (repOf(t).until || dstr(dnum(todayStr()) + 28)) : repOf(t).until }); return; }
+    if (b.dataset.rtclr) { setRep({ time: '' }); return; }
+    if (b.dataset.ro) { setOcc(t, todayStr(), b.dataset.ro); paint(); place(); return; }
     if (b.dataset.s && b.dataset.s.includes('|')) { const [s2, k2] = b.dataset.s.split('|'); if (!(bucket(cur) === 'blocked' && blockKind(t) === k2)) openBlockForm(t, s2, el, k2); }
     else if (b.dataset.s && b.dataset.s !== cur) setStatus(t, b.dataset.s, el);
     if (b.dataset.a === 'today') { if (bucket(t.status) === 'todo') setStatus(t, 'ACTIVE', el); addToday(id); }
@@ -3451,6 +3516,38 @@ document.addEventListener('pointerover', e => { const t = e.target.closest && e.
   clearTimeout(t._slimT); t.classList.add('obx-wide'); if (t._out) return;
   t._out = ev => { if (t.contains(ev.relatedTarget)) return; clearTimeout(t._slimT); t.classList.remove('obx-wide'); };   // it starts closing at once, slowly (the CSS eases in over half a second), so leaving gives instant feedback
   t.addEventListener('pointerout', t._out); });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#obx-people [data-rt]'); if (!b) return; e.stopPropagation(); e.preventDefault();
+  const li = b.closest('[data-id]'), t = li && find(li.dataset.id); if (!t) return; if (!canEdit(t)) { toast('Only its owner can tick it.'); return; }
+  setOcc(t, todayStr(), b.dataset.rt); if (typeof haptic === 'function') haptic(8); }, true);
+
+// ---- DAY STRIP (bottom of Today): the work day like the shift bar under the weekday (blue 1st shift, white break, orange 2nd shift),
+// bright up to now, with every routine that has a time today as a notched mark (solid done, striped coming up, white skipped).
+const DS_SEG = [[9 * 60, 13 * 60, '67,217,255'], [13 * 60, 14 * 60, '255,255,255'], [14 * 60, 17 * 60, '255,184,0']];
+function dsGrad(a, b, al) { const pc = m => ((m - a) / (b - a) * 100).toFixed(3) + '%', parts = [];
+  const segs = [[a, 9 * 60, '255,255,255', 0.35], ...DS_SEG.map(x => [...x, 1]), [17 * 60, b, '255,255,255', 0.35]].filter(x => x[1] > x[0]);
+  segs.forEach(([s0, e0, c, k]) => { const col = 'rgba(' + c + ',' + (0.9 * al * k).toFixed(3) + ')'; parts.push(col + ' ' + pc(Math.max(a, s0)), col + ' ' + pc(Math.min(b, e0))); });
+  return 'linear-gradient(90deg, transparent calc(100% - 2px), rgba(0,0,0,' + (al < 1 ? 0.6 : 0.85) + ') calc(100% - 2px)) 0 0 / calc(100% / ' + ((b - a) / 60) + ') 100% repeat-x, linear-gradient(90deg, ' + parts.join(', ') + ') 0 0 / 100% 100% no-repeat'; }
+function dayStripPaint(force) {
+  const box = byId('obx-daystrip'); if (!box) return;
+  const tday = todayStr(), marks = [];
+  allTasks().forEach(t => { if (taskType(t) !== 'routine' || t.archived || !routineOn(t, tday)) return; const r = repOf(t); if (!r.time) return; const [hh, mm] = r.time.split(':').map(Number); marks.push({ t, m: hh * 60 + mm, o: occOf(t, tday), tm: r.time }); });
+  let a = 9 * 60, b = 17 * 60; marks.forEach(x => { a = Math.min(a, Math.floor(x.m / 60) * 60); b = Math.max(b, Math.ceil((x.m + 30) / 60) * 60); });
+  const sig = JSON.stringify([a, b, marks.map(x => [x.t.id, x.m, x.o, x.t.name, ownerOf(x.t)])]);
+  if (box.dataset.sig !== sig || force) {
+    box.dataset.sig = sig; box.dataset.a = a; box.dataset.b = b;
+    const P = m => ((m - a) / (b - a) * 100).toFixed(3) + '%', hrs = [];
+    for (let m = a; m <= b; m += 60) { const h = Math.floor(m / 60) % 24; hrs.push(`<i style="left:${P(m)}">${h % 12 || 12}</i>`); }
+    const mk = marks.sort((x, y) => x.m - y.m).map(x => `<button type="button" class="ds-mk ${x.o || 'up'}" data-id="${esc(x.t.id)}" style="left:${P(x.m)}" title="${esc(t12(x.tm) + ' · ' + x.t.name + ' · ' + nameOf(ownerOf(x.t)) + (x.o === 'done' ? ' · done' : x.o === 'skip' ? ' · skipped' : ''))}"><span class="av">${avatarHTML(ownerOf(x.t), 'sm')}</span></button>`).join('');
+    box.innerHTML = `<div class="ds-bar"><div class="ds-dim" style="background:${dsGrad(a, b, 0.3)}"></div><div class="ds-fill" style="background:${dsGrad(a, b, 1)}"></div><i class="ds-now"></i>${mk}</div><div class="ds-hrs">${hrs.join('')}</div>`;
+  }
+  const now = riyadhNow().min + (new Date().getSeconds() / 60), A = +box.dataset.a, B = +box.dataset.b, p = Math.max(0, Math.min(100, (now - A) / (B - A) * 100));
+  const fill = box.querySelector('.ds-fill'), nw = box.querySelector('.ds-now');
+  if (fill) fill.style.clipPath = 'inset(0 ' + (100 - p).toFixed(3) + '% 0 0)';
+  if (nw) { nw.style.left = p.toFixed(3) + '%'; nw.hidden = p <= 0 || p >= 100; }
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#obx-daystrip .ds-mk'); if (!b) return; e.stopPropagation(); try { openFromToday(b.dataset.id); } catch (x) { selectTask(b.dataset.id); } }, true);
+setInterval(() => { if (!document.hidden) try { dayStripPaint(); } catch (e) {} }, 3000);
+setTimeout(() => { try { dayStripPaint(true); } catch (e) {} }, 1500);
 // ---- TIMELINE: drops down from the day strip at the top. A port of the agreed design (OFF BOX timeline design), fed with the real tasks. ----
 const TL = { on: LS.get('obx_tl_on', false), s: { dw: LS.get('obx_tl_dw', 20), hc: -1, hr: -1, px: 0, py: 0, rh: null, hb: null, open: LS.get('obx_tl_open2', {}) },
   show: LS.get('obx_tl_show', { work: true, ms: true, rt: true }), H: [], sig: '', v: null, lastSel: null, centred: false };
@@ -3566,6 +3663,20 @@ function tlVals() {
       in: 'width: 100%; height: 100%; box-sizing: border-box; padding: 0 ' + (p ? 36 : 8) + "px 0 8px; display: flex; align-items: center; font: 700 10px/1 'IBM Plex Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: " + (on ? '#E6E6E6' : kc.fg) });
     if (p) PROG(r, a, b, p, R.pc, on);
   };
+  // Milestone (Types board): one day = a short solid marker; a range = a tinted bar to the end date. Purple, big 45° cut bottom-right.
+  const MSCUT = 'clip-path: polygon(0 0, 100% 0, 100% 4px, calc(100% - 14px) 100%, 0 100%);';
+  const msMark = r => { const R = rows[r], t = R.n.t, done = bucket(t.status) === 'done', e0 = tlDay(t.deadline || t.start), s0 = t.start ? tlDay(t.start) : e0; if (e0 == null) return;
+    const a = IX(Math.min(s0, e0)), b = IX(Math.max(s0, e0)), one = !t.start || a === b, name = R.label, w = one ? Math.max(dw, Math.min(150, name.length * 6.4 + 26)) : (b - a + 1) * dw;
+    const bg = one ? (done ? '#A78BFA' : 'linear-gradient(#141414,#141414) padding-box, #A78BFA') : (done ? 'rgba(167,139,250,0.55)' : 'rgba(167,139,250,0.26)');
+    items.push({ name, click: h(() => selectTask(R.n.id)), enter: h(() => tlSet({ hb: null })), leave: h(() => tlSet({ hb: null })),
+      st: 'position: absolute; z-index: 3; left: ' + (a * dw) + 'px; width: ' + w + 'px; top: ' + (r * RH + 1) + 'px; height: ' + (RH - 2) + 'px; cursor: pointer; background: ' + bg + '; ' + (one ? (done ? '' : 'border: 1px solid #A78BFA; box-sizing: border-box;') : 'box-shadow: inset 2px 0 0 #A78BFA;') + MSCUT + (!done && a <= TODAY && TODAY <= b ? ' animation: tlLive 3.2s ease-in-out infinite;' : ''),
+      in: "width: 100%; height: 100%; box-sizing: border-box; padding: 0 16px 0 8px; display: flex; align-items: center; gap: 6px; font: 700 10px/1 'IBM Plex Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: " + (one && done ? '#0E0E0E' : '#E3DAFF') }); };
+  // Routine (Types board): one notched mark each time it comes up; solid once done, striped when coming up, faint when skipped
+  const RTCUT = 'clip-path: polygon(0 0, calc(50% - 6px) 0, calc(50% - 4px) 2px, calc(50% + 4px) 2px, calc(50% + 6px) 0, 100% 0, 100% 100%, calc(50% + 6px) 100%, calc(50% + 4px) calc(100% - 2px), calc(50% - 4px) calc(100% - 2px), calc(50% - 6px) 100%, 0 100%);';
+  const rtMarks = r => { const R = rows[r], t = R.n.t, o = t.occ || {}, d0 = day(0), base = Math.floor(d0.getTime() / 864e5);
+    routineHits(t, base, base + N - 1).forEach(dn => { const i = dn - base, ds = dstr(dn), v = o[ds], past = i < TODAY;
+      const bg = v === 'done' ? '#39D98A' : v === 'skip' ? 'repeating-linear-gradient(45deg, rgba(230,230,230,0.35) 0 2px, transparent 2px 4px)' : past ? 'rgba(57,217,138,0.18)' : 'repeating-linear-gradient(45deg, rgba(57,217,138,0.6) 0 2px, transparent 2px 4px)';
+      items.push({ name: '', click: h(() => selectTask(R.n.id)), in: '', st: 'position: absolute; z-index: 3; left: ' + (i * dw + Math.max(1, (dw - Math.min(20, dw - 2)) / 2)) + 'px; width: ' + Math.max(6, Math.min(20, dw - 2)) + 'px; top: ' + (r * RH + 3) + 'px; height: ' + (RH - 6) + 'px; cursor: pointer; background: ' + bg + '; ' + (dw >= 14 ? RTCUT : '') }); }); };
   const objCard = (r, a, b, color, total, p) => { const R = rows[r], on = isOpen(R.n), rgb = RGB(color), pw = p ? Math.round((b - a + 1) * dw * p[0] / p[1]) : 0;
     let r1 = r; for (let k = r + 1; k < rows.length && (rows[k].kind === 'task' || rows[k].kind === 'sub'); k++) r1 = k;
     if (on) items.push({ name: '', in: '', st: 'position: absolute; z-index: 1; pointer-events: none; left: ' + (a * dw) + 'px; width: ' + ((b - a + 1) * dw) + 'px; top: ' + (r * RH) + 'px; height: ' + ((r1 - r + 1) * RH) + 'px; background: rgba(' + rgb + ',0.07); ' + WORKSHAPE });
@@ -3596,6 +3707,9 @@ function tlVals() {
     const n = R.n;
     if (R.kind === 'pillar') return;
     if (R.kind === 'obj') { const sp = sub(n); if (sp) objCard(r, IX(sp[0]), IX(sp[1]), R.pc, n.kids.length, prog(n)); return; }
+    const tty = n.t && !n.kids.length ? taskType(n.t) : 'work';
+    if (tty === 'milestone') { if (TL.show.ms) msMark(r); return; }
+    if (tty === 'routine') { if (TL.show.rt) rtMarks(r); return; }
     if (!TL.show.work) return;
     const sp = n.kids.length ? sub(n) : span1(n); if (!sp) return;
     const a = IX(sp[0]), b = IX(sp[1]), k = bucket(n.t.status);
@@ -3683,7 +3797,7 @@ function tlPaintHover() { const v = TL.v; if (!v) return; const d = byId('obx-tl
 function tlRender(force) {
   if (!TL.on) return;
   const el = tlBuild(), v = tlVals(); if (!v) return;
-  const sig = JSON.stringify([TL.s.dw, TL.s.open, TL.s.rh, TL.s.hb, TL.show, st.sel, v.rows.map(r => [r.n.id, r.label, r.n.t ? [r.n.t.status, startOf(r.n.t), r.n.t.deadline, r.n.t.blockedByIds] : 0]), v.lo]);
+  const sig = JSON.stringify([TL.s.dw, TL.s.open, TL.s.rh, TL.s.hb, TL.show, st.sel, v.rows.map(r => [r.n.id, r.label, r.n.t ? [r.n.t.status, startOf(r.n.t), r.n.t.deadline, r.n.t.blockedByIds, r.n.t.type || '', r.n.t.rep || '', r.n.t.occ || '', r.n.t.start || ''] : 0]), v.lo]);
   if (!force && sig === TL.sig) return; TL.sig = sig; TL.v = v;
   const dw = v.dw, zb = on => "padding: 7px 12px; border: none; cursor: pointer; font: 700 10px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; " + (on ? 'background: #43D9FF; color: #0A0A0A;' : 'background: transparent; color: #9A9A9A;');
   const chip = (k, n, on, shape) => `<span data-tlshow="${k}" style="cursor: pointer; ${shape}${on ? '' : ' opacity: 0.35;'}">${n}</span>`;
