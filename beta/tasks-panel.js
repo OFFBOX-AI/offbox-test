@@ -836,7 +836,7 @@ function revealNode(nid, from) {
 }
 function treeHighlight(nid) {
   const body = byId('obx-tree-body'), el = body && body.querySelector(`.obx-tn[data-node="${CSS.escape(nid)}"]`); if (!el) return;
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  el.scrollIntoView({ block: 'center', behavior: 'auto' });
   body.querySelectorAll('.obx-tn.hl').forEach(x => x.classList.remove('hl'));
   void el.offsetWidth; el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 2600);
   if (typeof haptic === 'function') haptic(8);
@@ -7635,6 +7635,8 @@ function closeSide() {
   document.body.classList.remove('obx-side-on'); LS.set('obx_side_on', false); placeInfo(); glideInfo(from, byId('obx-info'));
 }
 // the full page starts under the clock row and ends level with the tasks card
+// a notification card gets its own room under the page card instead of covering it
+function ntfRoom(inn) { const b = byId('obx-ntf'); if (!b || !inn || !b.querySelector('.ntf:not(.hid)')) return 0; const r = inn.getBoundingClientRect(), bl = innerWidth - b.offsetWidth - (parseFloat(getComputedStyle(b).right) || 20); if (bl > r.right) return 0; return b.offsetHeight + (parseFloat(getComputedStyle(b).bottom) || 20) + 12; }
 function fitSide() {
   if (document.documentElement.classList.contains('obx-fixedpage')) { if (document.body.scrollTop) document.body.scrollTop = 0; if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0; }   // a page nudged by a focus or jump made the measure short: put it back first
   const card = byId('obx-card'), sd = byId('obx-wide'), inn = byId('obx-wide-in'), c = document.querySelector('.container'); if (!card || !sd || !inn || !c) return;
@@ -7644,7 +7646,7 @@ function fitSide() {
   if (hr && document.documentElement.classList.contains('obx-fixedpage')) inn.style.top = Math.round(hb + 24) + 'px';
   // tasks panel closed (or still sliding): the page runs to the bottom of the screen instead of shrinking to a closed card
   const kr = card.getBoundingClientRect(), cardOk = document.body.classList.contains('obx-open') && kr.height > 200 && kr.bottom > 300 && kr.right > 0 && kr.left < innerWidth;
-  const top0 = sd.getBoundingClientRect().top, bg = botGap(), bottom = Math.min(innerHeight - bg, cardOk ? kr.bottom : innerHeight - bg); inn.style.height = Math.max(240, Math.round(bottom - Math.max(parseFloat(inn.style.top) || 20, top0))) + 'px';   // measured from the untransformed holder, so a running glide can't skew it
+  const top0 = sd.getBoundingClientRect().top, bg = botGap(), bottom = Math.min(innerHeight - bg, cardOk ? kr.bottom : innerHeight - bg, innerHeight - ntfRoom(inn)); inn.style.height = Math.max(240, Math.round(bottom - Math.max(parseFloat(inn.style.top) || 20, top0))) + 'px';   // measured from the untransformed holder, so a running glide can't skew it
 }
 // The page itself never scrolls (on a computer): the log card scrolls on its own and the tasks card stays put,
 // so dragging near the bottom can't drag the whole page down. To undo: LS obx_fixed_page = false.
@@ -9779,7 +9781,7 @@ function cmNotify(c, quiet) {
     try { const n = new Notification(first + ' ' + what + (t ? ' · ' + t.name : ''), { body: String(c.text || '').slice(0, 180), tag: 'obx-' + c.id, icon: (st.profiles[canonical(c.by)] || {}).photo || undefined });
       n.onclick = () => { window.focus(); cmGo(c.taskId, c.id); n.close(); }; } catch (e) {}
   }
-  let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); }
+  let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); try { new MutationObserver(() => { try { fitSide(); } catch (e) {} }).observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); } catch (e) {} }
   if (document.querySelector(`#obx-ntf .ntf[data-cid="${CSS.escape(c.id)}"]`)) return;
   const el = document.createElement('div'); el.className = 'ntf k-' + esc(c.kind || 'comment'); el.dataset.task = c.taskId; el.dataset.cid = c.id;
   el.innerHTML = `${avatarHTML(c.by, 'sm')}<div class="ntf-b"><div class="ntf-h"><b>${esc(first)}</b> ${esc(what)}<span class="ntf-t">now</span></div>${t ? `<div class="ntf-k">${esc(t.name)}</div>` : ''}<div class="ntf-x obx-cm"><div class="x">${cmRich(String(c.text || '').slice(0, 900))}</div></div>
@@ -9924,7 +9926,7 @@ function ringShow(r) {
   try { tone('ring'); } catch (e) {}
   ringFlicker(r.task);
   if (document.hidden && 'Notification' in window && Notification.permission === 'granted') { try { const n = new Notification(`🔔 ${first} is ringing you`, { body: t ? t.name + (t.block && (t.block || {}).why ? ' · ' + (t.block || {}).why : '') : '', tag: 'obx-ring-' + r.task, renotify: true }); n.onclick = () => { window.focus(); openFromToday(r.task, { comments: true }); n.close(); }; } catch (e) {} }
-  let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); }
+  let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); try { new MutationObserver(() => { try { fitSide(); } catch (e) {} }).observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); } catch (e) {} }
   let el = RING.cards.get(r.task + '|' + r.from);
   if (el && el.isConnected) { el.dataset.n = String(Number(el.dataset.n || 1) + 1); el.querySelector('.rn').textContent = '×' + el.dataset.n; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return; }
   el = document.createElement('div'); el.className = 'ntf k-ring shake'; el.dataset.task = r.task; el.dataset.n = '1';

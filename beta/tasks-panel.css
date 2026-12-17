@@ -6046,3 +6046,9 @@ body.obx-backpick .obx-dlist li.obx-bpli { animation: none !important; box-shado
 #obx-today li.ty-routine.k-active::after, #obx-today li.k-rdone::after { content: '' !important; position: absolute; inset: 0; z-index: -1; pointer-events: none; clip-path: polygon(evenodd, 0 0, calc(50% - 11px) 0, calc(50% - 7px) 4px, calc(50% + 7px) 4px, calc(50% + 11px) 0, 100% 0, 100% 100%, calc(50% + 11px) 100%, calc(50% + 7px) calc(100% - 4px), calc(50% - 7px) calc(100% - 4px), calc(50% - 11px) 100%, 0 100%, 0 0, 1px 1px, 1px calc(100% - 1px), calc(50% - 11.41px) calc(100% - 1px), calc(50% - 7.41px) calc(100% - 5px), calc(50% + 7.41px) calc(100% - 5px), calc(50% + 11.41px) calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 1px, calc(50% + 11.41px) 1px, calc(50% + 7.41px) 5px, calc(50% - 7.41px) 5px, calc(50% - 11.41px) 1px, 1px 1px); }
 #obx-today li.ty-routine.k-active::after { background: rgba(67,217,255,0.55); }
 #obx-today li.k-rdone::after { background: rgba(57,217,138,0.4); }
+
+/* v626: the unread badge on a Today row sits beside the time block, never on top of it */
+#obx-today li.obx-unread::after { position: static; transform: none; flex: none; order: 0; margin: 0 0 0 5px; align-self: center; }
+#obx-today li.obx-unread > .kl { order: 1; margin-left: 5px; }
+/* the page card shrinks smoothly to make room for a notification */
+#obx-wide-in { transition: height 0.25s cubic-bezier(.2,.8,.2,1); }
