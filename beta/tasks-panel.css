@@ -5704,3 +5704,5 @@ body.obx-daygate.obx-side-on .container > #obx-logscroll, body.obx-daygate .cont
 .obx-status-menu .obx-mset .stp.dt b { flex: 1; min-width: 0; font-size: 9px; letter-spacing: 0.5px; white-space: nowrap; }
 .obx-status-menu .obx-mset .stp.dt button { width: 22px; }
 .obx-status-menu .obx-mset .stp.dt button[data-dd="-7"], .obx-status-menu .obx-mset .stp.dt button[data-dd="7"] { width: 26px; font-size: 8px; letter-spacing: 0.5px; color: rgba(230,230,230,0.45); }
+/* v588 bottom bar: no shift label or time left at the far right */
+.obx-daybar .dlbl { display: none !important; }
