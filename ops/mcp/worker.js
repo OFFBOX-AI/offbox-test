@@ -1157,7 +1157,7 @@ async function rpc(env, me, m, origin) {
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call': {
-      try { const _t0 = Date.now(), _pre = _t0 - REQ_T0; const _preLog = (FSLOG || []).join(' | '); FSLOG = []; let text = await callTool(env, me, m.params.name, m.params.arguments || {}); text = String(text) + `\n[probe: before tool ${_pre}ms (${_preLog}) · tool ${Date.now() - _t0}ms · ${FSLOG.length} db calls: ${FSLOG.join(' | ')}]`; FSLOG = null; return ok({ content: [{ type: 'text', text }] }); }
+      try { const _t0 = Date.now(), _pre = _t0 - REQ_T0; const _preLog = (FSLOG || []).join(' | '); FSLOG = []; let text = await callTool(env, me, m.params.name, m.params.arguments || {}); let _colo = '?'; try { const tr = await (await fetch('https://cloudflare.com/cdn-cgi/trace')).text(); _colo = (tr.match(/colo=(\w+)/) || [])[1] || '?'; } catch (e) {} text = String(text) + `\n[probe: runs in ${_colo} · before tool ${_pre}ms (${_preLog}) · tool ${Date.now() - _t0}ms · ${FSLOG.length} db calls: ${FSLOG.join(' | ')}]`; FSLOG = null; return ok({ content: [{ type: 'text', text }] }); }
       catch (e) { return ok({ content: [{ type: 'text', text: 'Error: ' + (e.message || e) }], isError: true }); }
     }
     case 'resources/list': return ok({ resources: [] });
