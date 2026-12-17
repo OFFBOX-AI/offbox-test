@@ -5690,3 +5690,7 @@ body.obx-has-daybar { padding-bottom: 14px; }
 .obx-status-menu .obx-mset .rh .rmtm:hover { color: #FF8A8A; }
 /* v584 day bar shows the work day only (9 AM to 5 PM) */
 .obx-daybar .dprog { background: linear-gradient(90deg, rgba(67,217,255,0.22) 0 50%, rgba(255,255,255,0.14) 50% 62.5%, rgba(255,184,0,0.22) 62.5% 100%) 0 0 / 100vw 100% no-repeat !important; }
+/* v585 day bar: the break hour wears the break texture from the time-off bar (white with dark 135° stripes) */
+.obx-daybar > i.brk { background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0,0,0,0.32) 4px 6px), rgba(255,255,255,0.16) !important; color: #BDBDBD; }
+.obx-daybar > i.brk.past { opacity: 0.45; }
+.obx-daybar > i.now.brk { background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0,0,0,0.32) 4px 6px), #E6E6E6 !important; color: #0E0E0E; }
