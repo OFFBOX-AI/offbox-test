@@ -89,7 +89,10 @@ async function fs(env, path, opt = {}) {
   if (!r.ok) throw new Error('Live layer error ' + r.status + ': ' + ((j.error && j.error.message) || '').slice(0, 200));
   return j;
 }
-async function getDoc(env, path) { try { return docObj(await fs(env, '/' + path)); } catch (e) { if (/ 404/.test(e.message)) return null; throw e; } }
+async function getDoc0(env, path) { try { return docObj(await fs(env, '/' + path)); } catch (e) { if (/ 404/.test(e.message)) return null; throw e; } }
+/* per-request read memo: a tool's reads are started together up front (prefetch) instead of one after another; any write clears it */
+let MEMO = new Map();
+function getDoc(env, path) { let p = MEMO.get(path); if (!p) { p = getDoc0(env, path); MEMO.set(path, p); p.catch(() => MEMO.delete(path)); } return p.then(d => d && typeof d === 'object' ? JSON.parse(JSON.stringify(d)) : d); }
 
 let CACHE = { at: 0, tasks: null, people: null, objectives: null };
 // Open tasks: one full read is shared by every connector call (Cloudflare's cache) and refreshed every 30 minutes.
@@ -98,7 +101,12 @@ let CACHE = { at: 0, tasks: null, people: null, objectives: null };
 const FULL_MS = 1800000, CK = 'https://offbox-ops.cache/open-tasks-v2';
 async function sharedGet() { try { const r = await caches.default.match(CK); return r ? await r.json() : null; } catch (e) { return null; } }
 async function sharedPut(c) { try { await caches.default.put(CK, new Response(JSON.stringify(c), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=' + FULL_MS / 1000 } })); } catch (e) {} }
+let OT_PRE = null;
 async function openTasks(env, fresh) {
+  if (OT_PRE) { const p = OT_PRE; OT_PRE = null; return p; }   /* started early by the prefetch */
+  return openTasks0(env, fresh);
+}
+async function openTasks0(env, fresh) {
   let c = (CACHE.tasks && CACHE.full) ? { at: CACHE.full, since: CACHE.since, tasks: CACHE.tasks } : await sharedGet();
   if (!c || !c.tasks || Date.now() - c.at > FULL_MS) {
     const now = Date.now();
@@ -118,9 +126,13 @@ async function openTasks(env, fresh) {
   CACHE.tasks = c.tasks; CACHE.full = c.at; CACHE.since = c.since; CACHE.at = Date.now(); await sharedPut(c);
   return CACHE.tasks;
 }
-async function people(env) {
+const PK = 'https://offbox-ops.cache/people-v1';
+async function people(env) {   /* the team list lives in Cloudflare's shared cache too: every request used to start with a ~1s read of it */
   if (CACHE.people && Date.now() - (CACHE.pAt || 0) < 600000) return CACHE.people;
-  const d = await getDoc(env, 'meta/people'); CACHE.people = (d && d.list) || []; CACHE.pAt = Date.now(); return CACHE.people;
+  try { const r = await caches.default.match(PK); if (r) { const c = await r.json(); if (c && c.list && Date.now() - c.at < 600000) { CACHE.people = c.list; CACHE.pAt = c.at; return c.list; } } } catch (e) {}
+  const d = await getDoc(env, 'meta/people'); CACHE.people = (d && d.list) || []; CACHE.pAt = Date.now();
+  try { await caches.default.put(PK, new Response(JSON.stringify({ at: CACHE.pAt, list: CACHE.people }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=600' } })); } catch (e) {}
+  return CACHE.people;
 }
 async function queryEq(env, field, value, coll) {
   const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: {
@@ -128,7 +140,9 @@ async function queryEq(env, field, value, coll) {
   return rows.filter(r => r.document).map(r => docObj(r.document));
 }
 async function commit(env, writes) {
+  MEMO = new Map();
   await fs(env, ':commit', { method: 'POST', body: JSON.stringify({ writes }) });
+  MEMO = new Map();
   // patch the cached open tasks with what we just wrote, instead of re-reading everything
   let list = CACHE.tasks; if (!list) { const hit = await sharedGet(); list = hit && hit.tasks; }
   if (!list) return;
@@ -428,7 +442,16 @@ async function callTool(env, me, name, a = {}) {
   }
   return out;
 }
+function prefetch(env, me, name, a) {   /* start the reads a tool will need, all at once */
+  try { const em = me && me.email, id = a && a.id ? String(a.id) : '';
+    if (['update_task', 'get_task', 'solve_blocker', 'comment', 'trash_task', 'show'].includes(name) && !OT_PRE) { OT_PRE = openTasks0(env, true); OT_PRE.catch(() => {}); }
+    if (id && ['update_task', 'get_task', 'solve_blocker', 'comment', 'trash_task', 'restore_task', 'tick', 'show'].includes(name)) getDoc(env, 'tasks/' + id).catch(() => {});
+    if (id && ['get_task', 'tick'].includes(name)) getDoc(env, 'docs/' + id).catch(() => {});
+    if (em && ['update_task', 'get_task', 'solve_blocker', 'timer', 'logout', 'trash_task'].includes(name)) getDoc(env, 'timers/' + em).catch(() => {});
+  } catch (e) {}
+}
 async function callTool0(env, me, name, a = {}) {
+  prefetch(env, me, name, a);
   const list = await people(env);
   if (a.founder) { const f = personOf(list, a.founder); if (!f) return 'Unknown founder "' + a.founder + '". Founders: ' + list.map(p => String(p.name).split(' ')[0]).join(', ') + '.';
     me = { email: f.email, emails: [f.email, ...(f.alt || [])], name: f.name }; }
@@ -892,8 +915,7 @@ async function callTool0(env, me, name, a = {}) {
         .sort((x, y) => (Number(y.actAt) || Date.parse(y.updatedAt || '') || 0) - (Number(x.actAt) || Date.parse(x.updatedAt || '') || 0));
       paused = others.slice(ACT_MAX - 1);   // up to ACT_MAX Active per person: past that, the oldest are paused
       paused.forEach(x => writes.push(updateWrite(env, x.id, { status: 'TODO', parked: true, open: true, closedDay: '', ...closeAct(x) }, ['status'], me.email))); }
-    if (writes.length) await commit(env, writes);
-    if (pendingComments.length) await commit(env, pendingComments.map(c => setWrite(env, 'comments/mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { ...((c.kind === 'block' || c.kind === 'unblock') ? cmPair(t, f, me, list) : cmTo({ ...t, ...f, block: f.block || t.block }, me, c.text, list)), taskId: t.id, text: c.text, kind: c.kind, blocker: c.blocker, on: c.on, by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])));
+    { const cw = pendingComments.length ? pendingComments.map(c => setWrite(env, 'comments/mcp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { ...((c.kind === 'block' || c.kind === 'unblock') ? cmPair(t, f, me, list) : cmTo({ ...t, ...f, block: f.block || t.block }, me, c.text, list)), taskId: t.id, text: c.text, kind: c.kind, blocker: c.blocker, on: c.on, by: me.email, byName: String(me.name || '').split(' ')[0], dirty: true, source: 'mcp' }, ['at'])) : []; const all = [...writes, ...cw]; if (all.length) await commit(env, all); }   /* one round trip for the task and its notes */
     if (a.context && a.context_mode === 'patch') { const r = await patchContext(env, t.id, a.find, a.context, me.email); if (r) return r; }
     else if (a.context) await writeContext(env, t.id, a.context, a.context_mode, me.email);
     let tnote = '';
@@ -1179,7 +1201,7 @@ function cfCount(env, ctx) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), parts = url.pathname.split('/').filter(Boolean);
-    CUR_CTX = ctx; REQ_T0 = Date.now(); FSLOG = [];
+    CUR_CTX = ctx; REQ_T0 = Date.now(); FSLOG = []; MEMO = new Map(); OT_PRE = null;
     try { if (env.SA_KEY) cfCount(env, ctx); } catch (e) {}
     if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'www-authenticate' } });
     if (parts[0] === 'icon.png' || parts[0] === 'favicon.ico') return new Response(Uint8Array.from(atob(ICON_B64), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
