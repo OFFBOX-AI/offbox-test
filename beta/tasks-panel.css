@@ -5769,3 +5769,14 @@ body.obx-has-daybar > .container { height: calc(100vh - 24px - var(--obx-bgap, 4
 @keyframes obxStripeRun { from { --obxStripeX: 0px; } to { --obxStripeX: 33.94px; } }
 #obx-people .obx-dlist li.k-review, #obx-people .obx-dlist li.k-unblock:not(.k-rsent) { background-position: var(--obxStripeX) 0 !important; animation: obxStripeRun 1.6s linear infinite !important; }
 @media (prefers-reduced-motion: reduce) { #obx-people .obx-dlist li.k-review, #obx-people .obx-dlist li.k-unblock { animation: none !important; } }
+/* v605: every timer is the same block, in This week and in Today (review included); Done uses the same check icon */
+.obx-act.rv { gap: 4px; padding: 1px 7px 1px 5px; border-radius: 2px; color: #FFB800; background: rgba(255,184,0,0.12); box-shadow: 0 0 0 1px rgba(255,184,0,0.5); font: 600 10.5px/1.5 'IBM Plex Mono', monospace; }
+.obx-act.rv .ti { color: #FFB800; font-size: 12px; }
+.obx-dlist .obx-kt, .obx-dlist .obx-took { display: inline-flex !important; align-items: center; gap: 4px; padding: 1px 6px !important; border-radius: 2px; font: 600 10px/1.5 'IBM Plex Mono', monospace !important; white-space: nowrap;
+  color: rgba(230,230,230,0.7); background: rgba(255,255,255,0.05); box-shadow: 0 0 0 1px rgba(255,255,255,0.12); }
+.obx-dlist .obx-kt:not(.pz):not(.bk):not(.rv) { color: #43D9FF !important; background: rgba(67,217,255,0.12); box-shadow: 0 0 0 1px rgba(67,217,255,0.35); }
+.obx-dlist .obx-kt.pz { color: #B4C3D1 !important; background: rgba(180,195,209,0.1); box-shadow: 0 0 0 1px rgba(180,195,209,0.35); }
+.obx-dlist .obx-kt.rv { color: #FFB800 !important; background: rgba(255,184,0,0.12); box-shadow: 0 0 0 1px rgba(255,184,0,0.5); }
+.obx-dlist .obx-took { color: #39D98A !important; background: rgba(57,217,138,0.14); box-shadow: 0 0 0 1px rgba(57,217,138,0.5); }
+.obx-dlist .obx-took .ti, .obx-dlist .obx-kt.rv .ti { font-size: 12px; }
+#obx-today li .kl > .obx-kt, #obx-today li .kl > .obx-took { flex-direction: row; }

@@ -2464,7 +2464,7 @@ function headLbl(t, k) {
   if (k === 'routine') { const r = repOf(t); return `<button type="button" class="obx-rtb sk" data-rt="skip" title="Skip this time">SKIP</button><button type="button" class="obx-rtb ok" data-rt="done" title="Done for today">${r.time ? `<span class="tm">${esc(t12(r.time))}</span>` : ''}<i class="ti ti-check"></i></button>`; }
   if (k === 'rdone') return `<button type="button" class="obx-rtd ok" data-rt="done" title="Done today (click to undo)"><i class="ti ti-repeat"></i>DONE</button>`;
   if (k === 'rskip') return `<button type="button" class="obx-rtd sk" data-rt="skip" title="Skipped today (click to undo)">SKIPPED</button>`;
-  if (k === 'done') { const x = tookTxt(t); if (x) return `<span class="obx-took" title="Took ${x} on the clock"><i class="ti ti-clock-check"></i>${x}</span>`; } return HEAD_LBL[k] || ''; };
+  if (k === 'done') { const x = tookTxt(t); if (x) return `<span class="obx-took" title="Took ${x} on the clock"><i class="ti ti-circle-check-filled"></i>${x}</span>`; } return HEAD_LBL[k] || ''; };
 // One person's day, most important first: blocked, active, planned, pushed to tomorrow, done (struck through).
 function dayItems(p, tday) {
   const act = activityOf(p), mine = [p.email, ...(p.alt || [])].some(e => isMeEmail(e));
