@@ -433,6 +433,7 @@ async function opsTool(env, me, a) {
   const took = r => String(r) + ` (took ${((Date.now() - t0) / 1000).toFixed(1)}s)`;
   if (act === 'brief' || act === 'now') return took(await callTool(env, me, act, base));
   if (act === 'search') return took(await callTool(env, me, 'show', { ...base, search: a.text || a.task || '' }));
+  if (act === 'show' && !a.id && (/^\s*search\b/i.test(a.text || '') || /^\s*(the )?search\b/i.test(a.task || ''))) return took(await callTool(env, me, 'show', { ...base, search: String(a.text || '').replace(/^\s*search\s*:?\s*/i, '') }));   /* older chats: show + text "search:<words>" */
   if (act === 'add') {   /* one call: name, optional place (under = id or a few words of the parent), optional start status */
     const nm = String(a.text || '').trim(); if (!nm) return 'add needs text: the task name.';
     const st = ['active', 'todo', 'backlog'].includes(String(a.start || '').toLowerCase()) ? String(a.start).toLowerCase() : 'todo';
@@ -754,6 +755,7 @@ async function callTool0(env, me, name, a = {}) {
     return `Team · ${day}\n` + out.join('\n');
   }
   if (name === 'show') {
+    { const m = String(a.cid || a.id || '').match(/^\s*search(?:\s*:\s*([\s\S]*))?$/i); if (m && a.search == null) a = { ...a, id: '', cid: '', search: (m[1] || '').trim() }; }   /* chats that started before search existed: id or cid = "search:<words>" */
     if (a.search != null && !a.id) {   // open the site's search with these words typed in
       await commit(env, [{ update: { name: docName(env, 'days/' + me.email), fields: { focus: toV({ search: String(a.search).slice(0, 120), at: Date.now(), by: 'AI' }) } }, updateMask: { fieldPaths: ['focus'] } }]);
       return a.search ? `Search is open on the site with "${a.search}" typed in.` : 'Search is open on the site.'; }
