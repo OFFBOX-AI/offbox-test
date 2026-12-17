@@ -5752,3 +5752,12 @@ body.obx-has-daybar > .container { height: calc(100vh - 24px - var(--obx-bgap, 4
 #obx-people .obx-dlist li.k-review { background-color: #222 !important; background-image: repeating-linear-gradient(-45deg, rgba(255,184,0,0.16) 0 12px, rgba(255,184,0,0.05) 12px 24px) !important; background-size: 33.94px 33.94px !important; animation: obxBlkStripes 1.6s linear infinite !important; }
 .obx-act.rv { color: #FFB800; display: inline-flex; align-items: center; gap: 3px; }
 @media (prefers-reduced-motion: reduce) { #obx-people .obx-dlist li.k-review { animation: none !important; } }
+/* v602: one stripe size everywhere (the wide 12px bands of the review row). Your turn = moving, waiting = still. */
+#obx-people .obx-dlist li.k-blocked, #obx-people .obx-dlist li.k-unblock, #obx-people .obx-dlist li.k-review {
+  background-color: #222 !important; background-image: repeating-linear-gradient(-45deg, rgba(255,184,0,0.16) 0 12px, rgba(255,184,0,0.05) 12px 24px) !important; background-size: 33.94px 33.94px !important; }
+#obx-people .obx-dlist li.k-blocked, #obx-people .obx-dlist li.k-rsent { animation: none !important; }
+#obx-people .obx-dlist li.k-unblock:not(.k-rsent), #obx-people .obx-dlist li.k-review { animation: obxBlkStripes 1.6s linear infinite !important; }
+#obx-people .obx-dlist li.k-blocked .bar, #obx-people .obx-dlist li.k-unblock .bar, #obx-people .obx-dlist li.k-review .bar { background: #FFB800 !important; }
+.obx-row.flk, .obx-row.flkr { background-image: repeating-linear-gradient(-45deg, rgba(255,184,0,0.07) 0 12px, transparent 12px 24px) !important; background-size: 33.94px 33.94px !important; }
+.obx-status-menu .obx-mchip[style*="FFB800"] { background-image: repeating-linear-gradient(-45deg, rgba(15,15,15,0.2) 0 12px, transparent 12px 24px) !important; background-size: 33.94px 33.94px !important; }
+@media (prefers-reduced-motion: reduce) { #obx-people .obx-dlist li.k-unblock, #obx-people .obx-dlist li.k-review { animation: none !important; } }
