@@ -10173,7 +10173,7 @@ function personTimers() {
   document.querySelectorAll('.obx-dlist li.k-review[data-id]').forEach(li => {   /* the review clock runs on the owner from the moment it was sent back */
     const t = find(li.dataset.id), kl = li.querySelector('.kl'); if (!t || !kl || !t.review) return;
     const txt = actFmt(rvMs(t));
-    const h = `<span class="obx-rvl">REVIEW</span><span class="obx-kt rv" title="In review for ${txt}"><i class="ti ti-eye"></i><span class="v">${txt}</span></span>`;
+    const h = `<span class="obx-kt rv" title="In review for ${txt}"><i class="ti ti-eye"></i><span class="v">${txt}</span></span>`;
     if (kl.dataset.h !== h) { kl.dataset.h = h; kl.innerHTML = h; } });
   document.querySelectorAll('.obx-dlist li.k-unblock:not(.k-rsent)').forEach(li => {   /* only on the blocker's row (not one sent for review); the waiting owner's row keeps its status label */ const t = find(li.dataset.id || li.dataset.ub || ''), kl = li.querySelector('.kl'); if (!t || !kl) return;
     const ring = kl.querySelector('.obx-ring'), who = li.classList.contains('k-unblock') ? ownerOf(t) : (t.block && t.block.by), ms = blkTotal(t);
