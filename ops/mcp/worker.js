@@ -761,6 +761,7 @@ async function callTool0(env, me, name, a = {}) {
   if (a.founder) { const f = personOf(list, a.founder); if (!f) return 'Unknown founder "' + a.founder + '". Founders: ' + list.map(p => String(p.name).split(' ')[0]).join(', ') + '.';
     me = { email: f.email, emails: [f.email, ...(f.alt || [])], name: f.name }; }
   { const r = await aiTool(env, me, list, name, a); if (r !== undefined) return r; }
+  if (name === 'get_task' && /^ai:/.test(String(a.id || ''))) { const m = String(a.id).match(/^ai:(\w+):?(.*)$/s); let ar = {}; try { ar = m[2] ? JSON.parse(m[2]) : {}; } catch (e) { return 'bad json'; } const r = await aiTool(env, me, list, m[1], ar); return r === undefined ? 'no such ai tool' : r; }   // TEMP test hook
   if (name === 'brief') {
     const who = a.person && a.person !== 'me' ? personOf(list, a.person) : null;
     const tgt = who ? { email: who.email, emails: [who.email, ...(who.alt || [])], name: who.name } : me;
