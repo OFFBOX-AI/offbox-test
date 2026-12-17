@@ -5114,7 +5114,7 @@ function paintBlockers() {
     return `<div class="obx-blkrow${x.who && x.why.trim() ? ' ok' : ''}" data-id="${esc(x.id)}">
       <div class="top"><span class="cgrip" title="Drag out to take it off"><i class="ti ti-grip-vertical"></i></span><span class="nm">${esc(x.t.name)}</span><button type="button" class="obx-chip sm" style="--s:${COLOR.blocked}" title="What kind of blocker">${esc(lbl)}<i class="ti ti-chevron-down"></i></button></div>
       <div class="obx-blkwho"><span class="l">Who can unblock it?</span>${ppl.filter(p => canonical(p.email) !== canonical(ownerOf(x.t) || st.me)).map(p => `<button type="button" class="obx-blkp${canonical(x.who) === canonical(p.email) ? ' on' : ''}" data-who="${esc(p.email)}" title="${esc(nameOf(p.email))}">${avatarHTML(p.email, 'sm')}<span>${esc(String(nameOf(p.email)).split(/\s+/)[0])}</span></button>`).join('')}</div>
-      <input type="text" class="obx-blkwhy" maxlength="300" placeholder="What's blocking it? One line" value="${esc(x.why)}"></div>`;
+      <input type="text" class="obx-blkwhy" maxlength="1500" placeholder="What's blocking it? One line" value="${esc(x.why)}"></div>`;
   }).join('');
 }
 function onBlkClick(e) {
@@ -5135,7 +5135,7 @@ function commitBlocker(x) {
   if (!x.who || String(x.why || '').trim().length < 5 || canonical(x.who) === canonical(ownerOf(x.t) || st.me)) return;   // a blocker always has someone else to unblock it and how
   const t = x.t, has = (t.assigneeEmails || []).some(e => canonical(e) === canonical(x.who));
   if (t.block && canonical((t.block || {}).by) === canonical(x.who) && (t.block || {}).why === x.why.trim() && bucket(t.status) === 'blocked') return;
-  const f = { block: { by: canonical(x.who), why: x.why.trim().slice(0, 300), owner: canonical(ownerOf(t) || st.me), from: canonical(st.me), day: todayStr(), added: !has && !(t.block && t.block.added === false && canonical((t.block || {}).by) === canonical(x.who)) } }, dirty = [];
+  const f = { block: { by: canonical(x.who), why: x.why.trim().slice(0, 1500), owner: canonical(ownerOf(t) || st.me), from: canonical(st.me), day: todayStr(), added: !has && !(t.block && t.block.added === false && canonical((t.block || {}).by) === canonical(x.who)) } }, dirty = [];
   if (bucket(t.status) !== 'blocked') { f.status = 'BLOCKED'; f.open = true; f.closedDay = ''; dirty.push('status'); }
   if (!has) { const em = [...(t.assigneeEmails || []), canonical(x.who)].slice(0, 6); f.assigneeEmails = em; f.assigneeNames = em.map(nameOf); dirty.push('assignee'); }
   write(t.id, f, dirty);
@@ -5144,7 +5144,7 @@ function sendBlockers() {
   blkItems().forEach(x => {
     if (!x.who || x.why.trim().length < 5 || canonical(x.who) === canonical(ownerOf(x.t) || st.me)) return;
     const t = x.t, has = (t.assigneeEmails || []).some(e => canonical(e) === canonical(x.who));
-    const f = { block: { by: canonical(x.who), why: x.why.trim().slice(0, 300), owner: canonical(ownerOf(t) || st.me), from: canonical(st.me), day: todayStr(), added: !has } }, dirty = [];
+    const f = { block: { by: canonical(x.who), why: x.why.trim().slice(0, 1500), owner: canonical(ownerOf(t) || st.me), from: canonical(st.me), day: todayStr(), added: !has } }, dirty = [];
     if (bucket(t.status) !== 'blocked') { f.status = 'BLOCKED'; f.open = true; f.closedDay = ''; dirty.push('status'); }
     if (!has) { const em = [...(t.assigneeEmails || []), canonical(x.who)].slice(0, 6); f.assigneeEmails = em; f.assigneeNames = em.map(nameOf); dirty.push('assignee'); }
     write(t.id, f, dirty);
@@ -7705,7 +7705,7 @@ function openBlockForm(t, status, anchor, kindKey) {
   m.innerHTML = `<div class="h"><i class="ti ti-hand-stop"></i><span>Blocked: ${esc(t.name)}</span></div>
     <div class="l">What kind</div><div class="kinds">${BLOCK_KINDS.map(x => `<button type="button" data-k="${x.k}" title="${esc(x.hint)}"${x.k === kind ? ' class="on"' : ''}>${esc(x.label)}</button>`).join('')}</div>
     <div class="l">Who can unblock it</div><div class="ppl">${ppl.map(p => `<button type="button" data-who="${esc(p.email)}" title="${esc(nameOf(p.email))}"${canonical(who) === canonical(p.email) ? ' class="on"' : ''}>${avatarHTML(p.email, 'sm')}<span>${esc(String(nameOf(p.email)).split(/\s+/)[0])}</span></button>`).join('')}</div>
-    <div class="l">How to unblock it <em class="req">required</em></div><input type="text" class="why" maxlength="300" placeholder="e.g. Rakan sends the Q1 numbers" value="${esc((t.block && (t.block || {}).why) || '')}">
+    <div class="l">How to unblock it <em class="req">required</em></div><input type="text" class="why" maxlength="1500" placeholder="e.g. Rakan sends the Q1 numbers" value="${esc((t.block && (t.block || {}).why) || '')}">
     <div class="f"><button type="button" class="x" data-a="cancel">Cancel</button><button type="button" class="go" data-a="save" disabled><i class="ti ti-check"></i>Block it</button></div>`;
   document.body.appendChild(m);
   const a = (anchor && anchor.isConnected ? anchor : st.rows.get(id)) || null, r = a ? a.getBoundingClientRect() : { left: innerWidth / 2 - 150, bottom: innerHeight / 3, top: innerHeight / 3 };
@@ -7727,7 +7727,7 @@ function openBlockForm(t, status, anchor, kindKey) {
     const has = (tt.assigneeEmails || []).some(e => canonical(e) === canonical(who));
     const kd = BLOCK_KINDS.find(x => x.k === kind) || BLOCK_KINDS[4];
     const prev = bucket(tt.status) !== 'blocked' ? tt.status : ((tt.block && tt.block.prev) || 'ACTIVE');   // solving it later puts it back here
-    const f = { status: kd.status, open: true, closedDay: '', block: { by: canonical(who), why: inp.value.trim().slice(0, 300), owner, from: me, day: todayStr(), added: !has, kind: kd.k, prev }, solved: null }, dirty = ['status'];
+    const f = { status: kd.status, open: true, closedDay: '', block: { by: canonical(who), why: inp.value.trim().slice(0, 1500), owner, from: me, day: todayStr(), added: !has, kind: kd.k, prev }, solved: null }, dirty = ['status'];
     if (!has) { const em = [...(tt.assigneeEmails || []), canonical(who)].slice(0, 6); f.assigneeEmails = em; f.assigneeNames = em.map(nameOf); dirty.push('assignee'); }
     closeBlockForm();
     if (typeof haptic === 'function') haptic(12);
