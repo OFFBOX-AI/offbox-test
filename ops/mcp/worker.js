@@ -823,7 +823,7 @@ async function callTool0(env, me, name, a = {}) {
     const items = (sh && sh.items) || [];
     return [`${me.name} · day sheet ${day}`, items.length ? items.map(i => `- ${i.name}: ${fmtMin(i.min)} id:${i.id}`).join('\n') + `\nTotal: ${fmtMin(sh.total || 0)}` : 'Nothing booked yet.',
       tm ? `Timer: ${tm.paused ? 'paused' : 'running'} on "${tm.name}" (${fmtMin((tm.acc || 0) + (tm.paused ? 0 : minsBetween(tm.start, Date.now())))} not yet booked)` : 'Timer: none',
-      'Active now:\n' + (active.map(t => `- ${t.name} id:${t.id}`).join('\n') || '-'), 'Closed that day:\n' + (closed.map(t => `- ${t.name} [${t.status}] id:${t.id}`).join('\n') || '-')].join('\n\n');
+      'Active now:\n' + (active.map(t => `- ${t.name} id:${t.id}`).join('\n') || '-'), 'Closed that day:\n' + (closed.map(t => `- ${t.name} [${LABEL[bucket(t.status)] || t.status}] id:${t.id}`).join('\n') || '-')].join('\n\n');
   }
   if (name === 'delete_task') return 'Not deleted: tasks are never deleted in OFF BOX Ops (studio rule). It stays in the trash, restorable with restore_task.';
   if (name === 'trash_task' || name === 'restore_task' || name === 'delete_task') {
@@ -854,7 +854,7 @@ async function callTool0(env, me, name, a = {}) {
   }
   if (name === 'list_trash') {
     const arr = (await queryEq(env, 'status', 'Archived')).sort((x, y) => (y.trashedAt || 0) - (x.trashedAt || 0)).slice(0, 30);
-    return arr.length ? arr.map(t => `- ${t.name} (was ${t.trashPrev || '?'}${t.trashedBy ? ', by ' + nameOfEmail(list, t.trashedBy) : ''}) id:${t.id}`).join('\n') : 'The trash is empty.';
+    return arr.length ? arr.map(t => `- ${t.name} (was ${t.trashPrev ? ((t.parked && bucket(t.trashPrev) === 'todo') ? 'Paused' : (LABEL[bucket(t.trashPrev)] || t.trashPrev)) : '?'}${t.trashedBy ? ', by ' + nameOfEmail(list, t.trashedBy) : ''}) id:${t.id}`).join('\n') : 'The trash is empty.';
   }
   if (name === 'update_task' || name === 'log_hours') {
     const tasks = await openTasks(env, true), ix = index(tasks);
@@ -1030,7 +1030,7 @@ async function doLogout(env, me, list, a) {
   }
   // exactly what the site's Log Out sends: one line per task, highest hours first, plus today's time off
   rows.sort((x, y) => y.min - x.min);
-  const lab = r => r.want === 'done' ? 'Done' : r.want === 'blocked' ? 'Blocked (' + (r.t.status === 'BLOCKED' ? 'other' : r.t.status) + ')' : r.want === 'active' ? 'Still active' : r.want === 'todo' ? 'Still to do' : LABEL[r.want] || r.want;
+  const lab = r => r.want === 'done' ? 'Done' : r.want === 'blocked' ? 'Blocked (' + blockLabelOf(r.t) + ')' : r.want === 'active' ? 'Still active' : r.want === 'todo' ? 'Still to do' : LABEL[r.want] || r.want;
   const lines = rows.map(r => `${r.t.name}: ${lab(r)}${r.why && r.want !== 'done' ? ' - ' + r.why : ''}${r.min ? ' [' + fmtMin(r.min) + ']' : ''}`);
   const today = await getDoc(env, 'meta/today'), mine = today && today.day === day && today.people ? Object.entries(today.people).find(([e]) => me.emails.includes(e)) : null;
   ((mine && mine[1].off) || []).forEach(w => { const f = w.full ? null : toMin(w.from), to = w.full ? null : toMin(w.to);
