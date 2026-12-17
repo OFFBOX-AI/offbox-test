@@ -421,7 +421,7 @@ const TOOLS = [
   { name: 'watch', description: 'Watch a task until solved (its blocker is solved / it comes back for review), done, or a new comment from someone else. changes() reports it when it fires, then the watch ends. action=list shows watches; action=stop ends one.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' }, until: { type: 'string', enum: ['solved', 'done', 'comment'] }, action: { type: 'string', enum: ['add', 'list', 'stop'] }, founder: { type: 'string' } } } },
   { name: 'link', description: 'Attach a mail thread, doc, calendar event or artifact to a task: adds a link line on the task page so it stays with the task. ref = full URL (a Gmail thread id or Google Doc id also works).', inputSchema: { type: 'object', properties: { task_id: { type: 'string' }, kind: { type: 'string', enum: ['gmail_thread', 'doc', 'calendar', 'artifact'] }, ref: { type: 'string' }, title: { type: 'string' }, founder: { type: 'string' } }, required: ['task_id', 'kind', 'ref'] } },
   { name: 'day_log', description: 'The AI\'s own short log of what it did today, shared by every session of this founder. append=text adds a line; without append it reads the log (date optional, YYYY-MM-DD).', inputSchema: { type: 'object', properties: { append: { type: 'string' }, date: { type: 'string' }, founder: { type: 'string' } } } },
-  { name: 'critical', description: 'All critical (P4) tasks: status, owner, days since the last update, and the next step (first open checklist item, or the blocker). P4 tasks sitting in Backlog are listed by name.', inputSchema: { type: 'object', properties: { founder: { type: 'string' } } } },
+  { name: 'critical', description: 'All live critical (P4) tasks: status, owner, days since the last update, and the next step (the blocker for a Blocked task, else the first open checklist item). P4 tasks sitting in Backlog are only counted unless include_backlog=true.', inputSchema: { type: 'object', properties: { include_backlog: { type: 'boolean' }, founder: { type: 'string' } } } },
   { name: 'team', description: 'The team right now: who logged in and when, their goal, who logged out, who is on time off (and until when), each founder\'s Active and blocked tasks and today list. Use for "who is doing what" or before assigning work.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' } } } }
 ];
 
@@ -643,8 +643,8 @@ async function aiTool(env, me, list, name, a) {
     const open = tasks.filter(t => bucket(t.status) === 'blocked' && t.block && t.block.by && (isMe(me, t.block.from) || (!t.block.from && isMe(me, t.block.owner))));
     const back = tasks.filter(t => isMe(me, ownerOf(t)) && ((t.review && bucket(t.status) === 'todo') || (t.solved && t.solved.day && Date.now() - Date.parse(t.solved.day) < 7 * 864e5)));
     const out = [];
-    if (st0 !== 'solved') out.push(`OPEN (${open.length})`, ...(open.length ? open.sort((x, y) => String(x.block.day).localeCompare(String(y.block.day))).map(t => `- ${t.name} · waiting on ${nm(t.block.by)} since ${t.block.day ? daysAgo(t.block.day) : '?'} · ${t.block.kind || 'waiting'}: ${String(t.block.why || '').slice(0, 200)} (id:${t.id})`) : ['- none']));
-    if (st0 !== 'open') out.push(`SOLVED / CAME BACK, last 7 days (${back.length})`, ...(back.length ? back.map(t => t.review && bucket(t.status) === 'todo' ? `- ${t.name} · Ready for review from ${nm(t.review.by)} (id:${t.id})` : `- ${t.name} · solved by ${nm(t.solved.by)} ${daysAgo(t.solved.day)}: ${String(t.solved.text || '').slice(0, 160)} (id:${t.id})`) : ['- none']));
+    if (st0 !== 'solved') out.push(`OPEN (${open.length})`, ...(open.length ? open.sort((x, y) => String(x.block.day).localeCompare(String(y.block.day))).map(t => `- ${t.name} · waiting on ${nm(t.block.by)} since ${t.block.day ? daysAgo(t.block.day) : '?'} · ${t.block.kind || 'waiting'}: ${String(t.block.why || '').replace(/\s*\n\s*/g, ' / ')} (id:${t.id})`) : ['- none']));
+    if (st0 !== 'open') out.push(`SOLVED / CAME BACK, last 7 days (${back.length})`, ...(back.length ? back.map(t => t.review && bucket(t.status) === 'todo' ? `- ${t.name} · Ready for review from ${nm(t.review.by)} (id:${t.id})` : `- ${t.name} · solved by ${nm(t.solved.by)} ${daysAgo(t.solved.day)}: ${String(t.solved.text || '').replace(/\s*\n\s*/g, ' / ')} (id:${t.id})`) : ['- none']));
     return out.join('\n');
   }
   if (name === 'close_day') {
@@ -664,7 +664,7 @@ async function aiTool(env, me, list, name, a) {
       `REVIEWS WAITING (${rvq.length})`, ...rvq.map(t => `- ${t.name} · from ${nm(t.review.by)} (id:${t.id})`),
       `BLOCKERS THAT CAME BACK TODAY (${cameBack.length})`, ...cameBack.map(t => `- ${t.name} · from ${nm(t.review.by)} (id:${t.id})`),
       `LOOKS FINISHED, checklist complete (${fin.length})`, ...fin.map(x => `- ${x.t.name} · ${x.ck.done}/${x.ck.all}${lastKid(x.t)} (id:${x.t.id})`),
-      `CRITICAL P4 (${crit.length})`, ...crit.map(t => `- ${t.name} · ${LABEL[bucket(t.status)] || t.status} · owner ${nm(ownerOf(t))} · last update ${daysAgo(t.updatedAt)} (id:${t.id})`)].join('\n');
+      `CRITICAL P4 (${crit.length})`, ...crit.map(t => `- ${t.name} · ${LABEL[bucket(t.status)] || t.status} · owner ${ownerOf(t) ? nm(ownerOf(t)) : 'NO OWNER (data gap: set one)'} · last update ${daysAgo(t.updatedAt)} (id:${t.id})`)].join('\n');
   }
   if (name === 'batch') {
     const acts = Array.isArray(a.actions) ? a.actions.slice(0, 25) : []; if (!acts.length) return 'actions: a list of {tool, args}.';
@@ -721,8 +721,8 @@ async function aiTool(env, me, list, name, a) {
     const tasks = await openTasks(env), cr = tasks.filter(t => String(t.priority || '') === 'P4'), live = cr.filter(t => bucket(t.status) !== 'backlog'), bl = cr.filter(t => bucket(t.status) === 'backlog');
     if (!cr.length) return 'No critical (P4) tasks.';
     const rows = await Promise.all(live.map(async t => { const ck = await taskChecklist(env, t, []);
-      return `- ${t.name} · ${bucket(t.status) === 'blocked' && t.block ? 'Blocked on ' + nm(t.block.by) : LABEL[bucket(t.status)] || t.status} · owner ${nm(ownerOf(t))} · last update ${daysAgo(t.updatedAt)} · next: ${ck.firstOpen || (bucket(t.status) === 'blocked' && t.block ? t.block.why : 'no open checklist item')} (id:${t.id})`; }));
-    return [`CRITICAL P4, live (${live.length})`, ...(rows.length ? rows : ['- none']), ...(bl.length ? [`In Backlog marked P4 (${bl.length}): ` + bl.slice(0, 30).map(t => t.name).join(', ')] : [])].join('\n');
+      return `- ${t.name} · ${bucket(t.status) === 'blocked' && t.block ? 'Blocked on ' + nm(t.block.by) : LABEL[bucket(t.status)] || t.status} · owner ${ownerOf(t) ? nm(ownerOf(t)) : 'NO OWNER (data gap: set one)'} · last update ${daysAgo(t.updatedAt)} · next: ${bucket(t.status) === 'blocked' && t.block && t.block.by ? 'unblock (' + nm(t.block.by) + '): ' + String(t.block.why || '').replace(/\s*\n\s*/g, ' / ') : ck.firstOpen || 'no open checklist item'} (id:${t.id})`; }));
+    return [`CRITICAL P4, live (${live.length})`, ...(rows.length ? rows : ['- none']), ...(bl.length ? [a.include_backlog ? `In Backlog marked P4 (${bl.length}): ` + bl.map(t => `${t.name} (id:${t.id})`).join(', ') : `Plus ${bl.length} P4 task(s) sitting in Backlog (include_backlog=true lists them).`] : [])].join('\n');
   }
   return undefined;
 }
@@ -829,6 +829,9 @@ async function callTool0(env, me, name, a = {}) {
     const pid = parent.id;
     const dup = tasks.find(t => (t.parentId === pid || (parent.notionId && t.parentId === parent.notionId)) && String(t.name).trim().toLowerCase() === nm.toLowerCase());
     if (dup) return 'Already exists: ' + line(ix, list, dup);
+    const tokz = x => new Set(stripObj(String(x || '')).toLowerCase().split(/[^a-z0-9\u0600-\u06ff]+/).filter(w => w.length > 2)), nt0 = tokz(nm);
+    const near = [...(ix.kids.get(parent.id) || []), ...(parent.notionId ? ix.kids.get(parent.notionId) || [] : [])].filter(k => { const kt = tokz(k.name); if (!kt.size || !nt0.size) return false; let both = 0; nt0.forEach(w => { if (kt.has(w)) both++; }); return both / Math.min(nt0.size, kt.size) >= 0.6 || String(k.name).toLowerCase().includes(nm.toLowerCase()) || nm.toLowerCase().includes(String(k.name).toLowerCase()); }).slice(0, 3);
+    const nearW = near.length ? '\nCHECK: this looks close to ' + near.map(k => `"${k.name}" (${LABEL[bucket(k.status)] || k.status}, id:${k.id})`).join(', ') + ' under the same parent. If it is the same work, trash the new one and use that.' : '';
     const owner = a.owner ? personOf(list, a.owner) : null; if (a.owner && !owner) return 'Unknown owner.';
     const ownerEmail = owner ? owner.email : me.email;
     const helpers = (a.helpers || []).map(h => personOf(list, h)).filter(Boolean).map(p => p.email).filter(e => e !== ownerEmail);
@@ -850,7 +853,7 @@ async function callTool0(env, me, name, a = {}) {
     if (becomesParent && parent.actAt) await commit(env, [updateWrite(env, parent.id, closeAct(parent), [], me.email)]);
     const tn = status === 'ACTIVE' && ownerEmail === me.email ? await startTimer(env, me.email, { id, name: nm }) : '';
     const pn = becomesParent ? `\n"${parent.name}" is now a parent: its status follows its subtasks and its own clock time is kept.${parentWasActive && status === 'ACTIVE' ? ' This subtask took over Active' + (tn ? ' and the timer' : '') + '.' : ''}` : '';
-    return (tn ? tn + '\n' : '') + `Created: ${nm} [${LABEL[bucket(status)]} · due ${deadline.slice(5)}] under ${path(ix, { parentId: pid })} · owner ${nameOfEmail(list, ownerEmail)} · id:${id}. Live now; Notion catches up in about a minute.` + pn;
+    return (tn ? tn + '\n' : '') + `Created: ${nm} [${LABEL[bucket(status)]} · due ${deadline.slice(5)}] under ${path(ix, { parentId: pid })} · owner ${nameOfEmail(list, ownerEmail)} · id:${id}. Live now; Notion catches up in about a minute.` + pn + nearW;
   }
 
   if (name === 'login' || name === 'time_off' || name === 'back') {
@@ -1100,7 +1103,7 @@ async function callTool0(env, me, name, a = {}) {
     const out = await callTool(env, me, 'update_task', { id: t.id, status: back, solved_how: a.how, _review: rv });
     return rv ? out + ' It is now Ready for review with ' + nameOfEmail(list, t.assigneeEmails[0]) + '.' : out;
   }
-  if (name === 'get_task') {
+  if (name === 'get_task') { let CM_GT = null;
     const t = await getDoc(env, 'tasks/' + a.id); if (!t || t.deleted) return 'Task not found.';
     const tasks = await openTasks(env), ix = index(tasks.some(x => x.id === t.id) ? tasks : [...tasks, t]);
     const kids = [...(ix.kids.get(t.id) || []), ...(t.notionId ? ix.kids.get(t.notionId) || [] : [])];
@@ -1116,13 +1119,13 @@ async function callTool0(env, me, name, a = {}) {
       `Created ${String(t.createdAt || '').slice(0, 10) || '?'} by ${nameOfEmail(list, t.createdBy) || '?'} · Last change ${String(t.updatedAt || '').slice(0, 16).replace('T', ' ')} UTC by ${nameOfEmail(list, t.updatedBy) || '?'}${t.closedDay ? ' · Closed ' + t.closedDay : ''}`,
       kids.length ? 'Subtasks:\n' + kids.map(k => line(ix, list, k, { path: false, who: true })).join('\n') : '',
       'Context:\n' + (ctx || '(empty)'),
-      ...(await (async () => { const cm = (await queryEq(env, 'taskId', t.id, 'comments')).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at)));
+      ...(await (async () => { const cm = (await (CM_GT || (CM_GT = queryEq(env, 'taskId', t.id, 'comments')))).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at)));
         const items = []; String(ctx || '').split('\n').forEach(l => { const m = l.match(/^\s*[-*]\s+\[( |x|X)\]\s*(.*)$/); if (m) items.push({ d: m[1] !== ' ', tx: m[2], w: 'page', pn: items.filter(x => x.w === 'page').length + 1 }); });
         cm.forEach(c => { let n = 0; cmEff(c).split('\n').forEach(l => { const m = l.match(/^\s*[-*•]\s+\[( |x|X)\]\s*(.*)$/); if (m) items.push({ d: m[1] !== ' ', tx: m[2], w: 'comment', cid: c.id, n: n++ }); }); });
         if (!items.length) return [];
         const d = items.filter(x => x.d).length;
         return [`Checklist: ${d}/${items.length} done (${Math.round(d / items.length * 100)}%), page first then comments:\n` + items.map(x => `- [${x.d ? 'x' : ' '}] ${x.tx} (${x.d ? 'ticked' : 'open'} · ${x.w === 'page' ? 'page item ' + x.pn + ': tick with id + item' : 'comment cid:' + x.cid + ' item ' + (x.n + 1) + ': tick with cid + item'})`).join('\n')]; })()),
-      ...(await (async () => { const sm = sinceMs(a.since), cAll = (await queryEq(env, 'taskId', t.id, 'comments')).filter(c => !c.deleted && (!sm || Date.parse(c.at || 0) > sm)).sort((x, y) => String(x.at).localeCompare(String(y.at)));
+      ...(await (async () => { const sm = sinceMs(a.since), cAll = (await (CM_GT || (CM_GT = queryEq(env, 'taskId', t.id, 'comments')))).filter(c => !c.deleted && (!sm || Date.parse(c.at || 0) > sm)).sort((x, y) => String(x.at).localeCompare(String(y.at)));
         const cm = a.comments === 'all' ? cAll : cAll.slice(-15), more = cAll.length - cm.length;
         return cm.length ? [`Comments${sm ? ' since ' + new Date(sm).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : ''} (${cm.length}${more ? ' newest; ' + more + ' older: comments=all' : ''}, newest last):\n` + cm.map(c => `- ${c.byName || nameOfEmail(list, c.by)} (${String(c.at || '').slice(0, 16).replace('T', ' ')}${c.edited ? ', edited' : ''}${c.kind === 'unblock' ? ', SOLVED' : c.kind === 'block' ? ', BLOCKED' : ''}${c.pollId ? ', VOTE pid:' + c.pollId : ''}): ${cmEff(c).slice(0, 3000)} cid:${c.id}`).join('\n')] : (sm ? ['No comments since then.'] : []); })()),
       ...(await (async () => { const ps = await queryEq(env, 'taskId', t.id, 'polls'); return ps.length ? ['Votes:\n' + ps.map(p => pollText(p, list)).join('\n')] : []; })())].filter(Boolean).join('\n');
@@ -1548,8 +1551,8 @@ async function rpc(env, me, m, origin) {
       try { const _t0 = Date.now(), _a = m.params.arguments || {}; const text = await callTool(env, me, m.params.name, _a);
         /* usage record: one log line per call in Cloudflare's own logs (no database reads or writes), so the most used operations can be counted */
         try { console.log(JSON.stringify({ obxUse: 1, tool: m.params.name, action: _a.action || _a.status || '', who: String(me.name || '').split(' ')[0], ms: Date.now() - _t0, ok: !/^(Error|Not |Unknown|Task not found)/.test(String(text)) })); } catch (e) {}
-        return ok({ content: [{ type: 'text', text }] }); }
-      catch (e) { return ok({ content: [{ type: 'text', text: 'Error: ' + (e.message || e) }], isError: true }); }
+        return ok({ content: [{ type: 'text', text: String(text == null || text === '' ? '(no result: the call finished but returned nothing; try again)' : text) }] }); }
+      catch (e) { return ok({ content: [{ type: 'text', text: 'Error in ' + ((m.params && m.params.name) || 'tool') + ': ' + ((e && (e.message || e.name)) || String(e) || 'unknown error') + '. Try the call again; if it repeats, report it.' }], isError: true }); }
     }
     case 'resources/list': return ok({ resources: [] });
     case 'prompts/list': return ok({ prompts: [] });
