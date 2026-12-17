@@ -5779,7 +5779,7 @@ body.obx-has-daybar > .container { height: calc(100vh - 24px - var(--obx-bgap, 4
 .obx-dlist .obx-kt.rv { color: #FFB800 !important; background: rgba(255,184,0,0.12); box-shadow: 0 0 0 1px rgba(255,184,0,0.5); }
 .obx-dlist .obx-took { color: #39D98A !important; background: rgba(57,217,138,0.14); box-shadow: 0 0 0 1px rgba(57,217,138,0.5); }
 .obx-dlist .obx-took .ti, .obx-dlist .obx-kt.rv .ti { font-size: 12px; }
-#obx-today li .kl > .obx-kt, #obx-today li .kl > .obx-took { flex-direction: row; }
+#obx-today li .kl > .obx-kt, #obx-today li .kl > .obx-took, .obx-dlist .obx-kt, .obx-dlist .obx-took { flex-direction: row-reverse !important; }   /* Today: icons on the right */
 /* v606: one shape per type, everywhere (same as the type cards in the task menu):
    work = cut bottom-left corner (unchanged), milestone = flag (slanted right end), routine = notches top and bottom */
 .ty-milestone > .obx-chip, .obx-ix-pill.ty-milestone, .obx-status-menu .obx-mchip.ty-milestone { clip-path: polygon(0 0, 100% 0, 100% 28%, calc(100% - 14px) 100%, 0 100%) !important; }
