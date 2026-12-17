@@ -107,9 +107,19 @@ let CACHE = { at: 0, tasks: null, people: null, objectives: null };
 // Open tasks: one full read is shared by every connector call (Cloudflare's cache) and refreshed every 30 minutes.
 // Every call still checks what changed since the last check (only the changed tasks are read, usually 0-3), so the
 // AI always sees teammates' changes live. The connector's own writes patch the shared copy in place.
-const FULL_MS = 1800000, CK = 'https://offbox-ops.cache/open-tasks-v2';
-async function sharedGet() { try { const r = await caches.default.match(CK); return r ? await r.json() : null; } catch (e) { return null; } }
-async function sharedPut(c) { try { await caches.default.put(CK, new Response(JSON.stringify(c), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=' + FULL_MS / 1000 } })); } catch (e) {} }
+// READ SAVER (17 Dec 2026): the open-tasks list is kept in Cloudflare KV (free, not Google). A cold start reads the snapshot from KV
+// and then asks the database only for the tasks changed since it: a handful of reads instead of every open task.
+// A full re-read happens at most every 6 hours. KV writes are spaced (free plan: 1,000 a day).
+let ENVG = null, KV_PUT_AT = 0;
+const FULL_MS_KV = 6 * 3600000, FULL_MS_NOKV = 1800000, CK = 'https://offbox-ops.cache/open-tasks-v2', KVK = 'open-tasks-v1';
+const FULL_MS_NOW = () => (ENVG && ENVG.OPS_KV ? FULL_MS_KV : FULL_MS_NOKV);
+async function sharedGet() {
+  try { if (ENVG && ENVG.OPS_KV) { const c = await ENVG.OPS_KV.get(KVK, 'json'); if (c) return c; } } catch (e) {}
+  try { const r = await caches.default.match(CK); return r ? await r.json() : null; } catch (e) { return null; } }
+async function sharedPut(c) {
+  if (ENVG && ENVG.OPS_KV) { if (Date.now() - KV_PUT_AT < 180000) return; KV_PUT_AT = Date.now();
+    const p = ENVG.OPS_KV.put(KVK, JSON.stringify(c)).catch(() => {}); if (CUR_CTX && CUR_CTX.waitUntil) CUR_CTX.waitUntil(p); return; }
+  try { await caches.default.put(CK, new Response(JSON.stringify(c), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=' + FULL_MS_NOKV / 1000 } })); } catch (e) {} }
 let OT_PRE = null;
 async function openTasks(env, fresh) {
   if (OT_PRE) { const p = OT_PRE; OT_PRE = null; return p; }   /* started early by the prefetch */
@@ -117,7 +127,7 @@ async function openTasks(env, fresh) {
 }
 async function openTasks0(env, fresh) {
   let c = (CACHE.tasks && CACHE.full) ? { at: CACHE.full, since: CACHE.since, tasks: CACHE.tasks } : await sharedGet();
-  if (!c || !c.tasks || Date.now() - c.at > FULL_MS) {
+  if (!c || !c.tasks || Date.now() - c.at > FULL_MS_NOW()) {
     const now = Date.now();
     const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: {
       from: [{ collectionId: 'tasks' }], where: { fieldFilter: { field: { fieldPath: 'open' }, op: 'EQUAL', value: { booleanValue: true } } } } }) });
@@ -139,8 +149,10 @@ const PK = 'https://offbox-ops.cache/people-v1';
 const QUICK_OBJ = '39f7e65326ef81fc82bbfeeae0d71f3d';   // Infrastructure > Operations: home of the Quick tasks folder
 async function people(env) {   /* the team list lives in Cloudflare's shared cache too: every request used to start with a ~1s read of it */
   if (CACHE.people && Date.now() - (CACHE.pAt || 0) < 600000) return CACHE.people;
+  try { if (env && env.OPS_KV) { const c = await env.OPS_KV.get('people-v1', 'json'); if (c && c.list && Date.now() - c.at < 3600000) { CACHE.people = c.list; CACHE.pAt = Date.now(); return c.list; } } } catch (e) {}
   try { const r = await caches.default.match(PK); if (r) { const c = await r.json(); if (c && c.list && Date.now() - c.at < 600000) { CACHE.people = c.list; CACHE.pAt = c.at; return c.list; } } } catch (e) {}
   const d = await getDoc(env, 'meta/people'); CACHE.people = (d && d.list) || []; CACHE.pAt = Date.now();
+  try { if (env && env.OPS_KV) { const p = env.OPS_KV.put('people-v1', JSON.stringify({ at: CACHE.pAt, list: CACHE.people })).catch(() => {}); if (CUR_CTX && CUR_CTX.waitUntil) CUR_CTX.waitUntil(p); } } catch (e) {}
   try { await caches.default.put(PK, new Response(JSON.stringify({ at: CACHE.pAt, list: CACHE.people }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=600' } })); } catch (e) {}
   return CACHE.people;
 }
@@ -1318,7 +1330,7 @@ function cfCount(env, ctx) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), parts = url.pathname.split('/').filter(Boolean);
-    CUR_CTX = ctx; MEMO = new Map(); OT_PRE = null;
+    CUR_CTX = ctx; ENVG = env; MEMO = new Map(); OT_PRE = null;
     try { if (env.SA_KEY) cfCount(env, ctx); } catch (e) {}
     if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'www-authenticate' } });
     if (parts[0] === 'icon.png' || parts[0] === 'favicon.ico') return new Response(Uint8Array.from(atob(ICON_B64), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
