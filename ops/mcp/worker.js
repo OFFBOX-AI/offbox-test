@@ -134,15 +134,21 @@ async function people(env) {   /* the team list lives in Cloudflare's shared cac
   try { await caches.default.put(PK, new Response(JSON.stringify({ at: CACHE.pAt, list: CACHE.people }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=600' } })); } catch (e) {}
   return CACHE.people;
 }
-async function queryEq(env, field, value, coll) {
+function queryEq(env, field, value, coll) {   /* memoized per request like getDoc; any write forgets all searches */
+  const k = 'q:' + (coll || 'tasks') + ':' + field + ':' + JSON.stringify(value); let p = MEMO.get(k);
+  if (!p) { p = queryEq0(env, field, value, coll); MEMO.set(k, p); p.catch(() => MEMO.delete(k)); }
+  return p.then(r => JSON.parse(JSON.stringify(r)));
+}
+async function queryEq0(env, field, value, coll) {
   const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: {
     from: [{ collectionId: coll || 'tasks' }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: toV(value) } } } }) });
   return rows.filter(r => r.document).map(r => docObj(r.document));
 }
 async function commit(env, writes) {
-  MEMO = new Map();
+  const forget = () => { [...MEMO.keys()].forEach(k => { if (k.startsWith('q:')) MEMO.delete(k); }); writes.forEach(w => { const n = (w.update && w.update.name) || w.delete || (w.transform && w.transform.document) || ''; const i = String(n).indexOf('/documents/'); if (i >= 0) MEMO.delete(String(n).slice(i + 11)); }); };   /* only what was written is read again */
+  forget();
   await fs(env, ':commit', { method: 'POST', body: JSON.stringify({ writes }) });
-  MEMO = new Map();
+  forget();
   // patch the cached open tasks with what we just wrote, instead of re-reading everything
   let list = CACHE.tasks; if (!list) { const hit = await sharedGet(); list = hit && hit.tasks; }
   if (!list) return;
@@ -447,6 +453,7 @@ function prefetch(env, me, name, a) {   /* start the reads a tool will need, all
     if (['update_task', 'get_task', 'solve_blocker', 'comment', 'trash_task', 'show'].includes(name) && !OT_PRE) { OT_PRE = openTasks0(env, true); OT_PRE.catch(() => {}); }
     if (id && ['update_task', 'get_task', 'solve_blocker', 'comment', 'trash_task', 'restore_task', 'tick', 'show'].includes(name)) getDoc(env, 'tasks/' + id).catch(() => {});
     if (id && ['get_task', 'tick'].includes(name)) getDoc(env, 'docs/' + id).catch(() => {});
+    if (id && name === 'get_task') { queryEq(env, 'taskId', id, 'comments').catch(() => {}); queryEq(env, 'taskId', id, 'polls').catch(() => {}); }
     if (em && ['update_task', 'get_task', 'solve_blocker', 'timer', 'logout', 'trash_task'].includes(name)) getDoc(env, 'timers/' + em).catch(() => {});
   } catch (e) {}
 }
