@@ -1937,7 +1937,7 @@ function blockOrder(list) {
 function drawBlockLinks() {
   const box = byId('obx-people'); if (!box) return;
   if (!box._blRO) { let r = 0; box._blRO = new ResizeObserver(() => { if (!r) r = requestAnimationFrame(() => { r = 0; drawBlockLinks(); }); }); box._blRO.observe(box);
-    box.addEventListener('pointerover', e => { const li = e.target.closest && e.target.closest('li[data-ub], li.k-blocked[data-id], li.k-unblock[data-id]'); const id = li ? (li.dataset.ubs || li.dataset.ub || li.dataset.id) : ''; if (box._blHot !== id) { box._blHot = id; paintBlHot(box); } });
+    box.addEventListener('pointerover', e => { const li = e.target.closest && e.target.closest('li[data-ub], li.k-blocked[data-id], li.k-review[data-id], li.k-unblock[data-id]'); const id = li ? (li.dataset.ubs || li.dataset.ub || li.dataset.id) : ''; if (box._blHot !== id) { box._blHot = id; paintBlHot(box); } });
     box.addEventListener('pointerleave', () => { box._blHot = ''; box.classList.remove('obx-bl-focus'); box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot')); }); }
   let svg = box.querySelector(':scope > svg.obx-bl'); 
   const br = box.getBoundingClientRect(), pairs = [];
@@ -1949,7 +1949,7 @@ function drawBlockLinks() {
     const E = CSS.escape(id);
     const u = q(`li[data-ub="${E}"], li[data-ubs~="${E}"], li.k-unblock[data-id="${E}"]`) || q(`.obx-flines[data-ub~="${E}"]`);
     // the waiting end: their row for it, else their folded lines, else (not in their day, or past "+ more") their name line, so no blocker ever loses its line
-    let w = q(`li.k-blocked[data-id="${E}"]`) || q(`.obx-flines[data-w~="${E}"]`), soft = false;
+    let w = q(`li.k-blocked[data-id="${E}"]`) || q(`li.k-review[data-id="${E}"]`) || q(`.obx-flines[data-w~="${E}"]`) || q(`.obx-flines[data-rv~="${E}"]`), soft = false;   // in review: the line stays, owner's REVIEW row to the blocker's IN REVIEW row
     if (!u || !w || u === w) return;
     const a = w.getBoundingClientRect(), b = u.getBoundingClientRect(); if (!a.height || !b.height) return;
     const rx = el => (el.classList.contains('obx-flines') || el.classList.contains('who') ? el.parentElement.getBoundingClientRect().right : el.getBoundingClientRect().right) - br.left;
@@ -1998,7 +1998,7 @@ function drawBlockLinks() {
 function paintBlHot(box) {
   const id = box._blHot || '';
   box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot'));
-  if (id) id.split(' ').filter(Boolean).forEach(i => { const E = CSS.escape(i); box.querySelectorAll(`[data-bl="${E}"], [data-blg~="${E}"], li[data-ubs~="${E}"], li[data-ub="${E}"], li.k-blocked[data-id="${E}"], li.k-unblock[data-id="${E}"]`).forEach(x => x.classList.add('obx-bl-hot')); });
+  if (id) id.split(' ').filter(Boolean).forEach(i => { const E = CSS.escape(i); box.querySelectorAll(`[data-bl="${E}"], [data-blg~="${E}"], li[data-ubs~="${E}"], li[data-ub="${E}"], li.k-blocked[data-id="${E}"], li.k-review[data-id="${E}"], li.k-unblock[data-id="${E}"]`).forEach(x => x.classList.add('obx-bl-hot')); });
   box.classList.toggle('obx-bl-focus', !!id && !!box.querySelector('li.obx-bl-hot'));
 }
 // the fold-all buttons point up while anything is open (fold it all), down when everything is folded (open it all)
@@ -2618,7 +2618,7 @@ function renderToday() {
     if (folded) {   // folded: their first task, plus one small line for each OTHER task (the first one is already shown)
       const all = allP;
       const first = all[0];
-      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.k === 'unblock' ? (first.t.block.why || first.t.name) : first.t.name)}</span>${first.k === 'unblock' ? '' : blkNote(first.t, first.k)}<span class="kl">${first.k === 'unblock' ? 'BLOCKER' : first.k === 'blocked' ? (hasBlock(first.t) ? esc(blockLabel(first.t)) : '<span class="nob">NO BLOCKER</span>') : headLbl(first.t, first.k)}</span></li></ul><div class="obx-flines" data-ub="${esc(all.filter(i => i.k === 'unblock').map(i => i.t.id).join(' '))}" data-w="${esc(all.filter(i => i.k === 'blocked').map(i => i.t.id).join(' '))}" title="${all.length - 1} more task${all.length === 2 ? '' : 's'} today">${all.slice(1).map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}${all.length > 2 ? `<b>+${all.length - 1}</b>` : ''}</div>` : goal;
+      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.k === 'unblock' ? (first.t.block.why || first.t.name) : first.t.name)}</span>${first.k === 'unblock' ? '' : blkNote(first.t, first.k)}<span class="kl">${first.k === 'unblock' ? 'BLOCKER' : first.k === 'blocked' ? (hasBlock(first.t) ? esc(blockLabel(first.t)) : '<span class="nob">NO BLOCKER</span>') : headLbl(first.t, first.k)}</span></li></ul><div class="obx-flines" data-ub="${esc(all.filter(i => i.k === 'unblock').map(i => i.t.id).join(' '))}" data-w="${esc(all.filter(i => i.k === 'blocked').map(i => i.t.id).join(' '))}" data-rv="${esc(all.filter(i => i.k === 'review').map(i => i.t.id).join(' '))}" title="${all.length - 1} more task${all.length === 2 ? '' : 's'} today">${all.slice(1).map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}${all.length > 2 ? `<b>+${all.length - 1}</b>` : ''}</div>` : goal;
     }
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
