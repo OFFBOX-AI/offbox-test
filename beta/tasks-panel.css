@@ -5949,3 +5949,6 @@ button.obx-ix-date { font: inherit; border: 0; cursor: pointer; }
     linear-gradient(to right, rgba(255,255,255,0.55) 1px, transparent 1px) 0 0 / 12.5% 100% repeat-x,
     linear-gradient(to right, rgba(255,255,255,0.42) 1px, transparent 1px) 0 100% / 6.25% 7px repeat-x,
     linear-gradient(to right, rgba(255,255,255,0.26) 1px, transparent 1px) 0 100% / 3.125% 4px repeat-x; }
+/* v616: no resume buttons or glow on Today rows after the break (clutter) */
+.obx-bp { display: none !important; }
+body.obx-backpick .obx-dlist li.obx-bpli { animation: none !important; box-shadow: none !important; }
