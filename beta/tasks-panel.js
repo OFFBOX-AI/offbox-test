@@ -2454,6 +2454,7 @@ function agoTxt(ts) { const sec = ts && (ts.seconds || (Date.parse(ts) / 1000));
 const HEAD_LBL = { blocked: 'BLOCKED', active: 'ACTIVE', parked: 'PAUSED', plan: 'TODAY', tomorrow: 'TOMORROW', done: 'DONE' }; /* Today: a Done task shows how long it took (time on the clock while Active) instead of the word DONE */
 function tookTxt(t) { const ms = actTotal(t); if (!(ms > 0)) return ''; const m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60), r = m % 60; return h ? (r ? h + 'h ' + r + 'm' : h + 'h') : m + 'm'; }
 function headLbl(t, k) {
+  if (k === 'review') return 'REVIEW';
   if (k === 'routine') { const r = repOf(t); return `<button type="button" class="obx-rtb sk" data-rt="skip" title="Skip this time">SKIP</button><button type="button" class="obx-rtb ok" data-rt="done" title="Done for today">${r.time ? `<span class="tm">${esc(t12(r.time))}</span>` : ''}<i class="ti ti-check"></i></button>`; }
   if (k === 'rdone') return `<button type="button" class="obx-rtd ok" data-rt="done" title="Done today (click to undo)"><i class="ti ti-repeat"></i>DONE</button>`;
   if (k === 'rskip') return `<button type="button" class="obx-rtd sk" data-rt="skip" title="Skipped today (click to undo)">SKIPPED</button>`;
@@ -2462,15 +2463,16 @@ function headLbl(t, k) {
 function dayItems(p, tday) {
   const act = activityOf(p), mine = [p.email, ...(p.alt || [])].some(e => isMeEmail(e));
   const chk = mine ? (st.plan.check || {}) : ((act && act.day === tday && act.check) || {});
-  const order = { blocked: 0, active: 1, parked: 1.5, routine: 1.8, plan: 2, tomorrow: 3, rskip: 3.9, done: 4, rdone: 4 };
+  const order = { review: -0.5, blocked: 0, active: 1, parked: 1.5, routine: 1.8, plan: 2, tomorrow: 3, rskip: 3.9, done: 4, rdone: 4 };
   const pl = planOf(p, tday), has = new Set(pl.map(t => t.id)), who = [p.email, ...(p.alt || [])].map(canonical);
   // a task you own that is blocked always shows under your name, so its blocker has something to point at
   const gone = isMeEmail(p.email) ? new Set((st.plan && st.plan.removed) || []) : new Set();
-  allTasks().forEach(t => { if (!has.has(t.id) && !t.archived && !isParent(t) && (!gone.has(t.id) || bucket(t.status) === 'active') && who.includes(canonical(ownerOf(t))) && (bucket(t.status) === 'active' || bk(t) === 'parked' || (bucket(t.status) === 'blocked' && hasBlock(t)) || routineOn(t, tday))) { pl.push(t); has.add(t.id); } });   // Paused shows too   // Active is today for everyone, even before they open the page
+  allTasks().forEach(t => { if (!has.has(t.id) && !t.archived && !isParent(t) && (!gone.has(t.id) || bucket(t.status) === 'active') && who.includes(canonical(ownerOf(t))) && (bucket(t.status) === 'active' || bk(t) === 'parked' || (bucket(t.status) === 'blocked' && hasBlock(t)) || (t.review && bucket(t.status) === 'todo') || routineOn(t, tday))) { pl.push(t); has.add(t.id); } });   // Paused shows too   // Active is today for everyone, even before they open the page
   // a task shows only under its owner: never a second copy under a helper, or under whoever blocked or solved it (the unblocker's row is drawn separately while it is blocked)
   return pl.filter(t => who.includes(canonical(ownerOf(t) || ''))).map(t => {
     const b = bucket(t.status), c = chk[t.id];
     if (taskType(t) === 'routine' && routineOn(t, tday)) { const o = occOf(t, tday); return { t, k: o === 'done' ? 'rdone' : o === 'skip' ? 'rskip' : 'routine' }; }
+    if (t.review && b === 'todo') return { t, k: 'review' };   // sent back for review: the owner's move
     const k = b === 'done' ? 'done' : b === 'blocked' ? 'blocked' : b === 'active' ? 'active' : bk(t) === 'parked' ? 'parked' : (c && c.level && c.level !== 'fully' ? 'tomorrow' : 'plan');
     return { t, k };
   }).sort((a, b) => order[a.k] - order[b.k]);
@@ -2569,6 +2571,7 @@ function renderToday() {
   let missing = 0, withGoal = 0;
   const shownIds = new Set(); founders.forEach(p => dayItems(p, tday).forEach(i => { if (i.k === 'blocked') shownIds.add(i.t.id); }));   // waiting tasks someone shows in Today
   const html = founders.map(p => {
+    const rsent = allTasks().filter(t => t.review && bucket(t.status) === 'todo' && !t.archived && canonical(t.review.by) === canonical(p.email) && canonical(ownerOf(t)) !== canonical(p.email));
     const d = data[p.email] || {}, ub = unblockFor(p.email).filter(t => !(canonical(ownerOf(t)) === canonical(p.email) && !founders.some(q => canonical(q.email) !== canonical(p.email) && dayIdsOf(q.email, tday).includes(t.id))));   // blocked by yourself with nobody else on it: it shows as your waiting task instead
     const off = workday ? offState(p.email) : null;
     let goal;
@@ -2604,7 +2607,12 @@ function renderToday() {
         return `<li class="k-unblock" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name + (first(blockedWho(x)) ? ' (' + first(blockedWho(x)) + ')' : '')).join('\n'))}"><i class="bar"></i><span class="tx">${esc(t.block.why || t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}${em ? `<em> · ${esc(em)}</em>` : ''}</span><span class="kl">BLOCKER</span></li>`; }).join('');
       goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
     }
-    const allP = [...ub.map(t => ({ t, k: 'unblock' })), ...dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id))];
+    if (rsent.length) {   // they did their part and sent it back: it stays in their day, still, until the owner approves
+      const rows = rsent.map(t => `<li class="k-unblock k-rsent" data-ub="${esc(t.id)}" title="${esc(t.name)}: with ${esc(String(nameOf(ownerOf(t))).split(/\s+/)[0])} for review"><i class="bar"></i><span class="tx">${esc((t.block && t.block.why) || t.name)}<em> · ${esc(String(nameOf(ownerOf(t))).split(/\s+/)[0])} reviewing</em></span><span class="kl">IN REVIEW</span></li>`).join('');
+      if (/obx-ublist/.test(goal || '')) goal = goal.replace('<ul class="obx-dlist obx-ublist">', '<ul class="obx-dlist obx-ublist">' + rows);
+      else goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal || '') ? goal : (/missing|muted/.test(goal || '') && !/Weekend/.test(goal || '') ? '' : (goal || '')));
+    }
+    const allP = [...ub.map(t => ({ t, k: 'unblock' })), ...rsent.map(t => ({ t, k: 'unblock' })), ...dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id))];
     const canFold = allP.length > 1;   // one task (or none): nothing to fold, so no fold arrow
     const folded = canFold && new Set(LS.get('obx_pfold', [])).has(p.email);
     if (folded) {   // folded: their first task, plus one small line for each OTHER task (the first one is already shown)
@@ -2782,7 +2790,7 @@ function repText(t, short) { const r = repOf(t); let x;
   return short ? x : x + (r.time ? ' · ' + t12(r.time) : ''); }
 function setOcc(t, day, v) { const o = { ...((t && t.occ) || {}) }; if (!v || o[day] === v) delete o[day]; else o[day] = v; write(t.id, { occ: o }, ['occ']); scheduleRender(); try { renderTodaySoon(); } catch (e) {} try { dayStripPaint(true); } catch (e) {} }
 // what a task's status chip says, by its type
-function typeLbl(t, b) { if (t && t.review && bucket(t.status) === 'todo') return 'READY FOR REVIEW'; const ty = taskType(t); if (ty === 'milestone') return b === 'done' ? 'DONE' : b === 'backlog' ? 'BACKLOG' : msIsNow(t) ? 'NOW' : 'UPCOMING'; if (ty === 'routine' && !['done', 'backlog', 'cancelled'].includes(b)) return occOf(t, todayStr()) === 'done' ? 'DONE' : 'ROUTINE'; return null; }
+function typeLbl(t, b) { if (t && t.review && bucket(t.status) === 'todo') return isOwner(t) ? 'REVIEW' : 'IN REVIEW'; const ty = taskType(t); if (ty === 'milestone') return b === 'done' ? 'DONE' : b === 'backlog' ? 'BACKLOG' : msIsNow(t) ? 'NOW' : 'UPCOMING'; if (ty === 'routine' && !['done', 'backlog', 'cancelled'].includes(b)) return occOf(t, todayStr()) === 'done' ? 'DONE' : 'ROUTINE'; return null; }
 // the site's own date stepper (no browser date box): −W  −  Thu 17 Dec  +  +W
 const dStep = (key, v) => { const lbl = v ? new Date(dnum(v) * 864e5).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).toUpperCase() : 'PICK A DAY';
   return `<span class="stp dt"><button type="button" data-ds="${key}" data-dd="-7" title="A week earlier">−W</button><button type="button" data-ds="${key}" data-dd="-1" title="A day earlier">−</button><b>${esc(lbl)}</b><button type="button" data-ds="${key}" data-dd="1" title="A day later">+</button><button type="button" data-ds="${key}" data-dd="7" title="A week later">+W</button></span>`; };

@@ -5729,3 +5729,12 @@ body.obx-has-daybar > .container { height: calc(100vh - 24px - var(--obx-bgap, 4
 #obx-list .obx-sec-rows > .obx-row[data-gsep="1"]::after { color: #FFB800; }
 #obx-list .obx-sec-rows > .obx-row[data-gsep="2"]::after { color: #FFB800; }
 #obx-list .obx-sec-rows > .obx-row[data-gsep] { clip-path: polygon(0px -20px, 100% -20px, 100% 100%, 10px 100%, 0px calc(100% - 10px)) !important; }
+/* Review in Today (v596): the owner's REVIEW row moves (their turn); the blocker's IN REVIEW row stays still (they wait) */
+#obx-people .obx-dlist li.k-review { background: color-mix(in srgb, #FFB800 6%, #222) !important; --k: #FFB800; }
+#obx-people .obx-dlist li.k-review .bar { background: #FFB800 !important; }
+#obx-people .obx-dlist li.k-review .kl { color: #0F0F0F !important; background: repeating-linear-gradient(-45deg, #FFB800 0 6px, #E0A000 6px 8.5px) !important; background-size: 17px 100% !important; padding: 1px 6px; font-weight: 800; animation: obxTape 1.2s linear infinite !important; }
+.obx-flines i.k-review, .obx-fold1 li.k-review { --k: #FFB800; }
+.obx-flines i.k-review { background: #FFB800 !important; }
+#obx-people .obx-dlist li.k-rsent { opacity: 0.8; }
+#obx-people .obx-dlist li.k-rsent .kl { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { #obx-people .obx-dlist li.k-review .kl { animation: none !important; } }
