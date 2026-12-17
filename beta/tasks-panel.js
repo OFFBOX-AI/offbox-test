@@ -2782,6 +2782,7 @@ function setStatus(t, status, el, force) {
   if (t && status === 'DONE' && t.block && t.block.by && isMeEmail(canonical(t.block.by)) && !isOwner(t)) {
     if (bucket(t.status) === 'blocked') { openSolveForm(t, 'TODO', el, null, { review: true }); return; }   // the blocker hands it back: Ready for review, the owner checks it
     toast('Only the owner can mark this Done. It is with them for review.'); scheduleRender(); return; }
+  if (t && status === 'TODO' && bucket(t.status) === 'done' && t.solved && t.solved.approved && t.solved.by) write(t.id, { review: { by: t.solved.by, day: todayStr(), at: Date.now() }, solved: null }, [], true);   // undo an approval: back to Ready for review
   if (t && t.review && status !== 'TODO') {   // the owner moved it on: the review is over. Done = approved: the blocker gets the SOLVED reward
     const rb = t.review.by;
     write(t.id, status === 'DONE' && rb ? { review: null, solved: { text: 'Approved by ' + String(nameOf(ownerOf(t))).split(/\s+/)[0], by: canonical(rb), day: todayStr(), kind: 'Review', on: nameOf(ownerOf(t)), approved: true } } : { review: null }, [], true);

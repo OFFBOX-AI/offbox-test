@@ -957,6 +957,8 @@ async function callTool0(env, me, name, a = {}) {
       for (const h of a.remove_helpers || []) { const p = personOf(list, h); if (!p) return 'Unknown helper: ' + h; if (em[0] === p.email) return 'That is the owner; change owner instead.'; em = em.filter(e => e !== p.email); }
       f.assigneeEmails = em; f.assigneeNames = em.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee');
     }
+    // undo an approval: an approved review put back to To do goes back to Ready for review (with the same person)
+    if (String(a.status || '').toLowerCase() === 'todo' && bucket(t.status) === 'done' && t.solved && t.solved.approved && t.solved.by) { f.review = { by: t.solved.by, day: workDay(), at: Date.now() }; f.solved = null; a = { ...a, _undoApprove: true }; }
     if (a._review) f.review = { by: me.email, day: workDay(), at: Date.now() };
     else if (a.status && t.review && String(a.status).toLowerCase() !== 'todo') { f.review = null;   // the owner moved it on: review over
       if (String(a.status).toLowerCase() === 'done' && t.review.by) f.solved = { text: 'Approved by ' + String(me.name || '').split(/\s+/)[0], by: t.review.by, day: workDay(), kind: 'Review', on: me.name || '', approved: true }; }   // approved: the blocker gets it as solved
