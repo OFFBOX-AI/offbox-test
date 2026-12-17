@@ -403,7 +403,12 @@ Rules:
 - Comments (comment / edit_comment / delete_comment) take the page syntax too: tables, code, callouts, links, - [ ] checklists, and @Name / @everyone tags (tagged people get it in their "For me").
 - Votes / decisions: vote (show, create, vote, decide, close). Checklists in comments: tick (anyone can tick). What is waiting for the founder: for_me.
 - Fast paths: "check" / "what's going on today" = ONE call to now (it already includes brief, team and For me). "make me a task" = find (or map) for the parent, then one add_task with context. "What's on me" = brief. "Did anyone tag me / what do I need to answer" = for_me. Reading one task (comments, votes, ticks included) = get_task.
-- Keep replies short. Ids are for tool calls; do not read them out.`;
+- Keep replies short. Ids are for tool calls; do not read them out.
+- Act first, talk after: for any ops action, make the call first and say nothing before it; reply once it is done, with what actually happened (use the reply's own status words).
+- Use ops for quick asks (one call). Add a task in one call with ops action=add.
+- Show: never read the page first. Point straight at the target: text, line (a number, or the line's text; the last line = the last number), section, page, or kind = any element type (table, link, emoji, image, code, callout, checkbox, toggle, quote, heading, divider, mention, file) with match = words in it or its number ("the second table" = kind table, match 2). A miss replies with the page's numbered lines and their types: retry once with line=<number>.
+- Show folds the comments away unless the founder asked for something inside the comments (then use cid).
+- Never write "Claude" anywhere in the system (tasks, pages, comments, logs): say "AI".`;
 
 // Parents take their status from their open subtasks. The site does this on the owner's page; the connector does it
 // right after its own change so a parent never shows To do while a subtask is Active (Done is left to the site).
