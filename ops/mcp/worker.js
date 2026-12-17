@@ -405,6 +405,8 @@ const TOOLS = [
 
 const INSTRUCTIONS = `This is the OFF BOX Studios live task system (the founders' own ops system). You already know how to use it; never ask the founder which tool to use.
 Quick asks (done, active, pause, block, solve, tick, show, comment, status): use ops, one call, id or a few words of the task name.
+BLOCKERS FIRST (top priority, every chat): before any other work, clear what holds people up. Order: 1) YOU MUST UNBLOCK (someone waits on this founder), 2) TO REVIEW (a teammate sent work back; the founder approves it by marking the task Done, or sends it back by blocking it again on that person with a short reason), 3) BLOCKED (this founder waits on someone: chase them). Only then Active work. When the founder starts a chat, opens the day or asks what to do, name these first, in that order, in plain words.
+Review rule: the person named as a task's blocker can never mark that task Done. When they finish their part they use solve_blocker with a note on what they did: the task goes back to the owner as Ready for review (a review clock starts on the owner). Only the owner closes it: marking it Done = approved, and the blocker gets it as solved. Tell people this plainly when they hit it (e.g. "Sent back to Abdullah for review. He approves it when he marks it Done.").
 Start of every chat: call now once (one call = your brief + the team today + what is waiting for you). Answer from it; only open single tasks with get_task.
 Tool map: now (today, everything) · brief / team (one person / the team) · find, map, tasks (look up tasks) · get_task (one task: page, comments, votes, ticks) · add_task, update_task, trash_task, restore_task (change tasks) · comment, edit_comment, delete_comment, tick, vote (talk, checklists, decisions) · for_me (tags and messages to you) · timer, log_hours, today, day (time and the today list) · login, logout, time_off, back (the day) · show (open a task on the founder's screen).
 Rules:
@@ -548,8 +550,11 @@ async function callTool0(env, me, name, a = {}) {
     const toReview = own.filter(inRv), sentRv = leaf.filter(t => inRv(t) && tgt.emails.includes(t.review.by) && !isOwn(t));
     const teamBlocked = leaf.filter(realBlock).length, teamBroken = leaf.filter(t => bucket(t.status) === 'blocked' && !realBlock(t)).length;
     const sec = (title, arr, opt) => arr.length ? `${title} (${arr.length})\n` + arr.slice(0, 12).map(t => line(ix, list, t, opt)).join('\n') + (arr.length > 12 ? `\n…${arr.length - 12} more` : '') : `${title}: none`;
-    return [`${tgt.name || tgt.email} · ${today} (Riyadh)`, sec('ACTIVE (today)', by('active')), sec('BLOCKED', by('blocked')),
-      sec('TO REVIEW (your move: approve by marking Done, or send it back)', toReview), sec('YOU MUST UNBLOCK', unblock, { who: true }), sec('IN REVIEW (you sent it back, waiting on the owner)', sentRv), sec('OVERDUE', late), sec('PAUSED', own.filter(t => t.parked && bucket(t.status) === 'todo')), sec('TO DO (this week)', by('todo').filter(t => !late.includes(t) && !t.parked && !inRv(t))),
+    // blockers come first: unblocking people (and reviewing what they sent back) beats your own work
+    return [`${tgt.name || tgt.email} · ${today} (Riyadh)`, 'FIRST, BLOCKERS: other people are waiting on these. Clear them before any other work.',
+      sec('YOU MUST UNBLOCK', unblock, { who: true }), sec('TO REVIEW (your move: approve by marking Done, or send it back)', toReview),
+      sec('BLOCKED (you wait on someone: chase them)', by('blocked')), sec('IN REVIEW (you sent it back, waiting on the owner)', sentRv),
+      'THEN, YOUR WORK:', sec('ACTIVE (today)', by('active')), sec('OVERDUE', late), sec('PAUSED', own.filter(t => t.parked && bucket(t.status) === 'todo')), sec('TO DO (this week)', by('todo').filter(t => !late.includes(t) && !t.parked && !inRv(t))),
       ...(() => { const par = tasks.filter(t => Number(t.level) >= 2 && hasKids(ix, t) && isOwn(t) && bucket(t.status) === 'active'); return par.length ? ['IN PROGRESS through subtasks (parent tasks; their status follows the subtasks): ' + par.map(t => t.name + ' id:' + t.id).join('; ')] : []; })(),
       ...(broken.length ? [sec('BROKEN: marked blocked with no person or reason (fix: block properly with who + why, or set its real status)', broken)] : []),
       ...(helping.length ? [sec('HELPING ON (owned by others)', helping, { who: true })] : []),
