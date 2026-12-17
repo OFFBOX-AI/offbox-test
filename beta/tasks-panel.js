@@ -1474,9 +1474,10 @@ function openFromToday(id, opt) {
 // The AI (OFF BOX Ops connector) can point at a task: it writes days/<me>.focus = {id, at}; the open page selects it.
 let _aiFocusAt = Number(LS.get('obx_ai_focus_at', 0)) || 0;
 function aiFocus() {
-  const d = (st.days || {})[canonical(st.me)], f = d && d.focus; if (!f || !f.at || (!f.id && f.search == null)) return;
+  const d = (st.days || {})[canonical(st.me)], f = d && d.focus; if (!f || !f.at || (!f.id && f.search == null && !f.closeSearch)) return;
   const at = Number(f.at); if (at <= _aiFocusAt || Date.now() - at > 120000) return;
   _aiFocusAt = at; LS.set('obx_ai_focus_at', at);
+  if (f.closeSearch) { try { closeFind(); } catch (e) {} return; }   /* the AI closes search */
   if (f.search != null) {   /* the AI opens search, with its words typed in */
     try { openFind(); } catch (e) {}
     setTimeout(() => { const q = byId('obx-findq'); if (!q) return; q.value = String(f.search || ''); q.dispatchEvent(new Event('input', { bubbles: true })); try { q.focus(); } catch (e) {} }, 80);
