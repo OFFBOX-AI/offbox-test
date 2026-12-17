@@ -838,8 +838,11 @@ async function callTool0(env, me, name, a = {}) {
     const t = await getDoc(env, 'tasks/' + a.id); if (!t) return 'Task not found.';
     if (bucket(t.status) !== 'blocked') return `"${t.name}" is not blocked.`;
     if (!(t.block && t.block.by)) return await callTool(env, me, 'update_task', { id: t.id, status: a.status || 'todo' }) + ' (It had no blocker set; status fixed.)';
-    const back = a.status || ({ TODO: 'todo', ACTIVE: 'active', DONE: 'done', Backlog: 'backlog' }[t.block.prev] || 'active');
-    return await callTool(env, me, 'update_task', { id: t.id, status: back, solved_how: a.how });
+    // the blocker solving their own ask hands it back: To do with the owner, marked Ready for review
+    const rv = String(t.block.by).toLowerCase() === String(me.email).toLowerCase() && String((t.assigneeEmails || [])[0] || '').toLowerCase() !== String(me.email).toLowerCase();
+    const back = rv ? 'todo' : (a.status || ({ TODO: 'todo', ACTIVE: 'active', DONE: 'done', Backlog: 'backlog' }[t.block.prev] || 'active'));
+    const out = await callTool(env, me, 'update_task', { id: t.id, status: back, solved_how: a.how, _review: rv });
+    return rv ? out + ' It is now Ready for review with ' + nameOfEmail(list, t.assigneeEmails[0]) + '.' : out;
   }
   if (name === 'get_task') {
     const t = await getDoc(env, 'tasks/' + a.id); if (!t || t.deleted) return 'Task not found.';
@@ -849,7 +852,7 @@ async function callTool0(env, me, name, a = {}) {
     const tm = await liveTimer(env, me.email);
     return [`${t.name}  (id:${t.id})`, `Where: ${path(ix, t) || t.pillarName || '-'}`,
       ...(t.type && t.type !== 'work' ? [`Type: ${t.type === 'milestone' ? 'Milestone' + (t.start ? ' (range ' + t.start + ' to ' + (t.deadline || '?') + ')' : ' (one day: ' + (t.deadline || 'no date') + ')') : 'Routine, ' + repTxtW(t) + (routineDue(t, workDay()) ? ' · today: ' + ((t.occ || {})[workDay()] || 'not ticked yet') : ' · not today')}`] : []),
-      `Status: ${(t.parked && bucket(t.status) === 'todo') ? 'Paused' : bucket(t.status) === 'blocked' ? (hasKids(ix, t) ? 'Blocked (a subtask under it is waiting)' : 'Blocked (' + blockLabelOf(t) + ')') : t.status === 'Archived' ? 'In the trash' : (LABEL[bucket(t.status)] || t.status)} · Priority: ${t.priority || '-'} · Deadline: ${t.deadline || '-'}`,
+      `Status: ${(t.review && bucket(t.status) === 'todo') ? 'Ready for review (from ' + nameOfEmail(list, t.review.by) + ')' : (t.parked && bucket(t.status) === 'todo') ? 'Paused' : bucket(t.status) === 'blocked' ? (hasKids(ix, t) ? 'Blocked (a subtask under it is waiting)' : 'Blocked (' + blockLabelOf(t) + ')') : t.status === 'Archived' ? 'In the trash' : (LABEL[bucket(t.status)] || t.status)} · Priority: ${t.priority || '-'} · Deadline: ${t.deadline || '-'}`,
       `Owner: ${who[0] || '-'}${who.length > 1 ? ' · Helpers: ' + who.slice(1).join(', ') : ''}`,
       `Hours booked (day sheets / Log Out, from the timer and log_hours): ${Number(t.hours) || 0}h${t.estimate ? ' of ' + t.estimate + 'h estimated' : ''}${tm && tm.task === t.id ? ' · your timer is ' + (tm.paused ? 'paused' : 'running') + ' on it' : ''}`,
       (() => { const pp = tmPeopleW(t, kids.length > 0); return pp.length ? 'Time in status (the clock the site shows: Active all the time, Blocked only in work hours): ' + fmtMs(actTotalW(t, kids.length > 0)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
@@ -932,7 +935,7 @@ async function callTool0(env, me, name, a = {}) {
     const f = {}, dirty = [], pendingComments = [];
     // rule: the person named as a task's blocker cannot mark that task Done (they solve the blocker; the owner finishes the task)
     if (String(a.status || '').toLowerCase() === 'done' && t.block && t.block.by && String(t.block.by).toLowerCase() === String(me.email).toLowerCase() && String((t.assigneeEmails || [])[0] || '').toLowerCase() !== String(me.email).toLowerCase())
-      return `You are the blocker on "${t.name}", so you cannot mark it Done. Solve the blocker instead (solve_blocker); the owner marks it Done.`;
+      return bucket(t.status) === 'blocked' ? `You are the blocker on "${t.name}", so you cannot mark it Done. Use solve_blocker with a note on what you did: it goes back to the owner as Ready for review.` : `Only the owner can mark "${t.name}" Done. It is with them for review.`;
     if (a.name) { f.name = capName(a.name).slice(0, 200); if (stripObj(f.name).split(/\s+/).length > 5) return 'Name too long. Use 1-4 words; the parent carries the rest.'; dirty.push('name'); }
     if (a.deadline !== undefined) { if (a.deadline && !/^\d{4}-\d{2}-\d{2}$/.test(a.deadline)) return 'Deadline must be YYYY-MM-DD.'; f.deadline = a.deadline || ''; dirty.push('deadline'); }
     if (a.priority !== undefined) { f.priority = a.priority || ''; dirty.push('priority'); }
@@ -944,6 +947,8 @@ async function callTool0(env, me, name, a = {}) {
       for (const h of a.remove_helpers || []) { const p = personOf(list, h); if (!p) return 'Unknown helper: ' + h; if (em[0] === p.email) return 'That is the owner; change owner instead.'; em = em.filter(e => e !== p.email); }
       f.assigneeEmails = em; f.assigneeNames = em.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee');
     }
+    if (a._review) f.review = { by: me.email, day: workDay() };
+    else if (a.status && t.review && String(a.status).toLowerCase() !== 'todo') f.review = null;   // the owner moved it on: review over
     if (a.estimate_hours !== undefined) { const e = Number(a.estimate_hours); if (!(e >= 0 && e <= 500)) return 'estimate_hours must be 0-500.'; f.estimate = Math.round(e * 100) / 100; }
     // types
     const ty0 = t.type || 'work';

@@ -37,7 +37,7 @@ const blockKind = t => { if (!t) return 'waiting'; const s = t.status; if (s ===
 const blockLabel = t => { if (t && !t.block && typeof isParent === 'function' && isParent(t)) return 'BLOCKED'; const k = blockKind(t), l = (BLOCK_KINDS.find(x => x.k === k) || {}).label.toUpperCase(); return k === 'waiting' ? l : 'NEEDS ' + l; };   // NEEDS REVIEW, NEEDS DECISION... (WAITING stays as is)
 const bk0 = t => (t && t.parked && bucket(t.status) === 'todo') ? 'parked' : bucket(t && t.status);
 /* section of a task. A routine sits in This week only on a day it comes up: To do, then Done once ticked; skipped = gone for today */
-const bk = t => { if (t && taskType(t) === 'routine' && bucket(t.status) === 'todo') { const d = todayStr(); if (!routineOn(t, d)) return 'none'; const o = occOf(t, d); return o === 'done' ? 'done' : o === 'skip' ? 'none' : 'todo'; } return bk0(t); };
+const bk = t => { if (t && t.review && bucket(t.status) === 'todo') return 'blocked';   /* Ready for review lives in Blocked, middle split */ if (t && taskType(t) === 'routine' && bucket(t.status) === 'todo') { const d = todayStr(); if (!routineOn(t, d)) return 'none'; const o = occOf(t, d); return o === 'done' ? 'done' : o === 'skip' ? 'none' : 'todo'; } return bk0(t); };
 const bucket = s => {
   if (s === 'ACTIVE') return 'active';
   if (BLOCK_TYPES[s]) return 'blocked';
@@ -46,7 +46,7 @@ const bucket = s => {
   if (s === 'Cancelled' || s === 'Archived') return 'hidden';
   return 'todo';                                    // TODO, no status
 };
-const COLOR = { active: '#43D9FF', parked: '#7D93A8', blocked: '#FFB800', todo: '#E6E6E6', done: '#39D98A', backlog: '#8A8F98', milestone: '#A78BFA' };
+const COLOR = { review: '#A78BFA', active: '#43D9FF', parked: '#7D93A8', blocked: '#FFB800', todo: '#E6E6E6', done: '#39D98A', backlog: '#8A8F98', milestone: '#A78BFA' };
 // Priority, exactly as Notion has it (colours too): P4 red, P3 orange, P2 yellow, P1 green, P0 grey, Milestone red
 function prioOf(t) {
   const v = String((t && t.priority) || '').trim(); if (!v) return null;
@@ -84,7 +84,7 @@ document.addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation(); openPrioMenu(sq);
 }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePrioMenu(); });
-const LABEL = { active: 'ACTIVE', parked: 'PAUSED', blocked: 'BLOCKED', todo: 'TO DO', done: 'DONE', backlog: 'BACKLOG' };
+const LABEL = { review: 'READY FOR REVIEW', active: 'ACTIVE', parked: 'PAUSED', blocked: 'BLOCKED', todo: 'TO DO', done: 'DONE', backlog: 'BACKLOG' };
 const ICON = { active: 'ti-player-play-filled', parked: 'ti-player-pause-filled', blocked: 'ti-lock', todo: 'ti-circle', done: 'ti-check' };
 const SECTIONS = [
   { key: 'active', title: 'Active' }, { key: 'parked', title: 'Paused' }, { key: 'blocked', title: 'Blocked' },
@@ -598,7 +598,8 @@ function render() {
     // Backlog is a pool: highest priority first, then the closest deadline.
     const pr = t => { const m = String(t.priority || '').match(/P(\d)/); return m ? 4 - Number(m[1]) : /milestone/i.test(t.priority || '') ? -1 : 9; };   // Notion: P4 (red) is the highest, P0 the lowest
     const bkey = t => [String(pr(t) + 1).padStart(2, '0'), t.deadline || '9999-99-99', t.name || ''].join('|');
-    const rows = tasks.filter(t => bk(t) === s.key && !isParent(t)).sort((a, b) => { const ka = s.key === 'backlog' ? bkey(a) : key(a), kb = s.key === 'backlog' ? bkey(b) : key(b); return ka < kb ? -1 : 1; });
+    const rows = tasks.filter(t => bk(t) === s.key && !isParent(t)).sort((a, b) => { const ka = s.key === 'backlog' ? bkey(a) : s.key === 'blocked' ? blkG(a) + '|' + key(a) : key(a), kb = s.key === 'backlog' ? bkey(b) : s.key === 'blocked' ? blkG(b) + '|' + key(b) : key(b); return ka < kb ? -1 : 1; });
+    if (s.key === 'blocked') { const gs = new Set(rows.map(blkG)); let prev = ''; rows.forEach(t => { const g = blkG(t), el = st.rows.get(t.id); t._gsep = gs.size > 1 && g !== prev ? g : ''; prev = g; }); } else rows.forEach(t => { t._gsep = ''; });
     const box = st.sections[s.key];
     box.sec.hidden = false; box.sec.classList.toggle('empty', !rows.length);
     const nMine = s.key === 'active' ? rows.filter(t => isOwner(t)).length : 0;
@@ -618,6 +619,7 @@ function render() {
       if (!el) { el = document.createElement('div'); el.className = 'obx-row'; el.dataset.id = t.id; st.rows.set(t.id, el); bindRow(el); el.addEventListener('animationend', () => el.classList.add('settled'), { once: true }); }
       if (el.dataset.sig !== sig) { el.dataset.sig = sig; paintRow(el, t); }
       el.classList.toggle('sel', t.id === st.sel);
+      { const g = t._gsep || ''; if ((el.dataset.gsep || '') !== g) { if (g) { el.dataset.gsep = g; el.dataset.gl = BLK_G[g]; } else { delete el.dataset.gsep; delete el.dataset.gl; } } }
       const k = kids();
       if (k[i] !== el) box.rows.insertBefore(el, k[i] || null);
     });
@@ -656,6 +658,9 @@ function flipPlay(first) {
 }
 
 // ---- drag and drop (SortableJS, the same library the log uses for What got done) -------------------
+/* Blocked has three splits: 1 you are blocking someone (your move), 2 you need to review (your move), 3 you are waiting on someone */
+const BLK_G = { 1: 'YOU ARE BLOCKING', 2: 'TO REVIEW', 3: 'WAITING ON OTHERS' };
+const blkG = t => { if (t.review && bucket(t.status) === 'todo') return isOwner(t) ? '2' : '3'; return t.block && t.block.by && isMeEmail(canonical(t.block.by)) ? '1' : '3'; };
 const SEC_STATUS = { todo: 'TODO', active: 'ACTIVE', parked: 'PARKED', done: 'DONE', backlog: 'Backlog' };
 function initDrag() {
   Object.values(st.sections).forEach(box => ddSortable(box.rows, 'row', { draggable: '.obx-row', filter: '.obx-name-input, .obx-leaving' }));
@@ -2186,7 +2191,7 @@ function openDescEditor(box) {
 function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
-const rowSig = t => [t.parked ? 1 : 0, t.type || '', JSON.stringify(t.occ || ''), todayStr(), t.priority, JSON.stringify(t.block || ''), t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0])), (meetBadgeFor(t.id) || {}).when].join('|');
+const rowSig = t => [t.parked ? 1 : 0, JSON.stringify(t.review || ''), t.type || '', JSON.stringify(t.occ || ''), todayStr(), t.priority, JSON.stringify(t.block || ''), t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0])), (meetBadgeFor(t.id) || {}).when].join('|');
 
 function nameOf(email) {
   const raw = String(email || '').toLowerCase(); email = canonical(raw);
@@ -2240,6 +2245,8 @@ function crumbHTML(t) {
 function paintRow(el, t) {
   // a blocked task flickers in This week only for the one who can unblock it
   { const f = BLOCK_TYPES[t.status] && t.block && t.block.by && isMeEmail(canonical(t.block.by)); if (el.classList.contains('flk') !== !!f) el.classList.toggle('flk', !!f); }
+  /* same rule for review: it moves only for the owner, whose turn it is to check it; the one who sent it sees it still */
+  { const r = !!(t.review && bucket(t.status) === 'todo' && isOwner(t)); if (el.classList.contains('flkr') !== r) el.classList.toggle('flkr', r); }
   const b = bk(t), today = todayStr();
   el.classList.toggle('closed', b === 'done');
   el.classList.toggle('ro', !canEdit(t));
@@ -2675,8 +2682,12 @@ async function write(id, fields, dirtyFields, quiet) {
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
 function hasBlock(t) { return !!(t && t.block && t.block.by && String(t.block.why || '').trim()); }
 function setStatus(t, status, el, force) {
+  if (!status) { scheduleRender(); return; }   // e.g. a drop on "On review": that section only fills itself
   /* rule: the person named as the blocker cannot mark the task Done; they solve the blocker and the owner finishes it */
-  if (t && status === 'DONE' && t.block && t.block.by && isMeEmail(canonical(t.block.by)) && !isOwner(t)) { toast('You are the blocker on this task, so you cannot mark it Done. Solve the blocker instead.'); scheduleRender(); return; }
+  if (t && status === 'DONE' && t.block && t.block.by && isMeEmail(canonical(t.block.by)) && !isOwner(t)) {
+    if (bucket(t.status) === 'blocked') { openSolveForm(t, 'TODO', el, null, { review: true }); return; }   // the blocker hands it back: Ready for review, the owner checks it
+    toast('Only the owner can mark this Done. It is with them for review.'); scheduleRender(); return; }
+  if (t && t.review && status !== 'TODO') write(t.id, { review: null }, [], true);   // the owner moved it on: the review is over
   /* a routine in This week: Done ticks today's time, To do undoes today's tick (the routine keeps repeating) */
   if (t && taskType(t) === 'routine' && !force && ['DONE', 'TODO'].includes(status) && routineOn(t, todayStr())) {
     const o = occOf(t, todayStr());
@@ -2771,7 +2782,7 @@ function repText(t, short) { const r = repOf(t); let x;
   return short ? x : x + (r.time ? ' · ' + t12(r.time) : ''); }
 function setOcc(t, day, v) { const o = { ...((t && t.occ) || {}) }; if (!v || o[day] === v) delete o[day]; else o[day] = v; write(t.id, { occ: o }, ['occ']); scheduleRender(); try { renderTodaySoon(); } catch (e) {} try { dayStripPaint(true); } catch (e) {} }
 // what a task's status chip says, by its type
-function typeLbl(t, b) { const ty = taskType(t); if (ty === 'milestone') return b === 'done' ? 'DONE' : b === 'backlog' ? 'BACKLOG' : msIsNow(t) ? 'NOW' : 'UPCOMING'; if (ty === 'routine' && !['done', 'backlog', 'cancelled'].includes(b)) return occOf(t, todayStr()) === 'done' ? 'DONE' : 'ROUTINE'; return null; }
+function typeLbl(t, b) { if (t && t.review && bucket(t.status) === 'todo') return 'READY FOR REVIEW'; const ty = taskType(t); if (ty === 'milestone') return b === 'done' ? 'DONE' : b === 'backlog' ? 'BACKLOG' : msIsNow(t) ? 'NOW' : 'UPCOMING'; if (ty === 'routine' && !['done', 'backlog', 'cancelled'].includes(b)) return occOf(t, todayStr()) === 'done' ? 'DONE' : 'ROUTINE'; return null; }
 // the site's own date stepper (no browser date box): −W  −  Thu 17 Dec  +  +W
 const dStep = (key, v) => { const lbl = v ? new Date(dnum(v) * 864e5).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).toUpperCase() : 'PICK A DAY';
   return `<span class="stp dt"><button type="button" data-ds="${key}" data-dd="-7" title="A week earlier">−W</button><button type="button" data-ds="${key}" data-dd="-1" title="A day earlier">−</button><b>${esc(lbl)}</b><button type="button" data-ds="${key}" data-dd="1" title="A day later">+</button><button type="button" data-ds="${key}" data-dd="7" title="A week later">+W</button></span>`; };
@@ -7647,12 +7658,16 @@ function blkNote(t, k) {
   return '';
 }
 const blkSig = ts => ts.map(t => (t.block ? t.block.why : '') + '/' + (t.solved ? t.solved.text + t.solved.day : '')).join('|');
-function openSolveForm(t, status, anchor, also) {
+function openSolveForm(t, status, anchor, also, opt) {
+  const rv = !!(opt && opt.review);
   also = (also || []).filter(x => { const o = find(x); return o && hasBlock(o) && bucket(o.status) === 'blocked'; });
   closeBlockForm();
   const id = t.id, kindL = blockLabel(t), byN = nameOf(t.block.by);
   const m = document.createElement('div'); m.id = 'obx-bform'; m.className = 'solve';
-  m.innerHTML = `<div class="h"><i class="ti ti-circle-check"></i><span>Solve: ${esc(t.name)}${also.length ? ` <em>+${also.length} more with the same ask</em>` : ''}</span></div>
+  m.innerHTML = rv ? `<div class="h"><i class="ti ti-eye-check"></i><span>Ready for review: ${esc(t.name)}</span></div>
+    <div class="was"><b>${esc(kindL)}</b> · ${esc(byN)}${t.block.why ? ' · ' + esc(t.block.why) : ''}</div>
+    <div class="l">What did you do? <em class="req">required</em> <em class="back">goes back to ${esc(nameOf(ownerOf(t)))} to review</em></div><textarea class="why" rows="3" maxlength="1500" placeholder="e.g. Forwarded all 6 Sony mails to the studio inbox"></textarea>
+    <div class="f"><button type="button" class="x" data-a="cancel">Cancel</button><button type="button" class="go" data-a="save" disabled><i class="ti ti-eye-check"></i>Ready for review</button></div>` : `<div class="h"><i class="ti ti-circle-check"></i><span>Solve: ${esc(t.name)}${also.length ? ` <em>+${also.length} more with the same ask</em>` : ''}</span></div>
     <div class="was"><b>${esc(kindL)}</b> · ${esc(byN)}${t.block.why ? ' · ' + esc(t.block.why) : ''}</div>
     <div class="l">How was it solved? <em class="req">required</em> <em class="back">goes back to ${esc(LABEL[bucket(status)] || status)}</em></div><textarea class="why" rows="3" maxlength="1500" placeholder="e.g. Rakan sent the Q1 numbers, all checked"></textarea>
     <div class="f"><button type="button" class="x" data-a="cancel">Cancel</button><button type="button" class="go" data-a="save" disabled><i class="ti ti-check"></i>Solved</button></div>`;
@@ -7668,6 +7683,7 @@ function openSolveForm(t, status, anchor, also) {
     const why = (tt.block && tt.block.why) || '';
     st._solvedNote = { text: note.slice(0, 600), why, by: canonical(st.me), day: todayStr(), kind: kindL, on: byN };   // shown in Today for the rest of the day
     closeBlockForm(); setStatus(tt, status, el0(), true); st._solvedNote = null;
+    if (rv) { write(id, { review: { by: canonical(st.me), day: todayStr() } }, [], true); toast('Sent back to ' + nameOf(ownerOf(tt)) + ' for review.'); }
     also.forEach(x => { const o = find(x); if (!o || !hasBlock(o) || bucket(o.status) !== 'blocked') return; addComment(x, note, 'unblock', { blocker: blockLabel(o), on: nameOf(o.block.by) });
       st._solvedNote = { text: note.slice(0, 600), why: o.block.why || '', by: canonical(st.me), day: todayStr(), kind: blockLabel(o), on: nameOf(o.block.by) };
       setStatus(o, o.block.prev && bucket(o.block.prev) !== 'blocked' ? o.block.prev : 'ACTIVE', null, true); st._solvedNote = null; });

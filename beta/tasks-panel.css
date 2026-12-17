@@ -5715,3 +5715,16 @@ body.obx-daygate.obx-side-on .container > #obx-logscroll, body.obx-daygate .cont
 /* v591 the page ends the same distance above the bottom day bar as it starts below the top strip */
 body.obx-has-daybar { padding-bottom: 0 !important; }
 body.obx-has-daybar > .container { height: calc(100vh - 24px - var(--obx-bgap, 47px)) !important; }
+/* On review (v594): the owner's turn moves (purple tape), the sender sees it still, same rule as blockers */
+.obx-row.flkr .obx-chip { background: repeating-linear-gradient(-45deg, #A78BFA 0 6px, #8B6FE8 6px 8.5px) !important; background-size: 17px 100% !important; color: #0F0F0F !important; animation: obxTape 1.2s linear infinite, obxFlicker 3.4s linear infinite !important; }
+#obx-sec-blocked:has(.obx-row.flkr) > .obx-sec-btn { animation: obxFlickerBar 3.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .obx-row.flkr .obx-chip, #obx-sec-blocked > .obx-sec-btn { animation: none !important; } }
+
+/* Blocked splits (v594): a small label and a line above the first card of each part */
+#obx-list .obx-sec-rows > .obx-row[data-gsep] { margin-top: 22px; }
+#obx-list .obx-sec-rows > .obx-row[data-gsep]:first-child { margin-top: 16px; }
+.obx-row[data-gsep] > .obx-gsep-x { display: none; }
+#obx-list .obx-sec-rows > .obx-row[data-gsep]::after { content: attr(data-gl); position: absolute; left: 0; right: 0; width: auto; top: -16px; height: 12px; border: 0; transform: none; padding-left: 2px; font-size: 9px; font-weight: 700; letter-spacing: 0.14em; line-height: 12px; color: #8A8F98; pointer-events: none;
+  background: linear-gradient(#ffffff1f, #ffffff1f) no-repeat right 0 center / calc(100% - 140px) 1px; }
+#obx-list .obx-sec-rows > .obx-row[data-gsep="1"]::after { color: #FFB800; }
+#obx-list .obx-sec-rows > .obx-row[data-gsep="2"]::after { color: #A78BFA; }
