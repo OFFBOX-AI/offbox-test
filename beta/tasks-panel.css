@@ -5656,3 +5656,30 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-status-menu .obx-pvnote .ti { font-size: 11px; }
 .obx-status-menu .obx-mset .rfoot button.go { box-shadow: none; background: #39D98A; color: #0F0F0F; height: 28px; }
 .obx-status-menu .obx-mset .rfoot button.go:hover { background: #5EE6A3; color: #0F0F0F; }
+/* v581 routine time: the site's own stepper (15 min, ±1 hour), not the browser's time box */
+.obx-status-menu .obx-mset .stp.tm b { min-width: 64px; font-size: 10px; letter-spacing: 0.5px; }
+.obx-status-menu .obx-mset .seg.hrs { flex: none; }
+.obx-status-menu .obx-mset .seg.hrs button { flex: none; width: 30px; padding: 0; }
+.obx-status-menu .obx-mset .addtm { flex: 1; height: 24px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 0; background: transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); color: rgba(230,230,230,0.6); font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; cursor: pointer; }
+.obx-status-menu .obx-mset .addtm:hover { color: #39D98A; box-shadow: inset 0 0 0 1px rgba(57,217,138,0.6); }
+.obx-status-menu .obx-mset .addtm .ti { font-size: 12px; }
+/* v581 DAY BAR: the whole day along the bottom of the screen, the twin of the month-days strip at the top */
+body.obx-has-daybar { padding-bottom: 14px; }
+.obx-daybar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9500; height: 14px; display: flex; background: #101010; box-shadow: inset 0 1px 0 #1E1E1E; overflow: visible; }
+.obx-daybar > i { flex: 1 1 0; min-width: 0; height: 14px; display: flex; align-items: center; justify-content: flex-start; padding-left: 3px; box-sizing: border-box; position: relative; z-index: 1; font: 700 8px/1 'JetBrains Mono', monospace; font-style: normal; letter-spacing: 0.3px; color: #6E6E6E; white-space: nowrap; overflow: hidden; box-shadow: inset 1px 0 0 #1C1C1C; pointer-events: none; }
+.obx-daybar > i.s1 { background: rgba(67,217,255,0.07); color: #7FB9CC; }
+.obx-daybar > i.brk { background: rgba(255,255,255,0.05); color: #9A9A9A; }
+.obx-daybar > i.s2 { background: rgba(255,184,0,0.07); color: #CCA54D; }
+.obx-daybar > i.off { background: repeating-linear-gradient(45deg, rgba(255,255,255,0.025) 0 4px, transparent 4px 5.66px); }
+.obx-daybar > i.past { opacity: 0.55; }
+.obx-daybar > i.now { opacity: 1; color: #0E0E0E; }
+.obx-daybar > i.now.s1 { background: #43D9FF; } .obx-daybar > i.now.brk { background: #E6E6E6; } .obx-daybar > i.now.s2 { background: #FFB800; } .obx-daybar > i.now.off { background: #8A8A8A; }
+.obx-daybar .dprog { position: absolute; left: 0; top: 0; bottom: 0; z-index: 0; pointer-events: none; transition: width 1.2s ease;
+  background: linear-gradient(90deg, rgba(255,255,255,0.04) 0 37.5%, rgba(67,217,255,0.22) 37.5% 54.1667%, rgba(255,255,255,0.14) 54.1667% 58.3333%, rgba(255,184,0,0.22) 58.3333% 70.8333%, rgba(255,255,255,0.04) 70.8333% 100%); background-size: 100vw 100%; background-repeat: no-repeat; }
+.obx-daybar .dhead { position: absolute; right: -1px; top: 0; bottom: 0; width: 2px; z-index: 4; background: var(--seg, #E6E6E6); box-shadow: 0 0 8px var(--seg, #E6E6E6), 0 0 2px var(--seg, #E6E6E6); animation: obxQHead 2.4s ease-in-out infinite; }
+.obx-daybar[data-seg="s1"] { --seg: #43D9FF; } .obx-daybar[data-seg="brk"] { --seg: #E6E6E6; } .obx-daybar[data-seg="s2"] { --seg: #FFB800; } .obx-daybar[data-seg="off"] { --seg: #8A8A8A; }
+.obx-daybar .dlbl { position: absolute; right: 8px; bottom: 1px; z-index: 5; height: 12px; padding: 0 6px; display: flex; align-items: center; background: #101010; border: 1px solid color-mix(in srgb, var(--seg, #E6E6E6) 35%, transparent); font: 700 8px/1 'IBM Plex Mono', monospace; letter-spacing: 0.5px; color: var(--seg, #E6E6E6); pointer-events: none; white-space: nowrap; }
+.obx-daybar .ds-mk { position: absolute; z-index: 3; top: 2px; width: 10px; height: 10px; margin-left: -5px; padding: 0; border: none; border-radius: 0; cursor: pointer; background: repeating-linear-gradient(45deg, rgba(57,217,138,0.95) 0 2px, rgba(57,217,138,0.25) 2px 4px); clip-path: polygon(0 0, calc(50% - 3px) 0, calc(50% - 2px) 1.5px, calc(50% + 2px) 1.5px, calc(50% + 3px) 0, 100% 0, 100% 100%, calc(50% + 3px) 100%, calc(50% + 2px) calc(100% - 1.5px), calc(50% - 2px) calc(100% - 1.5px), calc(50% - 3px) 100%, 0 100%); transition: transform 0.14s cubic-bezier(.2,.9,.3,1.2); }
+.obx-daybar .ds-mk.done { background: #39D98A; }
+.obx-daybar .ds-mk.skip { background: repeating-linear-gradient(45deg, rgba(230,230,230,0.75) 0 2px, rgba(230,230,230,0.15) 2px 4px); }
+.obx-daybar .ds-mk:hover { transform: scale(1.5); }

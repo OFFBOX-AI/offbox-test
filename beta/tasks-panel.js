@@ -161,7 +161,6 @@ function mount() {
       <div class="obx-today ${st.todayCollapsed ? 'collapsed' : ''}" id="obx-today">
         <div class="obx-today-h" id="obx-today-h"><span class="obx-label">Today</span><span class="obx-hgap"></span><button type="button" class="obx-foldall" id="obx-goals-fold" title="Fold everyone"><i class="ti ti-chevrons-up"></i></button><span class="obx-count-pill" id="obx-goal-count">-</span></div>
         <div class="obx-people-wrap"><div id="obx-people"></div></div>
-      <div class="obx-daystrip" id="obx-daystrip"></div>
     </div>
       <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion" aria-label="Open in Notion"><img src="notion-logo.png" alt="" width="18" height="18"></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
         </div>
@@ -2808,7 +2807,7 @@ function openMenu(id, anchor, blockOnly) {
         ${r.u === 'w' ? `<div class="rh">ON</div><div class="rdays">${DOW1.map((d, k) => `<button type="button" data-rd="${k}" class="${r.days.includes(k) ? 'on' : ''}${k >= 5 ? ' we' : ''}" title="${DOW3[k]}">${d}</button>`).join('')}</div>` : ''}
         <div class="rh">ENDS</div><div class="seg three"><button type="button" data-re="never" class="${r.end === 'never' ? 'on' : ''}">NEVER</button><button type="button" data-re="date" class="${r.end === 'date' ? 'on' : ''}">ON A DATE</button><button type="button" data-re="count" class="${r.end === 'count' ? 'on' : ''}">AFTER</button></div>
         ${r.end === 'date' ? `<div class="rdates"><label><span>LAST DAY</span><input type="date" data-rf="until" value="${esc(r.until)}"></label></div>` : r.end === 'count' ? `<div class="rrow"><span class="stp"><button type="button" data-rc="-1">−</button><b>${r.count}</b><button type="button" data-rc="1">+</button></span><span class="rnote">TIMES</span></div>` : ''}
-        <div class="rh">TIME <em>optional</em></div><div class="rrow"><input type="time" data-rf="time" value="${esc(r.time)}">${r.time ? '<button type="button" class="clr" data-rtclr="1" title="No time">✕</button>' : ''}</div>
+        <div class="rh">TIME <em>optional</em></div><div class="rrow">${r.time ? `<span class="stp tm"><button type="button" data-rtm="-15" title="15 minutes earlier">−</button><b>${esc(t12(r.time))}</b><button type="button" data-rtm="15" title="15 minutes later">+</button></span><span class="seg hrs"><button type="button" data-rtm="-60" title="An hour earlier">−1H</button><button type="button" data-rtm="60" title="An hour later">+1H</button></span><button type="button" class="clr" data-rtclr="1" title="No time">✕</button>` : '<button type="button" class="addtm" data-rtm="0"><i class="ti ti-clock-plus"></i>ADD A TIME</button>'}</div>
         ${pr ? `<div class="rnote">First time: ${(d => d ? fmtDay(dstr(d)) : 'none')(routineHits(tt, dnum(tday), dnum(tday) + 400)[0])}</div>` : `<div class="rh">TODAY</div>`}${pr ? '' : due ? `<div class="seg two"><button type="button" data-ro="done" class="ok${oc === 'done' ? ' on' : ''}"><i class="ti ti-check"></i>DONE</button><button type="button" data-ro="skip" class="sk${oc === 'skip' ? ' on' : ''}">SKIPPED</button></div>` : `<div class="rnote">Not on today. Next: ${(d => d ? fmtDay(dstr(d)) : 'none')(routineHits(tt, dnum(tday) + 1, dnum(tday) + 400)[0])}</div>`}
         <div class="rfoot">${pr ? '<button type="button" data-apply="routine" class="go"><i class="ti ti-repeat"></i>SET AS ROUTINE</button>' : '<button type="button" data-s="DONE" class="end">END ROUTINE</button>'}</div></div>`;
     } else left = `<div class="obx-mlist${pr ? ' pvlist' : ''}">${it2('DONE', 'DONE', COLOR.done) + it2('ACTIVE', 'ACTIVE', COLOR.active) + it2('PARKED', 'PAUSED', COLOR.parked) + blockers + it2('TODO', 'TO DO', COLOR.todo) + it2('Backlog', 'BACKLOG', COLOR.backlog)}</div>`;
@@ -2855,6 +2854,7 @@ function openMenu(id, anchor, blockOnly) {
     if (b.dataset.ru) { setRep({ u: b.dataset.ru }); return; }
     if (b.dataset.rd) { const k = Number(b.dataset.rd), d0 = (isPv() ? dr.rep : repOf(t)).days, d1 = d0.includes(k) ? d0.filter(x => x !== k) : d0.concat(k).sort((a, c) => a - c); if (d1.length) setRep({ days: d1 }); return; }
     if (b.dataset.re) { setRep({ end: b.dataset.re, until: b.dataset.re === 'date' ? ((isPv() ? dr.rep : repOf(t)).until || dstr(dnum(todayStr()) + 28)) : (isPv() ? dr.rep : repOf(t)).until }); return; }
+    if (b.dataset.rtm != null) { const cur0 = (isPv() ? dr.rep : repOf(t)).time, [h0, m0] = (cur0 || '09:00').split(':').map(Number), mins = ((cur0 ? h0 * 60 + m0 + Number(b.dataset.rtm) : 9 * 60) % 1440 + 1440) % 1440; setRep({ time: String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0') }); return; }
     if (b.dataset.rtclr) { setRep({ time: '' }); return; }
     if (b.dataset.ro) { setOcc(t, todayStr(), b.dataset.ro); paint(); place(); return; }
     if (b.dataset.s && b.dataset.s.includes('|')) { const [s2, k2] = b.dataset.s.split('|'); if (!(bucket(cur) === 'blocked' && blockKind(t) === k2)) openBlockForm(t, s2, el, k2); }
@@ -3558,22 +3558,25 @@ function dsGrad(a, b, al) { const pc = m => ((m - a) / (b - a) * 100).toFixed(3)
   segs.forEach(([s0, e0, c, k]) => { const col = 'rgba(' + c + ',' + (0.9 * al * k).toFixed(3) + ')'; parts.push(col + ' ' + pc(Math.max(a, s0)), col + ' ' + pc(Math.min(b, e0))); });
   return 'linear-gradient(90deg, transparent calc(100% - 2px), rgba(0,0,0,' + (al < 1 ? 0.6 : 0.85) + ') calc(100% - 2px)) 0 0 / calc(100% / ' + ((b - a) / 60) + ') 100% repeat-x, linear-gradient(90deg, ' + parts.join(', ') + ') 0 0 / 100% 100% no-repeat'; }
 function dayStripPaint(force) {
-  const box = byId('obx-daystrip'); if (!box) return;
+  // the whole day, 12 AM to midnight, as a thin strip along the bottom of the screen: the twin of the month-days strip at the top
+  let box = byId('obx-daystrip');
+  if (!box) { if (!document.body || !st.user) return; box = document.createElement('div'); box.id = 'obx-daystrip'; box.className = 'obx-daybar'; document.body.appendChild(box); document.body.classList.add('obx-has-daybar'); }
   const tday = todayStr(), marks = [];
   allTasks().forEach(t => { if (taskType(t) !== 'routine' || t.archived || !routineOn(t, tday)) return; const r = repOf(t); if (!r.time) return; const [hh, mm] = r.time.split(':').map(Number); marks.push({ t, m: hh * 60 + mm, o: occOf(t, tday), tm: r.time }); });
-  let a = 9 * 60, b = 17 * 60; marks.forEach(x => { a = Math.min(a, Math.floor(x.m / 60) * 60); b = Math.max(b, Math.ceil((x.m + 30) / 60) * 60); });
-  const sig = JSON.stringify([a, b, marks.map(x => [x.t.id, x.m, x.o, x.t.name, ownerOf(x.t)])]);
+  const now = riyadhNow().min + (new Date().getSeconds() / 60), nh = Math.floor(now / 60);
+  const sig = JSON.stringify([nh, marks.map(x => [x.t.id, x.m, x.o, x.t.name, ownerOf(x.t)])]);
   if (box.dataset.sig !== sig || force) {
-    box.dataset.sig = sig; box.dataset.a = a; box.dataset.b = b;
-    const P = m => ((m - a) / (b - a) * 100).toFixed(3) + '%', hrs = [];
-    for (let m = a; m <= b; m += 60) { const h = Math.floor(m / 60) % 24; hrs.push(`<i style="left:${P(m)}">${h % 12 || 12}</i>`); }
-    const mk = marks.sort((x, y) => x.m - y.m).map(x => `<button type="button" class="ds-mk ${x.o || 'up'}" data-id="${esc(x.t.id)}" style="left:${P(x.m)}" title="${esc(t12(x.tm) + ' · ' + x.t.name + ' · ' + nameOf(ownerOf(x.t)) + (x.o === 'done' ? ' · done' : x.o === 'skip' ? ' · skipped' : ''))}"><span class="av">${avatarHTML(ownerOf(x.t), 'sm')}</span></button>`).join('');
-    box.innerHTML = `<div class="ds-bar"><div class="ds-dim" style="background:${dsGrad(a, b, 0.3)}"></div><div class="ds-fill" style="background:${dsGrad(a, b, 1)}"></div><i class="ds-now"></i>${mk}</div><div class="ds-hrs">${hrs.join('')}</div>`;
+    box.dataset.sig = sig;
+    const seg = h => h >= 9 && h < 13 ? 's1' : h === 13 ? 'brk' : h >= 14 && h < 17 ? 's2' : 'off', lab = h => h === 0 ? '12 AM' : h === 12 ? '12 PM' : String(h % 12);
+    const cells = Array.from({ length: 24 }, (_, h) => `<i class="${seg(h)}${h < nh ? ' past' : ''}${h === nh ? ' now' : ''}">${lab(h)}</i>`).join('');
+    const mk = marks.sort((x, y) => x.m - y.m).map(x => `<button type="button" class="ds-mk ${x.o || 'up'}" data-id="${esc(x.t.id)}" style="left:${(x.m / 14.4).toFixed(3)}%" title="${esc(t12(x.tm) + ' · ' + x.t.name + ' · ' + nameOf(ownerOf(x.t)) + (x.o === 'done' ? ' · done' : x.o === 'skip' ? ' · skipped' : ''))}"></button>`).join('');
+    box.innerHTML = `${cells}<span class="dprog"><span class="dhead"></span></span>${mk}<span class="dlbl"></span>`;
   }
-  const now = riyadhNow().min + (new Date().getSeconds() / 60), A = +box.dataset.a, B = +box.dataset.b, p = Math.max(0, Math.min(100, (now - A) / (B - A) * 100));
-  const fill = box.querySelector('.ds-fill'), nw = box.querySelector('.ds-now');
-  if (fill) fill.style.clipPath = 'inset(0 ' + (100 - p).toFixed(3) + '% 0 0)';
-  if (nw) { nw.style.left = p.toFixed(3) + '%'; nw.hidden = p <= 0 || p >= 100; }
+  const p = Math.max(0, Math.min(100, now / 14.4)), pr = box.querySelector('.dprog'), lb = box.querySelector('.dlbl');
+  if (pr) pr.style.width = p.toFixed(3) + '%';
+  const sg = now >= 540 && now < 780 ? ['1ST SHIFT', 's1', 780] : now >= 780 && now < 840 ? ['BREAK', 'brk', 840] : now >= 840 && now < 1020 ? ['2ND SHIFT', 's2', 1020] : ['OFF', 'off', 0];
+  box.dataset.seg = sg[1];
+  if (lb) { const left = sg[2] ? Math.max(0, Math.round(sg[2] - now)) : 0, txt = sg[0] + (left ? ' · ' + (left >= 60 ? Math.floor(left / 60) + 'h ' + (left % 60) + 'm' : left + 'm') + ' LEFT' : ''); if (lb.textContent !== txt) lb.textContent = txt; }
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#obx-daystrip .ds-mk'); if (!b) return; e.stopPropagation(); try { openFromToday(b.dataset.id); } catch (x) { selectTask(b.dataset.id); } }, true);
 setInterval(() => { if (!document.hidden) try { dayStripPaint(); } catch (e) {} }, 3000);
