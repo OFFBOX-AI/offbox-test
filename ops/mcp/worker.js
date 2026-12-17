@@ -948,7 +948,8 @@ async function callTool0(env, me, name, a = {}) {
       f.assigneeEmails = em; f.assigneeNames = em.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee');
     }
     if (a._review) f.review = { by: me.email, day: workDay(), at: Date.now() };
-    else if (a.status && t.review && String(a.status).toLowerCase() !== 'todo') f.review = null;   // the owner moved it on: review over
+    else if (a.status && t.review && String(a.status).toLowerCase() !== 'todo') { f.review = null;   // the owner moved it on: review over
+      if (String(a.status).toLowerCase() === 'done' && t.review.by) f.solved = { text: 'Approved by ' + String(me.name || '').split(/\s+/)[0], by: t.review.by, day: workDay(), kind: 'Review', on: me.name || '', approved: true }; }   // approved: the blocker gets it as solved
     if (a.estimate_hours !== undefined) { const e = Number(a.estimate_hours); if (!(e >= 0 && e <= 500)) return 'estimate_hours must be 0-500.'; f.estimate = Math.round(e * 100) / 100; }
     // types
     const ty0 = t.type || 'work';

@@ -2259,7 +2259,8 @@ function paintRow(el, t) {
   el.style.setProperty('--s', COLOR[b]);
   let due = '';
   /* no TODAY / LATE labels on rows (asked to drop them: clutter) */
-  if (b === 'blocked') { const ms = blkTotal(t); due = `<span class="obx-act bk" title="${esc((hasBlock(t) ? 'Waiting on ' + nameOf(t.block.by) + ': ' + t.block.why + '\n' : '') + 'Time blocked (working hours only)')}">${hasBlock(t) ? avatarHTML(t.block.by, 'sm') : '<i class="ti ti-hourglass-high"></i>'}<span class="v">${actFmt(ms)}</span><small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small></span>`; }
+  if (b === 'blocked' && t.review && bucket(t.status) === 'todo') { const ms = rvMs(t); due = `<span class="obx-act rv" title="In review since it was sent back"><i class="ti ti-eye"></i><span class="v">${actFmt(ms)}</span><small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small></span>`; }
+  else if (b === 'blocked') { const ms = blkTotal(t); due = `<span class="obx-act bk" title="${esc((hasBlock(t) ? 'Waiting on ' + nameOf(t.block.by) + ': ' + t.block.why + '\n' : '') + 'Time blocked (working hours only)')}">${hasBlock(t) ? avatarHTML(t.block.by, 'sm') : '<i class="ti ti-hourglass-high"></i>'}<span class="v">${actFmt(ms)}</span><small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small></span>`; }
   else { const ms = actTotal(t); if (ms >= 60e3 || b === 'active') due = `<span class="obx-act${b === 'active' ? ' on' : b === 'parked' ? ' pz' : b === 'done' ? ' dn' : ''}" data-am="${Number(t.actMs) || 0}" data-aa="${b === 'active' ? (Number(t.actAt) || 0) : 0}" title="${b === 'done' ? 'Finished: total time on this task' : 'Time on this task'}">${b === 'active' ? '<i class="sp"></i>' : b === 'parked' ? '<i class="pzb"></i>' : b === 'done' ? '<i class="ti ti-circle-check-filled"></i>' : '<i class="ti ti-clock"></i>'}<span class="v">${actFmt(ms)}</span>${b === 'active' ? `<small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small>` : ''}</span>` + due; }
   let mark = '';
   if (t._pending) mark = '<i class="obx-mark pending" title="Saving"></i>';
@@ -2577,6 +2578,7 @@ function renderToday() {
   const shownIds = new Set(); founders.forEach(p => dayItems(p, tday).forEach(i => { if (i.k === 'blocked') shownIds.add(i.t.id); }));   // waiting tasks someone shows in Today
   const html = founders.map(p => {
     const rsent = allTasks().filter(t => t.review && bucket(t.status) === 'todo' && !t.archived && canonical(t.review.by) === canonical(p.email) && canonical(ownerOf(t)) !== canonical(p.email));
+    const rapp = allTasks().filter(t => t.solved && t.solved.approved && t.solved.day === tday && bucket(t.status) === 'done' && canonical(t.solved.by) === canonical(p.email) && canonical(ownerOf(t)) !== canonical(p.email));   // approved today: theirs to celebrate
     const d = data[p.email] || {}, ub = unblockFor(p.email).filter(t => !(canonical(ownerOf(t)) === canonical(p.email) && !founders.some(q => canonical(q.email) !== canonical(p.email) && dayIdsOf(q.email, tday).includes(t.id))));   // blocked by yourself with nobody else on it: it shows as your waiting task instead
     const off = workday ? offState(p.email) : null;
     let goal;
@@ -2611,6 +2613,11 @@ function renderToday() {
         const em = [who.length ? 'blocking ' + who.join(', ') : '', lost.length ? (lost.length > 1 ? lost.length + ' tasks' : lost[0]) : ''].filter(Boolean).join(' · ');
         return `<li class="k-unblock" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name + (first(blockedWho(x)) ? ' (' + first(blockedWho(x)) + ')' : '')).join('\n'))}"><i class="bar"></i><span class="tx">${esc(t.block.why || t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}${em ? `<em> · ${esc(em)}</em>` : ''}</span><span class="kl">BLOCKER</span></li>`; }).join('');
       goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
+    }
+    if (rapp.length) {
+      const rows = rapp.map(t => `<li class="k-done k-rapp" data-id="${esc(t.id)}" title="${esc(t.name)}: approved"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="obx-solved" title="${esc(t.solved.text || 'Approved')}">${avatarHTML(t.solved.by, 'obx-solav')}SOLVED</span><span class="kl">DONE</span></li>`).join('');
+      if (/<ul class="obx-dlist">/.test(goal || '')) goal = goal.replace(/(<ul class="obx-dlist">[\s\S]*?)(<\/ul>)/, (m0, a, b2) => a + rows + b2);
+      else goal = (goal && /obx-dlist/.test(goal) ? goal : '') + `<ul class="obx-dlist">${rows}</ul>`;
     }
     if (rsent.length) {   // they did their part and sent it back: it stays in their day, still, until the owner approves
       const rows = rsent.map(t => `<li class="k-unblock k-rsent" data-ub="${esc(t.id)}" title="${esc(t.name)}: with ${esc(String(nameOf(ownerOf(t))).split(/\s+/)[0])} for review"><i class="bar"></i><span class="tx">${esc((t.block && t.block.why) || t.name)}<em> · ${esc(String(nameOf(ownerOf(t))).split(/\s+/)[0])} reviewing</em></span><span class="kl">IN REVIEW</span></li>`).join('');
@@ -2693,6 +2700,7 @@ async function write(id, fields, dirtyFields, quiet) {
   catch (e) { toast('Not saved: ' + (e.code === 'permission-denied' ? 'not allowed' : (e.code || e.message)) + '. Try again.'); console.warn(e); }
 }
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
+const rvMs = t => Math.max(0, Date.now() - ((t && t.review && Number(t.review.at)) || tsMs(t && t.updatedAt) || Date.now()));   // time in review, from when it was sent back
 function hasBlock(t) { return !!(t && t.block && t.block.by && String(t.block.why || '').trim()); }
 function setStatus(t, status, el, force) {
   if (!status) { scheduleRender(); return; }   // e.g. a drop on "On review": that section only fills itself
@@ -2700,7 +2708,10 @@ function setStatus(t, status, el, force) {
   if (t && status === 'DONE' && t.block && t.block.by && isMeEmail(canonical(t.block.by)) && !isOwner(t)) {
     if (bucket(t.status) === 'blocked') { openSolveForm(t, 'TODO', el, null, { review: true }); return; }   // the blocker hands it back: Ready for review, the owner checks it
     toast('Only the owner can mark this Done. It is with them for review.'); scheduleRender(); return; }
-  if (t && t.review && status !== 'TODO') write(t.id, { review: null }, [], true);   // the owner moved it on: the review is over
+  if (t && t.review && status !== 'TODO') {   // the owner moved it on: the review is over. Done = approved: the blocker gets the SOLVED reward
+    const rb = t.review.by;
+    write(t.id, status === 'DONE' && rb ? { review: null, solved: { text: 'Approved by ' + String(nameOf(ownerOf(t))).split(/\s+/)[0], by: canonical(rb), day: todayStr(), kind: 'Review', on: nameOf(ownerOf(t)), approved: true } } : { review: null }, [], true);
+    if (status === 'DONE' && rb) toast('Approved. ' + String(nameOf(rb)).split(/\s+/)[0] + ' gets it as solved.'); }
   /* a routine in This week: Done ticks today's time, To do undoes today's tick (the routine keeps repeating) */
   if (t && taskType(t) === 'routine' && !force && ['DONE', 'TODO'].includes(status) && routineOn(t, todayStr())) {
     const o = occOf(t, todayStr());
@@ -10161,7 +10172,7 @@ function personTimers() {
   /* blocked: the same timer as on the row (blocker photo + time blocked, work hours only); the ring button stays */
   document.querySelectorAll('.obx-dlist li.k-review[data-id]').forEach(li => {   /* the review clock runs on the owner from the moment it was sent back */
     const t = find(li.dataset.id), kl = li.querySelector('.kl'); if (!t || !kl || !t.review) return;
-    const from = Number(t.review.at) || tsMs(t.updatedAt) || Date.now(), txt = actFmt(Math.max(0, Date.now() - from));
+    const txt = actFmt(rvMs(t));
     const h = `<span class="obx-rvl">REVIEW</span><span class="obx-kt rv" title="In review for ${txt}"><i class="ti ti-eye"></i><span class="v">${txt}</span></span>`;
     if (kl.dataset.h !== h) { kl.dataset.h = h; kl.innerHTML = h; } });
   document.querySelectorAll('.obx-dlist li.k-unblock:not(.k-rsent)').forEach(li => {   /* only on the blocker's row (not one sent for review); the waiting owner's row keeps its status label */ const t = find(li.dataset.id || li.dataset.ub || ''), kl = li.querySelector('.kl'); if (!t || !kl) return;
@@ -10182,9 +10193,9 @@ window.__obxShow = (tid, hl) => { selectTask(tid); if (hl && hl.cm) { aiShowOpen
 window.__obxTime = () => allTasks().map(t => ({ n: t.name, s: t.status, own: isOwner(t), p: !!t._pending, busy: ACT_BUSY.has(t.id), a: t.actAt || 0, pk: !!t.parked }));
 // running timers tick every second, so it's clear they're moving
 setInterval(() => { if (document.hidden) return;
-  document.querySelectorAll('.obx-act.on, .obx-act.bk, .obx-kt, .obx-ixc.tm.on').forEach(el => { const r = el.closest('[data-id]'); let t = r && find(r.dataset.id); if (el.classList.contains('obx-ixc')) { const ib = byId('obx-info-body'); t = ib && find(ib.dataset.task); }
+  document.querySelectorAll('.obx-act.on, .obx-act.bk, .obx-act.rv, .obx-kt, .obx-ixc.tm.on').forEach(el => { const r = el.closest('[data-id]'); let t = r && find(r.dataset.id); if (el.classList.contains('obx-ixc')) { const ib = byId('obx-info-body'); t = ib && find(ib.dataset.task); }
     if (!t && el.classList.contains('obx-ptm')) { const pe = el.closest('.obx-person'); const em = pe && canonical(pe.dataset.email); t = em && allTasks().find(x => canonical(ownerOf(x)) === em && bucket(x.status) === 'active'); }
-    if (!t) return; const ms = el.classList.contains('bk') ? blkTotal(t) : actTotal(t), v = el.querySelector('.v'), sx = el.querySelector('.s'), a = actFmt(ms), b = String(Math.floor(ms / 1000) % 60).padStart(2, '0') + 's';
+    if (!t) return; const ms = el.classList.contains('rv') ? rvMs(t) : el.classList.contains('bk') ? blkTotal(t) : actTotal(t), v = el.querySelector('.v'), sx = el.querySelector('.s'), a = actFmt(ms), b = String(Math.floor(ms / 1000) % 60).padStart(2, '0') + 's';
     if (v && v.textContent !== a) v.textContent = a; if (sx && sx.textContent !== b) { sx.textContent = b; sx.classList.remove('tk'); void sx.offsetWidth; sx.classList.add('tk'); } }); }, 1000);
 // ticking a box on the page or in a comment updates the progress chip
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#obx-doc, .obx-cmts')) { setTimeout(() => { try { tmPaint(); } catch (x) {} }, 350); setTimeout(() => { try { tmPaint(); } catch (x) {} }, 1500); } }, true);
