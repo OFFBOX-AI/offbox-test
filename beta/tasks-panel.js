@@ -2761,6 +2761,7 @@ function setTaskType(t, nt) {
   if (!TASK_TYPES.includes(nt)) return;
   const patch = { type: nt };
   if (nt !== 'work' && ['active', 'blocked'].includes(bucket(t.status))) patch.status = 'TODO';   // milestones and routines have no timer
+  if (nt === 'routine' && (!t.start || t.start > todayStr())) patch.start = todayStr();   // a routine counts from the day it became one (never a leftover future date)
   if (nt === 'routine' && !t.rep) patch.rep = { n: 1, u: 'w', days: [new Date(dnum(todayStr()) * 864e5).getUTCDay()], end: 'never' };
   write(t.id, patch, Object.keys(patch));
   toast(nt === 'work' ? 'Now a work task' : nt === 'milestone' ? 'Now a milestone' : 'Now a routine');
