@@ -5932,3 +5932,7 @@ button.obx-ix-date { font: inherit; border: 0; cursor: pointer; }
 .obx-daybar .ds-off { position: absolute; top: 0; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: center; overflow: hidden; pointer-events: auto;
   background: repeating-linear-gradient(-45deg, rgba(180,195,209,0.5) 0 4px, rgba(180,195,209,0.18) 4px 8px), rgba(20,20,20,0.6); box-shadow: inset 0 0 0 1px rgba(180,195,209,0.6); }
 .obx-daybar .ds-off b { font: 800 8px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; color: #E6E6E6; text-shadow: 0 0 3px #000; }
+
+.obx-ix-bar .obx-ixc { position: relative; height: 24px !important; border: 0 !important; border-radius: 0 !important; clip-path: polygon(0 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 6px)); --olc: rgba(230,230,230,0.16); padding-left: 9px !important; }
+.obx-ix-bar .obx-ixc::after { content: ''; position: absolute; inset: 0; background: var(--olc); clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 6px), 0 0, 1px 1px, 1px calc(100% - 6.41px), 6.41px calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 1px, 1px 1px); pointer-events: none; }
+.obx-ix-bar .obx-ixc.tm.on { --olc: rgba(67,217,255,0.55); }
