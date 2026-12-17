@@ -570,6 +570,8 @@ function prefetch(env, me, name, a) {   /* start the reads a tool will need, all
     if (id && ['get_task', 'tick'].includes(name)) getDoc(env, 'docs/' + id).catch(() => {});
     if (id && name === 'get_task') { queryEq(env, 'taskId', id, 'comments').catch(() => {}); queryEq(env, 'taskId', id, 'polls').catch(() => {}); }
     if (em && ['update_task', 'get_task', 'solve_blocker', 'timer', 'logout', 'trash_task'].includes(name)) getDoc(env, 'timers/' + em).catch(() => {});
+    if (em && ['update_task', 'timer', 'solve_blocker'].includes(name)) getDoc(env, 'hours/' + riyadhDay() + '_' + em).catch(() => {});   // booking a stopped timer needs it: read it up front
+    if (em && name === 'time_off') getDoc(env, 'meta/today').catch(() => {});
   } catch (e) {}
 }
 async function callTool0(env, me, name, a = {}) {
@@ -689,6 +691,19 @@ async function callTool0(env, me, name, a = {}) {
       Object.assign(q, { mode: 'off', for_day: days[0], off_days: days.join(','), off_day_labels: days.map(lab).join(','), off_from: from, off_to: to, off_full_day: from ? 'no' : 'yes', reasons: rs.join(' | '), other_reason: String(a.other_reason || '') });
     }
     if (a.dry_run === true) q.dry_run = '1';
+    /* SPEED: time off answers at once. Today's window goes straight onto the live layer (the site shows it in a second),
+       and the log server (team Telegram + log sheet) is called in the background */
+    if (name === 'time_off' && a.dry_run !== true && CUR_CTX && CUR_CTX.waitUntil) {
+      const today = riyadhDay(), em = me.email.toLowerCase();
+      if (String(q.off_days).split(',').includes(today)) { try {
+        const mt = await getDoc(env, 'meta/today');
+        if (mt && mt.day === today) { const pe = (mt.people && mt.people[em]) || {}, off = (pe.off || []).concat([q.off_full_day === 'yes' ? { full: true, reason: q.reasons } : { from: q.off_from, to: q.off_to, reason: q.reasons }]);
+          await commit(env, [{ update: { name: docName(env, 'meta/today'), fields: { people: { mapValue: { fields: { [em]: { mapValue: { fields: { off: toV(off) } } } } } } } }, updateMask: { fieldPaths: ['people.`' + em.replace(/`/g, '') + '`.off'] } }]); }
+      } catch (e) { console.log('fast off', e.message); } }
+      const bg = (async () => { q.id_token = await serviceIdToken(env); const r = await fetch(WRITE_LOG_URL + '?' + new URLSearchParams(q).toString(), { redirect: 'follow' }); try { await r.json(); } catch (e) {} })().catch(e => console.log('off bg', e.message));
+      CUR_CTX.waitUntil(bg);
+      return `Time off logged${q.off_full_day === 'yes' ? ' for the whole day' : ' ' + clock(toMin(q.off_from)) + ' to ' + clock(toMin(q.off_to))} (${q.reasons}). It shows on the site now; the team Telegram and the log sheet follow in a few seconds.`;
+    }
     q.id_token = await serviceIdToken(env);
     const r = await fetch(WRITE_LOG_URL + '?' + new URLSearchParams(q).toString(), { redirect: 'follow' });
     let j = {}; try { j = await r.json(); } catch (e) { return 'The log server did not answer properly (' + r.status + '). Nothing was posted.'; }
@@ -843,7 +858,12 @@ async function callTool0(env, me, name, a = {}) {
       await commit(env, [{ update: { name: docName(env, 'days/' + me.email), fields: { focus: toV({ search: String(a.search).slice(0, 120), at: Date.now(), by: 'AI' }) } }, updateMask: { fieldPaths: ['focus'] } }]);
       return a.search ? `Search is open on the site with "${a.search}" typed in.` : 'Search is open on the site.'; }
     if (!a.id) return 'show needs id (a task) or search (words to search for).';
-    const t = await getDoc(env, 'tasks/' + a.id); if (!t || t.deleted) return 'Task not found.';
+    const tP = getDoc(env, 'tasks/' + a.id);
+    if (a.highlight || /^(text|line|section|link|kind|table|emoji|image|code|callout|checkbox|toggle|quote|heading|divider|mention|file|page)\b/i.test(String(a.cid || ''))) getDoc(env, 'docs/' + a.id).catch(() => {});   // the page, read at the same time
+    else if (!a.cid) {   // plain show: open it on the site and read its name at the same time (one round trip, not two)
+      const [t0] = await Promise.all([tP, commit(env, [{ update: { name: docName(env, 'days/' + me.email), fields: { focus: toV({ id: a.id, at: Date.now(), by: 'AI' }) } }, updateMask: { fieldPaths: ['focus'] } }])]);
+      return t0 && !t0.deleted ? `Showing "${t0.name}" on the site now.` : 'Task not found.'; }
+    const t = await tP; if (!t || t.deleted) return 'Task not found.';
     let hl = null, miss = '', what = '';
     // older chats only know id + cid: "text:…", "line:…", "section:…" or "page" in cid mean a highlight too
     { const m = String(a.cid || '').match(/^(text|line|section|link|kind|table|emoji|image|code|callout|checkbox|toggle|quote|heading|divider|mention|file|page)(?::\s*([\s\S]*))?$/i); if (m && !a.highlight) { const f = m[1].toLowerCase(), v = m[2] || ''; a = { ...a, cid: '', highlight: ['text', 'line', 'section', 'page'].includes(f) ? { [f]: f === 'page' ? true : v } : f === 'kind' ? { kind: v.split(/\s*:\s*/)[0], match: v.split(/\s*:\s*/).slice(1).join(':') } : { kind: f, match: v } }; } }
@@ -1109,7 +1129,7 @@ async function callTool0(env, me, name, a = {}) {
     const timerP = (async () => { if (!f.status) return '';
       const own = (f.assigneeEmails || t.assigneeEmails || [])[0] || '';
       if (f.status === 'ACTIVE' && me.emails.includes(own)) return await startTimer(env, me.email, { ...t, ...f });
-      const tm = await getTimer(env, me.email); return tm && tm.task === t.id ? await stopTimer(env, me.email) : ''; })();
+      const tm = await getTimer(env, me.email); return tm && tm.task === t.id ? await stopTimer(env, me.email, '', null) : ''; })();
     timerP.catch(() => {});
     if (a.context && a.context_mode === 'patch') { const r = await patchContext(env, t.id, a.find, a.context, me.email); if (r) { await statusP; await timerP.catch(() => {}); return r; } }
     else if (a.context) await writeContext(env, t.id, a.context, a.context_mode, me.email);
