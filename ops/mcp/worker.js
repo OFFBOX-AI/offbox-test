@@ -1042,7 +1042,7 @@ async function callTool0(env, me, name, a = {}) {
       if (!a.type && ty0 !== 'routine') { f.type = 'routine'; if (!t.start || t.start > workDay()) f.start = workDay(); } }
     const tyNow = f.type || ty0;
     if ((tyNow === 'milestone' ? ['active', 'paused'] : tyNow === 'routine' ? ['paused'] : []).includes(String(a.status || '').toLowerCase())) return tyNow === 'milestone' ? 'A milestone has no timer: it is Upcoming, Now or Done.' : 'A routine is To do, Active or Done today (no Paused).';
-    if (tyNow === 'routine' && String(a.status || '').toLowerCase() === 'active' && t.occ && t.occ[workDay()]) { const oc = { ...t.occ }; delete oc[workDay()]; f.occ = oc; }
+    if (tyNow === 'routine' && ['active', 'todo'].includes(String(a.status || '').toLowerCase()) && t.occ && t.occ[workDay()]) { const oc = { ...t.occ }; delete oc[workDay()]; f.occ = oc; }
     // a routine's "done" ticks today's time (it keeps repeating); end_routine=true ends it for good
     if (tyNow === 'routine' && (a.skip || (String(a.status || '').toLowerCase() === 'done' && !a.end_routine))) {
       const day = workDay(); if (!routineDue({ ...t, ...f }, day)) return `"${t.name}" does not come up today (${repTxtW({ ...t, ...f })}). Nothing ticked.`;
