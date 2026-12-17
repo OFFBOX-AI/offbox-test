@@ -109,9 +109,9 @@ let CACHE = { at: 0, tasks: null, people: null, objectives: null };
 // AI always sees teammates' changes live. The connector's own writes patch the shared copy in place.
 // READ SAVER (17 Dec 2026): the open-tasks list is kept in Cloudflare KV (free, not Google). A cold start reads the snapshot from KV
 // and then asks the database only for the tasks changed since it: a handful of reads instead of every open task.
-// A full re-read happens at most every 6 hours. KV writes are spaced (free plan: 1,000 a day).
+// A full re-read happens about once a day (every write bumps updatedAt, so the delta catches everything else). KV writes are spaced (free plan: 1,000 a day).
 let ENVG = null, KV_PUT_AT = 0;
-const FULL_MS_KV = 6 * 3600000, FULL_MS_NOKV = 1800000, CK = 'https://offbox-ops.cache/open-tasks-v2', KVK = 'open-tasks-v1';
+const FULL_MS_KV = 20 * 3600000, FULL_MS_NOKV = 1800000, CK = 'https://offbox-ops.cache/open-tasks-v2', KVK = 'open-tasks-v1';
 const FULL_MS_NOW = () => (ENVG && ENVG.OPS_KV ? FULL_MS_KV : FULL_MS_NOKV);
 async function sharedGet() {
   try { if (ENVG && ENVG.OPS_KV) { const c = await ENVG.OPS_KV.get(KVK, 'json'); if (c) return c; } } catch (e) {}

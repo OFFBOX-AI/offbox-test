@@ -437,7 +437,10 @@ function listenTasks(opts, apply, onErr) {
   const start = () => { delta(); rot = setInterval(delta, 30 * 60000); };   // moving the window keeps reconnects cheap
   const full = () => getDocs(qOpen).then(s => { st.open.clear(); seed(s); st.loaded.open = true; st.fromCache = false;
     LS.set(FK, todayStr()); LS.set(SK, since); scheduleRender(); start(); }).catch(e => { console.warn('[OBX] tasks full', e.code || e); fallback(); });
-  if (!since || LS.get(FK, '') !== todayStr()) { full(); return; }
+  /* read saver: the full list of open tasks (~330 reads) is re-read at most every 3 days per device; in between the local copy
+     plus "changed since" catches everything, because every write bumps updatedAt */
+  const fk = LS.get(FK, ''), stale = !fk || (Date.parse(todayStr()) - Date.parse(fk)) > 3 * 86400000 || isNaN(Date.parse(fk));
+  if (!since || stale) { full(); return; }
   getDocsFromCache(qOpen).then(s => { if (!s.size) return full(); seed(s); scheduleRender(); start(); }).catch(full);
 }
 function listen() {
