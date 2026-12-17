@@ -46,7 +46,7 @@ const bucket = s => {
   if (s === 'Cancelled' || s === 'Archived') return 'hidden';
   return 'todo';                                    // TODO, no status
 };
-const COLOR = { review: '#A78BFA', active: '#43D9FF', parked: '#7D93A8', blocked: '#FFB800', todo: '#E6E6E6', done: '#39D98A', backlog: '#8A8F98', milestone: '#A78BFA' };
+const COLOR = { review: '#FFB800', active: '#43D9FF', parked: '#7D93A8', blocked: '#FFB800', todo: '#E6E6E6', done: '#39D98A', backlog: '#8A8F98', milestone: '#A78BFA' };
 // Priority, exactly as Notion has it (colours too): P4 red, P3 orange, P2 yellow, P1 green, P0 grey, Milestone red
 function prioOf(t) {
   const v = String((t && t.priority) || '').trim(); if (!v) return null;
