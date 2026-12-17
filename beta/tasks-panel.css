@@ -5569,8 +5569,8 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-status-menu .obx-tycard:not(.cur)::before { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.18) 50%, transparent 70%); transform: translateX(-120%); pointer-events: none; }
 .obx-status-menu .obx-tycard:not(.cur):hover::before { transform: translateX(120%); transition: transform 0.45s ease; }
 /* milestone statuses: outline when upcoming, tinted when now, solid when done (Types board) */
-.obx-status-menu button.obx-mchip.ms-open { background: #141414 !important; color: #C9B8FF !important; box-shadow: inset 0 0 0 1px #A78BFA !important; animation: none !important; }
-.obx-status-menu button.obx-mchip.ms-open.ms-now { background: linear-gradient(rgba(167,139,250,0.38), rgba(167,139,250,0.38)), #141414 !important; color: #F1ECFF !important; }
+.obx-menu.obx-status-menu button.obx-mchip.ms-open.ms-open { background: #141414 !important; background-color: #141414 !important; background-image: none !important; color: #C9B8FF !important; box-shadow: inset 0 0 0 1px #A78BFA !important; animation: none !important; }
+.obx-menu.obx-status-menu button.obx-mchip.ms-open.ms-open.ms-now { background-color: #141414 !important; background-image: linear-gradient(rgba(167,139,250,0.38), rgba(167,139,250,0.38)) !important; background: linear-gradient(rgba(167,139,250,0.38), rgba(167,139,250,0.38)), #141414 !important; color: #F1ECFF !important; }
 .obx-status-menu button.obx-mchip[style*="A78BFA"]:not(.ms-open) { background-color: #A78BFA !important; color: #0F0F0F !important; animation: none !important; }
 /* v576 milestone + routine settings inside the task menu */
 .obx-status-menu .obx-mset { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.08); font: 700 9px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; color: rgba(230,230,230,0.8); }

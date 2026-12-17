@@ -2769,7 +2769,7 @@ const MENU_IC = { TODO: 'ti-circle-dashed', ACTIVE: 'ti-player-play-filled', PAR
 function openMenu(id, anchor, blockOnly) {
   { const t = find(id); if (!t || !canEdit(t)) { scheduleRender(); return; } }
   closeMenu(true);
-  const t = find(id); if (!t) return;
+  let t = find(id); if (!t) return;
   const m = document.createElement('div'); m.className = 'obx-menu'; m.id = 'obx-menu';
   m.classList.add('obx-status-menu');
   const cur = t.status;
@@ -2782,6 +2782,7 @@ function openMenu(id, anchor, blockOnly) {
   // task menu: status on the left, the task's type on the side (Work by default, Milestone, Routine)
   const tcard = (k, l, ty) => `<button type="button" data-ty="${k}" class="obx-tycard ty-${k}${ty === k ? ' cur' : ''}" title="${l}"><i class="tyi"></i><span>${l}</span></button>`;
   const paint = () => {
+    t = find(id) || t;
     const ty = taskType(t), types = isParent(t) ? '' : `<div class="obx-mtypes"><span class="obx-mth">TYPE</span>${tcard('work', 'WORK', ty) + tcard('milestone', 'MILESTONE', ty) + tcard('routine', 'ROUTINE', ty)}</div>`;
     const cur2 = t.status, it2 = (s2, label, color, cls) => `<button type="button" data-s="${esc(s2)}" class="obx-chip obx-mchip${cls ? ' ' + cls : ''}${s2 === cur2 ? ' cur' : ''}" style="--s:${color}">${MENU_IC[String(s2).split('|').pop()] ? `<i class="ti ${MENU_IC[String(s2).split('|').pop()]}"></i>` : ''}${esc(label)}</button>`;
     let left;
@@ -2807,8 +2808,8 @@ function openMenu(id, anchor, blockOnly) {
   };
   paint();
   const place = () => { const r = anchor.isConnected ? anchor.getBoundingClientRect() : m.getBoundingClientRect(); m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8)) + 'px'; m.style.left = Math.min(Math.max(8, r.left), window.innerWidth - m.offsetWidth - 8) + 'px'; if (r.bottom + 4 + m.offsetHeight > window.innerHeight - 8) m.style.top = Math.max(8, r.top - m.offsetHeight - 4) + 'px'; };
-  const setRep = p => { const r = repOf(t), n = { ...r, ...p }; delete n.x; write(id, { rep: { n: n.n, u: n.u, days: n.days, end: n.end, until: n.until || '', count: n.count, time: n.time || '' } }, ['rep']); paint(); place(); };
-  m.addEventListener('change', e => { const x = e.target;
+  const setRep = p => { t = find(id) || t; const r = repOf(t), n = { ...r, ...p }; delete n.x; write(id, { rep: { n: n.n, u: n.u, days: n.days, end: n.end, until: n.until || '', count: n.count, time: n.time || '' } }, ['rep']); paint(); place(); };
+  m.addEventListener('change', e => { const x = e.target; t = find(id) || t;
     if (x.dataset.mf) { const v = x.value || ''; if (x.dataset.mf === 'start' && v && t.deadline && v > t.deadline) write(id, { start: v, deadline: v }, ['start', 'deadline']); else write(id, { [x.dataset.mf]: v }, [x.dataset.mf]); paint(); place(); scheduleRender(); }
     if (x.dataset.rf) setRep({ [x.dataset.rf]: x.value || '' });
   });
@@ -2817,6 +2818,7 @@ function openMenu(id, anchor, blockOnly) {
   setFocus(id); if (typeof haptic === 'function') haptic(6);
   m.onclick = e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
+    t = find(id) || t;
     const el = st.rows.get(id);
     if (b.dataset.ty) { const nt = b.dataset.ty; if (nt !== taskType(t)) { setTaskType(t, nt); paint(); place(); scheduleRender(); } return; }
     if (b.dataset.ms) { if (b.dataset.ms === 'day' && t.start) write(id, { start: '' }, ['start']); if (b.dataset.ms === 'range' && !t.start) write(id, { start: t.deadline || todayStr(), deadline: t.deadline || todayStr() }, ['start', 'deadline']); paint(); place(); scheduleRender(); return; }
