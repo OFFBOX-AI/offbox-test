@@ -930,6 +930,9 @@ async function callTool0(env, me, name, a = {}) {
       return `Logged ${h}h on "${t.name}" (total ${hours}h).`;
     }
     const f = {}, dirty = [], pendingComments = [];
+    // rule: the person named as a task's blocker cannot mark that task Done (they solve the blocker; the owner finishes the task)
+    if (String(a.status || '').toLowerCase() === 'done' && t.block && t.block.by && String(t.block.by).toLowerCase() === String(me.email).toLowerCase() && String((t.assigneeEmails || [])[0] || '').toLowerCase() !== String(me.email).toLowerCase())
+      return `You are the blocker on "${t.name}", so you cannot mark it Done. Solve the blocker instead (solve_blocker); the owner marks it Done.`;
     if (a.name) { f.name = capName(a.name).slice(0, 200); if (stripObj(f.name).split(/\s+/).length > 5) return 'Name too long. Use 1-4 words; the parent carries the rest.'; dirty.push('name'); }
     if (a.deadline !== undefined) { if (a.deadline && !/^\d{4}-\d{2}-\d{2}$/.test(a.deadline)) return 'Deadline must be YYYY-MM-DD.'; f.deadline = a.deadline || ''; dirty.push('deadline'); }
     if (a.priority !== undefined) { f.priority = a.priority || ''; dirty.push('priority'); }

@@ -35,7 +35,9 @@ const BLOCK_KINDS = [
 ];
 const blockKind = t => { if (!t) return 'waiting'; const s = t.status; if (s === 'Review' || s === 'Testing') return 'review'; if (s === 'Changes' || s === 'Changes Requested') return 'changes'; if (s === 'Decision' || s === 'Decision Needed') return 'decision'; if (s === 'Dependency') return 'dependency'; return t.block && t.block.kind === 'dependency' ? 'dependency' : 'waiting'; };
 const blockLabel = t => { if (t && !t.block && typeof isParent === 'function' && isParent(t)) return 'BLOCKED'; const k = blockKind(t), l = (BLOCK_KINDS.find(x => x.k === k) || {}).label.toUpperCase(); return k === 'waiting' ? l : 'NEEDS ' + l; };   // NEEDS REVIEW, NEEDS DECISION... (WAITING stays as is)
-const bk = t => (t && t.parked && bucket(t.status) === 'todo') ? 'parked' : bucket(t && t.status);   // section of a task
+const bk0 = t => (t && t.parked && bucket(t.status) === 'todo') ? 'parked' : bucket(t && t.status);
+/* section of a task. A routine sits in This week only on a day it comes up: To do, then Done once ticked; skipped = gone for today */
+const bk = t => { if (t && taskType(t) === 'routine' && bucket(t.status) === 'todo') { const d = todayStr(); if (!routineOn(t, d)) return 'none'; const o = occOf(t, d); return o === 'done' ? 'done' : o === 'skip' ? 'none' : 'todo'; } return bk0(t); };
 const bucket = s => {
   if (s === 'ACTIVE') return 'active';
   if (BLOCK_TYPES[s]) return 'blocked';
@@ -590,7 +592,7 @@ function render() {
   const key = t => [idx.has(t.id) ? String(idx.get(t.id)).padStart(6, '0') : '999999', t.deadline || '9999', t.name || ''].join('|');
   const first = flipFirst();
   let shown = 0;
-  { const wk = tasks.filter(t => !isParent(t) && ['todo', 'active', 'blocked', 'done'].includes(bucket(t.status))), dn = wk.filter(t => bucket(t.status) === 'done').length, pill = byId('obx-week-count');
+  { const wk = tasks.filter(t => !isParent(t) && ['todo', 'active', 'blocked', 'done'].includes(bk(t))), dn = wk.filter(t => bk(t) === 'done').length, pill = byId('obx-week-count');
     if (pill) { const v = `${dn}/${wk.length}`; if (pill.textContent !== v) pill.textContent = v; } }   // like Today's goals: a small done / total pill
   SECTIONS.forEach(s => {
     // Backlog is a pool: highest priority first, then the closest deadline.
@@ -2184,7 +2186,7 @@ function openDescEditor(box) {
 function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
-const rowSig = t => [t.parked ? 1 : 0, t.priority, JSON.stringify(t.block || ''), t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0])), (meetBadgeFor(t.id) || {}).when].join('|');
+const rowSig = t => [t.parked ? 1 : 0, t.type || '', JSON.stringify(t.occ || ''), todayStr(), t.priority, JSON.stringify(t.block || ''), t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0])), (meetBadgeFor(t.id) || {}).when].join('|');
 
 function nameOf(email) {
   const raw = String(email || '').toLowerCase(); email = canonical(raw);
@@ -2673,6 +2675,14 @@ async function write(id, fields, dirtyFields, quiet) {
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
 function hasBlock(t) { return !!(t && t.block && t.block.by && String(t.block.why || '').trim()); }
 function setStatus(t, status, el, force) {
+  /* rule: the person named as the blocker cannot mark the task Done; they solve the blocker and the owner finishes it */
+  if (t && status === 'DONE' && t.block && t.block.by && isMeEmail(canonical(t.block.by)) && !isOwner(t)) { toast('You are the blocker on this task, so you cannot mark it Done. Solve the blocker instead.'); scheduleRender(); return; }
+  /* a routine in This week: Done ticks today's time, To do undoes today's tick (the routine keeps repeating) */
+  if (t && taskType(t) === 'routine' && !force && ['DONE', 'TODO'].includes(status) && routineOn(t, todayStr())) {
+    const o = occOf(t, todayStr());
+    if (status === 'DONE') { if (o !== 'done') setOcc(t, todayStr(), 'done'); else scheduleRender(); return; }
+    if (status === 'TODO' && o) { setOcc(t, todayStr(), null); return; }
+  }
   if (t && taskType(t) !== 'work' && ['ACTIVE', 'PARKED'].includes(status)) { toast(taskType(t) === 'milestone' ? 'A milestone has no timer: it is Upcoming, Now or Done.' : 'A routine has no timer: tick it Done or Skipped each time.'); scheduleRender(); return; }
   return setStatus0(t, status, el, force);
 }
@@ -2761,7 +2771,7 @@ function repText(t, short) { const r = repOf(t); let x;
   return short ? x : x + (r.time ? ' · ' + t12(r.time) : ''); }
 function setOcc(t, day, v) { const o = { ...((t && t.occ) || {}) }; if (!v || o[day] === v) delete o[day]; else o[day] = v; write(t.id, { occ: o }, ['occ']); scheduleRender(); try { renderTodaySoon(); } catch (e) {} try { dayStripPaint(true); } catch (e) {} }
 // what a task's status chip says, by its type
-function typeLbl(t, b) { const ty = taskType(t); if (ty === 'milestone') return b === 'done' ? 'DONE' : b === 'backlog' ? 'BACKLOG' : msIsNow(t) ? 'NOW' : 'UPCOMING'; if (ty === 'routine' && !['done', 'backlog', 'cancelled'].includes(b)) return 'ROUTINE'; return null; }
+function typeLbl(t, b) { const ty = taskType(t); if (ty === 'milestone') return b === 'done' ? 'DONE' : b === 'backlog' ? 'BACKLOG' : msIsNow(t) ? 'NOW' : 'UPCOMING'; if (ty === 'routine' && !['done', 'backlog', 'cancelled'].includes(b)) return occOf(t, todayStr()) === 'done' ? 'DONE' : 'ROUTINE'; return null; }
 // the site's own date stepper (no browser date box): −W  −  Thu 17 Dec  +  +W
 const dStep = (key, v) => { const lbl = v ? new Date(dnum(v) * 864e5).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).toUpperCase() : 'PICK A DAY';
   return `<span class="stp dt"><button type="button" data-ds="${key}" data-dd="-7" title="A week earlier">−W</button><button type="button" data-ds="${key}" data-dd="-1" title="A day earlier">−</button><b>${esc(lbl)}</b><button type="button" data-ds="${key}" data-dd="1" title="A day later">+</button><button type="button" data-ds="${key}" data-dd="7" title="A week later">+W</button></span>`; };
