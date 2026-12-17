@@ -239,7 +239,7 @@ function line(ix, list, t, opt = {}) {
   const who = opt.who ? ' · ' + (t.assigneeEmails || []).map(e => nameOfEmail(list, e)).join('+') : '';
   const blk = bucket(t.status) === 'blocked' ? (hasKids(ix, t) ? ' · a subtask under it is blocked' : t.block && t.block.by ? ` · ${blockLabelOf(t)} · ${nameOfEmail(list, t.block.by)}: ${String(t.block.why || '').slice(0, 80)}` : ' · NO BLOCKER SET') : '';
   const hrs = t.hours || t.estimate ? ` · ${t.hours || 0}h booked${t.estimate ? ' of ' + t.estimate + 'h est' : ''}` : '', pr = t.priority ? ' ' + t.priority : '', act = actTotalW(t, !!hasKids(ix, t)), tim = act >= 60e3 ? ` · ${fmtMs(act)} on the clock` : '';
-  const tyl = t.type === 'milestone' ? 'Milestone · ' + (b === 'done' ? 'Done' : 'Upcoming') : t.type === 'routine' && b !== 'done' ? 'Routine · ' + repTxtW(t) + ((t.occ || {})[workDay()] ? ' · today ' + (t.occ[workDay()] === 'skip' ? 'skipped' : 'done') : routineDue(t, workDay()) ? ' · due today' : '') : LABEL[b];
+  const tyl = t.review && b === 'todo' ? 'Ready for review · from ' + nameOfEmail(list, t.review.by) : t.type === 'milestone' ? 'Milestone · ' + (b === 'done' ? 'Done' : 'Upcoming') : t.type === 'routine' && b !== 'done' ? 'Routine · ' + repTxtW(t) + ((t.occ || {})[workDay()] ? ' · today ' + (t.occ[workDay()] === 'skip' ? 'skipped' : 'done') : routineDue(t, workDay()) ? ' · due today' : '') : LABEL[b];
   return `- ${t.name}${opt.par && opt.ix0 && hasKids(opt.ix0, t) ? ' (PARENT: status follows its subtasks)' : ''} [${tyl}${pr}${due ? ' · due ' + due : ''}${late}${hrs}${tim}${who}${blk}] ${opt.path === false ? '' : '(' + path(ix, t) + ') '}id:${t.id}`;
 }
 
@@ -543,10 +543,13 @@ async function callTool0(env, me, name, a = {}) {
     const broken = own.filter(t => bucket(t.status) === 'blocked' && !realBlock(t));
     const unblock = leaf.filter(t => realBlock(t) && tgt.emails.includes(t.block.by));
     const late = own.filter(t => t.deadline && t.deadline < today && ['active', 'todo'].includes(bucket(t.status)));
+    // review: the owner's move (TO REVIEW) and what this person sent back and waits on (IN REVIEW)
+    const inRv = t => t.review && bucket(t.status) === 'todo';
+    const toReview = own.filter(inRv), sentRv = leaf.filter(t => inRv(t) && tgt.emails.includes(t.review.by) && !isOwn(t));
     const teamBlocked = leaf.filter(realBlock).length, teamBroken = leaf.filter(t => bucket(t.status) === 'blocked' && !realBlock(t)).length;
     const sec = (title, arr, opt) => arr.length ? `${title} (${arr.length})\n` + arr.slice(0, 12).map(t => line(ix, list, t, opt)).join('\n') + (arr.length > 12 ? `\n…${arr.length - 12} more` : '') : `${title}: none`;
     return [`${tgt.name || tgt.email} · ${today} (Riyadh)`, sec('ACTIVE (today)', by('active')), sec('BLOCKED', by('blocked')),
-      sec('YOU MUST UNBLOCK', unblock, { who: true }), sec('OVERDUE', late), sec('PAUSED', own.filter(t => t.parked && bucket(t.status) === 'todo')), sec('TO DO (this week)', by('todo').filter(t => !late.includes(t) && !t.parked)),
+      sec('TO REVIEW (your move: approve by marking Done, or send it back)', toReview), sec('YOU MUST UNBLOCK', unblock, { who: true }), sec('IN REVIEW (you sent it back, waiting on the owner)', sentRv), sec('OVERDUE', late), sec('PAUSED', own.filter(t => t.parked && bucket(t.status) === 'todo')), sec('TO DO (this week)', by('todo').filter(t => !late.includes(t) && !t.parked && !inRv(t))),
       ...(() => { const par = tasks.filter(t => Number(t.level) >= 2 && hasKids(ix, t) && isOwn(t) && bucket(t.status) === 'active'); return par.length ? ['IN PROGRESS through subtasks (parent tasks; their status follows the subtasks): ' + par.map(t => t.name + ' id:' + t.id).join('; ')] : []; })(),
       ...(broken.length ? [sec('BROKEN: marked blocked with no person or reason (fix: block properly with who + why, or set its real status)', broken)] : []),
       ...(helping.length ? [sec('HELPING ON (owned by others)', helping, { who: true })] : []),
