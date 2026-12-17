@@ -7661,7 +7661,7 @@ document.addEventListener('click', e => {
   look();
 }, true);
 function blkNote(t, k) {
-  if (k === 'unblock' || k === 'blocked') return '';
+  if (k === 'unblock' || k === 'blocked' || (t && t.review && bucket(t.status) === 'todo')) return '';   // in review: not solved until the owner approves
   if (t.solved && t.solved.text && t.solved.day === todayStr() && bucket(t.status) !== 'blocked') return `<span class="obx-solved${SOLOPEN.has(t.id) ? ' on' : ''}" title="How it was solved">${avatarHTML(t.solved.by, 'obx-solav')}SOLVED</span>`;   // just the badge; press it to open the note under the row
   return '';
 }
@@ -10154,7 +10154,7 @@ function personTimers() {
   document.querySelectorAll('.obx-ptm').forEach(x => x.remove());
   document.querySelectorAll('.obx-dlist li.k-parked[data-id]').forEach(li => { const t = find(li.dataset.id), kl = li.querySelector('.kl'); if (!t || !kl) return; const h = `<span class="obx-kt pz" title="Paused"><i class="pzb"></i><span class="v">${actFmt(actTotal(t))}</span></span>`; if (kl.dataset.h !== h) { kl.dataset.h = h; kl.innerHTML = h; } });
   /* blocked: the same timer as on the row (blocker photo + time blocked, work hours only); the ring button stays */
-  document.querySelectorAll('.obx-dlist li.k-unblock').forEach(li => {   /* only on the blocker's row; the waiting owner's row keeps its status label */ const t = find(li.dataset.id || li.dataset.ub || ''), kl = li.querySelector('.kl'); if (!t || !kl) return;
+  document.querySelectorAll('.obx-dlist li.k-unblock:not(.k-rsent)').forEach(li => {   /* only on the blocker's row (not one sent for review); the waiting owner's row keeps its status label */ const t = find(li.dataset.id || li.dataset.ub || ''), kl = li.querySelector('.kl'); if (!t || !kl) return;
     const ring = kl.querySelector('.obx-ring'), who = li.classList.contains('k-unblock') ? ownerOf(t) : (t.block && t.block.by), ms = blkTotal(t);
     const h = `<span class="obx-kt bk" title="Blocked for ${actFmt(ms)} (working hours only)">${who ? avatarHTML(who, 'sm') : '<i class="ti ti-hourglass-high"></i>'}<span class="v">${actFmt(ms)}</span></span>`;
     if (kl.dataset.h !== h) { kl.dataset.h = h; kl.innerHTML = (ring ? ring.outerHTML : '') + h; } });
