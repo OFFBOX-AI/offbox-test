@@ -1947,10 +1947,11 @@ function drawBlockLinks() {
   const card = em => em && [...box.querySelectorAll(':scope > .obx-person')].find(c => canonical(c.dataset.email) === canonical(em));
   ends.forEach(id => {
     const E = CSS.escape(id);
-    const u = q(`li[data-ub="${E}"], li[data-ubs~="${E}"], li.k-unblock[data-id="${E}"]`) || q(`.obx-flines[data-ub~="${E}"]`);
+    let u = q(`li[data-ub="${E}"], li[data-ubs~="${E}"], li.k-unblock[data-id="${E}"]`) || q(`.obx-flines[data-ub~="${E}"]`);
     // the waiting end: their row for it, else their folded lines, else (not in their day, or past "+ more") their name line, so no blocker ever loses its line
     let w = q(`li.k-blocked[data-id="${E}"]`) || q(`li.k-review[data-id="${E}"]`) || q(`.obx-flines[data-w~="${E}"]`) || q(`.obx-flines[data-rv~="${E}"]`), soft = false;   // in review: the line stays, owner's REVIEW row to the blocker's IN REVIEW row
     if (!u || !w || u === w) return;
+    if (w.matches('li.k-review, .obx-flines[data-rv~="' + E + '"]') && !w.matches('.obx-flines[data-w~="' + E + '"]')) { const x = u; u = w; w = x; }   // in review the line turns round: it now runs to the owner, whose move it is
     const a = w.getBoundingClientRect(), b = u.getBoundingClientRect(); if (!a.height || !b.height) return;
     const rx = el => (el.classList.contains('obx-flines') || el.classList.contains('who') ? el.parentElement.getBoundingClientRect().right : el.getBoundingClientRect().right) - br.left;
     const pu = u.closest('.obx-person'), pw = w.closest('.obx-person');
@@ -7691,7 +7692,7 @@ function openSolveForm(t, status, anchor, also, opt) {
     const why = (tt.block && tt.block.why) || '';
     st._solvedNote = { text: note.slice(0, 600), why, by: canonical(st.me), day: todayStr(), kind: kindL, on: byN };   // shown in Today for the rest of the day
     closeBlockForm(); setStatus(tt, status, el0(), true); st._solvedNote = null;
-    if (rv) { write(id, { review: { by: canonical(st.me), day: todayStr() } }, [], true); toast('Sent back to ' + nameOf(ownerOf(tt)) + ' for review.'); }
+    if (rv) { write(id, { review: { by: canonical(st.me), day: todayStr(), at: Date.now() } }, [], true); toast('Sent back to ' + nameOf(ownerOf(tt)) + ' for review.'); }
     also.forEach(x => { const o = find(x); if (!o || !hasBlock(o) || bucket(o.status) !== 'blocked') return; addComment(x, note, 'unblock', { blocker: blockLabel(o), on: nameOf(o.block.by) });
       st._solvedNote = { text: note.slice(0, 600), why: o.block.why || '', by: canonical(st.me), day: todayStr(), kind: blockLabel(o), on: nameOf(o.block.by) };
       setStatus(o, o.block.prev && bucket(o.block.prev) !== 'blocked' ? o.block.prev : 'ACTIVE', null, true); st._solvedNote = null; });
@@ -10154,6 +10155,11 @@ function personTimers() {
   document.querySelectorAll('.obx-ptm').forEach(x => x.remove());
   document.querySelectorAll('.obx-dlist li.k-parked[data-id]').forEach(li => { const t = find(li.dataset.id), kl = li.querySelector('.kl'); if (!t || !kl) return; const h = `<span class="obx-kt pz" title="Paused"><i class="pzb"></i><span class="v">${actFmt(actTotal(t))}</span></span>`; if (kl.dataset.h !== h) { kl.dataset.h = h; kl.innerHTML = h; } });
   /* blocked: the same timer as on the row (blocker photo + time blocked, work hours only); the ring button stays */
+  document.querySelectorAll('.obx-dlist li.k-review[data-id]').forEach(li => {   /* the review clock runs on the owner from the moment it was sent back */
+    const t = find(li.dataset.id), kl = li.querySelector('.kl'); if (!t || !kl || !t.review) return;
+    const from = Number(t.review.at) || tsMs(t.updatedAt) || Date.now(), txt = actFmt(Math.max(0, Date.now() - from));
+    const h = `<span class="obx-rvl">REVIEW</span><span class="obx-kt rv" title="In review for ${txt}"><i class="ti ti-eye"></i><span class="v">${txt}</span></span>`;
+    if (kl.dataset.h !== h) { kl.dataset.h = h; kl.innerHTML = h; } });
   document.querySelectorAll('.obx-dlist li.k-unblock:not(.k-rsent)').forEach(li => {   /* only on the blocker's row (not one sent for review); the waiting owner's row keeps its status label */ const t = find(li.dataset.id || li.dataset.ub || ''), kl = li.querySelector('.kl'); if (!t || !kl) return;
     const ring = kl.querySelector('.obx-ring'), who = li.classList.contains('k-unblock') ? ownerOf(t) : (t.block && t.block.by), ms = blkTotal(t);
     const h = `<span class="obx-kt bk" title="Blocked for ${actFmt(ms)} (working hours only)">${who ? avatarHTML(who, 'sm') : '<i class="ti ti-hourglass-high"></i>'}<span class="v">${actFmt(ms)}</span></span>`;

@@ -5716,7 +5716,7 @@ body.obx-daygate.obx-side-on .container > #obx-logscroll, body.obx-daygate .cont
 body.obx-has-daybar { padding-bottom: 0 !important; }
 body.obx-has-daybar > .container { height: calc(100vh - 24px - var(--obx-bgap, 47px)) !important; }
 /* On review (v594): the owner's turn moves (yellow tape, same as blockers), the sender sees it still, same rule as blockers */
-.obx-row.flkr .obx-chip { background: repeating-linear-gradient(-45deg, #FFB800 0 6px, #E0A000 6px 8.5px) !important; background-size: 17px 100% !important; color: #0F0F0F !important; animation: obxTape 1.2s linear infinite, obxFlicker 3.4s linear infinite !important; }
+
 #obx-sec-blocked:has(.obx-row.flkr) > .obx-sec-btn { animation: obxFlickerBar 3.4s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .obx-row.flkr .obx-chip, #obx-sec-blocked > .obx-sec-btn { animation: none !important; } }
 
@@ -5732,9 +5732,19 @@ body.obx-has-daybar > .container { height: calc(100vh - 24px - var(--obx-bgap, 4
 /* Review in Today (v596): the owner's REVIEW row moves (their turn); the blocker's IN REVIEW row stays still (they wait) */
 #obx-people .obx-dlist li.k-review { background: color-mix(in srgb, #FFB800 6%, #222) !important; --k: #FFB800; }
 #obx-people .obx-dlist li.k-review .bar { background: #FFB800 !important; }
-#obx-people .obx-dlist li.k-review .kl { color: #0F0F0F !important; background: repeating-linear-gradient(-45deg, #FFB800 0 6px, #E0A000 6px 8.5px) !important; background-size: 17px 100% !important; padding: 1px 6px; font-weight: 800; animation: obxTape 1.2s linear infinite !important; }
+
 .obx-flines i.k-review, .obx-fold1 li.k-review { --k: #FFB800; }
 .obx-flines i.k-review { background: #FFB800 !important; }
 #obx-people .obx-dlist li.k-rsent { opacity: 0.8; }
 #obx-people .obx-dlist li.k-rsent .kl { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { #obx-people .obx-dlist li.k-review .kl { animation: none !important; } }
+
+/* v599: your turn (blocker's own card, review on the owner) = the normal wide blocker stripes, moving. Waiting = the same stripes, still. */
+.obx-row.flk .obx-chip, .obx-row.flkr .obx-chip, #obx-people .obx-dlist li.k-review .obx-rvl {
+  background-color: #FFB800 !important; background-image: repeating-linear-gradient(-45deg, rgba(15,15,15,0.2) 0 12px, transparent 12px 24px) !important; background-size: 33.94px 33.94px !important;
+  color: #0F0F0F !important; animation: obxBlkStripes 1.6s linear infinite !important; }
+.obx-row[style*="FFB800"]:not(.flk):not(.flkr) .obx-chip { animation: none !important; }
+#obx-people .obx-dlist li.k-review .kl { background: none !important; padding: 0 !important; display: inline-flex; align-items: center; gap: 6px; }
+#obx-people .obx-dlist li.k-review .obx-rvl { padding: 1px 6px; font-weight: 800; }
+#obx-people .obx-dlist li.k-review .obx-kt.rv { color: #FFB800; display: inline-flex; align-items: center; gap: 3px; }
+@media (prefers-reduced-motion: reduce) { .obx-row.flk .obx-chip, .obx-row.flkr .obx-chip, #obx-people .obx-dlist li.k-review .obx-rvl { animation: none !important; } }
