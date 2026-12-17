@@ -386,7 +386,7 @@ function taskDoc(t, cur) {
 
 
 // A blocker needs a person and a reason (the site's rule). A blocked status set straight in Notion without one is refused:
-// the live status stays (or To do for a new task) and is pushed back to Notion. Block it on the site or through Claude instead.
+// the live status stays (or To do for a new task) and is pushed back to Notion. Block it on the site or through the AI instead.
 var BLOCKED_STATUSES = ['BLOCKED', 'Review', 'Testing', 'Changes Requested', 'Decision Needed', 'Changes', 'Decision', 'Dependency', 'Waiting'];
 function guardBlock(data, cur) {
   if (BLOCKED_STATUSES.indexOf(data.status) < 0) return data;

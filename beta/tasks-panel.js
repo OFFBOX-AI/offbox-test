@@ -1471,18 +1471,18 @@ function openFromToday(id, opt) {
   else if (!sheetMode()) try { info.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
   if (!sheetMode()) { info.classList.remove('obx-flash'); void info.offsetWidth; info.classList.add('obx-flash'); setTimeout(() => info.classList.remove('obx-flash'), 700); }
 }
-// Claude (OFF BOX Ops connector) can point at a task: it writes days/<me>.focus = {id, at}; the open page selects it.
+// The AI (OFF BOX Ops connector) can point at a task: it writes days/<me>.focus = {id, at}; the open page selects it.
 let _aiFocusAt = Number(LS.get('obx_ai_focus_at', 0)) || 0;
 function aiFocus() {
   const d = (st.days || {})[canonical(st.me)], f = d && d.focus; if (!f || !f.id || !f.at) return;
   const at = Number(f.at); if (at <= _aiFocusAt || Date.now() - at > 120000) return;
   _aiFocusAt = at; LS.set('obx_ai_focus_at', at);
-  const go = (n) => { const t = find(f.id); if (!t) { if (n < 10) return setTimeout(() => go(n + 1), 500); toast('Claude pointed at a task that is not on this page.'); return; }
-    if (f.cm) { aiShowOpen('cm'); cmGo(f.id, f.cm); toast(`Claude opened a message on "${String(t.name || '').slice(0, 40)}"`); return; }
-    if (f.hl && (f.hl.bids || f.hl.page)) { selectTask(f.id); try { revealInTree(f.id, true); } catch (e) {} aiShowOpen('page'); aiHighlight(f.id, f.hl); toast(`Claude is showing you something on "${String(t.name || '').slice(0, 40)}"`); return; }
+  const go = (n) => { const t = find(f.id); if (!t) { if (n < 10) return setTimeout(() => go(n + 1), 500); toast('AI pointed at a task that is not on this page.'); return; }
+    if (f.cm) { aiShowOpen('cm'); cmGo(f.id, f.cm); toast(`AI opened a message on "${String(t.name || '').slice(0, 40)}"`); return; }
+    if (f.hl && (f.hl.bids || f.hl.page)) { selectTask(f.id); try { revealInTree(f.id, true); } catch (e) {} aiShowOpen('page'); aiHighlight(f.id, f.hl); toast(`AI is showing you something on "${String(t.name || '').slice(0, 40)}"`); return; }
     selectTask(f.id); try { revealInTree(f.id, true); } catch (e) {} try { aiShowOpen('page'); } catch (e) {}   /* any show folds the comments down unless a comment was asked for */
     const row = st.rows.get(f.id); if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.remove('obx-bump'); void row.offsetWidth; row.classList.add('obx-bump'); }
-    toast(`Claude opened "${String(t.name || '').slice(0, 40)}"`); };
+    toast(`AI opened "${String(t.name || '').slice(0, 40)}"`); };
   go(0);
 }
 // show: open whatever holds the target. cm = the comments open full; page = comments fold away so the page is in view

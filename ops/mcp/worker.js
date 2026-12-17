@@ -1118,7 +1118,7 @@ function signInPage(origin, q, err) {
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#141414;color:#eee;font:15px/1.5 system-ui,sans-serif}
 .c{background:#1e1e1e;border:1px solid #333;border-radius:16px;padding:32px 36px;text-align:center;max-width:360px}
 img{width:88px;height:88px}h1{font-size:20px;margin:12px 0 4px}p{color:#aaa;margin:0 0 20px}.e{color:#ff6b6b;margin-top:14px}#b{display:flex;justify-content:center}</style></head>
-<body><div class="c"><img src="/icon.png" alt=""><h1>OFF BOX Ops</h1><p>Sign in with your OFF BOX Google account to connect Claude to the team task system.</p>
+<body><div class="c"><img src="/icon.png" alt=""><h1>OFF BOX Ops</h1><p>Sign in with your OFF BOX Google account to connect your AI to the team task system.</p>
 <div id="b"></div><div class="e" id="e">${err ? esc(err) : ''}</div></div>
 <script>const Q=${JSON.stringify(q)};
 async function done(r){document.getElementById('e').textContent='Connecting…';
@@ -1139,11 +1139,11 @@ async function oauth(req, env, url, parts) {
     const b = await req.json().catch(() => ({})), uris = (b.redirect_uris || []).filter(okRedirect);
     if (!uris.length) return J2({ error: 'invalid_redirect_uri' }, 400);
     const client_id = await seal(env, { typ: 'client', r: uris });
-    return J2({ client_id, client_id_issued_at: Math.floor(Date.now() / 1000), redirect_uris: uris, token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], client_name: b.client_name || 'Claude' }, 201);
+    return J2({ client_id, client_id_issued_at: Math.floor(Date.now() / 1000), redirect_uris: uris, token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], client_name: b.client_name || 'AI' }, 201);
   }
   if (p0 === 'authorize' && req.method === 'GET') {
     const q = Object.fromEntries(url.searchParams), cl = await unseal(env, q.client_id, 'client');
-    if (!cl || !cl.r.includes(q.redirect_uri)) return H('<p style="font-family:sans-serif">This sign-in link is not valid. Remove and add the connector again in Claude.</p>', 400);
+    if (!cl || !cl.r.includes(q.redirect_uri)) return H('<p style="font-family:sans-serif">This sign-in link is not valid. Remove and add the connector again in your AI app.</p>', 400);
     if (q.response_type !== 'code' || !q.code_challenge || (q.code_challenge_method || 'S256') !== 'S256') return H('<p style="font-family:sans-serif">Unsupported sign-in request.</p>', 400);
     return H(signInPage(origin, { client_id: q.client_id, redirect_uri: q.redirect_uri, state: q.state || '', code_challenge: q.code_challenge }));
   }
@@ -1260,7 +1260,7 @@ export default {
     }
     if (parts[0] === 'site' && parts[1] === 'log' && req.method === 'POST') return siteLog(req, env);
     const o = await oauth(req, env, url, parts); if (o) return o;
-    if (parts[0] !== 'mcp') return new Response('OFF BOX Ops connector. Add ' + url.origin + '/mcp in Claude as a custom connector and sign in with your OFF BOX Google account.', { status: 200 });
+    if (parts[0] !== 'mcp') return new Response('OFF BOX Ops connector. Add ' + url.origin + '/mcp in your AI app as a custom connector and sign in with your OFF BOX Google account.', { status: 200 });
     let me = null;
     const auth = req.headers.get('authorization') || '';
     if (/^Bearer\s+/i.test(auth)) { const t = await unseal(env, auth.replace(/^Bearer\s+/i, ''), 'at'); if (t) me = await personByEmail(env, t.e); }
