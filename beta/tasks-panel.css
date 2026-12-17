@@ -5546,3 +5546,6 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 
 /* v564: quote text starts on the next dot column (it sat half a grid step in, between two dots) */
 #obx-doc .obx-pb.k-quote > .tx.quote, #obx-doc .obx-pb .tx.quote { padding-left: calc(var(--g) - 1.6px) !important; }
+/* v572 Today panel: every chip's icon (pause, clock, bell, blocker's picture) sits on the right, so icons line up whatever the text length */
+#obx-today li .kl { display: inline-flex !important; flex-direction: row-reverse; align-items: center; gap: 4px; }
+#obx-today li .kl > .obx-kt, #obx-today li .kl > .obx-took { flex-direction: row-reverse; }
