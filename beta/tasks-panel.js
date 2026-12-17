@@ -3705,7 +3705,7 @@ function dayStripPaint(force) {
   const sig = JSON.stringify([nh, marks.map(x => [x.t.id, x.m, x.o, x.t.name, ownerOf(x.t)]), offs]);
   if (box.dataset.sig !== sig || force) {
     box.dataset.sig = sig;
-    const seg = h => h >= 9 && h < 13 ? 's1' : h === 13 ? 'brk' : h >= 14 && h < 17 ? 's2' : 'off', lab = h => h === 0 ? '12 AM' : h === 12 ? '12 PM' : String(h % 12);
+    const seg = h => h >= 9 && h < 13 ? 's1' : h === 13 ? 'brk' : h >= 14 && h < 17 ? 's2' : 'off', lab = h => h === 0 ? '12 AM' : h === 12 ? '12 PM' : h === 9 ? '9 AM' : String(h % 12);
     const cells = Array.from({ length: 8 }, (_, k) => k + 9).map(h => `<i class="${seg(h)}${h < nh ? ' past' : ''}${h === nh ? ' now' : ''}">${lab(h)}</i>`).join('');
     const mk = marks.filter(x => x.m >= 540 && x.m < 1020).sort((x, y) => x.m - y.m).map(x => `<button type="button" class="ds-mk ${x.o || 'up'}" data-id="${esc(x.t.id)}" style="left:${((x.m - 540) / 4.8).toFixed(3)}%" title="${esc(t12(x.tm) + ' · ' + x.t.name + ' · ' + nameOf(ownerOf(x.t)) + (x.o === 'done' ? ' · done' : x.o === 'skip' ? ' · skipped' : ''))}"></button>`).join('');
     const hm = m => t12(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));

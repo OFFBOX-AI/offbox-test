@@ -5970,3 +5970,37 @@ body.obx-backpick .obx-dlist li.obx-bpli { animation: none !important; box-shado
 #obx-list #obx-sec-backlog .obx-row:has(.obx-prio.crit), #obx-list #obx-sec-done .obx-row:has(.obx-prio.crit) { animation: none !important; background-image: none !important; box-shadow: none !important; }
 #obx-list #obx-sec-backlog .obx-prio.crit b, #obx-list #obx-sec-done .obx-prio.crit b { animation: none; filter: none; opacity: 0.75; }
 #obx-people .obx-dlist li.k-done:has(.obx-prio.crit) { animation: none !important; box-shadow: none !important; }
+
+/* v620 BOTTOM STRIP polish: a calm dark ruler; the passed part of the day is a soft tint with a bright edge on top,
+   labels read clearly in every state, and the break, time off and now line all share one quiet style */
+.obx-daybar { height: 16px !important; background: #0C0C0C !important; box-shadow: inset 0 1px 0 #202020 !important; }
+.obx-daybar > i, .obx-daybar > i.now, .obx-daybar > i.past { height: 16px !important; padding-left: 5px !important; align-items: flex-start !important; padding-top: 4px !important;
+  font: 700 8px/1 'IBM Plex Mono', monospace !important; letter-spacing: 0.6px !important; color: #5F5F5F !important; opacity: 1 !important;
+  background: transparent !important; box-shadow: none !important; }
+.obx-daybar > i.s1 { background: rgba(67,217,255,0.035) !important; }
+.obx-daybar > i.s2 { background: rgba(255,184,0,0.035) !important; }
+.obx-daybar > i.brk, .obx-daybar > i.now.brk { background: repeating-linear-gradient(135deg, rgba(255,255,255,0.075) 0 2px, transparent 2px 5.66px) !important; }
+.obx-daybar > i.past.s1 { color: #9BE9FF !important; }
+.obx-daybar > i.past.s2 { color: #FFD580 !important; }
+.obx-daybar > i.past.brk { color: #CFCFCF !important; }
+.obx-daybar > i.now { color: #FFFFFF !important; }
+/* the passed part: tint plus a 2px edge in the shift's colour */
+.obx-daybar .dprog { background:
+    linear-gradient(90deg, #43D9FF 0 50%, #BDBDBD 50% 62.5%, #FFB800 62.5% 100%) 0 0 / 100vw 2px no-repeat,
+    linear-gradient(90deg, rgba(67,217,255,0.16) 0 50%, rgba(230,230,230,0.08) 50% 62.5%, rgba(255,184,0,0.16) 62.5% 100%) 0 0 / 100vw 100% no-repeat !important; }
+.obx-daybar .dhead { width: 2px !important; right: -1px !important; background: #FFFFFF !important; box-shadow: 0 0 6px var(--seg, #E6E6E6), 0 0 12px var(--seg, #E6E6E6) !important; }
+.obx-daybar .dhead::before { content: ''; position: absolute; left: -3px; top: 0; width: 8px; height: 4px; background: #FFFFFF; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+/* ruler: hour lines, half-hour and quarter ticks rising from the bottom edge, quieter than the labels */
+.obx-daybar .ds-ruler { background:
+    linear-gradient(to right, rgba(255,255,255,0.13) 1px, transparent 1px) 0 0 / 12.5% 100% repeat-x,
+    linear-gradient(to right, rgba(255,255,255,0.30) 1px, transparent 1px) 0 100% / 6.25% 6px repeat-x,
+    linear-gradient(to right, rgba(255,255,255,0.16) 1px, transparent 1px) 0 100% / 3.125% 3px repeat-x !important; }
+/* the shift edges (1 PM, 2 PM) a touch stronger */
+.obx-daybar > i.brk { box-shadow: inset 1px 0 0 rgba(255,255,255,0.22), inset -1px 0 0 rgba(255,255,255,0.22) !important; }
+/* time off: same tape as the rest of the site, steel, with its own edge on top */
+.obx-daybar .ds-off { background: repeating-linear-gradient(45deg, rgba(180,195,209,0.22) 0 3px, transparent 3px 6px), rgba(12,12,12,0.9) !important;
+  box-shadow: inset 0 2px 0 #B4C3D1, inset 1px 0 0 rgba(180,195,209,0.5), inset -1px 0 0 rgba(180,195,209,0.5) !important; }
+.obx-daybar .ds-off b { font: 800 8px/1 'IBM Plex Mono', monospace !important; letter-spacing: 1.6px !important; color: #B4C3D1 !important; text-shadow: none !important;
+  background: #0C0C0C; padding: 1px 4px; margin-top: 2px; }
+.obx-daybar .ds-mk { top: 3px !important; }
+.obx-daybar::after { content: '5 PM'; position: absolute; right: 5px; top: 4px; z-index: 2; font: 700 8px/1 'IBM Plex Mono', monospace; letter-spacing: 0.6px; color: #5F5F5F; pointer-events: none; }
