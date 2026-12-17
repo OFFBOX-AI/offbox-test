@@ -1166,7 +1166,10 @@ async function rpc(env, me, m, origin) {
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call': {
-      try { const text = await callTool(env, me, m.params.name, m.params.arguments || {}); return ok({ content: [{ type: 'text', text }] }); }
+      try { const _t0 = Date.now(), _a = m.params.arguments || {}; const text = await callTool(env, me, m.params.name, _a);
+        /* usage record: one log line per call in Cloudflare's own logs (no database reads or writes), so the most used operations can be counted */
+        try { console.log(JSON.stringify({ obxUse: 1, tool: m.params.name, action: _a.action || _a.status || '', who: String(me.name || '').split(' ')[0], ms: Date.now() - _t0, ok: !/^(Error|Not |Unknown|Task not found)/.test(String(text)) })); } catch (e) {}
+        return ok({ content: [{ type: 'text', text }] }); }
       catch (e) { return ok({ content: [{ type: 'text', text: 'Error: ' + (e.message || e) }], isError: true }); }
     }
     case 'resources/list': return ok({ resources: [] });
