@@ -1297,7 +1297,7 @@ img.obx-avatar, #obx-me img, .obx-person img, #obx-online img { background: #000
 .obx-isl-bg::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,0.11) 0.7px, transparent 0.8px); background-size: 5px 5px; mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); }
 @keyframes islDrift1 { from { transform: translate(0, 0) scale(1); } to { transform: translate(120px, 18px) scale(1.3); } }
 @keyframes islDrift2 { from { transform: translate(0, 0) scale(1.1); } to { transform: translate(-110px, 22px) scale(0.85); } }
-.obx-isl-shine { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--c) 45%, transparent) 50%, transparent 80%); background-size: 220% 100%; }
+.obx-isl-shine { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; background: linear-gradient(135deg, transparent 20%, color-mix(in srgb, var(--c) 45%, transparent) 50%, transparent 80%); background-size: 220% 100%; }
 .obx-isl-cap.pop { animation: islPop 0.55s cubic-bezier(0.3, 1.4, 0.5, 1); }
 .obx-isl-cap.pop .obx-isl-shine { animation: islShine 0.9s ease-out; }
 @keyframes islPop { 0% { transform: scale(1); box-shadow: inset 0 0 0 1px var(--c), 0 0 0 0 color-mix(in srgb, var(--c) 60%, transparent); } 35% { transform: scale(1.035); box-shadow: inset 0 0 0 1px var(--c), 0 0 22px 2px color-mix(in srgb, var(--c) 45%, transparent); } 100% { transform: scale(1); } }
@@ -1358,7 +1358,7 @@ img.obx-avatar, #obx-me img, .obx-person img, #obx-online img { background: #000
 .obx-hdr .obx-isl-bg i:nth-child(3) { background: #48FFA2; left: 55%; top: -80px; animation: islDrift1 21s ease-in-out infinite alternate-reverse; opacity: 0.12; }
 .obx-hdr .obx-isl-bg i:nth-child(4) { background: #FFDD43; right: -50px; top: -60px; animation: islDrift2 17s ease-in-out infinite alternate-reverse; opacity: 0.11; }
 .obx-hdr .obx-isl-bg::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,0.09) 0.7px, transparent 0.8px); background-size: 5px 5px; }
-.obx-hdr .obx-isl-shine { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; background: linear-gradient(100deg, transparent 25%, color-mix(in srgb, var(--c) 30%, transparent) 50%, transparent 75%); background-size: 220% 100%; }
+.obx-hdr .obx-isl-shine { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; background: linear-gradient(135deg, transparent 25%, color-mix(in srgb, var(--c) 30%, transparent) 50%, transparent 75%); background-size: 220% 100%; }
 .obx-hdr.pop { animation: hdrFlash 0.9s ease-out; }
 .obx-hdr.pop .obx-isl-shine { animation: islShine 0.9s ease-out; }
 @keyframes hdrFlash { 0% { box-shadow: inset 0 0 0 1px var(--c); } 100% { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07); } }
@@ -2591,7 +2591,7 @@ body.obx-infounder .obx-c-tasks > .obx-row-grip { position: relative; z-index: 3
 body.obx-side-on .obx-wbtn { border-color: rgba(67,217,255,0.45); color: #43D9FF; }
 #obx-wide-in { top: 20px; }
 /* v143: the full-page task details is frosted glass: the log card shows through, softly blurred */
-#obx-wide-in { background: linear-gradient(160deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.015) 38%, rgba(20,20,20,0.0) 100%), rgba(16,16,18,0.66) !important;
+#obx-wide-in { background: linear-gradient(135deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.015) 38%, rgba(20,20,20,0.0) 100%), rgba(16,16,18,0.66) !important;
   -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%);
   border: 1px solid rgba(230,230,230,0.12) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), -18px 0 48px rgba(0,0,0,0.45) !important; }
 #obx-wide-in > .obx-info, #obx-wide-in .obx-info-h, #obx-wide-in .obx-info-body { background: transparent !important; }
@@ -3067,7 +3067,7 @@ body.obx-dragging #obx-list .obx-sec.empty .obx-sec-btn { color: var(--sec) !imp
 #obx-doc .filew { width: min(432px, 100%); } #obx-doc .filew .fl { width: 100%; box-sizing: border-box; }
 #obx-doc .imgw img { background: transparent; }
 #obx-doc .imgw { position: relative; }
-#obx-doc .imgw img.saving, #obx-doc .filew .fl.saving { -webkit-mask-image: linear-gradient(100deg, #000 40%, rgba(0,0,0,0.6) 50%, #000 60%); -webkit-mask-size: 300% 100%; mask-image: linear-gradient(100deg, #000 40%, rgba(0,0,0,0.6) 50%, #000 60%); mask-size: 300% 100%; animation: obxShim 1.1s linear infinite; }
+#obx-doc .imgw img.saving, #obx-doc .filew .fl.saving { -webkit-mask-image: linear-gradient(135deg, #000 40%, rgba(0,0,0,0.6) 50%, #000 60%); -webkit-mask-size: 300% 100%; mask-image: linear-gradient(135deg, #000 40%, rgba(0,0,0,0.6) 50%, #000 60%); mask-size: 300% 100%; animation: obxShim 1.1s linear infinite; }
 @keyframes obxShim { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: -50% 0; mask-position: -50% 0; } }
 /* v209: export */
 #obx-info-wide .obx-exp { margin-right: 6px; }
@@ -4348,7 +4348,7 @@ body:not(.obx-side-on) #obx-pagetab { background: rgba(230,230,230,0.12) !import
 /* while the page and log trade places, what is about to be covered stays put underneath until it is covered */
 body.obx-swapping .container > .header-row, body.obx-swapping #obx-logscroll { visibility: visible !important; opacity: 1 !important; transition: none !important; }
 /* during a switch the page is solid (its glass would capture a blurred copy of the log behind it) */
-body.obx-vt #obx-wide-in { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: linear-gradient(160deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.015) 38%, rgba(20,20,20,0) 100%), #0F1011 !important; }
+body.obx-vt #obx-wide-in { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: linear-gradient(135deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.015) 38%, rgba(20,20,20,0) 100%), #0F1011 !important; }
 body.obx-keepclock .container > .header-row { visibility: visible !important; opacity: 1 !important; transition: none !important; }
 /* Today header, compact: logged-in time is small faint green text (no IN, no block); back / off are one short line */
 #obx-people .obx-st.in { background: none !important; color: rgba(57,217,138,0.7) !important; padding: 0 2px !important; font-size: 9px !important; font-weight: 600 !important; letter-spacing: 0.5px !important; }
@@ -5310,7 +5310,7 @@ body.obx-break .obx-act.bk .s, body.obx-offhrs .obx-act.bk .s { display: none; }
 #obx-findp .fbg i:nth-child(3) { background: #48FFA2; left: 55%; top: 35%; opacity: 0.13; animation: hdrWander1 37s ease-in-out infinite alternate-reverse; }
 #obx-findp .fbg i:nth-child(4) { background: #FFDD43; right: -70px; bottom: -60px; opacity: 0.12; animation: hdrWander2 29s ease-in-out infinite alternate-reverse; }
 #obx-findp .fbg::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,0.08) 0.7px, transparent 0.8px); background-size: 5px 5px; animation: hdrGrid 60s linear infinite; }
-#obx-findp .fglow { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(100deg, transparent 25%, rgba(67,217,255,0.18) 50%, transparent 75%); background-size: 220% 100%; animation: islShine 1.1s ease-out; }
+#obx-findp .fglow { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(135deg, transparent 25%, rgba(67,217,255,0.18) 50%, transparent 75%); background-size: 220% 100%; animation: islShine 1.1s ease-out; }
 #obx-findp .fi { background: rgba(255,255,255,0.035); }
 #obx-findp .ftabs button { background: rgba(255,255,255,0.05); backdrop-filter: blur(6px); }
 #obx-findp .it:not(.card) { background: rgba(255,255,255,0.045) !important; backdrop-filter: blur(4px); }
@@ -5425,7 +5425,7 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-status-menu .obx-mchip .ti { font-size: 13px; margin-right: 6px; }
 .obx-status-menu .obx-mchip { isolation: isolate; }
 .obx-status-menu .obx-mchip:hover { width: calc(100% + 14px); margin: 0 -7px; filter: brightness(1.14); box-shadow: 0 6px 18px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.18); }
-.obx-status-menu .obx-mchip:not(.cur)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.35) 50%, transparent 70%); transform: translateX(-120%); pointer-events: none; z-index: 1; }
+.obx-status-menu .obx-mchip:not(.cur)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, transparent 30%, rgba(255,255,255,0.35) 50%, transparent 70%); transform: translateX(-120%); pointer-events: none; z-index: 1; }
 .obx-status-menu .obx-mchip:not(.cur):hover::after { transform: translateX(120%); transition: transform 0.45s ease; }
 .obx-status-menu .obx-mchip:active { transform: scale(0.96) !important; }
 /* v536: every status has its icon; hover grows the chip to the right only; the menu never scrolls sideways (that made Backlog flicker) */
@@ -5443,7 +5443,7 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-status-menu .obx-mchip[style*="7D93A8"]::before { display: none !important; }
 .obx-status-menu .obx-mchip[style*="43D9FF"] { animation: obxMenuBreathe 2.6s ease-in-out infinite; }
 @keyframes obxMenuBreathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(67,217,255,0); } 50% { box-shadow: 0 0 10px 1px rgba(67,217,255,0.45); } }
-.obx-status-menu .obx-mchip[style*="39D98A"] { background-image: linear-gradient(100deg, transparent 42%, rgba(255,255,255,0.38) 50%, transparent 58%) !important; background-size: 260% 100% !important; background-repeat: no-repeat !important; animation: obxDoneShine 3.4s ease-in-out infinite; }
+.obx-status-menu .obx-mchip[style*="39D98A"] { background-image: linear-gradient(135deg, transparent 42%, rgba(255,255,255,0.38) 50%, transparent 58%) !important; background-size: 260% 100% !important; background-repeat: no-repeat !important; animation: obxDoneShine 3.4s ease-in-out infinite; }
 @keyframes obxDoneShine { 0% { background-position: 130% 0; } 55%, 100% { background-position: -30% 0; } }
 .obx-status-menu .obx-mchip[style*="E6E6E6"], .obx-status-menu .obx-mchip[style*="8A8F98"] { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .obx-status-menu .obx-mchip { animation: none !important; } }
@@ -5469,7 +5469,7 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 @keyframes obxRunEdge { to { --obxRun: 360deg; } }
 .obx-chip[style*="39D98A"], .obx-row[style*="39D98A"] .obx-chip, .obx-ix-pill[style*="39D98A"], .obx-status-menu .obx-mchip[style*="39D98A"] {
   background-color: #39D98A !important;
-  background-image: linear-gradient(100deg, transparent 38%, rgba(255,226,140,0.0) 42%, rgba(255,226,140,0.55) 47%, rgba(255,250,230,0.85) 50%, rgba(255,205,90,0.5) 53%, transparent 60%) !important;
+  background-image: linear-gradient(135deg, transparent 38%, rgba(255,226,140,0.0) 42%, rgba(255,226,140,0.55) 47%, rgba(255,250,230,0.85) 50%, rgba(255,205,90,0.5) 53%, transparent 60%) !important;
   background-size: 300% 100% !important; background-repeat: no-repeat !important; animation: obxGoldGlint 6s cubic-bezier(.4,0,.2,1) infinite !important; }
 @keyframes obxGoldGlint { 0%, 62% { background-position: 120% 0; } 85%, 100% { background-position: -20% 0; } }
 @media (prefers-reduced-motion: reduce) { .obx-chip::before, .obx-ix-pill::before { animation: none !important; } .obx-chip[style*="39D98A"], .obx-row[style*="39D98A"] .obx-chip { animation: none !important; } }
@@ -5496,7 +5496,7 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
   background-image:
     radial-gradient(circle at center, rgba(255,252,235,0.95) 0 1px, rgba(255,226,150,0.45) 1.6px, transparent 5px),
     radial-gradient(circle at center, rgba(255,252,235,0.9) 0 0.8px, rgba(255,226,150,0.4) 1.4px, transparent 4px),
-    linear-gradient(105deg, transparent 35%, rgba(255,240,190,0.22) 50%, transparent 65%) !important;
+    linear-gradient(135deg, transparent 35%, rgba(255,240,190,0.22) 50%, transparent 65%) !important;
   background-repeat: no-repeat !important;
   background-position: calc(100% - 6px) 5px, 8px calc(100% - 7px), 120% 0 !important;
   background-size: 0 0, 0 0, 300% 100% !important;
@@ -5566,7 +5566,7 @@ body.obx-dd #obx-findp { opacity: 0; pointer-events: none; transition: opacity 0
 .obx-status-menu .obx-tycard:active { transform: scale(0.96); }
 .obx-status-menu .obx-tycard.cur { background: var(--ty); color: #0F0F0F; box-shadow: none; }
 .obx-status-menu .obx-tycard.cur::after { content: '✓'; position: absolute; right: 7px; top: 7px; font-size: 10px; }
-.obx-status-menu .obx-tycard:not(.cur)::before { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.18) 50%, transparent 70%); transform: translateX(-120%); pointer-events: none; }
+.obx-status-menu .obx-tycard:not(.cur)::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, transparent 30%, rgba(255,255,255,0.18) 50%, transparent 70%); transform: translateX(-120%); pointer-events: none; }
 .obx-status-menu .obx-tycard:not(.cur):hover::before { transform: translateX(120%); transition: transform 0.45s ease; }
 /* milestone statuses: outline when upcoming, tinted when now, solid when done (Types board) */
 .obx-menu.obx-status-menu button.obx-mchip.ms-open.ms-open { background: #141414 !important; background-color: #141414 !important; background-image: none !important; color: #C9B8FF !important; box-shadow: inset 0 0 0 1px #A78BFA !important; animation: none !important; }
@@ -5785,3 +5785,34 @@ body.obx-has-daybar > .container { height: calc(100vh - 24px - var(--obx-bgap, 4
 .ty-milestone > .obx-chip, .obx-ix-pill.ty-milestone, .obx-status-menu .obx-mchip.ty-milestone { clip-path: polygon(0 0, 100% 0, 100% 28%, calc(100% - 14px) 100%, 0 100%) !important; }
 .obx-ix-pill.ty-milestone { clip-path: polygon(0 0, 100% 0, 100% 30%, calc(100% - 7px) 100%, 0 100%) !important; padding-right: 11px !important; }
 .obx-ix-pill.ty-routine { clip-path: polygon(0 0, calc(50% - 6px) 0, calc(50% - 4px) 2px, calc(50% + 4px) 2px, calc(50% + 6px) 0, 100% 0, 100% 100%, calc(50% + 6px) 100%, calc(50% + 4px) calc(100% - 2px), calc(50% - 4px) calc(100% - 2px), calc(50% - 6px) 100%, 0 100%) !important; }
+
+/* v608 SHAPES AND OUTLINES. One shape per type; every diagonal is 45 degrees; the outline follows the shape exactly
+   (drawn as a 1px ring in the shape itself, so cut corners, notches and the flag edge all get their line).
+   work = bottom-left corner cut · routine = notch top and bottom, no corner cut · milestone = flag (45 degree cut on the right), no corner cut */
+#obx-list .obx-row.ty-routine:has(> .obx-chip), #obx-list .obx-row.ty-milestone:has(> .obx-chip) { clip-path: none !important; }
+#obx-list .obx-row.ty-routine > .obx-chip { clip-path: polygon(0 0, calc(50% - 8px) 0, calc(50% - 6px) 2px, calc(50% + 6px) 2px, calc(50% + 8px) 0, 100% 0, 100% 100%, calc(50% + 8px) 100%, calc(50% + 6px) calc(100% - 2px), calc(50% - 6px) calc(100% - 2px), calc(50% - 8px) 100%, 0 100%) !important; background: rgba(57,217,138,0.16) !important; background-image: none !important; color: #9BEFC4 !important; box-shadow: none !important; }
+#obx-list .obx-row.ty-milestone > .obx-chip { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%) !important; box-shadow: none !important; padding-right: 12px; }
+.obx-ix-pill.ty-routine { clip-path: polygon(0 0, calc(50% - 6px) 0, calc(50% - 4px) 2px, calc(50% + 4px) 2px, calc(50% + 6px) 0, 100% 0, 100% 100%, calc(50% + 6px) 100%, calc(50% + 4px) calc(100% - 2px), calc(50% - 4px) calc(100% - 2px), calc(50% - 6px) 100%, 0 100%) !important; box-shadow: none !important; }
+.obx-ix-pill.ty-milestone { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%) !important; box-shadow: none !important; padding-right: 14px !important; }
+/* the outline-only chips (To do, Backlog, routine, milestone): no square inset line, a ring in the real shape instead */
+#obx-list .obx-row[style*="E6E6E6"]:not(.ty-routine):not(.ty-milestone) > .obx-chip,
+#obx-list .obx-row[style*="8A8F98"]:not(.ty-routine):not(.ty-milestone) > .obx-chip,
+.obx-ix-pill[style*="E6E6E6"]:not(.ty-routine):not(.ty-milestone), .obx-ix-pill[style*="8A8F98"]:not(.ty-routine):not(.ty-milestone),
+.obx-status-menu .obx-mchip[style*="E6E6E6"], .obx-status-menu .obx-mchip[style*="8A8F98"] { box-shadow: none !important; position: relative; }
+#obx-list .obx-row[style*="E6E6E6"]:not(.ty-routine):not(.ty-milestone) > .obx-chip, .obx-ix-pill[style*="E6E6E6"]:not(.ty-routine):not(.ty-milestone), .obx-status-menu .obx-mchip[style*="E6E6E6"] {
+  background-image: radial-gradient(rgba(242,242,242,0.22) 0.8px, transparent 1.1px) !important; background-size: 7px 7px !important; background-position: 3px 3px !important; background-repeat: repeat !important; --olc: rgba(242,242,242,0.5); }
+#obx-list .obx-row[style*="8A8F98"]:not(.ty-routine):not(.ty-milestone) > .obx-chip, .obx-ix-pill[style*="8A8F98"]:not(.ty-routine):not(.ty-milestone), .obx-status-menu .obx-mchip[style*="8A8F98"] {
+  background-image: radial-gradient(rgba(138,143,152,0.35) 0.6px, transparent 0.9px) !important; background-size: 4px 4px !important; background-position: 0 0 !important; background-repeat: repeat !important; --olc: rgba(138,143,152,0.8); }
+#obx-list .obx-row.ty-routine > .obx-chip, .obx-ix-pill.ty-routine { --olc: rgba(57,217,138,0.6); position: relative; }
+#obx-list .obx-row.ty-milestone > .obx-chip, .obx-ix-pill.ty-milestone { --olc: #A78BFA; position: relative; }
+#obx-list .obx-row[style*="E6E6E6"]:not(.ty-routine):not(.ty-milestone) > .obx-chip::before, #obx-list .obx-row[style*="8A8F98"]:not(.ty-routine):not(.ty-milestone) > .obx-chip::before,
+.obx-ix-pill[style*="E6E6E6"]:not(.ty-routine):not(.ty-milestone)::before, .obx-ix-pill[style*="8A8F98"]:not(.ty-routine):not(.ty-milestone)::before,
+.obx-status-menu .obx-mchip[style*="E6E6E6"]::before, .obx-status-menu .obx-mchip[style*="8A8F98"]::before,
+#obx-list .obx-row.ty-routine:not([style*="39D98A"]) > .obx-chip::before, .obx-ix-pill.ty-routine::before,
+#obx-list .obx-row.ty-milestone:not([style*="39D98A"]) > .obx-chip::before, .obx-ix-pill.ty-milestone::before {
+  content: '' !important; display: block !important; position: absolute !important; inset: 0 !important; padding: 0 !important; transform: none !important; opacity: 1 !important; animation: none !important;
+  background: var(--olc) !important; -webkit-mask: none !important; mask: none !important; pointer-events: none; z-index: 2; clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, var(--cut, 10px) 100%, 0 calc(100% - var(--cut, 10px)), 0 0, 1px 1px, 1px calc(100% - var(--cut, 10px) - 0.41px), calc(var(--cut, 10px) + 0.41px) calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 1px, 1px 1px); }
+#obx-list .obx-row.ty-routine:not([style*="39D98A"]) > .obx-chip::before { clip-path: polygon(evenodd, 0 0, calc(50% - 8px) 0, calc(50% - 6px) 2px, calc(50% + 6px) 2px, calc(50% + 8px) 0, 100% 0, 100% 100%, calc(50% + 8px) 100%, calc(50% + 6px) calc(100% - 2px), calc(50% - 6px) calc(100% - 2px), calc(50% - 8px) 100%, 0 100%, 0 0, 1px 1px, 1px calc(100% - 1px), calc(50% - 8.41px) calc(100% - 1px), calc(50% - 6.41px) calc(100% - 3px), calc(50% + 6.41px) calc(100% - 3px), calc(50% + 8.41px) calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 1px, calc(50% + 8.41px) 1px, calc(50% + 6.41px) 3px, calc(50% - 6.41px) 3px, calc(50% - 8.41px) 1px, 1px 1px); }
+.obx-ix-pill.ty-routine::before { clip-path: polygon(evenodd, 0 0, calc(50% - 6px) 0, calc(50% - 4px) 2px, calc(50% + 4px) 2px, calc(50% + 6px) 0, 100% 0, 100% 100%, calc(50% + 6px) 100%, calc(50% + 4px) calc(100% - 2px), calc(50% - 4px) calc(100% - 2px), calc(50% - 6px) 100%, 0 100%, 0 0, 1px 1px, 1px calc(100% - 1px), calc(50% - 6.41px) calc(100% - 1px), calc(50% - 4.41px) calc(100% - 3px), calc(50% + 4.41px) calc(100% - 3px), calc(50% + 6.41px) calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 1px, calc(50% + 6.41px) 1px, calc(50% + 4.41px) 3px, calc(50% - 4.41px) 3px, calc(50% - 6.41px) 1px, 1px 1px); }
+#obx-list .obx-row.ty-milestone:not([style*="39D98A"]) > .obx-chip::before { clip-path: polygon(evenodd, 0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 0, 1px 1px, 1px calc(100% - 1px), calc(100% - 22.41px) calc(100% - 1px), calc(100% - 1px) calc(100% - 22.41px), calc(100% - 1px) 1px, 1px 1px); }
+.obx-ix-pill.ty-milestone::before { clip-path: polygon(evenodd, 0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 0, 1px 1px, 1px calc(100% - 1px), calc(100% - 12.41px) calc(100% - 1px), calc(100% - 1px) calc(100% - 12.41px), calc(100% - 1px) 1px, 1px 1px); }
