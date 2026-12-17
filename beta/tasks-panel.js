@@ -3569,7 +3569,7 @@ function dsGrad(a, b, al) { const pc = m => ((m - a) / (b - a) * 100).toFixed(3)
 function dayStripPaint(force) {
   // the work day, 9 AM to 5 PM, as a thin strip along the bottom of the screen: the twin of the month-days strip at the top
   let box = byId('obx-daystrip');
-  if (!box) { if (!document.body || !st.user) return; box = document.createElement('div'); box.id = 'obx-daystrip'; box.className = 'obx-daybar'; document.body.appendChild(box); document.body.classList.add('obx-has-daybar'); }
+  if (!box) { if (!document.body || !st.user) return; box = document.createElement('div'); box.id = 'obx-daystrip'; box.className = 'obx-daybar'; document.body.appendChild(box); document.body.classList.add('obx-has-daybar'); setTimeout(() => window.dispatchEvent(new Event('resize')), 0); }
   const tday = todayStr(), marks = [];
   allTasks().forEach(t => { if (taskType(t) !== 'routine' || t.archived || !routineOn(t, tday)) return; const r = repOf(t); if (!r.time) return; const [hh, mm] = r.time.split(':').map(Number); marks.push({ t, m: hh * 60 + mm, o: occOf(t, tday), tm: r.time }); });
   const now = riyadhNow().min + (new Date().getSeconds() / 60), nh = Math.floor(now / 60);
@@ -9424,7 +9424,9 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
     const bx = z.left - (parseFloat(cs.left) || 0), by = z.top - (parseFloat(cs.top) || 0);   // where its containing box sits on screen
     // same top and height as with the log showing (level with the clock row), so it only grows sideways
     const ct = document.querySelector('.container'), cr = ct ? ct.getBoundingClientRect() : { top: 0 }, hr = ct && ct.querySelector('.header-row'), tlOn = document.body.classList.contains('obx-tl-on');
-    const top = Math.round(hr ? hr.getBoundingClientRect().top : 20), h = Math.max(300, vh - (tlOn ? top - cr.top : top) - 20);
+    const top = Math.round(hr ? hr.getBoundingClientRect().top : 20), cb = document.querySelector('.colorbar'), tb = cb ? Math.round(cb.getBoundingClientRect().bottom) : 0, db = byId('obx-daystrip'), bs = db ? db.offsetHeight : 0;
+    // the same gap above the bottom day bar as below the top strip
+    const h = Math.max(300, vh - (tlOn ? top - cr.top : top) - (tlOn ? 20 : bs + Math.max(20, top - tb)));
     c.style.setProperty('--lx', (44 - bx) + 'px'); c.style.setProperty('--ly', (top - by) + 'px');
     c.style.setProperty('--lw', (window.innerWidth - 88) + 'px'); c.style.setProperty('--lh', h + 'px');
   }
