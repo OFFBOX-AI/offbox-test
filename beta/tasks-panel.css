@@ -6007,3 +6007,35 @@ body.obx-backpick .obx-dlist li.obx-bpli { animation: none !important; box-shado
 
 /* v621: the Today panel scrolls when the list is long (the people list keeps its full height instead of being clipped) */
 #obx-today:not(.collapsed) > .obx-people-wrap { flex: 0 0 auto !important; }
+
+/* v622 ROUTINE rows in Today: two states only. Not done = the To do look (dotted texture, white outline);
+   done = the Done look exactly (same background, green bar, struck text, green check block). The routine notch shape is the only difference */
+#obx-today li.k-routine, #obx-today li.k-rskip, #obx-today li.k-rdone { position: relative; isolation: isolate; background: transparent !important; box-shadow: none !important; }
+#obx-today li.k-routine::before, #obx-today li.k-rskip::before, #obx-today li.k-rdone::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; clip-path: polygon(0 0, calc(50% - 11px) 0, calc(50% - 7px) 4px, calc(50% + 7px) 4px, calc(50% + 11px) 0, 100% 0, 100% 100%, calc(50% + 11px) 100%, calc(50% + 7px) calc(100% - 4px), calc(50% - 7px) calc(100% - 4px), calc(50% - 11px) 100%, 0 100%); }
+#obx-today li.k-routine::before, #obx-today li.k-rskip::before { background: radial-gradient(rgba(242,242,242,0.22) 0.8px, transparent 1.1px) 3px 3px / 7px 7px, rgba(230,230,230,0.14); }
+#obx-today li.k-routine::after, #obx-today li.k-rskip::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: rgba(242,242,242,0.5); clip-path: polygon(evenodd, 0 0, calc(50% - 11px) 0, calc(50% - 7px) 4px, calc(50% + 7px) 4px, calc(50% + 11px) 0, 100% 0, 100% 100%, calc(50% + 11px) 100%, calc(50% + 7px) calc(100% - 4px), calc(50% - 7px) calc(100% - 4px), calc(50% - 11px) 100%, 0 100%, 0 0, 1px 1px, 1px calc(100% - 1px), calc(50% - 11.41px) calc(100% - 1px), calc(50% - 7.41px) calc(100% - 5px), calc(50% + 7.41px) calc(100% - 5px), calc(50% + 11.41px) calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 1px, calc(50% + 11.41px) 1px, calc(50% + 7.41px) 5px, calc(50% - 7.41px) 5px, calc(50% - 11.41px) 1px, 1px 1px); }
+#obx-today li.k-routine .bar, #obx-today li.k-rskip .bar { background: #F2F2F2 !important; animation: none !important; }
+#obx-today li.k-routine .tx, #obx-today li.k-rskip .tx { color: #F2F2F2 !important; opacity: 1 !important; text-decoration: none !important; }
+#obx-today li.k-rdone::before { background: #1c1c1c; }
+#obx-today li.k-rdone::after { content: none !important; }
+#obx-today li.k-rdone .bar { background: #39D98A !important; }
+#obx-today li.k-rdone .tx { opacity: 1 !important; text-decoration: line-through !important; text-decoration-color: rgba(57,217,138,0.7) !important; color: rgba(230,230,230,0.5) !important; }
+#obx-today .obx-rtb.ok { height: 18px; padding: 0 6px; color: #F2F2F2; background: rgba(12,12,12,0.55); box-shadow: inset 0 0 0 1px rgba(242,242,242,0.5); }
+#obx-today .obx-rtb.ok:hover { background: #39D98A; color: #0F0F0F; box-shadow: inset 0 0 0 1px #39D98A; }
+#obx-today .obx-rtb.sk { display: none !important; }
+#obx-today .obx-rtw { display: inline-flex; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; }
+#obx-today .obx-rtw:hover .obx-took { filter: brightness(1.2); }
+
+/* v622 routine chips take the status look (To do / Active / Done); only the notched shape says Routine */
+#obx-list .obx-row.ty-routine.rt-todo > .obx-chip, .obx-ix-pill.ty-routine.rt-todo { background: radial-gradient(rgba(242,242,242,0.22) 0.8px, transparent 1.1px) 3px 3px / 7px 7px, rgba(230,230,230,0.14) !important; color: #F2F2F2 !important; --olc: rgba(242,242,242,0.5) !important; animation: none !important; }
+#obx-list .obx-row.ty-routine.rt-todo > .obx-chip::before, .obx-ix-pill.ty-routine.rt-todo::before { background: rgba(242,242,242,0.5) !important; }
+#obx-list .obx-row.ty-routine.rt-act > .obx-chip, .obx-ix-pill.ty-routine.rt-act { background: #43D9FF !important; color: #0F0F0F !important; box-shadow: none !important; animation: obxBreathe 2.8s ease-in-out infinite !important; }
+#obx-list .obx-row.ty-routine.rt-done > .obx-chip, .obx-ix-pill.ty-routine.rt-done { background: #39D98A !important; color: #0F0F0F !important; box-shadow: none !important; animation: none !important; }
+#obx-list .obx-row.ty-routine.rt-act > .obx-chip::before, .obx-ix-pill.ty-routine.rt-act::before, #obx-list .obx-row.ty-routine.rt-done > .obx-chip::before, .obx-ix-pill.ty-routine.rt-done::before { background: transparent !important; }
+/* the routine's TODAY switch in its menu: To do, Active, Done */
+.obx-status-menu .obx-mset .seg.three button.td.on { background: radial-gradient(rgba(15,15,15,0.25) 0.8px, transparent 1.1px) 3px 3px / 7px 7px, #F2F2F2; color: #0F0F0F; }
+.obx-status-menu .obx-mset .seg.three button.ac.on { background: #43D9FF; color: #0F0F0F; }
+.obx-status-menu .obx-mset .seg.three button.ok.on { background: #39D98A; color: #0F0F0F; }
+.obx-status-menu .obx-mset .seg.three button i { margin-right: 4px; font-size: 10px; }
+/* Today: an Active routine keeps its Active look, in the routine shape */
+#obx-today li.ty-routine.k-active { clip-path: polygon(0 0, calc(50% - 11px) 0, calc(50% - 7px) 4px, calc(50% + 7px) 4px, calc(50% + 11px) 0, 100% 0, 100% 100%, calc(50% + 11px) 100%, calc(50% + 7px) calc(100% - 4px), calc(50% - 7px) calc(100% - 4px), calc(50% - 11px) 100%, 0 100%); }
