@@ -1972,16 +1972,20 @@ function drawBlockLinks() {
   const room = Math.max(8, box.clientWidth - edge - 3), gap = Math.max(3, Math.min(5, (room - 5) / Math.max(1, lanes.length)));
   groups.forEach(gr => { gr.lx = Math.round((edge + 5 + gr.li * gap) * 2) / 2; });
   const r0 = 4, stub = (x, y, lx, ymid) => { const dir = ymid > y ? 1 : ymid < y ? -1 : 0, r = dir ? Math.min(r0, Math.abs(ymid - y)) : 0; return `M${x} ${y} H${lx - r}` + (dir ? ` Q${lx} ${y} ${lx} ${y + dir * r}` : ''); };
+  /* the same stub drawn the other way (trunk to row), so its dashes march INTO the row whose turn it is */
+  const stubIn = (x, y, lx, ymid) => { const dir = ymid > y ? 1 : ymid < y ? -1 : 0, r = dir ? Math.min(r0, Math.abs(ymid - y)) : 0; return (dir ? `M${lx} ${y + dir * r} Q${lx} ${y} ${lx - r} ${y} ` : `M${lx - r} ${y} `) + `H${x}`; };
   const d = groups.map(gr => {
     const ids = gr.ps.map(p => p.id).join(' '), lx = gr.lx;
     // trunk from the topmost to the bottommost end (corners are drawn by the stubs)
     const top = gr.lo + (gr.hi - gr.lo > 2 * r0 ? r0 : 0), bot = gr.hi - (gr.hi - gr.lo > 2 * r0 ? r0 : 0);
-    let out = gr.hi - gr.lo > 1 ? `<path class="trunk" data-blt="${esc(ids)}" d="M${lx} ${top} V${bot}"/>` : '';
+    /* the slow dashes run the same way as the fast pulse: from the waiting row toward the one whose turn it is */
+    const wy = gr.ps.reduce((n, p) => n + p.y1, 0) / gr.ps.length, uy = gr.ps.reduce((n, p) => n + p.y2, 0) / gr.ps.length, down = wy <= uy;
+    let out = gr.hi - gr.lo > 1 ? `<path class="trunk" data-blt="${esc(ids)}" d="M${lx} ${down ? top : bot} V${down ? bot : top}"/>` : '';
     const ends = new Map(); gr.ps.forEach(p => { [[p.x1, p.y1, 'w'], [p.x2, p.y2, 'u']].forEach(([x, y, k]) => { const key = k + Math.round(y); if (!ends.has(key)) ends.set(key, { x, y, k, ids: [] }); ends.get(key).ids.push(p.id); }); });
     ends.forEach(e => {
       const toward = e.y <= gr.lo + 0.5 ? gr.hi : e.y >= gr.hi - 0.5 ? gr.lo : e.y;   // the outer ends curve into the trunk; middle ones meet it straight
       const ids2 = esc(e.ids.join(' '));
-      if (e.k === 'u') out += `<path class="stub" data-blg="${ids2}" d="${stub(e.x + 3, e.y, lx, toward)}"/><circle data-blg="${ids2}" cx="${e.x + 2}" cy="${e.y}" r="2"/>`;
+      if (e.k === 'u') out += `<path class="stub" data-blg="${ids2}" d="${stubIn(e.x + 3, e.y, lx, toward)}"/><circle data-blg="${ids2}" cx="${e.x + 2}" cy="${e.y}" r="2"/>`;
       else out += `<path class="stub${gr.ps.some(p => p.soft && Math.abs(p.y1 - e.y) < 0.5) ? ' soft' : ''}" data-blg="${ids2}" d="${stub(e.x, e.y, lx, toward)}"/><circle data-blg="${ids2}" class="o" cx="${e.x}" cy="${e.y}" r="1.6"/>`;
     });
     // one bright pulse runs along each bundle; hovering a row runs its own pulse along its exact route
