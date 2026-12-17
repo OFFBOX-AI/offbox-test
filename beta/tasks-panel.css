@@ -5761,3 +5761,6 @@ body.obx-has-daybar > .container { height: calc(100vh - 24px - var(--obx-bgap, 4
 .obx-row.flk, .obx-row.flkr { background-image: repeating-linear-gradient(-45deg, rgba(255,184,0,0.07) 0 12px, transparent 12px 24px) !important; background-size: 33.94px 33.94px !important; }
 .obx-status-menu .obx-mchip[style*="FFB800"] { background-image: repeating-linear-gradient(-45deg, rgba(15,15,15,0.2) 0 12px, transparent 12px 24px) !important; background-size: 33.94px 33.94px !important; }
 @media (prefers-reduced-motion: reduce) { #obx-people .obx-dlist li.k-unblock, #obx-people .obx-dlist li.k-review { animation: none !important; } }
+/* v603: your turn moves everywhere: the whole card's stripes run too, not only the chip */
+.obx-row.flk, .obx-row.flkr { animation: obxBlkStripes 1.6s linear infinite !important; }
+@media (prefers-reduced-motion: reduce) { .obx-row.flk, .obx-row.flkr { animation: none !important; } }
