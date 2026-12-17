@@ -947,7 +947,7 @@ async function callTool0(env, me, name, a = {}) {
       for (const h of a.remove_helpers || []) { const p = personOf(list, h); if (!p) return 'Unknown helper: ' + h; if (em[0] === p.email) return 'That is the owner; change owner instead.'; em = em.filter(e => e !== p.email); }
       f.assigneeEmails = em; f.assigneeNames = em.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee');
     }
-    if (a._review) f.review = { by: me.email, day: workDay() };
+    if (a._review) f.review = { by: me.email, day: workDay(), at: Date.now() };
     else if (a.status && t.review && String(a.status).toLowerCase() !== 'todo') f.review = null;   // the owner moved it on: review over
     if (a.estimate_hours !== undefined) { const e = Number(a.estimate_hours); if (!(e >= 0 && e <= 500)) return 'estimate_hours must be 0-500.'; f.estimate = Math.round(e * 100) / 100; }
     // types
