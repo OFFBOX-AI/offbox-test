@@ -80,9 +80,12 @@ function toV(x) {
   return { stringValue: String(x) };
 }
 const docObj = d => { const o = { id: d.name.split('/').pop() }; Object.entries(d.fields || {}).forEach(([k, v]) => { o[k] = fromV(v); }); return o; };
+let FSLOG = null, REQ_T0 = 0;   /* TEMP timing probe */
 async function fs(env, path, opt = {}) {
-  const r = await fetch(base(env) + path, { ...opt, headers: { authorization: 'Bearer ' + await accessToken(env), 'content-type': 'application/json' } });
+  const _ta = Date.now(); const tok = await accessToken(env); const _tb = Date.now();
+  const r = await fetch(base(env) + path, { ...opt, headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' } });
   const j = await r.json().catch(() => ({}));
+  if (FSLOG) FSLOG.push((path.split('?')[0].replace(/^\//, '').slice(0, 28)) + ' ' + (Date.now() - _tb) + (_tb - _ta > 5 ? '+tok' + (_tb - _ta) : ''));
   if (!r.ok) throw new Error('Live layer error ' + r.status + ': ' + ((j.error && j.error.message) || '').slice(0, 200));
   return j;
 }
@@ -1125,7 +1128,7 @@ async function rpc(env, me, m, origin) {
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call': {
-      try { const text = await callTool(env, me, m.params.name, m.params.arguments || {}); return ok({ content: [{ type: 'text', text }] }); }
+      try { const _t0 = Date.now(), _pre = _t0 - REQ_T0; FSLOG = []; let text = await callTool(env, me, m.params.name, m.params.arguments || {}); text = String(text) + `\n[probe: before tool ${_pre}ms · tool ${Date.now() - _t0}ms · ${FSLOG.length} db calls: ${FSLOG.join(' | ')}]`; FSLOG = null; return ok({ content: [{ type: 'text', text }] }); }
       catch (e) { return ok({ content: [{ type: 'text', text: 'Error: ' + (e.message || e) }], isError: true }); }
     }
     case 'resources/list': return ok({ resources: [] });
@@ -1176,7 +1179,7 @@ function cfCount(env, ctx) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), parts = url.pathname.split('/').filter(Boolean);
-    CUR_CTX = ctx;
+    CUR_CTX = ctx; REQ_T0 = Date.now();
     try { if (env.SA_KEY) cfCount(env, ctx); } catch (e) {}
     if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'www-authenticate' } });
     if (parts[0] === 'icon.png' || parts[0] === 'favicon.ico') return new Response(Uint8Array.from(atob(ICON_B64), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
