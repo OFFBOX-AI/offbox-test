@@ -393,7 +393,7 @@ const TOOLS = [
   { name: 'solve_blocker', description: 'Solve a blocker the way the site does: a written note on how it was solved is required (ask the person; never make it up). The task goes back to the status it had before it was blocked (or status). Logged as a SOLVED note on the task.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' }, how: { type: 'string' }, status: { type: 'string', enum: ['todo', 'active', 'done', 'backlog'] } }, required: ['id', 'how'] } },
   { name: 'log_hours', description: 'Add hours worked to a task (e.g. 1.5). Use at the end of a work session or at logout.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' }, hours: { type: 'number' } }, required: ['id', 'hours'] } },
   { name: 'logout', description: 'Write the founder\'s Log Out for the day, exactly like the Log Out form: the Goal Check (each of today\'s tasks with its status, a short reason when it is not Done, and its hours), today\'s time off, difficulty and energy. Posts to the team Telegram and the log sheet. Tasks default to Today\'s goals plus anything with hours logged today; hours default to what log_hours recorded today. Use when the founder says end of the day / log me out. Ask for difficulty and energy (1-5) and for any missing reason; these must be the founder\'s own answers, never filled, guessed or suggested. dry_run=true checks without posting.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, tasks: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, status: { type: 'string', enum: ['done', 'active', 'todo', 'blocked'] }, why: { type: 'string', description: 'Why it is not done / where it is at (required unless Done)' }, hours: { type: 'number', description: 'Hours on this task today (replaces what was logged)' } }, required: ['id'] } }, difficulty: { type: 'number', description: '1-5, how difficult the work was today' }, energy: { type: 'number', description: '1-5, energy leaving the day' }, notes: { type: 'string' }, yesterday: { type: 'boolean', description: 'Log out for yesterday (forgot)' }, dry_run: { type: 'boolean' } }, required: ['difficulty', 'energy'] } },
-  { name: 'get_task', description: 'Everything about one task: path, status, owner and helpers, priority, deadline, estimate vs hours, blocker, dates, who changed it last, subtasks, and the context written on its page. Works for closed and trashed tasks too.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' } }, required: ['id'] } },
+  { name: 'get_task', description: 'Everything about one task: path, status, owner and helpers, priority, deadline, estimate vs hours, blocker, dates, who changed it last, subtasks, and the context written on its page. Works for closed and trashed tasks too.', inputSchema: { type: 'object', properties: { comments: { type: 'string', enum: ['latest', 'all'], description: 'latest (default) = the newest 15 comments in full; all = every comment in full' }, since: { type: 'string', description: 'only comments after this (ISO, or 15m / 2h / 1d)' }, founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' } }, required: ['id'] } },
   { name: 'timer', description: 'Time tracking for the current founder. action: status | start (needs id; also sets the task Active) | pause | resume | stop. Only one timer runs per founder; starting another stops the first and books its time on today\'s day sheet.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, action: { type: 'string', enum: ['status', 'start', 'pause', 'resume', 'stop'] }, id: { type: 'string' } }, required: ['action'] } },
   { name: 'day', description: 'A founder\'s day sheet: minutes booked per task (what the Log Out goal-check bar opens with), the running timer, and tasks touched that day. day=YYYY-MM-DD (default today, Riyadh). Use before logout to see what is already booked.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, day: { type: 'string' } } } },
   { name: 'trash_task', description: 'Move a task to the trash (status Archived, off every list, restorable). Only tasks without subtasks.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, id: { type: 'string' } }, required: ['id'] } },
@@ -410,6 +410,18 @@ const TOOLS = [
   { name: 'vote', description: 'Decisions / votes on a task, same as the site. action=show lists the task\'s votes with results and pid. create: id (task), question, options (2-6); it also posts it in the comments. vote: pid + choice (option number from 1, or its text); voting the same choice again removes your vote. decide: pid + choice (closes the vote with that option as the decision; the vote card shows it, no extra comment). close: pid (close without a decision). delete: pid (only the person who made it; removes the vote and its comment).', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' }, action: { type: 'string', enum: ['show', 'create', 'vote', 'decide', 'close', 'delete'] }, id: { type: 'string', description: 'Task id (show, create)' }, pid: { type: 'string', description: 'Vote id from show (vote, decide, close)' }, question: { type: 'string' }, options: { type: 'array', items: { type: 'string' } }, choice: { type: 'string', description: 'Option number (1 = first) or its exact text' } }, required: ['action'] } },
   { name: 'tick', description: 'Tick or untick checkboxes, like on the site. Task page: id (task) + item (number from 1 among the page checkboxes, or part of its text), or items=[...] to tick several at once; only those boxes change, nothing else on the page is touched. Comment checklist: cid (from get_task) + item. done=true/false sets it; leave out to flip it.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' }, id: { type: 'string', description: 'Task id: tick a checkbox on its page' }, cid: { type: 'string', description: 'Comment id: tick a checkbox in that comment' }, item: { type: 'string' }, items: { type: 'array', items: { type: 'string' }, description: 'Several page items at once (numbers or text)' }, done: { type: 'boolean' } } } },
   { name: 'for_me', description: 'What is waiting for you (the site\'s "For me"): comments, @tags and blocker messages sent to you in the last days, newest first, with the task, who wrote it and the cid. Use for "what do I need to look at" or "did anyone tag me".', inputSchema: { type: 'object', properties: { new_only: { type: 'boolean', description: 'Only items newer than the last time they were marked seen (now does this)' }, mark_seen: { type: 'boolean', description: 'Mark everything up to now as seen' }, founder: { type: 'string', description: 'Who is working right now (name). Needed when several founders share this account.' }, days: { type: 'number', description: 'How many days back (default 7, max 30)' } } } },
+  { name: 'changes', description: 'ONE cheap call: everything the team changed since a time. New comments (author, text, task), blockers solved (Ready for review), status and task changes, new tasks, page edits and ticks, and watches that fired. Leave since out to continue from your last changes() call (a cursor is kept per founder). Your own changes are left out unless include_mine=true. Use it for a routine poll (e.g. every 15 min).', inputSchema: { type: 'object', properties: { since: { type: 'string', description: 'ISO time, or "15m" / "2h" / "1d". Default: since your last changes() call (first time: last 24h).' }, include_mine: { type: 'boolean' }, mark: { type: 'boolean', description: 'false = do not move the cursor' }, founder: { type: 'string' } } } },
+  { name: 'review_queue', description: 'Every task Ready for review for this founder, each with the solve note, the last 3 comments, checklist x/y, how long it waited, and a suggested pick. Decide each with review.', inputSchema: { type: 'object', properties: { person: { type: 'string' }, founder: { type: 'string' } } } },
+  { name: 'review', description: 'Decide a Ready-for-review task in one call. decision=approve: marks it Done (the blocker gets it as solved); note optional (posted as one comment). decision=send_back: blocks it again on the same person with note as the reason (required, short); one blocker comment only.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' }, decision: { type: 'string', enum: ['approve', 'send_back'] }, note: { type: 'string' }, founder: { type: 'string' } }, required: ['task_id', 'decision'] } },
+  { name: 'blockers_i_set', description: 'Blockers this founder set on others: open (who, since when, why) and solved / came back in the last 7 days.', inputSchema: { type: 'object', properties: { state: { type: 'string', enum: ['open', 'solved', 'all'] }, founder: { type: 'string' } } } },
+  { name: 'close_day', description: 'Read only end-of-day picture: tasks touched today, reviews waiting, blockers that came back today, tasks that look finished (checklist complete, with parent_would_auto_close when it is the last open subtask), and critical P4 tasks with days since their last update.', inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD, default today' }, founder: { type: 'string' } } } },
+  { name: 'batch', description: 'Many changes in one call, run in order: actions = [{tool, args}], tool = any tool name here (update_task, tick, tick_all, comment, solve_blocker, add_task, review...), args = what that tool takes. Returns ok | error per action. Max 25.', inputSchema: { type: 'object', properties: { actions: { type: 'array', items: { type: 'object', properties: { tool: { type: 'string' }, args: { type: 'object' } }, required: ['tool'] } }, founder: { type: 'string' } }, required: ['actions'] } },
+  { name: 'tick_all', description: 'Tick every checklist item on a task (page and comment checklists) in one call, or only those whose text contains match.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' }, match: { type: 'string' }, comments: { type: 'boolean', description: 'false = page only' }, founder: { type: 'string' } }, required: ['task_id'] } },
+  { name: 'untick', description: 'Untick every checklist item on a task (page and comment checklists), or only those whose text contains match.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' }, match: { type: 'string' }, comments: { type: 'boolean' }, founder: { type: 'string' } }, required: ['task_id'] } },
+  { name: 'watch', description: 'Watch a task until solved (its blocker is solved / it comes back for review), done, or a new comment from someone else. changes() reports it when it fires, then the watch ends. action=list shows watches; action=stop ends one.', inputSchema: { type: 'object', properties: { task_id: { type: 'string' }, until: { type: 'string', enum: ['solved', 'done', 'comment'] }, action: { type: 'string', enum: ['add', 'list', 'stop'] }, founder: { type: 'string' } } } },
+  { name: 'link', description: 'Attach a mail thread, doc, calendar event or artifact to a task: adds a link line on the task page so it stays with the task. ref = full URL (a Gmail thread id or Google Doc id also works).', inputSchema: { type: 'object', properties: { task_id: { type: 'string' }, kind: { type: 'string', enum: ['gmail_thread', 'doc', 'calendar', 'artifact'] }, ref: { type: 'string' }, title: { type: 'string' }, founder: { type: 'string' } }, required: ['task_id', 'kind', 'ref'] } },
+  { name: 'day_log', description: 'The AI\'s own short log of what it did today, shared by every session of this founder. append=text adds a line; without append it reads the log (date optional, YYYY-MM-DD).', inputSchema: { type: 'object', properties: { append: { type: 'string' }, date: { type: 'string' }, founder: { type: 'string' } } } },
+  { name: 'critical', description: 'All critical (P4) tasks: status, owner, days since the last update, and the next step (first open checklist item, or the blocker). P4 tasks sitting in Backlog are listed by name.', inputSchema: { type: 'object', properties: { founder: { type: 'string' } } } },
   { name: 'team', description: 'The team right now: who logged in and when, their goal, who logged out, who is on time off (and until when), each founder\'s Active and blocked tasks and today list. Use for "who is doing what" or before assigning work.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' } } } }
 ];
 
@@ -420,7 +432,7 @@ Undo / redo: when the founder says undo (or "take that back", "the last one"), c
 Priority: new tasks have no priority. P0 = Optional, P1 Low, P2 Medium, P3 High, P4 = CRITICAL: a red flag that needs everyone's attention; name critical tasks first whenever they exist. Milestone is a task type, never a priority.
 Review rule: the person named as a task's blocker can never mark that task Done. When they finish their part they use solve_blocker with a note on what they did: the task goes back to the owner as Ready for review (a review clock starts on the owner). Only the owner closes it: marking it Done = approved, and the blocker gets it as solved. Tell people this plainly when they hit it (e.g. "Sent back to Abdullah for review. He approves it when he marks it Done.").
 Start of every chat: call now once (one call = your brief + the team today + what is waiting for you). Answer from it; only open single tasks with get_task.
-Tool map: now (today, everything) · brief / team (one person / the team) · find, map, tasks (look up tasks) · get_task (one task: page, comments, votes, ticks) · add_task, update_task, trash_task, restore_task (change tasks) · comment, edit_comment, delete_comment, tick, vote (talk, checklists, decisions) · for_me (tags and messages to you) · timer, log_hours, today, day (time and the today list) · login, logout, time_off, back (the day) · show (open a task on the founder's screen).
+Tool map: now (today, everything) · brief / team (one person / the team) · find, map, tasks (look up tasks) · get_task (one task: page, comments, votes, ticks) · add_task, update_task, trash_task, restore_task (change tasks) · comment, edit_comment, delete_comment, tick, vote (talk, checklists, decisions) · for_me (tags and messages to you) · changes (what the team changed since your last look: one cheap call for routine polling) · review_queue + review (decide Ready-for-review tasks) · blockers_i_set · close_day · critical · batch (many changes in one call) · tick_all / untick · watch · link (attach mail/doc to a task page) · day_log (the AI's own shared log of the day) · timer, log_hours, today, day (time and the today list) · login, logout, time_off, back (the day) · show (open a task on the founder's screen).
 Rules:
 - Before you add or change tasks, make sure you know the current priorities and blockers (from now or brief).
 - Hierarchy: Pillar > Objective (OBJ:) > Task > Subtask. Every new task needs the right parent: use map or find first; never create at a pillar's root unless it is a new objective.
@@ -441,6 +453,7 @@ Rules:
 - Comments (comment / edit_comment / delete_comment) take the page syntax too: tables, code, callouts, links, - [ ] checklists, and @Name / @everyone tags (tagged people get it in their "For me").
 - Votes / decisions: vote (show, create, vote, decide, close). Checklists in comments: tick (anyone can tick). What is waiting for the founder: for_me.
 - Fast paths: "check" / "what's going on today" = ONE call to now (it already includes brief, team and For me). "make me a task" = find (or map) for the parent, then one add_task with context. "What's on me" = brief. "Did anyone tag me / what do I need to answer" = for_me. Reading one task (comments, votes, ticks included) = get_task.
+- Keeping Ops live unasked: poll with changes() (no since; it continues from your last look), act on what it shows (reviews first, then new comments and solved blockers), write back with batch(). On a call, answer from review_queue() and close_day() first. Watch every blocker you set (watch until=solved) so none is left unwatched; log what you did with day_log(append).
 - Keep replies short. Ids are for tool calls; do not read them out.
 - Act first, talk after: when the founder asks for an ops action, make every call first and say nothing before them; reply once, after it is done, with what actually happened (use the reply's own status words). Make independent calls together, in parallel.
 - When you are explaining something, you may show or change things mid-explanation: make the show call right at the point you are talking about, then keep explaining, so the screen follows what you say.
@@ -546,6 +559,174 @@ async function histApply(env, me, dir) {
   const what = e.created ? (dir === 'undo' ? 'removed the new task' : 'brought the new task back') : Object.keys(fields).filter(k => !['assigneeNames', 'parentName', 'objectiveId', 'pillarName', 'level', 'closedDay', 'open', 'parked'].includes(k)).join(', ');
   return `${dir === 'undo' ? 'Undone' : 'Redone'}: "${e.name}" (${e.label}; ${what}).${dir === 'undo' && from.length ? ' ' + from.length + ' more to undo.' : ''}`;
 }
+// ---------- AI routine tools (17 Dec 2026): changes, review queue, review, blockers I set, close day, batch, tick all,
+// watch, link, day log, critical. Built for the AI agent that keeps Ops live; every one is cheap on database reads.
+async function qGt(env, coll, field, fromIso) {   // one indexed query: docs whose field is later than fromIso
+  const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: {
+    from: [{ collectionId: coll }], where: { fieldFilter: { field: { fieldPath: field }, op: 'GREATER_THAN', value: { timestampValue: fromIso } } }, limit: 300 } }) });
+  return rows.filter(r => r.document).map(r => docObj(r.document));
+}
+function sinceMs(s) {
+  if (s == null || s === '') return null; if (typeof s === 'number') return s;
+  const m = String(s).trim().match(/^(\d+(?:\.\d+)?)\s*(m|min|h|d)$/i); if (m) return Date.now() - Number(m[1]) * ({ m: 6e4, min: 6e4, h: 36e5, d: 864e5 }[m[2].toLowerCase()]);
+  const t = Date.parse(s); return isNaN(t) ? null : t;
+}
+async function kvJ(env, k, dflt) { try { return (env.OPS_KV && await env.OPS_KV.get(k, 'json')) || dflt; } catch (e) { return dflt; } }
+async function kvP(env, k, v) { try { if (env.OPS_KV) await env.OPS_KV.put(k, JSON.stringify(v)); } catch (e) {} }
+const ckList = (md) => { const out = []; String(md || '').split('\n').forEach(l => { const m = l.match(/^\s*[-*•]\s+\[( |x|X)\]\s*(.*)$/); if (m) out.push({ d: m[1] !== ' ', tx: m[2] }); }); return out; };
+const daysAgo = at => { const d = Math.floor((Date.now() - Date.parse(at || 0)) / 864e5); return isNaN(d) ? '?' : d === 0 ? 'today' : d === 1 ? '1 day ago' : d + ' days ago'; };
+const isMe = (me, e) => (me.emails || [me.email]).map(x => String(x).toLowerCase()).includes(String(e || '').toLowerCase());
+async function taskChecklist(env, t, cms) {   // page checklist + comment checklists
+  const items = ckList(await readContext(env, t.id).catch(() => ''));
+  (cms || []).forEach(c => ckList(cmEff(c)).forEach(x => items.push(x)));
+  return { done: items.filter(x => x.d).length, all: items.length, firstOpen: (items.find(x => !x.d) || {}).tx || '' };
+}
+
+async function aiTool(env, me, list, name, a) {
+  const nm = e => String(nameOfEmail(list, e) || e || '?').split(' ')[0];
+  if (name === 'changes') {
+    const key = 'chg:' + String(me.email).toLowerCase(), cur = await kvJ(env, key, null);
+    const from = sinceMs(a.since) || (cur && cur.at) || Date.now() - 864e5, now = Date.now(), iso = new Date(from - 5000).toISOString();
+    const [tk, cm, tkc, dc, all] = await Promise.all([qGt(env, 'tasks', 'updatedAt', iso), qGt(env, 'comments', 'at', iso), qGt(env, 'comments', 'ticksAt', iso).catch(() => []), qGt(env, 'docs', 'updatedAt', iso).catch(() => []), openTasks(env)]);
+    const names = new Map(all.map(t => [t.id, t.name])); tk.forEach(t => names.set(t.id, t.name));
+    const others = x => a.include_mine || !isMe(me, x);
+    const out = [`Changes since ${new Date(from).toISOString().slice(0, 16).replace('T', ' ')} UTC (${Math.max(0, Math.round((now - from) / 60000))} min):`];
+    const cms = cm.filter(c => !c.deleted && others(c.by)).sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    const solved = cms.filter(c => c.kind === 'unblock'), talk = cms.filter(c => c.kind !== 'unblock');
+    const rv = tk.filter(t => t.review && bucket(t.status) === 'todo' && others(t.updatedBy));
+    if (solved.length || rv.length) out.push(`\nBLOCKERS SOLVED -> Ready for review (${new Set([...solved.map(c => c.taskId), ...rv.map(t => t.id)]).size})`, ...rv.map(t => `- ${t.name} · from ${nm(t.review.by)} · owner ${nm(ownerOf(t))} (id:${t.id})`), ...solved.filter(c => !rv.some(t => t.id === c.taskId)).map(c => `- ${names.get(c.taskId) || c.taskId} · ${c.byName || nm(c.by)} solved: ${cmEff(c).replace(/\s+/g, ' ').slice(0, 300)} (id:${c.taskId})`));
+    if (talk.length) out.push(`\nNEW COMMENTS (${talk.length})`, ...talk.map(c => `- ${names.get(c.taskId) || c.taskId} · ${c.byName || nm(c.by)} · ${ago(c.at)}${c.kind === 'block' ? ' · BLOCKER SET' : ''}: ${cmEff(c).replace(/\s+/g, ' ').slice(0, 500)} (id:${c.taskId} cid:${c.id})`));
+    const created = tk.filter(t => Date.parse(t.createdAt || 0) > from && others(t.createdBy));
+    const changed = tk.filter(t => !created.includes(t) && !rv.includes(t) && others(t.updatedBy));
+    if (changed.length) out.push(`\nSTATUS / TASK CHANGES (${changed.length})`, ...changed.map(t => `- ${t.name} · now ${t.status === 'Archived' ? 'In trash' : bucket(t.status) === 'blocked' && t.block ? 'Blocked on ' + nm(t.block.by) : (t.parked && bucket(t.status) === 'todo') ? 'Paused' : LABEL[bucket(t.status)] || t.status}${t.priority === 'P4' ? ' · CRITICAL' : ''} · owner ${nm(ownerOf(t))} · by ${nm(t.updatedBy)} ${ago(t.updatedAt)} (id:${t.id})`));
+    if (created.length) out.push(`\nNEW TASKS (${created.length})`, ...created.map(t => `- ${t.name} · ${LABEL[bucket(t.status)] || t.status} · owner ${nm(ownerOf(t))} · by ${nm(t.createdBy)} (id:${t.id})`));
+    const ticks = [...dc.filter(d => others(d.updatedBy) && String(d.notionSig || '') !== 'notion').map(d => `- page of ${names.get(d.task || d.id) || d.task || d.id} edited by ${nm(d.updatedBy)} ${ago(d.updatedAt)} (id:${d.task || d.id})`),
+      ...tkc.filter(c => !c.deleted && Date.parse(c.ticksAt || 0) > from).map(c => { const it = ckList(cmEff(c)); return `- comment checklist on ${names.get(c.taskId) || c.taskId}: ${it.filter(x => x.d).length}/${it.length} ticked (cid:${c.id})`; })];
+    if (ticks.length) out.push(`\nTICKS / PAGE EDITS (${ticks.length})`, ...ticks);
+    // watches
+    const wk = 'watch:' + String(me.email).toLowerCase(), ws = await kvJ(env, wk, []), fired = [], keep = [];
+    ws.forEach(w => { const t = tk.find(x => x.id === w.id), c = cm.filter(x => x.taskId === w.id && !x.deleted && !isMe(me, x.by));
+      const hit = w.until === 'comment' ? c.length > 0 : w.until === 'done' ? !!(t && bucket(t.status) === 'done') : !!((t && (t.review || bucket(t.status) !== 'blocked')) || c.some(x => x.kind === 'unblock'));
+      (hit ? fired : keep).push(w); });
+    if (fired.length) { out.push(`\nWATCHES FIRED (${fired.length})`, ...fired.map(w => `- ${w.name} · ${w.until} (id:${w.id})`)); await kvP(env, wk, keep); }
+    if (out.length === 1) out.push('Nothing new from the team.');
+    if (keep.length) out.push(`\nStill watching ${keep.length}: ` + keep.map(w => `${w.name} (${w.until})`).join(', '));
+    if (a.mark !== false) await kvP(env, key, { at: now });
+    out.push(`\nNext call: changes() with no since picks up from now.`);
+    return out.join('\n');
+  }
+  if (name === 'review_queue') {
+    const who = a.person && a.person !== 'me' ? personOf(list, a.person) : null, tgt = who ? [who.email, ...(who.alt || [])] : (me.emails || [me.email]);
+    const tasks = await openTasks(env), q = tasks.filter(t => t.review && bucket(t.status) === 'todo' && tgt.includes(ownerOf(t)));
+    if (!q.length) return 'Review queue is empty: nothing Ready for review.';
+    const rows = await Promise.all(q.map(async t => { const cms = (await queryEq(env, 'taskId', t.id, 'comments')).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at)));
+      const ck = await taskChecklist(env, t, cms), sol = [...cms].reverse().find(c => c.kind === 'unblock'), last = cms.slice(-3), waitedH = t.review.at ? Math.round((Date.now() - Number(t.review.at)) / 36e5) : null;
+      const pick = ck.all && ck.done < ck.all ? `send_back? ${ck.all - ck.done} checklist item(s) still open (first: "${ck.firstOpen}")` : sol ? 'approve: solve note given' + (ck.all ? ' and checklist complete' : '') : 'read first: no solve note';
+      return [`■ ${t.name} (id:${t.id}) · from ${nm(t.review.by)}${waitedH != null ? ' · waiting ' + (waitedH < 24 ? waitedH + 'h' : Math.round(waitedH / 24) + ' days') : ''}`,
+        `  Solve note: ${sol ? cmEff(sol).replace(/\s+/g, ' ').slice(0, 600) : '(none)'}`, `  Checklist: ${ck.all ? ck.done + '/' + ck.all : 'none'}`,
+        ...(last.length ? ['  Last comments:', ...last.map(c => `   - ${c.byName || nm(c.by)} ${ago(c.at)}: ${cmEff(c).replace(/\s+/g, ' ').slice(0, 400)}`)] : []), `  Suggested: ${pick}`].join('\n'); }));
+    return `REVIEW QUEUE (${q.length}). Decide each with review(task_id, approve | send_back, note).\n` + rows.join('\n');
+  }
+  if (name === 'review') {
+    const t = await getDoc(env, 'tasks/' + a.task_id); if (!t) return 'Task not found.';
+    if (!(t.review && bucket(t.status) === 'todo')) return `"${t.name}" is not Ready for review.`;
+    const note = String(a.note || '').trim();
+    if (a.decision === 'approve') { const r = await callTool(env, me, 'update_task', { id: t.id, status: 'done' }); if (note) await callTool(env, me, 'comment', { id: t.id, text: note }); return 'Approved. ' + r; }
+    if (a.decision === 'send_back') { if (note.length < 5) return 'send_back needs a short reason (what to fix).';
+      const r = await callTool(env, me, 'update_task', { id: t.id, status: 'blocked', blocked_by: t.review.by, why: note, kind: 'changes' });
+      const t2 = await getDoc(env, 'tasks/' + t.id); if (t2 && t2.review) await commit(env, [updateWrite(env, t.id, { review: null }, [], me.email)]);
+      return `Sent back to ${nm(t.review.by)}. ` + r; }
+    return 'decision must be approve or send_back.';
+  }
+  if (name === 'blockers_i_set') {
+    const st0 = a.state || 'all', tasks = await openTasks(env);
+    const open = tasks.filter(t => bucket(t.status) === 'blocked' && t.block && t.block.by && (isMe(me, t.block.from) || (!t.block.from && isMe(me, t.block.owner))));
+    const back = tasks.filter(t => isMe(me, ownerOf(t)) && ((t.review && bucket(t.status) === 'todo') || (t.solved && t.solved.day && Date.now() - Date.parse(t.solved.day) < 7 * 864e5)));
+    const out = [];
+    if (st0 !== 'solved') out.push(`OPEN (${open.length})`, ...(open.length ? open.sort((x, y) => String(x.block.day).localeCompare(String(y.block.day))).map(t => `- ${t.name} · waiting on ${nm(t.block.by)} since ${t.block.day ? daysAgo(t.block.day) : '?'} · ${t.block.kind || 'waiting'}: ${String(t.block.why || '').slice(0, 200)} (id:${t.id})`) : ['- none']));
+    if (st0 !== 'open') out.push(`SOLVED / CAME BACK, last 7 days (${back.length})`, ...(back.length ? back.map(t => t.review && bucket(t.status) === 'todo' ? `- ${t.name} · Ready for review from ${nm(t.review.by)} (id:${t.id})` : `- ${t.name} · solved by ${nm(t.solved.by)} ${daysAgo(t.solved.day)}: ${String(t.solved.text || '').slice(0, 160)} (id:${t.id})`) : ['- none']));
+    return out.join('\n');
+  }
+  if (name === 'close_day') {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(a.date || '')) ? a.date : workDay();
+    const [tasks, closed] = await Promise.all([openTasks(env), queryEq(env, 'closedDay', day)]), ix = index(tasks);
+    const onDay = t => riyadhDay(new Date(Date.parse(t.updatedAt || 0))) === day;
+    const minep = t => (t.assigneeEmails || []).some(e => isMe(me, e)) || isMe(me, t.updatedBy);
+    const touched = [...tasks.filter(t => onDay(t) && minep(t)), ...closed.filter(t => t.status !== 'Archived' && minep(t))];
+    const rvq = tasks.filter(t => t.review && bucket(t.status) === 'todo' && isMe(me, ownerOf(t)));
+    const cameBack = rvq.filter(t => t.review.day === day || (t.review.at && riyadhDay(new Date(Number(t.review.at))) === day));
+    const cand = tasks.filter(t => isMe(me, ownerOf(t)) && ['active', 'todo'].includes(bucket(t.status)) && !hasKids(ix, t) && !t.review && (onDay(t) || bucket(t.status) === 'active')).slice(0, 15);
+    const fin = (await Promise.all(cand.map(async t => ({ t, ck: await taskChecklist(env, t, []) })))).filter(x => x.ck.all && x.ck.done === x.ck.all);
+    const lastKid = t => { const p = ix.by.get(t.parentId); if (!p) return ''; const sib = [...(ix.kids.get(p.id) || []), ...(p.notionId ? ix.kids.get(p.notionId) || [] : [])].filter(k => k.id !== t.id && !['done', 'cancelled', 'trash'].includes(bucket(k.status))); return sib.length ? '' : ` · parent_would_auto_close: "${p.name}"`; };
+    const crit = tasks.filter(t => String(t.priority || '') === 'P4' && bucket(t.status) !== 'backlog');
+    return [`CLOSE DAY ${day}`,
+      `TOUCHED (${touched.length})`, ...touched.slice(0, 40).map(t => `- ${t.name} · ${t.closedDay === day ? 'closed today' : LABEL[bucket(t.status)] || t.status} (id:${t.id})`),
+      `REVIEWS WAITING (${rvq.length})`, ...rvq.map(t => `- ${t.name} · from ${nm(t.review.by)} (id:${t.id})`),
+      `BLOCKERS THAT CAME BACK TODAY (${cameBack.length})`, ...cameBack.map(t => `- ${t.name} · from ${nm(t.review.by)} (id:${t.id})`),
+      `LOOKS FINISHED, checklist complete (${fin.length})`, ...fin.map(x => `- ${x.t.name} · ${x.ck.done}/${x.ck.all}${lastKid(x.t)} (id:${x.t.id})`),
+      `CRITICAL P4 (${crit.length})`, ...crit.map(t => `- ${t.name} · ${LABEL[bucket(t.status)] || t.status} · owner ${nm(ownerOf(t))} · last update ${daysAgo(t.updatedAt)} (id:${t.id})`)].join('\n');
+  }
+  if (name === 'batch') {
+    const acts = Array.isArray(a.actions) ? a.actions.slice(0, 25) : []; if (!acts.length) return 'actions: a list of {tool, args}.';
+    const out = [];
+    for (let i = 0; i < acts.length; i++) { const x = acts[i] || {}, tn = x.tool || x.name, ar = { ...(x.args || x.input || {}), ...(a.founder ? { founder: a.founder } : {}) };
+      if (!tn || tn === 'batch') { out.push(`${i + 1}. error: bad tool`); continue; }
+      try { const r = String(await callTool(env, me, tn, ar)); out.push(`${i + 1}. ${/not found|error|unknown|needs|must|can't|cannot|not blocked|not ready/i.test(r.slice(0, 80)) ? 'error' : 'ok'} (${tn}): ${r.replace(/\s+/g, ' ').slice(0, 300)}`); }
+      catch (e) { out.push(`${i + 1}. error (${tn}): ${e.message}`); } }
+    return out.join('\n');
+  }
+  if (name === 'tick_all' || name === 'untick') {
+    const on = name === 'tick_all' ? a.done !== false : false, match = String(a.match || '').trim().toLowerCase();
+    const t = await getDoc(env, 'tasks/' + a.task_id); if (!t) return 'Task not found.';
+    const d = await getDoc(env, 'docs/' + t.id), ord = d && d.b ? (d.order || Object.keys(d.b)).filter(k => d.b[k] && d.b[k].k === 'to_do') : [];
+    const pg = ord.filter(k => !!d.b[k].x !== on && (!match || htmlText(d.b[k].t).toLowerCase().includes(match)));
+    const writes = [];
+    if (pg.length) writes.push({ update: { name: docName(env, 'docs/' + t.id), fields: { b: { mapValue: { fields: Object.fromEntries(pg.map(k => [k, { mapValue: { fields: { x: toV(on) } } }])) } }, notionSig: toV('mcp'), updatedBy: toV(me.email) } },
+      updateMask: { fieldPaths: [...pg.map(k => 'b.' + k + '.x'), 'notionSig', 'updatedBy'] }, currentDocument: { exists: true }, updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }] });
+    let cn = 0;
+    if (a.comments !== false) { const cms = (await queryEq(env, 'taskId', t.id, 'comments')).filter(c => !c.deleted);
+      cms.forEach(c => { const lines = cmEff(c).split('\n'), ticks = Object.assign({}, (c.ticks && typeof c.ticks === 'object') ? c.ticks : {}); let n = 0;
+        lines.forEach((l, i) => { const m = l.match(/^\s*[-*•]\s+\[( |x|X)\]\s*(.*)$/); if (!m) return; if ((m[1] !== ' ') !== on && (!match || m[2].toLowerCase().includes(match))) { ticks[i] = on; n++; } });
+        if (n) { cn += n; writes.push({ update: { name: docName(env, 'comments/' + c.id), fields: { ticks: toV(ticks) } }, updateMask: { fieldPaths: ['ticks'] }, updateTransforms: [{ fieldPath: 'ticksAt', setToServerValue: 'REQUEST_TIME' }] }); } }); }
+    if (!writes.length) return `Nothing to ${on ? 'tick' : 'untick'} on "${t.name}"${match ? ' matching "' + a.match + '"' : ''}.`;
+    await commit(env, writes);
+    return `${on ? 'Ticked' : 'Unticked'} ${pg.length} page item(s)${cn ? ' and ' + cn + ' comment item(s)' : ''} on "${t.name}"${match ? ' matching "' + a.match + '"' : ''}.` + (pg.length ? '\n' + pg.map(k => '- ' + htmlText(d.b[k].t)).join('\n') : '');
+  }
+  if (name === 'watch') {
+    const wk = 'watch:' + String(me.email).toLowerCase(), ws = await kvJ(env, wk, []);
+    if (a.action === 'list' || !a.task_id) return ws.length ? 'Watching:\n' + ws.map(w => `- ${w.name} · until ${w.until} · since ${ago(w.at)} (id:${w.id})`).join('\n') : 'Not watching anything.';
+    if (a.action === 'stop') { await kvP(env, wk, ws.filter(w => w.id !== a.task_id)); return 'Stopped watching.'; }
+    const t = await getDoc(env, 'tasks/' + a.task_id); if (!t) return 'Task not found.';
+    const until = ['solved', 'done', 'comment'].includes(a.until) ? a.until : 'solved';
+    await kvP(env, wk, [...ws.filter(w => !(w.id === t.id && w.until === until)), { id: t.id, name: t.name, until, at: new Date().toISOString() }].slice(-60));
+    return `Watching "${t.name}" until ${until}. changes() reports it when it fires.`;
+  }
+  if (name === 'link') {
+    const t = await getDoc(env, 'tasks/' + a.task_id); if (!t) return 'Task not found.';
+    const ref = String(a.ref || '').trim(); if (!ref) return 'ref is required (a URL, or a Gmail thread id).';
+    const kinds = { gmail_thread: 'Gmail thread', doc: 'Doc', calendar: 'Calendar event', artifact: 'Artifact' };
+    const url = /^https?:\/\//i.test(ref) ? ref : a.kind === 'gmail_thread' ? 'https://mail.google.com/mail/u/0/#all/' + encodeURIComponent(ref) : a.kind === 'doc' ? 'https://docs.google.com/document/d/' + encodeURIComponent(ref) : null;
+    if (!url) return 'For this kind, ref must be a full URL.';
+    const title = String(a.title || kinds[a.kind] || 'Link').replace(/[\[\]]/g, '').slice(0, 120);
+    await writeContext(env, t.id, `- 🔗 [${title}](${url}) · ${kinds[a.kind] || 'Link'}`, 'append', me.email);
+    return `Linked on the page of "${t.name}": ${title} (${kinds[a.kind] || 'Link'}).`;
+  }
+  if (name === 'day_log') {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(a.date || '')) ? a.date : workDay(), k = 'daylog:' + String(me.email).toLowerCase() + ':' + day, cur = await kvJ(env, k, []);
+    const text = String(a.append || '').trim();
+    if (text) { cur.push({ at: new Date().toISOString(), text: text.slice(0, 600) }); await kvP(env, k, cur.slice(-200)); return `Logged (${cur.length} line${cur.length === 1 ? '' : 's'} today).`; }
+    return cur.length ? `AI day log ${day}:\n` + cur.map(x => `- ${new Date(Date.parse(x.at) + 3 * 36e5).toISOString().slice(11, 16)} ${x.text}`).join('\n') : `No AI day log for ${day}.`;
+  }
+  if (name === 'critical') {
+    const tasks = await openTasks(env), cr = tasks.filter(t => String(t.priority || '') === 'P4'), live = cr.filter(t => bucket(t.status) !== 'backlog'), bl = cr.filter(t => bucket(t.status) === 'backlog');
+    if (!cr.length) return 'No critical (P4) tasks.';
+    const rows = await Promise.all(live.map(async t => { const ck = await taskChecklist(env, t, []);
+      return `- ${t.name} · ${bucket(t.status) === 'blocked' && t.block ? 'Blocked on ' + nm(t.block.by) : LABEL[bucket(t.status)] || t.status} · owner ${nm(ownerOf(t))} · last update ${daysAgo(t.updatedAt)} · next: ${ck.firstOpen || (bucket(t.status) === 'blocked' && t.block ? t.block.why : 'no open checklist item')} (id:${t.id})`; }));
+    return [`CRITICAL P4, live (${live.length})`, ...(rows.length ? rows : ['- none']), ...(bl.length ? [`In Backlog marked P4 (${bl.length}): ` + bl.slice(0, 30).map(t => t.name).join(', ')] : [])].join('\n');
+  }
+  return undefined;
+}
+
 async function callTool(env, me, name, a = {}) {
   if (name === 'ops') return opsTool(env, me, a);
   if (name === 'undo' || name === 'redo') return histApply(env, me, name);
@@ -579,6 +760,7 @@ async function callTool0(env, me, name, a = {}) {
   const list = await people(env);
   if (a.founder) { const f = personOf(list, a.founder); if (!f) return 'Unknown founder "' + a.founder + '". Founders: ' + list.map(p => String(p.name).split(' ')[0]).join(', ') + '.';
     me = { email: f.email, emails: [f.email, ...(f.alt || [])], name: f.name }; }
+  { const r = await aiTool(env, me, list, name, a); if (r !== undefined) return r; }
   if (name === 'brief') {
     const who = a.person && a.person !== 'me' ? personOf(list, a.person) : null;
     const tgt = who ? { email: who.email, emails: [who.email, ...(who.alt || [])], name: who.name } : me;
@@ -940,8 +1122,9 @@ async function callTool0(env, me, name, a = {}) {
         if (!items.length) return [];
         const d = items.filter(x => x.d).length;
         return [`Checklist: ${d}/${items.length} done (${Math.round(d / items.length * 100)}%), page first then comments:\n` + items.map(x => `- [${x.d ? 'x' : ' '}] ${x.tx} (${x.d ? 'ticked' : 'open'} · ${x.w === 'page' ? 'page item ' + x.pn + ': tick with id + item' : 'comment cid:' + x.cid + ' item ' + (x.n + 1) + ': tick with cid + item'})`).join('\n')]; })()),
-      ...(await (async () => { const cm = (await queryEq(env, 'taskId', t.id, 'comments')).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at))).slice(-15);
-        return cm.length ? ['Comments:\n' + cm.map(c => `- ${c.byName || nameOfEmail(list, c.by)} (${String(c.at || '').slice(0, 10)}${c.edited ? ', edited' : ''}${c.kind === 'unblock' ? ', SOLVED' : c.kind === 'block' ? ', BLOCKED' : ''}${c.pollId ? ', VOTE pid:' + c.pollId : ''}): ${cmEff(c).slice(0, 400)} cid:${c.id}`).join('\n')] : []; })()),
+      ...(await (async () => { const sm = sinceMs(a.since), cAll = (await queryEq(env, 'taskId', t.id, 'comments')).filter(c => !c.deleted && (!sm || Date.parse(c.at || 0) > sm)).sort((x, y) => String(x.at).localeCompare(String(y.at)));
+        const cm = a.comments === 'all' ? cAll : cAll.slice(-15), more = cAll.length - cm.length;
+        return cm.length ? [`Comments${sm ? ' since ' + new Date(sm).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : ''} (${cm.length}${more ? ' newest; ' + more + ' older: comments=all' : ''}, newest last):\n` + cm.map(c => `- ${c.byName || nameOfEmail(list, c.by)} (${String(c.at || '').slice(0, 16).replace('T', ' ')}${c.edited ? ', edited' : ''}${c.kind === 'unblock' ? ', SOLVED' : c.kind === 'block' ? ', BLOCKED' : ''}${c.pollId ? ', VOTE pid:' + c.pollId : ''}): ${cmEff(c).slice(0, 3000)} cid:${c.id}`).join('\n')] : (sm ? ['No comments since then.'] : []); })()),
       ...(await (async () => { const ps = await queryEq(env, 'taskId', t.id, 'polls'); return ps.length ? ['Votes:\n' + ps.map(p => pollText(p, list)).join('\n')] : []; })())].filter(Boolean).join('\n');
   }
   if (name === 'timer') {
