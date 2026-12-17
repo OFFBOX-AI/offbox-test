@@ -5706,3 +5706,9 @@ body.obx-daygate.obx-side-on .container > #obx-logscroll, body.obx-daygate .cont
 .obx-status-menu .obx-mset .stp.dt button[data-dd="-7"], .obx-status-menu .obx-mset .stp.dt button[data-dd="7"] { width: 26px; font-size: 8px; letter-spacing: 0.5px; color: rgba(230,230,230,0.45); }
 /* v588 bottom bar: no shift label or time left at the far right */
 .obx-daybar .dlbl { display: none !important; }
+/* v590 bottom bar: the current hour is not painted whole; the bar fills up to the exact minute, like a progress bar */
+.obx-daybar > i.now, .obx-daybar > i.now.s1, .obx-daybar > i.now.s2, .obx-daybar > i.now.off { background: transparent !important; color: #FFFFFF !important; }
+.obx-daybar > i.now.brk { background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0,0,0,0.32) 4px 6px), rgba(255,255,255,0.16) !important; color: #FFFFFF !important; }
+.obx-daybar > i.s1, .obx-daybar > i.s2 { background-color: transparent; }
+.obx-daybar .dprog { background: linear-gradient(90deg, rgba(67,217,255,0.55) 0 50%, rgba(230,230,230,0.45) 50% 62.5%, rgba(255,184,0,0.55) 62.5% 100%) 0 0 / 100vw 100% no-repeat !important; transition: width 0.8s linear; }
+.obx-daybar > i.past { opacity: 1; color: #0E0E0E; }
