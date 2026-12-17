@@ -5819,3 +5819,47 @@ body.obx-has-daybar > .container { height: calc(100vh - 24px - var(--obx-bgap, 4
 #obx-list .obx-row.ty-milestone > .obx-chip { background-color: #141414 !important; background-image: radial-gradient(rgba(167,139,250,0.28) 0.8px, transparent 1.1px) !important; background-size: 7px 7px !important; background-position: 3px 3px !important; background-repeat: repeat !important; }
 #obx-list .obx-row.ty-milestone.ms-now > .obx-chip { background-color: #2a2340 !important; }
 #obx-list .obx-row.ty-milestone.ms-done > .obx-chip { background-color: #A78BFA !important; background-image: none !important; }
+/* v611: the site's own date picker (task details): start and due on one calendar, optional times */
+#obx-dpick { position: fixed; z-index: 9000; width: 268px; padding: 10px; background: #161616; box-shadow: 0 0 0 1px rgba(255,255,255,0.1), 0 18px 40px rgba(0,0,0,0.55); font: 600 11px/1.3 'IBM Plex Mono', monospace; color: #E6E6E6; clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px)); animation: obxInfoIn 0.16s ease both; }
+#obx-dpick button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+#obx-dpick .dp-tabs { display: flex; align-items: stretch; gap: 6px; margin-bottom: 10px; }
+#obx-dpick .dp-tabs > i { align-self: center; color: #555; font-size: 13px; }
+#obx-dpick .dp-tabs button { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 8px; background: rgba(255,255,255,0.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); text-align: left; }
+#obx-dpick .dp-tabs button small { font-size: 8.5px; letter-spacing: 1.2px; color: #8A8F98; }
+#obx-dpick .dp-tabs button b { font-size: 11px; color: #E6E6E6; white-space: nowrap; }
+#obx-dpick .dp-tabs button.on { background: rgba(67,217,255,0.12); box-shadow: inset 0 0 0 1px #43D9FF; }
+#obx-dpick .dp-tabs button.on small { color: #43D9FF; }
+#obx-dpick .dp-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+#obx-dpick .dp-nav span { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+#obx-dpick .dp-nav button { width: 26px; height: 22px; color: #8A8F98; }
+#obx-dpick .dp-nav button:hover { color: #fff; background: rgba(255,255,255,0.06); }
+#obx-dpick .dp-dow, #obx-dpick .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+#obx-dpick .dp-dow b { text-align: center; font-size: 9px; color: #666; padding: 2px 0 4px; }
+#obx-dpick .dp-grid > * { height: 30px; }
+#obx-dpick .dp-grid button { position: relative; font-size: 11px; color: #D0D0D0; }
+#obx-dpick .dp-grid button:hover { background: rgba(255,255,255,0.08); color: #fff; }
+#obx-dpick .dp-grid button.past { color: #5c5c5c; }
+#obx-dpick .dp-grid button.td { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35); }
+#obx-dpick .dp-grid button.in { background: rgba(67,217,255,0.1); color: #E6E6E6; }
+#obx-dpick .dp-grid button.s, #obx-dpick .dp-grid button.e { background: #43D9FF; color: #0F0F0F; font-weight: 800; }
+#obx-dpick .dp-grid button.e { clip-path: polygon(0 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 6px)); }
+#obx-dpick .dp-time { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(255,255,255,0.07); min-height: 24px; }
+#obx-dpick .dp-time small { font-size: 8.5px; letter-spacing: 1.2px; color: #8A8F98; margin-right: auto; }
+#obx-dpick .dp-time .all { color: #8A8F98; font-size: 10px; }
+#obx-dpick .stp { display: inline-flex; align-items: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); }
+#obx-dpick .stp button { padding: 3px 5px; font-size: 10px; color: #B0B0B0; }
+#obx-dpick .stp button:hover { color: #fff; background: rgba(255,255,255,0.07); }
+#obx-dpick .stp b { padding: 0 6px; font-size: 11px; color: #E6E6E6; white-space: nowrap; }
+#obx-dpick .lnk { font-size: 9px; letter-spacing: 1px; color: #43D9FF; padding: 3px 4px; }
+#obx-dpick .dp-quick { display: flex; gap: 4px; margin-top: 8px; }
+#obx-dpick .dp-quick span { flex: 1; }
+#obx-dpick .dp-quick button { padding: 4px 6px; font-size: 9px; letter-spacing: 1px; color: #B0B0B0; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); }
+#obx-dpick .dp-quick button:hover { color: #fff; background: rgba(255,255,255,0.06); }
+#obx-dpick .dp-quick .clr { color: #FF6B6B; box-shadow: inset 0 0 0 1px rgba(255,107,107,0.35); }
+button.obx-ix-date { font: inherit; border: 0; cursor: pointer; }
+
+/* v611: routine notches as big as on the type card icon (about half the width, 45 degree sides) */
+#obx-list .obx-row.ty-routine > .obx-chip { clip-path: polygon(0 0, calc(50% - 21px) 0, calc(50% - 13px) 8px, calc(50% + 13px) 8px, calc(50% + 21px) 0, 100% 0, 100% 100%, calc(50% + 21px) 100%, calc(50% + 13px) calc(100% - 8px), calc(50% - 13px) calc(100% - 8px), calc(50% - 21px) 100%, 0 100%) !important; }
+#obx-list .obx-row.ty-routine:not([style*="39D98A"]) > .obx-chip::before { clip-path: polygon(evenodd, 0 0, calc(50% - 21px) 0, calc(50% - 13px) 8px, calc(50% + 13px) 8px, calc(50% + 21px) 0, 100% 0, 100% 100%, calc(50% + 21px) 100%, calc(50% + 13px) calc(100% - 8px), calc(50% - 13px) calc(100% - 8px), calc(50% - 21px) 100%, 0 100%, 0 0, 1px 1px, 1px calc(100% - 1px), calc(50% - 21.41px) calc(100% - 1px), calc(50% - 13.41px) calc(100% - 9px), calc(50% + 13.41px) calc(100% - 9px), calc(50% + 21.41px) calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 1px, calc(50% + 21.41px) 1px, calc(50% + 13.41px) 9px, calc(50% - 13.41px) 9px, calc(50% - 21.41px) 1px, 1px 1px); }
+.obx-ix-pill.ty-routine { clip-path: polygon(0 0, calc(50% - 11px) 0, calc(50% - 7px) 4px, calc(50% + 7px) 4px, calc(50% + 11px) 0, 100% 0, 100% 100%, calc(50% + 11px) 100%, calc(50% + 7px) calc(100% - 4px), calc(50% - 7px) calc(100% - 4px), calc(50% - 11px) 100%, 0 100%) !important; }
+.obx-ix-pill.ty-routine::before { clip-path: polygon(evenodd, 0 0, calc(50% - 11px) 0, calc(50% - 7px) 4px, calc(50% + 7px) 4px, calc(50% + 11px) 0, 100% 0, 100% 100%, calc(50% + 11px) 100%, calc(50% + 7px) calc(100% - 4px), calc(50% - 7px) calc(100% - 4px), calc(50% - 11px) 100%, 0 100%, 0 0, 1px 1px, 1px calc(100% - 1px), calc(50% - 11.41px) calc(100% - 1px), calc(50% - 7.41px) calc(100% - 5px), calc(50% + 7.41px) calc(100% - 5px), calc(50% + 11.41px) calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 1px, calc(50% + 11.41px) 1px, calc(50% + 7.41px) 5px, calc(50% - 7.41px) 5px, calc(50% - 11.41px) 1px, 1px 1px); }

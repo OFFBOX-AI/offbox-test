@@ -97,6 +97,11 @@ const FMT_DAY = new Intl.DateTimeFormat('en-CA', Object.assign({ year: 'numeric'
 const FMT_NOW = new Intl.DateTimeFormat('en-GB', Object.assign({ weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, tz));
 let _tdS = 0, _tdV = '', _rnS = 0, _rnV = null;
 const todayStr = () => { const s = Math.floor(Date.now() / 1000); if (s !== _tdS) { _tdS = s; _tdV = FMT_DAY.format(new Date(Date.now() - 9 * 3600e3)); } return _tdV; };   // the work day resets at 9:00 Riyadh
+/* Deadlines run on the calendar day (midnight to midnight, Riyadh), not the 9:00 work day.
+   Due with no time = due by the midnight that ends that day; with a time = due at that exact minute. */
+const dueEndMs = t => { const d = t && t.deadline; if (!d) return 0; return t.dueTime ? Date.parse(`${d}T${t.dueTime}:00+03:00`) : Date.parse(`${dstr(dnum(d) + 1)}T00:00:00+03:00`); };
+const isLate = t => !!(t && t.deadline && Date.now() >= dueEndMs(t));
+const isDueToday = t => !!(t && t.deadline && !isLate(t) && t.deadline === calToday());
 function riyadhNow() {
   const sec = Math.floor(Date.now() / 1000); if (sec === _rnS && _rnV) return _rnV;
   _rnS = sec; _rnV = riyadhNow0(); return _rnV;
@@ -1428,6 +1433,7 @@ function initInfo() {
     const el = e.target.closest('[data-act]'); if (!el) return;
     const act = el.dataset.act;
     if (act === 'status') openMenu(t.id, el);
+    else if (act === 'datepick') openDatePick(t, el);
     else if (act === 'nodate') write(t.id, { deadline: '' }, ['deadline']);
     else if (act === 'owner') openPeoplePick(el, [ownerOf(t)], em => setPeople(t, [em, ...(t.assigneeEmails || []).slice(1).filter(x => canonical(x) !== canonical(em))]));
     else if (act === 'addhelper') openPeoplePick(el, t.assigneeEmails || [], em => setPeople(t, [...(t.assigneeEmails || []), em]));
@@ -1435,7 +1441,7 @@ function initInfo() {
   });
   b.addEventListener('change', e => { const t = find(st.sel); if (t && e.target.dataset.act === 'date') { const v = e.target.value || ''; if (v !== (t.deadline || '')) write(t.id, { deadline: v }, ['deadline']); e.target.blur(); } });
   // Click the date label anywhere: open the browser's date picker.
-  b.addEventListener('pointerdown', e => { const lab = e.target.closest('.obx-ix-date'); if (!lab) return; const inp = lab.querySelector('input'); if (inp && inp.showPicker) { e.preventDefault(); try { inp.showPicker(); } catch (x) { inp.focus(); } } });
+
   // The title: type to rename, Enter or click away saves, Esc cancels.
   b.addEventListener('keydown', e => {
     const n = e.target.closest('.obx-ix-name'); if (!n) return;
@@ -1579,7 +1585,7 @@ function openFind() {
       const FILL = new Set(['on', 'by', 'for', 'of', 'the', 'is', 'in', 'with', 'tasks', 'task', 'show', 'me', 'all']);
       raw.forEach(w => { if (!fStat && STAT[w]) { fStat = STAT[w]; return; } if (/^(late|overdue)$/.test(w)) { fLate = true; return; } if (!fWho && /^(mine|my|me)$/.test(w)) { fWho = canonical(st.me); return; } if (FILL.has(w) && raw.length > 1) return; const pp = !fWho && w.length >= 3 && (st.people || []).find(x => fNorm(String(x.name || '').split(' ')[0]).startsWith(w)); if (pp) { fWho = canonical(pp.email); return; } ws.push(w); });
       const stOf = t => (t.parked && bucket(t.status) === 'todo') ? 'parked' : bucket(t.status);
-      const lateOk = t => !fLate || (t.deadline && t.deadline < todayStr() && stOf(t) !== 'done');
+      const lateOk = t => !fLate || (isLate(t) && stOf(t) !== 'done');
       const whoOk = t => lateOk(t) && (!fWho || (t.assigneeEmails || []).some(e => canonical(e) === fWho) || (t.block && canonical(t.block.by) === fWho));
       const score = (hay, prim) => { if (!ws.length) return 1; const H = fNorm(hay), P = fNorm(prim || ''), words = H.split(/[^a-z0-9؀-ۿ]+/).filter(Boolean); let sc = 0; for (const w of ws) { const m = fWord(w, H, words); if (!m) return 0; sc += m * 3 + (P.includes(w) ? 6 : 0) + (P.startsWith(w) ? 4 : 0); } return sc; };
       const T = [], PG = [], CMs = [];
@@ -1808,6 +1814,58 @@ function trailHTML(t) {
   if (!out.length) return '';
   return `<div class="obx-ix-trail">${out.join('<i class="ti ti-chevron-right sep"></i>')}</div>`;
 }
+/* ---- Date picker (task details): start and due on one calendar, optional times.
+   A day runs midnight to midnight; with no time set, start = the midnight it begins and due = the midnight it ends. ---- */
+const DP = { el: null, id: '', tab: 'deadline', ym: '' };
+const DP_MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function dpClose() { if (DP.el) DP.el.remove(); DP.el = null; document.removeEventListener('pointerdown', dpOut, true); document.removeEventListener('keydown', dpKey, true); }
+function dpOut(e) { if (DP.el && !DP.el.contains(e.target) && !(e.target.closest && e.target.closest('.obx-ix-date'))) dpClose(); }
+function dpKey(e) { if (e.key === 'Escape') { e.stopPropagation(); dpClose(); } }
+const dpAdd = (d, n) => dstr(dnum(d) + n);
+function openDatePick(t, anchor) {
+  if (DP.el && DP.id === t.id) { dpClose(); return; }
+  dpClose();
+  DP.id = t.id; DP.tab = t.deadline || !t.start ? 'deadline' : 'start'; DP.ym = (t.deadline || t.start || todayStr()).slice(0, 7);
+  const m = document.createElement('div'); m.id = 'obx-dpick'; document.body.appendChild(m); DP.el = m;
+  const place = () => { const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+    m.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    m.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - 6 - h) : r.bottom + 6) + 'px'; };
+  const save = patch => { const tt = find(DP.id); if (!tt) return; write(tt.id, patch, 'deadline' in patch ? ['deadline'] : []); setTimeout(paint, 0); };
+  function paint() {
+    const tt = find(DP.id); if (!tt) { dpClose(); return; }
+    const S = tt.start || '', D = tt.deadline || '', today = todayStr(), [y, mo] = DP.ym.split('-').map(Number);
+    const first = new Date(Date.UTC(y, mo - 1, 1)), lead = first.getUTCDay(), n = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+    let cells = '';
+    for (let i = 0; i < lead; i++) cells += '<i></i>';
+    for (let d = 1; d <= n; d++) { const k = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const c = [k === today ? 'td' : '', k === S ? 's' : '', k === D ? 'e' : '', S && D && k > S && k < D ? 'in' : '', k < today ? 'past' : ''].filter(Boolean).join(' ');
+      cells += `<button type="button" data-day="${k}" class="${c}">${d}</button>`; }
+    const tm = DP.tab === 'start' ? tt.startTime || '' : tt.dueTime || '', def = DP.tab === 'start' ? 'from midnight' : 'until midnight';
+    m.innerHTML = `<div class="dp-tabs"><button type="button" data-dt="start" class="${DP.tab === 'start' ? 'on' : ''}"><small>START</small><b>${S ? esc(fmtDay(S)) + (tt.startTime ? ' · ' + esc(t12(tt.startTime)) : '') : '—'}</b></button><i class="ti ti-arrow-right"></i><button type="button" data-dt="deadline" class="${DP.tab === 'deadline' ? 'on' : ''}"><small>DUE</small><b>${D ? esc(fmtDay(D)) + (tt.dueTime ? ' · ' + esc(t12(tt.dueTime)) : '') : '—'}</b></button></div>
+      <div class="dp-nav"><button type="button" data-mv="-1"><i class="ti ti-chevron-left"></i></button><span>${DP_MON[mo - 1]} ${y}</span><button type="button" data-mv="1"><i class="ti ti-chevron-right"></i></button></div>
+      <div class="dp-dow">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<b>${x}</b>`).join('')}</div>
+      <div class="dp-grid">${cells}</div>
+      <div class="dp-time"><small>${DP.tab === 'start' ? 'START TIME' : 'DUE TIME'}</small>${tm ? `<span class="stp"><button type="button" data-tm="-60">−1H</button><button type="button" data-tm="-15">−</button><b>${esc(t12(tm))}</b><button type="button" data-tm="15">+</button><button type="button" data-tm="60">+1H</button></span><button type="button" class="lnk" data-tmclr="1">ALL DAY</button>` : `<span class="all">All day · ${def}</span><button type="button" class="lnk" data-tmadd="1">ADD A TIME</button>`}</div>
+      <div class="dp-quick"><button type="button" data-q="0">TODAY</button><button type="button" data-q="1">TOMORROW</button><button type="button" data-q="7">+1 WEEK</button><span></span><button type="button" class="clr" data-q="clr">CLEAR</button></div>`;
+    place();
+  }
+  const setDay = k => { const tt = find(DP.id); if (!tt) return;
+    if (DP.tab === 'start') { const p = { start: k }; if (tt.deadline && tt.deadline < k) p.deadline = k; save(p); DP.tab = 'deadline'; }
+    else { const p = { deadline: k }; if (tt.start && tt.start > k) p.start = k; save(p); } };
+  m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const tt = find(DP.id); if (!tt) return;
+    if (b.dataset.dt) { DP.tab = b.dataset.dt; const v = DP.tab === 'start' ? tt.start : tt.deadline; if (v) DP.ym = v.slice(0, 7); paint(); return; }
+    if (b.dataset.mv) { const [y, mo] = DP.ym.split('-').map(Number), d = new Date(Date.UTC(y, mo - 1 + Number(b.dataset.mv), 1)); DP.ym = d.toISOString().slice(0, 7); paint(); return; }
+    if (b.dataset.day) { setDay(b.dataset.day); return; }
+    const key = DP.tab === 'start' ? 'startTime' : 'dueTime';
+    if (b.dataset.tmadd) { save({ [key]: DP.tab === 'start' ? '09:00' : '17:00' }); return; }
+    if (b.dataset.tmclr) { save({ [key]: '' }); return; }
+    if (b.dataset.tm) { const cur = (tt[key] || '00:00').split(':').map(Number); let mm = (cur[0] * 60 + cur[1] + Number(b.dataset.tm)); mm = Math.max(0, Math.min(23 * 60 + 59, mm)); save({ [key]: String(Math.floor(mm / 60)).padStart(2, '0') + ':' + String(mm % 60).padStart(2, '0') }); return; }
+    if (b.dataset.q === 'clr') { save(DP.tab === 'start' ? { start: '', startTime: '' } : { deadline: '', dueTime: '' }); return; }
+    if (b.dataset.q) { const k = dpAdd(todayStr(), Number(b.dataset.q)); DP.ym = k.slice(0, 7); setDay(k); }
+  });
+  paint();
+  setTimeout(() => { document.addEventListener('pointerdown', dpOut, true); document.addEventListener('keydown', dpKey, true); }, 0);
+}
 function fmtDay(d) { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } catch (e) { return d; } }
 async function paintInfo(fresh) {
   const body = byId('obx-info-body'), open = byId('obx-info-open'); if (!body) return;
@@ -1817,21 +1875,21 @@ async function paintInfo(fresh) {
   if (t.notionUrl) { open.href = t.notionUrl; open.hidden = false; } else open.hidden = true;
   const b = bk(t), today = todayStr();
   const owner = ownerOf(t), helpers = (t.assigneeEmails || []).slice(1);
-  const sig = [t.id, t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId, t.type || '', JSON.stringify(t.rep || ''), t.start || ''].join('|');
+  const sig = [t.id, t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId, t.type || '', JSON.stringify(t.rep || ''), t.start || '', t.startTime || '', t.dueTime || '', isLate(t) ? 'L' : '', calToday()].join('|');
   if (body.dataset.sig !== sig || fresh) {
     const lbl = typeLbl(t, b) || (b === 'blocked' ? blockLabel(t) : LABEL[b] || t.status), tyc = taskType(t) === 'milestone' ? COLOR.milestone : taskType(t) === 'routine' ? COLOR.done : '';
-    const late = b !== 'done' && t.deadline && t.deadline < today, due = b !== 'done' && t.deadline === today;
+    const late = b !== 'done' && isLate(t), due = b !== 'done' && isDueToday(t);
     const keep = body.querySelector('.obx-info-content'), keepHTML = keep && body.dataset.sig && body.dataset.sig.split('|')[0] === t.id ? keep.innerHTML : '';
     body.dataset.sig = sig;
     const person = (em, cls) => `<span class="obx-ix-person ${cls || ''}" data-email="${esc(em)}">${avatarHTML(em, 'sm')}<span>${esc(nameOf(em))}</span>${cls === 'h' ? `<button type="button" class="x" data-act="rmhelper" data-email="${esc(em)}" title="Remove helper"><i class="ti ti-x"></i></button>` : ''}</span>`;
-    const due0 = t.deadline ? (late ? 'Late · ' : due ? 'Today · ' : '') + fmtDay(t.deadline) : 'No date';
+    const due0 = t.deadline ? (late ? 'Late · ' : due ? 'Today · ' : '') + (t.start && t.start < t.deadline ? fmtDay(t.start) + ' → ' : '') + fmtDay(t.deadline) + (t.dueTime ? ' · ' + t12(t.dueTime) : '') : (t.start ? 'From ' + fmtDay(t.start) : 'No date');
     const sameTask = body.dataset.task === t.id && body.querySelector('#obx-docscroll');
     body.dataset.task = t.id;
     const html = `
       <div class="obx-ix-title">${iconHTML(t.icon)}<div class="obx-ix-tx"><div class="obx-ix-name" contenteditable="plaintext-only" spellcheck="false" data-ph="Untitled">${esc(t.name)}</div>${crumbHTML(t)}</div></div>
       <div class="obx-ix-bar">
         <button type="button" class="obx-ix-pill${tyc ? ' ty-' + taskType(t) : ''}" data-act="status" style="--s:${tyc || COLOR[b]}" title="Status and type">${esc(lbl)}<i class="ti ti-chevron-down"></i></button>${taskType(t) === 'routine' ? `<span class="obx-ix-rep" title="Repeats">${esc(repText(t))}</span>` : ''}
-        <label class="obx-ix-date${late ? ' late' : due ? ' today' : ''}${t.deadline ? '' : ' empty'}" title="Due date"><i class="ti ti-calendar"></i><span>${esc(due0)}</span><input type="date" data-act="date" value="${esc(t.deadline || '')}"></label>
+        <button type="button" class="obx-ix-date${late ? ' late' : due ? ' today' : ''}${t.deadline ? '' : ' empty'}" data-act="datepick" title="Start and due date"><i class="ti ti-calendar"></i><span>${esc(due0)}</span></button>
         <button type="button" class="obx-ix-pick" data-act="owner" title="Owner">${owner ? `${avatarHTML(canonical(owner), 'sm')}<span>${esc(String(nameOf(canonical(owner)) || '').split(/\s+-\s+|\s+/)[0] || 'Owner')}</span>` : '<span class="ph">Owner</span>'}</button>
         <span class="obx-ix-helpers" title="Helpers">${helpers.map(h => `<button type="button" class="obx-ix-h" data-act="rmhelper" data-email="${esc(h)}" title="${esc(nameOf(h))} (click to remove)">${avatarHTML(h, 'sm')}</button>`).join('')}<button type="button" class="obx-ix-add" data-act="addhelper" title="Add a helper"><i class="ti ti-user-plus"></i></button></span>
       </div>
@@ -2840,7 +2898,7 @@ function openMenu(id, anchor, blockOnly) {
     t = find(id) || t;
     const real = taskType(t); if (!pv) pv = real; const ty = pv, pr = ty !== real;
     const MS = pr ? dr.ms : { start: t.start || '', deadline: t.deadline || '' }, RP = pr ? dr.rep : repOf(t);
-    const types = isParent(t) ? '' : `<div class="obx-mtypes"><span class="obx-mth">TYPE</span>${[['work', 'WORK'], ['milestone', 'MILESTONE'], ['routine', 'ROUTINE']].map(([k, l]) => tcard(k, l, real).replace('class="obx-tycard', `class="obx-tycard${ty === k ? ' pv' : ''}`)).join('')}</div>`;
+    const types = `<div class="obx-mtypes"><span class="obx-mth">TYPE</span>${[['work', 'WORK'], ['milestone', 'MILESTONE'], ['routine', 'ROUTINE']].map(([k, l]) => tcard(k, l, real).replace('class="obx-tycard', `class="obx-tycard${ty === k ? ' pv' : ''}`)).join('')}</div>`;
     const pvNote = pr ? `<div class="obx-pvnote"><i class="ti ti-eye"></i>PREVIEW · ${ty === 'routine' ? 'set it up, then press SET AS ROUTINE' : 'pick a status to switch'}</div>` : '';
     const cur2 = t.status, it2 = (s2, label, color, cls) => `<button type="button" data-s="${esc(s2)}" class="obx-chip obx-mchip${cls ? ' ' + cls : ''}${s2 === cur2 ? ' cur' : ''}" style="--s:${color}">${MENU_IC[String(s2).split('|').pop()] ? `<i class="ti ${MENU_IC[String(s2).split('|').pop()]}"></i>` : ''}${esc(label)}</button>`;
     let left;
@@ -4651,7 +4709,7 @@ function paintMain(m, model, host, state, full) {
     if (!t) side.innerHTML = `<div class="rm-side-h">Topic</div><div class="rm-side-empty">This point is not a task yet. A decision on it creates a new task in To do.</div>`;
     else {
       side.innerHTML = `<div class="rm-side-h">Linked task</div><div class="rm-side-n">${iconHTML(t.icon)}<b>${esc(t.name)}</b></div>${crumbHTML(t)}
-        <div class="rm-side-row"><span class="obx-chip-s" style="--s:${COLOR[bucket(t.status)] || '#8a8f98'}">${esc(bucket(t.status) === 'blocked' ? blockLabel(t) : LABEL[bucket(t.status)] || t.status)}</span>${t.deadline ? `<span class="rm-due${t.deadline < todayStr() ? ' late' : ''}"><i class="ti ti-calendar"></i>${esc(t.deadline < todayStr() ? 'Late · ' : '')}${esc(new Date(t.deadline + 'T12:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short' }))}</span>` : ''}${avatarHTML(ownerOf(t))}</div>
+        <div class="rm-side-row"><span class="obx-chip-s" style="--s:${COLOR[bucket(t.status)] || '#8a8f98'}">${esc(bucket(t.status) === 'blocked' ? blockLabel(t) : LABEL[bucket(t.status)] || t.status)}</span>${t.deadline ? `<span class="rm-due${isLate(t) ? ' late' : ''}"><i class="ti ti-calendar"></i>${esc(isLate(t) ? 'Late · ' : '')}${esc(new Date(t.deadline + 'T12:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short' }))}</span>` : ''}${avatarHTML(ownerOf(t))}</div>
         <div class="rm-side-desc" id="rm-side-desc"><span class="rm-load">Loading the description…</span></div>`;
       loadContent(t).then(cn => { const box = byId('rm-side-desc'); if (!box || side.dataset.sig !== sid) return; const cb = cleanBlocks(cn.blocks || []); box.innerHTML = cn.error ? `<span class="rm-load">${esc(cn.error)}</span>` : (cb.blocks.length ? blocksHTML(cb.blocks) : '<span class="rm-load">No description.</span>'); });
     }
