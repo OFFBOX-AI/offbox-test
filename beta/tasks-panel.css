@@ -5936,3 +5936,16 @@ button.obx-ix-date { font: inherit; border: 0; cursor: pointer; }
 .obx-ix-bar .obx-ixc { position: relative; height: 24px !important; border: 0 !important; border-radius: 0 !important; clip-path: polygon(0 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 6px)); --olc: rgba(230,230,230,0.16); padding-left: 9px !important; }
 .obx-ix-bar .obx-ixc::after { content: ''; position: absolute; inset: 0; background: var(--olc); clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 6px), 0 0, 1px 1px, 1px calc(100% - 6.41px), 6.41px calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 1px, 1px 1px); pointer-events: none; }
 .obx-ix-bar .obx-ixc.tm.on { --olc: rgba(67,217,255,0.55); }
+
+/* v615: today is unmissable in the date picker */
+#obx-dpick .dp-grid button.td span { color: #FFB800 !important; font-weight: 800; background: rgba(255,184,0,0.12); }
+#obx-dpick .dp-grid button.td span::after { background: #FFB800 !important; clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 6px), 0 0, 2px 2px, 2px calc(100% - 6.83px), 6.83px calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 2px, 2px 2px) !important; }
+#obx-dpick .dp-grid button.td.s span, #obx-dpick .dp-grid button.td.e span, #obx-dpick .dp-grid button.td.one span { color: #0F0F0F !important; }
+#obx-dpick .dp-grid button em { position: absolute; left: 0; right: 0; bottom: -3px; z-index: 2; font: 800 6.5px/1 'IBM Plex Mono', monospace; letter-spacing: 0.6px; font-style: normal; color: #FFB800; text-align: center; pointer-events: none; }
+#obx-dpick .dp-grid > * { height: 34px; }
+/* v615: the bottom strip reads like a ruler: hour lines, half-hour and quarter-hour ticks */
+.obx-daybar .ds-ruler { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    linear-gradient(to right, rgba(255,255,255,0.55) 1px, transparent 1px) 0 0 / 12.5% 100% repeat-x,
+    linear-gradient(to right, rgba(255,255,255,0.42) 1px, transparent 1px) 0 100% / 6.25% 7px repeat-x,
+    linear-gradient(to right, rgba(255,255,255,0.26) 1px, transparent 1px) 0 100% / 3.125% 4px repeat-x; }

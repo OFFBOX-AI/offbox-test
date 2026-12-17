@@ -1827,9 +1827,13 @@ function openDatePick(t, anchor) {
   dpClose();
   DP.id = t.id; DP.tab = t.deadline || !t.start ? 'deadline' : 'start'; DP.ym = (t.deadline || t.start || todayStr()).slice(0, 7);
   const m = document.createElement('div'); m.id = 'obx-dpick'; document.body.appendChild(m); DP.el = m;
-  const place = () => { const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
-    m.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
-    m.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - 6 - h) : r.bottom + 6) + 'px'; };
+  let placed = false;
+  const place = () => {   /* placed once under the date button; later repaints keep it where it is (the bar behind it can re-render) */
+    const w = m.offsetWidth, h = m.offsetHeight;
+    if (!placed) { const a = anchor && anchor.isConnected ? anchor : document.querySelector('.obx-ix-date'); if (!a) return; const r = a.getBoundingClientRect(); if (!r.width) return;
+      m.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+      m.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - 6 - h) : r.bottom + 6) + 'px'; placed = true; return; }
+    const top = parseFloat(m.style.top) || 8; if (top + h > innerHeight - 8) m.style.top = Math.max(8, innerHeight - 8 - h) + 'px'; };
   const save = patch => { const tt = find(DP.id); if (!tt) return; write(tt.id, patch, 'deadline' in patch ? ['deadline'] : []); setTimeout(paint, 0); };
   let drag = null;   // press on a day and drag to another: start to due in one move
   function paint() {
@@ -1843,7 +1847,7 @@ function openDatePick(t, anchor) {
     for (let d = 1; d <= n; d++) { const k = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       const one = S && D && S === D && k === S;
       const c = [k === today ? 'td' : '', one ? 'one' : (k === S ? 's' : '') + (k === D ? ' e' : ''), S && D && k > S && k < D ? 'in' : '', k < today ? 'past' : ''].join(' ').replace(/\s+/g, ' ').trim();
-      cells += `<button type="button" data-day="${k}" class="${c}"><span>${d}</span></button>`; }
+      cells += `<button type="button" data-day="${k}" class="${c}"${k === today ? ' title="Today"' : ''}><span>${d}</span>${k === today ? '<em>TODAY</em>' : ''}</button>`; }
     const tm = DP.tab === 'start' ? tt.startTime || '' : tt.dueTime || '';
     const val = (d, t) => d ? `${esc(fmtDay(d))}${t ? `<em>${esc(t12(t))}</em>` : ''}` : '<u>Set</u>';
     m.innerHTML = `<div class="dp-tabs"><button type="button" data-dt="start" class="${DP.tab === 'start' ? 'on' : ''}"><small>START</small><b>${val(tt.start, tt.startTime)}</b></button><button type="button" data-dt="deadline" class="${DP.tab === 'deadline' ? 'on' : ''}"><small>DUE</small><b>${val(tt.deadline, tt.dueTime)}</b></button></div>
@@ -3704,7 +3708,7 @@ function dayStripPaint(force) {
     const mk = marks.filter(x => x.m >= 540 && x.m < 1020).sort((x, y) => x.m - y.m).map(x => `<button type="button" class="ds-mk ${x.o || 'up'}" data-id="${esc(x.t.id)}" style="left:${((x.m - 540) / 4.8).toFixed(3)}%" title="${esc(t12(x.tm) + ' · ' + x.t.name + ' · ' + nameOf(ownerOf(x.t)) + (x.o === 'done' ? ' · done' : x.o === 'skip' ? ' · skipped' : ''))}"></button>`).join('');
     const hm = m => t12(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
     const ofs = offs.map(w => `<span class="ds-off" style="left:${((w.f - 540) / 4.8).toFixed(3)}%;width:${((w.t - w.f) / 4.8).toFixed(3)}%" title="${esc(w.r + ' · ' + hm(w.f) + ' to ' + hm(w.t))}"><b>OFF</b></span>`).join('');
-    box.innerHTML = `${cells}<span class="dprog"><span class="dhead"></span></span>${ofs}${mk}<span class="dlbl"></span>`;
+    box.innerHTML = `${cells}<span class="ds-ruler"></span><span class="dprog"><span class="dhead"></span></span>${ofs}${mk}<span class="dlbl"></span>`;
   }
   { const g = botGap() + 'px'; if (document.documentElement.style.getPropertyValue('--obx-bgap') !== g) { document.documentElement.style.setProperty('--obx-bgap', g); window.dispatchEvent(new Event('resize')); } }
   const p = Math.max(0, Math.min(100, (now - 540) / 4.8)), pr = box.querySelector('.dprog'), lb = box.querySelector('.dlbl');
