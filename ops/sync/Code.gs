@@ -222,7 +222,7 @@ function syncTick() {
   var rH = Number(Utilities.formatDate(new Date(), 'Asia/Riyadh', 'H')), rD = Number(Utilities.formatDate(new Date(), 'Asia/Riyadh', 'u'));   // u: 1 Mon .. 7 Sun
   var weekend = rD === 5 || rD === 6, busy = !weekend && rH >= 6 && rH < 19;
   var notionNow = isBackupDay() && rH === 3 && minute % 15 === 0;
-  if (!notionNow && !busy && minute % (weekend ? 30 : 15)) return;
+  if (!notionNow && minute % (busy ? 5 : weekend ? 30 : 15)) return;   // light: every 5 min in work hours, 15 min off hours, 30 min at weekends
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return;
   try {
