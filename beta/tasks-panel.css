@@ -5966,3 +5966,7 @@ body.obx-backpick .obx-dlist li.obx-bpli { animation: none !important; box-shado
 #obx-people .obx-dlist li:has(.obx-prio.crit) .bar { background: #FF3B3B !important; }
 .obx-status-menu ~ #obx-prio-menu .nil, #obx-prio-menu button[data-v="P4"] i { box-shadow: 0 0 6px rgba(255,59,59,0.8); }
 @media (prefers-reduced-motion: reduce) { #obx-list .obx-row:has(.obx-prio.crit), #obx-people .obx-dlist li:has(.obx-prio.crit), .obx-prio.crit b { animation: none !important; } }
+/* Critical alarm only on live work: in Backlog and Done the flag stays, still, with no outline or pulse */
+#obx-list #obx-sec-backlog .obx-row:has(.obx-prio.crit), #obx-list #obx-sec-done .obx-row:has(.obx-prio.crit) { animation: none !important; background-image: none !important; box-shadow: none !important; }
+#obx-list #obx-sec-backlog .obx-prio.crit b, #obx-list #obx-sec-done .obx-prio.crit b { animation: none; filter: none; opacity: 0.75; }
+#obx-people .obx-dlist li.k-done:has(.obx-prio.crit) { animation: none !important; box-shadow: none !important; }
