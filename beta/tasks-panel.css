@@ -6066,3 +6066,6 @@ body.obx-backpick .obx-dlist li.obx-bpli { animation: none !important; box-shado
 #obx-today li.obx-morek:hover .tx { color: #E6E6E6; }
 #obx-today li.obx-morek .tx i { font-size: 11px; }
 #obx-today li.obx-morek .bar, #obx-today li.obx-morek::before, #obx-today li.obx-morek::after { display: none !important; }
+
+/* v631: in Today the blocker icon sits just before its word */
+#obx-today .kl .obx-bki { order: 1; margin: 0 3px 0 0; }
