@@ -6052,3 +6052,17 @@ body.obx-backpick .obx-dlist li.obx-bpli { animation: none !important; box-shado
 #obx-today li.obx-unread > .kl { order: 1; margin-left: 5px; }
 /* the page card shrinks smoothly to make room for a notification */
 #obx-wide-in { transition: height 0.25s cubic-bezier(.2,.8,.2,1); }
+
+/* v630: blocker type icons (same icons as the status menu) on the This week chip, the details pill, Today rows and the block form */
+.obx-bki { font-size: 11px; line-height: 1; flex: none; }
+#obx-list .obx-row > .obx-chip .obx-bki { display: block; font-size: 13px; margin: 0 auto 2px; }
+.obx-ix-pill .obx-bki { margin-right: 4px; font-size: 11px; }
+#obx-today .kl .obx-bki { margin-right: 3px; font-size: 10px; vertical-align: -1px; }
+#obx-today .kl .obx-ring { order: 9; }
+.obx-blkform .kinds button i, [data-k] > i.ti { margin-right: 4px; font-size: 11px; }
+/* three per state: the "+ N more" row */
+#obx-today li.obx-morek { cursor: pointer; background: transparent !important; box-shadow: none !important; min-height: 18px; padding: 0 6px; }
+#obx-today li.obx-morek .tx { font: 700 9px/18px 'IBM Plex Mono', monospace; letter-spacing: 0.8px; text-transform: uppercase; color: #7A7A7A; display: inline-flex; align-items: center; gap: 5px; }
+#obx-today li.obx-morek:hover .tx { color: #E6E6E6; }
+#obx-today li.obx-morek .tx i { font-size: 11px; }
+#obx-today li.obx-morek .bar, #obx-today li.obx-morek::before, #obx-today li.obx-morek::after { display: none !important; }

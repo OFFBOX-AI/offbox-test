@@ -125,7 +125,7 @@ const st = {
   presence: {}, myConn: null, focus: null, treeOrder: {}, meetings: [],
   team: LS.get('obx_team', false), side: LS.get('obx_side', 'left'), lastParent: LS.get('obx_last_parent', ''),
   sound: LS.get('obx_sound', true), todayCollapsed: LS.get('obx_today_collapsed', false),
-  order: LS.get('obx_order', []), dragging: false, activity: {}, expanded: new Set(LS.get('obx_expanded', [])), secClosed: Object.assign({ backlog: true }, LS.get('obx_sec_closed', {})), filter: '', plan: { day: '', ids: [], check: {} },
+  order: LS.get('obx_order', []), dragging: false, activity: {}, expanded: new Set(LS.get('obx_expanded', [])), expK: new Set(LS.get('obx_expk', [])), secClosed: Object.assign({ backlog: true }, LS.get('obx_sec_closed', {})), filter: '', plan: { day: '', ids: [], check: {} },
   seen: new Map(), ready: false, loaded: { open: false, closed: false }, rows: new Map(), sections: {}
 };
 
@@ -255,6 +255,7 @@ function mount() {
     const row = e.target.closest('.obx-person'); if (!row) return;
     const em = row.dataset.email; if (typeof haptic === 'function') haptic(6);
     if ((e.target.closest('.obx-pfold') || (e.target.closest('.who') && !e.target.closest('a, button, .obx-tag, .obx-st, .obx-av'))) && e.target.closest('.obx-person') && e.target.closest('.obx-person').querySelector('.obx-pfold')) { const f = new Set(LS.get('obx_pfold', [])); f.has(em) ? f.delete(em) : f.add(em); LS.set('obx_pfold', [...f]); byId('obx-people').dataset.html = ''; renderToday(); paintFoldAll(); return; }
+    { const mk = e.target.closest('[data-more-k]'); if (mk) { e.stopPropagation(); const k2 = mk.dataset.moreK; st.expK.has(k2) ? st.expK.delete(k2) : st.expK.add(k2); LS.set('obx_expk', [...st.expK]); byId('obx-people').dataset.html = ''; renderToday(); return; } }
     if (e.target.closest('[data-more]')) { st.expanded.has(em) ? st.expanded.delete(em) : st.expanded.add(em); LS.set('obx_expanded', [...st.expanded]); byId('obx-people').dataset.html = ''; renderToday(); return; }
     { const kl = e.target.closest('li.k-unblock .kl, li.k-blocked .kl'), li0 = kl && kl.closest('li'), tk = li0 && find(li0.dataset.ub || li0.dataset.id);
       if (tk && hasBlock(tk) && bucket(tk.status) === 'blocked') { e.stopPropagation(); openSolveForm(tk, tk.block.prev && bucket(tk.block.prev) !== 'blocked' ? tk.block.prev : 'ACTIVE', kl, (li0.dataset.ubs || '').split(' ').filter(x => x && x !== tk.id)); return; } }   // press the label to solve it: it goes back to how it was
@@ -1904,7 +1905,7 @@ async function paintInfo(fresh) {
     const html = `
       <div class="obx-ix-title">${iconHTML(t.icon)}<div class="obx-ix-tx"><div class="obx-ix-name" contenteditable="plaintext-only" spellcheck="false" data-ph="Untitled">${esc(t.name)}</div>${crumbHTML(t)}</div></div>
       <div class="obx-ix-bar">
-        <button type="button" class="obx-ix-pill${tyc ? ' ty-' + taskType(t) : ''}${taskType(t) === 'routine' ? (b === 'done' || occOf(t, todayStr()) === 'done' ? ' rt-done' : bucket(t.status) === 'active' ? ' rt-act' : ' rt-todo') : ''}" data-act="status" style="--s:${tyc || COLOR[b]}" title="Status and type">${esc(lbl)}<i class="ti ti-chevron-down"></i></button>${taskType(t) === 'routine' ? `<span class="obx-ix-rep" title="Repeats">${esc(repText(t))}</span>` : ''}
+        <button type="button" class="obx-ix-pill${tyc ? ' ty-' + taskType(t) : ''}${taskType(t) === 'routine' ? (b === 'done' || occOf(t, todayStr()) === 'done' ? ' rt-done' : bucket(t.status) === 'active' ? ' rt-act' : ' rt-todo') : ''}" data-act="status" style="--s:${tyc || COLOR[b]}" title="Status and type">${b === 'blocked' && !typeLbl(t, b) && hasBlock(t) ? blkIcon(t) : ''}${esc(lbl)}<i class="ti ti-chevron-down"></i></button>${taskType(t) === 'routine' ? `<span class="obx-ix-rep" title="Repeats">${esc(repText(t))}</span>` : ''}
         <button type="button" class="obx-ix-date${late ? ' late' : due ? ' today' : ''}${t.deadline ? '' : ' empty'}" data-act="datepick" title="Start and due date"><i class="ti ti-calendar"></i><span>${esc(due0)}</span></button>
         <button type="button" class="obx-ix-pick" data-act="owner" title="Owner">${owner ? `${avatarHTML(canonical(owner), 'sm')}<span>${esc(String(nameOf(canonical(owner)) || '').split(/\s+-\s+|\s+/)[0] || 'Owner')}</span>` : '<span class="ph">Owner</span>'}</button>
         <span class="obx-ix-helpers" title="Helpers">${helpers.map(h => `<button type="button" class="obx-ix-h" data-act="rmhelper" data-email="${esc(h)}" title="${esc(nameOf(h))} (click to remove)">${avatarHTML(h, 'sm')}</button>`).join('')}<button type="button" class="obx-ix-add" data-act="addhelper" title="Add a helper"><i class="ti ti-user-plus"></i></button></span>
@@ -2008,6 +2009,16 @@ function blockOrder(list) {
   }
   return out;
 }
+
+// Today: rows are grouped by state, three per state, the rest behind a "+ N more" row (per person, per state, remembered)
+const STATE_OF = k => ['done', 'rdone', 'rapp'].includes(k) ? 'done' : k === 'routine' ? 'todo' : k;
+const STATE_WORD = { blocked: 'waiting', review: 'to review', active: 'active', parked: 'paused', todo: 'to do', done: 'done', unblock: 'blockers', ub: 'blockers', tomorrow: 'tomorrow', rsent: 'in review' };
+function stateGroups(items) { const out = []; items.forEach(it => { const s = STATE_OF(it.k), g = out.find(x => x.s === s); g ? g.items.push(it) : out.push({ s, items: [it] }); }); return out; }
+function moreRow(key, s, hidden, open, n) {
+  const ids = k => esc(hidden.filter(t => k(t)).map(t => t.id).join(' '));
+  const attrs = open ? '' : ` data-wm="${ids(t => bucket(t.status) === 'blocked')}" data-rvm="${ids(t => !!t.review)}" data-ubm="${s === 'ub' ? esc(hidden.map(t => t.id).join(' ')) : ''}"`;
+  return `<li class="more obx-morek${open ? ' open' : ''}" data-more-k="${esc(key)}"${attrs} title="${esc(open ? 'Show only 3' : hidden.map(t => t.name).join('\n'))}"><span class="tx">${open ? '<i class="ti ti-chevron-up"></i>Show less' : `<i class="ti ti-chevron-down"></i>${n} more ${esc(STATE_WORD[s] || s)}`}</span></li>`;
+}
 function drawBlockLinks() {
   const box = byId('obx-people'); if (!box) return;
   if (!box._blRO) { let r = 0; box._blRO = new ResizeObserver(() => { if (!r) r = requestAnimationFrame(() => { r = 0; drawBlockLinks(); }); }); box._blRO.observe(box);
@@ -2017,15 +2028,15 @@ function drawBlockLinks() {
   const br = box.getBoundingClientRect(), pairs = [];
   // each end is the task's row, or, when that person is folded, their folded card (the coloured lines under the first task)
   const vis = x => x && x.offsetParent, q = sel => [...box.querySelectorAll(sel)].find(vis);
-  const ends = new Set(); box.querySelectorAll('li[data-ub], li.k-unblock[data-id]').forEach(u => (u.dataset.ubs || u.dataset.ub || u.dataset.id).split(' ').forEach(i => i && ends.add(i))); box.querySelectorAll('.obx-flines[data-ub]').forEach(f => f.dataset.ub.split(' ').filter(Boolean).forEach(i => ends.add(i)));
+  const ends = new Set(); box.querySelectorAll('li[data-ub], li.k-unblock[data-id]').forEach(u => (u.dataset.ubs || u.dataset.ub || u.dataset.id).split(' ').forEach(i => i && ends.add(i))); box.querySelectorAll('.obx-flines[data-ub]').forEach(f => f.dataset.ub.split(' ').filter(Boolean).forEach(i => ends.add(i))); box.querySelectorAll('li.more[data-ubm]').forEach(f => f.dataset.ubm.split(' ').filter(Boolean).forEach(i => ends.add(i)));
   const card = em => em && [...box.querySelectorAll(':scope > .obx-person')].find(c => canonical(c.dataset.email) === canonical(em));
   ends.forEach(id => {
     const E = CSS.escape(id);
-    let u = q(`li[data-ub="${E}"], li[data-ubs~="${E}"], li.k-unblock[data-id="${E}"]`) || q(`.obx-flines[data-ub~="${E}"]`);
+    let u = q(`li[data-ub="${E}"], li[data-ubs~="${E}"], li.k-unblock[data-id="${E}"]`) || q(`.obx-flines[data-ub~="${E}"]`) || q(`li.more[data-ubm~="${E}"]`);
     // the waiting end: their row for it, else their folded lines, else (not in their day, or past "+ more") their name line, so no blocker ever loses its line
-    let w = q(`li.k-blocked[data-id="${E}"]`) || q(`li.k-review[data-id="${E}"]`) || q(`.obx-flines[data-w~="${E}"]`) || q(`.obx-flines[data-rv~="${E}"]`), soft = false;   // in review: the line stays, owner's REVIEW row to the blocker's IN REVIEW row
+    let w = q(`li.k-blocked[data-id="${E}"]`) || q(`li.k-review[data-id="${E}"]`) || q(`.obx-flines[data-w~="${E}"]`) || q(`.obx-flines[data-rv~="${E}"]`) || q(`li.more[data-wm~="${E}"]`) || q(`li.more[data-rvm~="${E}"]`), soft = false;   // in review: the line stays, owner's REVIEW row to the blocker's IN REVIEW row
     if (!u || !w || u === w) return;
-    if (w.matches('li.k-review, .obx-flines[data-rv~="' + E + '"]') && !w.matches('.obx-flines[data-w~="' + E + '"]')) { const x = u; u = w; w = x; }   // in review the line turns round: it now runs to the owner, whose move it is
+    if (w.matches('li.k-review, .obx-flines[data-rv~="' + E + '"], li.more[data-rvm~="' + E + '"]') && !w.matches('.obx-flines[data-w~="' + E + '"]')) { const x = u; u = w; w = x; }   // in review the line turns round: it now runs to the owner, whose move it is
     const a = w.getBoundingClientRect(), b = u.getBoundingClientRect(); if (!a.height || !b.height) return;
     const rx = el => (el.classList.contains('obx-flines') || el.classList.contains('who') ? el.parentElement.getBoundingClientRect().right : el.getBoundingClientRect().right) - br.left;
     const pu = u.closest('.obx-person'), pw = w.closest('.obx-person');
@@ -2349,7 +2360,7 @@ function paintRow(el, t) {
   const ed = canEdit(t), n = (t.assigneeEmails || []).length;
   el.title = ed ? '' : (isMine(t) ? 'Shared team task: view only here, change it in Notion' : 'Not your task: view only');
   el.innerHTML = `<span class="obx-grip"></span>
-    <button type="button" class="obx-chip"${ed ? ' title="Change status"' : ' tabindex="-1"'}>${lbl}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
+    <button type="button" class="obx-chip"${ed ? ' title="Change status"' : ' tabindex="-1"'}>${b === 'blocked' && !typeLbl(t, b) && hasBlock(t) ? blkIcon(t) : ''}${lbl}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
     <div class="obx-text">${iconHTML(t.icon)}<div class="obx-tx"><span class="obx-name">${esc(t.name)}</span>${crumbHTML(t)}</div></div>
     <div class="obx-meta">${meetBadgeHTML(t.id)}${due}${mark}<span class="obx-viewers"></span></div>${prioHTML(t)}
     <div class="obx-who" title="${esc(['Owner: ' + nameOf(ownerOf(t)), ...(t.assigneeEmails || []).slice(1).map(e => 'Helper: ' + nameOf(e))].join('\n'))}">${avatarHTML(ownerOf(t), 'owner')}${(t.assigneeEmails || []).slice(1, 4).map(e => avatarHTML(e, 'help')).join('')}</div>`;
@@ -2661,8 +2672,10 @@ function renderToday() {
     else if (dayItems(p, tday).length) {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
-      const showAll = st.expanded.has(p.email), cut = showAll ? items.length : 5;
-      goal = `<ul class="obx-dlist">${items.slice(0, cut).map(({ t, k }) => `<li class="k-${k}${taskType(t) === 'routine' ? ' ty-routine' : ''}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}<span class="kl">${k === 'blocked' ? ringHTML(t) : ''}${k === 'blocked' ? (hasBlock(t) ? esc(blockLabel(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : headLbl(t, k)}</span></li>${solNote(t, k)}`).join('')}${items.length > cut ? `<li class="more" data-more="1"><span class="tx">+ ${items.length - cut} more</span></li>` : ''}</ul>`;
+      const ROW = ({ t, k }) => `<li class="k-${k}${taskType(t) === 'routine' ? ' ty-routine' : ''}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}<span class="kl">${k === 'blocked' ? ringHTML(t) : ''}${k === 'blocked' ? (hasBlock(t) ? blkIcon(t) + esc(blkShort(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : headLbl(t, k)}</span></li>${solNote(t, k)}`;
+      // three per state: each state shows its first 3 rows and a "+ N more" row that opens the rest (and closes them again)
+      goal = `<ul class="obx-dlist">${stateGroups(items).map(g => { const key = p.email + '|' + g.s, all = st.expK.has(key), show = all ? g.items : g.items.slice(0, 3), hid = g.items.slice(show.length);
+        return show.map(ROW).join('') + (g.items.length > 3 ? moreRow(key, g.s, hid.map(i => i.t), all, g.items.length - 3) : ''); }).join('')}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
@@ -2682,11 +2695,12 @@ function renderToday() {
       // A waiting task nobody has in Today is named on the row itself, so the blocker always says what it is for.
       const grp = []; ub.forEach(t => { const k = String((t.block || {}).why || t.name).trim().toLowerCase(); const g = grp.find(x => x.k === k); g ? g.ts.push(t) : grp.push({ k, ts: [t] }); });
       const first = x => String(nameOf(x) || '').split(/\s+/)[0];
-      const rows = grp.map(({ ts }) => { const t = ts[0];
+      const ukey = p.email + '|ub', uall = st.expK.has(ukey), grpS = uall ? grp : grp.slice(0, 3), grpH = grp.slice(grpS.length);
+      const rows = grpS.map(({ ts }) => { const t = ts[0];
         const who = [...new Set(ts.map(x => first(blockedWho(x))).filter(Boolean))], lost = ts.filter(x => !shownIds.has(x.id)).map(x => x.name);
         const em = [who.length ? 'blocking ' + who.join(', ') : '', lost.length ? (lost.length > 1 ? lost.length + ' tasks' : lost[0]) : ''].filter(Boolean).join(' · ');
         return `<li class="k-unblock" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name + (first(blockedWho(x)) ? ' (' + first(blockedWho(x)) + ')' : '')).join('\n'))}"><i class="bar"></i><span class="tx">${esc((t.block || {}).why || t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}${em ? `<em> · ${esc(em)}</em>` : ''}</span><span class="kl">BLOCKER</span></li>`; }).join('');
-      goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
+      goal = `<ul class="obx-dlist obx-ublist">${rows}${grp.length > 3 ? moreRow(ukey, 'ub', grpH.flatMap(g => g.ts), uall, grp.length - 3) : ''}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
     }
     if (rapp.length) {
       const rows = rapp.map(t => `<li class="k-done k-rapp" data-id="${esc(t.id)}" title="${esc(t.name)}: approved"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="obx-solved" title="${esc(t.solved.text || 'Approved')}">${avatarHTML(t.solved.by, 'obx-solav')}SOLVED</span><span class="kl">DONE</span></li>`).join('');
@@ -2704,12 +2718,12 @@ function renderToday() {
     if (folded) {   // folded: their first task, plus one small line for each OTHER task (the first one is already shown)
       const all = allP;
       const first = all[0];
-      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.k === 'unblock' ? ((first.t.block || {}).why || first.t.name) : first.t.name)}</span>${first.k === 'unblock' ? '' : blkNote(first.t, first.k)}<span class="kl">${first.k === 'unblock' ? 'BLOCKER' : first.k === 'blocked' ? (hasBlock(first.t) ? esc(blockLabel(first.t)) : '<span class="nob">NO BLOCKER</span>') : headLbl(first.t, first.k)}</span></li></ul><div class="obx-flines" data-ub="${esc(all.filter(i => i.k === 'unblock').map(i => i.t.id).join(' '))}" data-w="${esc(all.filter(i => i.k === 'blocked').map(i => i.t.id).join(' '))}" data-rv="${esc(all.filter(i => i.k === 'review').map(i => i.t.id).join(' '))}" title="${all.length - 1} more task${all.length === 2 ? '' : 's'} today">${all.slice(1).map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}${all.length > 2 ? `<b>+${all.length - 1}</b>` : ''}</div>` : goal;
+      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.k === 'unblock' ? ((first.t.block || {}).why || first.t.name) : first.t.name)}</span>${first.k === 'unblock' ? '' : blkNote(first.t, first.k)}<span class="kl">${first.k === 'unblock' ? 'BLOCKER' : first.k === 'blocked' ? (hasBlock(first.t) ? blkIcon(first.t) + esc(blkShort(first.t)) : '<span class="nob">NO BLOCKER</span>') : headLbl(first.t, first.k)}</span></li></ul><div class="obx-flines" data-ub="${esc(all.filter(i => i.k === 'unblock').map(i => i.t.id).join(' '))}" data-w="${esc(all.filter(i => i.k === 'blocked').map(i => i.t.id).join(' '))}" data-rv="${esc(all.filter(i => i.k === 'review').map(i => i.t.id).join(' '))}" title="${all.length - 1} more task${all.length === 2 ? '' : 's'} today">${all.slice(1).map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}${all.length > 2 ? `<b>+${all.length - 1}</b>` : ''}</div>` : goal;
     }
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
     const nolog = workday && !d.loginAt && !(off && off.kind === 'off') && riyadhNow().min >= WORK.start;   // a workday, past 9 AM, and no Log In yet
-    return `<div class="obx-person${open ? ' open' : ''}${off && off.kind === 'off' ? ' isoff' : ''}${nolog ? ' nolog' : ''}" data-email="${esc(p.email)}" data-sig="${esc([folded, st.expanded.has(p.email), d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, nolog, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id)), ub.map(t => t.id).join(), blkSig([...ub, ...dayItems(p, tday).map(i => i.t)])].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
+    return `<div class="obx-person${open ? ' open' : ''}${off && off.kind === 'off' ? ' isoff' : ''}${nolog ? ' nolog' : ''}" data-email="${esc(p.email)}" data-sig="${esc([folded, st.expanded.has(p.email), [...st.expK].filter(k => k.startsWith(p.email + '|')).join(), d.loginAt, d.loggedOut, d.blocker, active[p.email], off && off.kind, wgdN, nolog, JSON.stringify(dayItems(p, tday).map(i => i.k + i.t.id)), ub.map(t => t.id).join(), blkSig([...ub, ...dayItems(p, tday).map(i => i.t)])].join('|'))}"${off && off.kind === 'off' ? ' data-off="1"' : ''}>
       ${avatarHTML(p.email)}<div class="obx-pbody"><div class="who">${canFold ? `<button type="button" class="obx-pfold${folded ? ' on' : ''}" title="${folded ? 'Show all their tasks' : 'Fold'}"><i class="ti ti-chevron-down"></i></button>` : '<span class="obx-pfold-sp"></span>'}<span class="nm">${esc(p.name)}</span>${tags}${pillS}</div>${off && off.kind === 'off' ? `<div class="obx-offwhy"><i class="ti ti-beach"></i><span title="${esc(off.reason || off.legacy || 'Time off')}">${esc(off.reason || off.legacy || 'Time off')}</span>${off.full ? '' : `<em>back ${esc(t12(off.to))}</em>`}${isMeEmail(p.email) ? '<button type="button" class="obx-backbtn" title="End your time off now"><i class="ti ti-arrow-back-up"></i>I\'m back</button>' : ''}</div>` : ''}${meetChipsHTML(p.email)}${goal}${doing}</div></div>`;
   }).join('');
   const prev = {}; [...box.children].forEach(c => { prev[c.dataset.email] = c.dataset.sig; });
@@ -2896,6 +2910,9 @@ function setTaskType(t, nt, extra) {
   write(t.id, patch, Object.keys(patch));
   toast(nt === 'work' ? 'Now a work task' : nt === 'milestone' ? 'Now a milestone' : 'Now a routine');
 }
+// one icon per blocker type, used everywhere a blocker shows (Today, This week, the details pill, the block form, the menu)
+const blkIcon = t => `<i class="ti ${MENU_IC[blockKind(t)] || 'ti-hourglass-high'} obx-bki" aria-hidden="true"></i>`;
+const blkShort = t => String(blockLabel(t)).replace(/^NEEDS /, '');   // the icon already says it; Today keeps the row for the task name
 const MENU_IC = { TODO: 'ti-circle-dashed', ACTIVE: 'ti-player-play-filled', PARKED: 'ti-player-pause-filled', DONE: 'ti-circle-check-filled', Backlog: 'ti-archive', review: 'ti-eye', changes: 'ti-arrow-back-up', decision: 'ti-scale', dependency: 'ti-link', waiting: 'ti-hourglass-high' };   // one icon per status in the menu
 function openMenu(id, anchor, blockOnly) {
   { const t = find(id); if (!t || !canEdit(t)) { scheduleRender(); return; } }
@@ -7703,7 +7720,7 @@ function openBlockForm(t, status, anchor, kindKey) {
   const ppl = (st.people || []).filter(p => canonical(p.email) !== me && canonical(p.email) !== owner);   // who it waits on: anyone on the team but you and the task's owner (a task can't wait on the person it blocks)
   const m = document.createElement('div'); m.id = 'obx-bform';
   m.innerHTML = `<div class="h"><i class="ti ti-hand-stop"></i><span>Blocked: ${esc(t.name)}</span></div>
-    <div class="l">What kind</div><div class="kinds">${BLOCK_KINDS.map(x => `<button type="button" data-k="${x.k}" title="${esc(x.hint)}"${x.k === kind ? ' class="on"' : ''}>${esc(x.label)}</button>`).join('')}</div>
+    <div class="l">What kind</div><div class="kinds">${BLOCK_KINDS.map(x => `<button type="button" data-k="${x.k}" title="${esc(x.hint)}"${x.k === kind ? ' class="on"' : ''}><i class="ti ${MENU_IC[x.k]}"></i>${esc(x.label)}</button>`).join('')}</div>
     <div class="l">Who can unblock it</div><div class="ppl">${ppl.map(p => `<button type="button" data-who="${esc(p.email)}" title="${esc(nameOf(p.email))}"${canonical(who) === canonical(p.email) ? ' class="on"' : ''}>${avatarHTML(p.email, 'sm')}<span>${esc(String(nameOf(p.email)).split(/\s+/)[0])}</span></button>`).join('')}</div>
     <div class="l">How to unblock it <em class="req">required</em></div><input type="text" class="why" maxlength="1500" placeholder="e.g. Rakan sends the Q1 numbers" value="${esc((t.block && (t.block || {}).why) || '')}">
     <div class="f"><button type="button" class="x" data-a="cancel">Cancel</button><button type="button" class="go" data-a="save" disabled><i class="ti ti-check"></i>Block it</button></div>`;
