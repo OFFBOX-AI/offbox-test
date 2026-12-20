@@ -7942,7 +7942,8 @@ function paintComments() {
       cmAnim(box, () => { const m = !box.classList.contains('min'); setMin(m); if (full()) setFull(false); }); };
     {
       const apply = h => { cmLayout(); const par = box.parentElement.getBoundingClientRect().height, top = parseFloat(box.style.getPropertyValue('--cmtop')) || 64; if (h && par > 200) h = Math.min(h, par - top); box.style.setProperty('--cmh', h ? h + 'px' : ''); cmLayout(); };
-      apply(LS.get('obx_cmts_h', 0));
+      // on load the page always gets the room: comments open at most at 40% of the panel (drag them up to read more)
+      requestAnimationFrame(() => { const par = box.parentElement.getBoundingClientRect().height, h0 = LS.get('obx_cmts_h', 0); apply(h0 && par > 200 ? Math.min(h0, Math.round(par * 0.4)) : h0); });
       hd.addEventListener('pointerdown', e => {
         if (e.button !== 0 || e.target.closest('button')) return; e.preventDefault(); hd.setPointerCapture(e.pointerId);
         const y0 = e.clientY, r0 = box.getBoundingClientRect(), par = box.parentElement.getBoundingClientRect().height, top = parseFloat(box.style.getPropertyValue('--cmtop')) || 64; let moved = false; const pts = [[e.timeStamp, e.clientY]];
@@ -7974,7 +7975,7 @@ function paintComments() {
       if (window.ResizeObserver) new ResizeObserver(() => cmLayout()).observe(box);
       hd.addEventListener('dblclick', e => { if (!e.target.closest('button')) { LS.set('obx_cmts_h', 0); apply(0); } });
     }
-    document.body.classList.toggle('obx-cm-full', !!LS.get('obx_cm_full', false)); cmFullBtn(box);
+    document.body.classList.remove('obx-cm-full'); LS.set('obx_cm_full', false); cmFullBtn(box);   // never start with comments covering the page
     box.querySelector('.obx-cmts-l').addEventListener('click', cmAction);
   } else if (box.parentNode !== body || box.nextElementSibling) body.appendChild(box);
   const list = CM.list.filter(c => !c.deleted).sort((a, b) => ((a.at && a.at.seconds) || 0) - ((b.at && b.at.seconds) || 0));
