@@ -2014,10 +2014,12 @@ function blockOrder(list) {
 const STATE_OF = k => ['done', 'rdone', 'rapp'].includes(k) ? 'done' : k === 'routine' ? 'todo' : k;
 const STATE_WORD = { blocked: 'waiting', review: 'to review', active: 'active', parked: 'paused', todo: 'to do', done: 'done', unblock: 'blockers', ub: 'blockers', tomorrow: 'tomorrow', rsent: 'in review' };
 function stateGroups(items) { const out = []; items.forEach(it => { const s = STATE_OF(it.k), g = out.find(x => x.s === s); g ? g.items.push(it) : out.push({ s, items: [it] }); }); return out; }
+// put the "+N" block inside the last shown row (it sits in the gutter beside it, so it takes no row of its own)
+function tuck(rows, more) { if (!more) return rows; const a = rows.lastIndexOf('<li class="'), b = a < 0 ? -1 : rows.indexOf('</li>', a); return b < 0 ? rows + more : rows.slice(0, b) + more + rows.slice(b); }
 function moreRow(key, s, hidden, open, n) {
   const ids = k => esc(hidden.filter(t => k(t)).map(t => t.id).join(' '));
   const attrs = open ? '' : ` data-wm="${ids(t => bucket(t.status) === 'blocked')}" data-rvm="${ids(t => !!t.review)}" data-ubm="${s === 'ub' ? esc(hidden.map(t => t.id).join(' ')) : ''}"`;
-  return `<li class="more obx-morek${open ? ' open' : ''}" data-more-k="${esc(key)}"${attrs} style="--mc:${({ blocked: '#FFB800', ub: '#FFB800', review: '#FFB800', active: '#43D9FF', done: '#39D98A', parked: '#9A9A9A' })[s] || '#BDBDBD'}" title="${esc(open ? 'Show only 3' : n + ' more ' + (STATE_WORD[s] || s) + ':\n' + hidden.map(t => t.name).join('\n'))}"><span class="tx">${open ? '<i class="ti ti-chevron-up"></i>less' : `+${n}<i class="ti ti-chevron-down"></i>`}</span></li>`;
+  return `<span class="more obx-morek${open ? ' open' : ''}" data-more-k="${esc(key)}"${attrs} style="--mc:${({ blocked: '#FFB800', ub: '#FFB800', review: '#FFB800', active: '#43D9FF', done: '#39D98A', parked: '#9A9A9A' })[s] || '#BDBDBD'}" title="${esc(open ? 'Show only 3' : n + ' more ' + (STATE_WORD[s] || s) + ':\n' + hidden.map(t => t.name).join('\n'))}"><span class="tx">${open ? '<i class="ti ti-chevron-up"></i>less' : `+${n}<i class="ti ti-chevron-down"></i>`}</span></span>`;
 }
 function drawBlockLinks() {
   const box = byId('obx-people'); if (!box) return;
@@ -2028,15 +2030,15 @@ function drawBlockLinks() {
   const br = box.getBoundingClientRect(), pairs = [];
   // each end is the task's row, or, when that person is folded, their folded card (the coloured lines under the first task)
   const vis = x => x && x.offsetParent, q = sel => [...box.querySelectorAll(sel)].find(vis);
-  const ends = new Set(); box.querySelectorAll('li[data-ub], li.k-unblock[data-id]').forEach(u => (u.dataset.ubs || u.dataset.ub || u.dataset.id).split(' ').forEach(i => i && ends.add(i))); box.querySelectorAll('.obx-flines[data-ub]').forEach(f => f.dataset.ub.split(' ').filter(Boolean).forEach(i => ends.add(i))); box.querySelectorAll('li.more[data-ubm]').forEach(f => f.dataset.ubm.split(' ').filter(Boolean).forEach(i => ends.add(i)));
+  const ends = new Set(); box.querySelectorAll('li[data-ub], li.k-unblock[data-id]').forEach(u => (u.dataset.ubs || u.dataset.ub || u.dataset.id).split(' ').forEach(i => i && ends.add(i))); box.querySelectorAll('.obx-flines[data-ub]').forEach(f => f.dataset.ub.split(' ').filter(Boolean).forEach(i => ends.add(i))); box.querySelectorAll('.obx-morek[data-ubm]').forEach(f => f.dataset.ubm.split(' ').filter(Boolean).forEach(i => ends.add(i)));
   const card = em => em && [...box.querySelectorAll(':scope > .obx-person')].find(c => canonical(c.dataset.email) === canonical(em));
   ends.forEach(id => {
     const E = CSS.escape(id);
-    let u = q(`li[data-ub="${E}"], li[data-ubs~="${E}"], li.k-unblock[data-id="${E}"]`) || q(`.obx-flines[data-ub~="${E}"]`) || q(`li.more[data-ubm~="${E}"]`);
+    let u = q(`li[data-ub="${E}"], li[data-ubs~="${E}"], li.k-unblock[data-id="${E}"]`) || q(`.obx-flines[data-ub~="${E}"]`) || q(`.obx-morek[data-ubm~="${E}"]`);
     // the waiting end: their row for it, else their folded lines, else (not in their day, or past "+ more") their name line, so no blocker ever loses its line
-    let w = q(`li.k-blocked[data-id="${E}"]`) || q(`li.k-review[data-id="${E}"]`) || q(`.obx-flines[data-w~="${E}"]`) || q(`.obx-flines[data-rv~="${E}"]`) || q(`li.more[data-wm~="${E}"]`) || q(`li.more[data-rvm~="${E}"]`), soft = false;   // in review: the line stays, owner's REVIEW row to the blocker's IN REVIEW row
+    let w = q(`li.k-blocked[data-id="${E}"]`) || q(`li.k-review[data-id="${E}"]`) || q(`.obx-flines[data-w~="${E}"]`) || q(`.obx-flines[data-rv~="${E}"]`) || q(`.obx-morek[data-wm~="${E}"]`) || q(`.obx-morek[data-rvm~="${E}"]`), soft = false;   // in review: the line stays, owner's REVIEW row to the blocker's IN REVIEW row
     if (!u || !w || u === w) return;
-    if (w.matches('li.k-review, .obx-flines[data-rv~="' + E + '"], li.more[data-rvm~="' + E + '"]') && !w.matches('.obx-flines[data-w~="' + E + '"]')) { const x = u; u = w; w = x; }   // in review the line turns round: it now runs to the owner, whose move it is
+    if (w.matches('li.k-review, .obx-flines[data-rv~="' + E + '"], .obx-morek[data-rvm~="' + E + '"]') && !w.matches('.obx-flines[data-w~="' + E + '"]')) { const x = u; u = w; w = x; }   // in review the line turns round: it now runs to the owner, whose move it is
     const a = w.getBoundingClientRect(), b = u.getBoundingClientRect(); if (!a.height || !b.height) return;
     const rx = el => (el.classList.contains('obx-flines') || el.classList.contains('who') ? el.parentElement.getBoundingClientRect().right : el.getBoundingClientRect().right) - br.left;
     const pu = u.closest('.obx-person'), pw = w.closest('.obx-person');
@@ -2675,7 +2677,7 @@ function renderToday() {
       const ROW = ({ t, k }) => `<li class="k-${k}${taskType(t) === 'routine' ? ' ty-routine' : ''}${k === 'blocked' ? bkCls(t) : ''}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}<span class="kl">${k === 'blocked' ? ringHTML(t) : ''}${k === 'blocked' ? (hasBlock(t) ? blkIcon(t) + esc(blkShort(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : headLbl(t, k)}</span></li>${solNote(t, k)}`;
       // three per state: each state shows its first 3 rows and a "+ N more" row that opens the rest (and closes them again)
       goal = `<ul class="obx-dlist">${stateGroups(items).map(g => { const key = p.email + '|' + g.s, all = st.expK.has(key), show = all ? g.items : g.items.slice(0, 3), hid = g.items.slice(show.length);
-        return show.map(ROW).join('') + (g.items.length > 3 ? moreRow(key, g.s, hid.map(i => i.t), all, g.items.length - 3) : ''); }).join('')}</ul>`;
+        return tuck(show.map(ROW).join(''), g.items.length > 3 ? moreRow(key, g.s, hid.map(i => i.t), all, g.items.length - 3) : ''); }).join('')}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
@@ -2700,7 +2702,7 @@ function renderToday() {
         const who = [...new Set(ts.map(x => first(blockedWho(x))).filter(Boolean))], lost = ts.filter(x => !shownIds.has(x.id)).map(x => x.name);
         const em = [who.length ? 'blocking ' + who.join(', ') : '', lost.length ? (lost.length > 1 ? lost.length + ' tasks' : lost[0]) : ''].filter(Boolean).join(' · ');
         return `<li class="k-unblock${bkCls(t)}" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name + (first(blockedWho(x)) ? ' (' + first(blockedWho(x)) + ')' : '')).join('\n'))}"><i class="bar"></i><span class="tx">${esc((t.block || {}).why || t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}${em ? `<em> · ${esc(em)}</em>` : ''}</span><span class="kl">BLOCKER</span></li>`; }).join('');
-      goal = `<ul class="obx-dlist obx-ublist">${rows}${grp.length > 3 ? moreRow(ukey, 'ub', grpH.flatMap(g => g.ts), uall, grp.length - 3) : ''}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
+      goal = `<ul class="obx-dlist obx-ublist">${tuck(rows, grp.length > 3 ? moreRow(ukey, 'ub', grpH.flatMap(g => g.ts), uall, grp.length - 3) : '')}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
     }
     if (rapp.length) {
       const rows = rapp.map(t => `<li class="k-done k-rapp" data-id="${esc(t.id)}" title="${esc(t.name)}: approved"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="obx-solved" title="${esc(t.solved.text || 'Approved')}">${avatarHTML(t.solved.by, 'obx-solav')}SOLVED</span><span class="kl">DONE</span></li>`).join('');

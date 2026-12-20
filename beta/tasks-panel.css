@@ -6088,16 +6088,17 @@ html body .obx-menu .obx-mchip[data-s*="|"].cur, html body .obx-menu .obx-mchip[
 html body #obx-people .obx-dlist li.k-blocked[class*="bk-"], html body #obx-people .obx-dlist li.k-unblock[class*="bk-"], html body .obx-fold1 li.k-blocked[class*="bk-"], html body .obx-fold1 li.k-unblock[class*="bk-"] { --k: var(--bk); background-image: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--bk) 16%, transparent) 0 12px, color-mix(in srgb, var(--bk) 5%, transparent) 12px 24px) !important; }
 html body #obx-people .obx-dlist li[class*="bk-"] .bar, html body .obx-fold1 li[class*="bk-"] .bar { background: var(--bk) !important; }
 html body #obx-people .obx-dlist li.k-blocked[class*="bk-"] .kl, html body .obx-fold1 li.k-blocked[class*="bk-"] .kl { color: var(--bk) !important; }
-html body #obx-people .obx-dlist li.k-unblock[class*="bk-"] .kl, html body .obx-dlist li.k-unblock[class*="bk-"] .kl, html body .obx-fold1 li.k-unblock[class*="bk-"] .kl { background-color: var(--bk) !important; }
+html body .obx-fold1 li.k-unblock[class*="bk-"] .kl { background-color: var(--bk) !important; }
 html body .obx-row.flk:has(> .obx-chip[class*="bk-"]), html body .obx-row.flkr:has(> .obx-chip[class*="bk-"]) { background-image: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--bk) 7%, transparent) 0 12px, transparent 12px 24px) !important; }
 
 /* v637 visual fixes: Today "waiting on you" rows show their timer clearly (no yellow block behind it); the comments panel is solid, so the page does not show through it */
 html body #obx-people .obx-dlist li.k-unblock .kl { background: none !important; padding: 0 !important; animation: none !important; }
 html body #obx-info-body > .obx-cmts, html body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: #0C0C0C !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
-/* v638 "+N more" takes no row: a small timer-style block in the left gutter (under the avatar), level with the last shown row, in that state's colour */
-html body #obx-today li.obx-morek { position: absolute !important; left: 4px; width: 50px; margin-top: -25px !important; padding: 0 !important; min-height: 0 !important; height: 18px; display: flex; justify-content: center; z-index: 2; }
-html body #obx-today li.obx-morek .tx { display: inline-flex !important; align-items: center; gap: 2px; padding: 1px 6px; border-radius: 2px; font: 600 10px/16px 'IBM Plex Mono', monospace !important; letter-spacing: 0 !important; text-transform: none !important;
-  color: var(--mc, #BDBDBD) !important; background: color-mix(in srgb, var(--mc, #BDBDBD) 12%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--mc, #BDBDBD) 50%, transparent); }
-html body #obx-today li.obx-morek:hover .tx { background: color-mix(in srgb, var(--mc, #BDBDBD) 24%, transparent); color: #fff !important; }
-html body #obx-today li.obx-morek .tx i { font-size: 10px; }
+/* v639 "+N more" takes no row: a small timer-style block in the gutter under the avatar, level with the third row, in that state's colour */
+html body #obx-today .obx-dlist > li:has(> .obx-morek) { position: relative !important; overflow: visible !important; }
+html body #obx-today .obx-morek { position: absolute; right: calc(100% + 6px); top: 50%; transform: translateY(-50%); cursor: pointer; z-index: 3; display: flex; }
+html body #obx-today .obx-morek .tx { display: inline-flex !important; align-items: center; gap: 2px; padding: 1px 5px; border-radius: 2px; white-space: nowrap; font: 600 10px/16px 'IBM Plex Mono', monospace !important; letter-spacing: 0 !important; text-transform: none !important;
+  color: var(--mc, #BDBDBD) !important; background: color-mix(in srgb, var(--mc, #BDBDBD) 12%, #141414); box-shadow: 0 0 0 1px color-mix(in srgb, var(--mc, #BDBDBD) 50%, transparent); }
+html body #obx-today .obx-morek:hover .tx { background: color-mix(in srgb, var(--mc, #BDBDBD) 26%, #141414); color: #fff !important; }
+html body #obx-today .obx-morek .tx i { font-size: 10px; }
