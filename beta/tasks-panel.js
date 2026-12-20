@@ -2678,7 +2678,7 @@ function renderToday() {
       const ROW = ({ t, k }) => `<li class="k-${k}${taskType(t) === 'routine' ? ' ty-routine' : ''}${k === 'blocked' ? bkCls(t) : ''}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}<span class="kl">${k === 'blocked' ? ringHTML(t) : ''}${k === 'blocked' ? (hasBlock(t) ? blkIcon(t) + esc(blkShort(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : headLbl(t, k)}</span></li>${solNote(t, k)}`;
       // three per state: each state shows its first 3 rows and a "+ N more" row that opens the rest (and closes them again)
       goal = `<ul class="obx-dlist">${stateGroups(items).map(g => { const key = p.email + '|' + g.s, all = st.expK.has(key), show = all ? g.items : g.items.slice(0, 3), hid = g.items.slice(show.length);
-        return tuck(show.map(ROW).join(''), g.items.length > 3 ? moreRow(key, g.s, hid.map(i => i.t), all, g.items.length - 3) : ''); }).join('')}</ul>`;
+        return tuck(show.map((it, i) => i >= 3 ? ROW(it).replace('<li class="', '<li class="obx-xtra ') : ROW(it)).join(''), g.items.length > 3 ? moreRow(key, g.s, hid.map(i => i.t), all, g.items.length - 3) : ''); }).join('')}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';

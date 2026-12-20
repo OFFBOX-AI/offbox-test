@@ -6107,3 +6107,11 @@ html body #obx-today .obx-morek .tx i { font-size: 10px; }
 html body #obx-today .obx-morek { top: 0 !important; bottom: 0 !important; transform: none !important; align-items: stretch; }
 html body #obx-today .obx-morek .tx { height: 100%; box-sizing: border-box; padding: 0 6px !important; }
 html body #obx-today .obx-morek { width: 42px; } html body #obx-today .obx-morek .tx { width: 100%; justify-content: center; }
+
+/* v642 clear open state: the +N block fills with its colour (dark text), and the extra rows slide in with a dotted rail in the gutter */
+html body #obx-today .obx-morek.open .tx { background: var(--mc, #BDBDBD) !important; color: #0F0F0F !important; box-shadow: 0 0 0 1px var(--mc, #BDBDBD), 0 0 10px color-mix(in srgb, var(--mc, #BDBDBD) 45%, transparent) !important; font-weight: 800 !important; }
+html body #obx-today .obx-morek.open:hover .tx { filter: brightness(1.1); color: #0F0F0F !important; }
+html body #obx-today .obx-dlist > li.obx-xtra { position: relative; overflow: visible !important; animation: obxXtraIn .22s ease-out both; }
+html body #obx-today .obx-dlist > li.obx-xtra::after { content: '' !important; display: block !important; position: absolute; left: -27px; top: -2px; bottom: -2px; width: 0; border-left: 2px dotted color-mix(in srgb, var(--k, #BDBDBD) 70%, transparent); background: none !important; clip-path: none !important; opacity: 1 !important; }
+@keyframes obxXtraIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { html body #obx-today .obx-dlist > li.obx-xtra { animation: none; } }
