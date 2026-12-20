@@ -6069,3 +6069,11 @@ body.obx-backpick .obx-dlist li.obx-bpli { animation: none !important; box-shado
 
 /* v631: in Today the blocker icon sits just before its word */
 #obx-today .kl .obx-bki { order: 1; margin: 0 3px 0 0; }
+
+/* v633 the blocker's status menu: one button, Ready for review */
+.obx-menu.obx-rvmenu { display: flex; flex-direction: column; gap: 8px; padding: 10px; min-width: 210px; }
+.obx-rvmenu .obx-rvm-h { display: flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: .04em; color: #bdbdbd; text-transform: uppercase; }
+.obx-rvmenu .obx-rvm-h .ti { color: #FF9F43; font-size: 14px; }
+.obx-rvmenu .obx-rvm-b { width: 100%; justify-content: center; gap: 6px; padding: 9px 12px; font-size: 12px; font-weight: 700; }
+.obx-rvmenu .obx-rvm-b .ti { font-size: 15px; }
+.obx-rvmenu .obx-rvm-n { font-size: 10px; color: #7a7a7a; text-align: center; }

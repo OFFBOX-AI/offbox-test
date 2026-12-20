@@ -2919,7 +2919,22 @@ function openMenu(id, anchor, blockOnly) {
   closeMenu(true);
   let t = find(id); if (!t) return;
   // the person a task waits on gets only their part: hand it back for review. No statuses, types or trash on someone else's blocked task
-  if (bucket(t.status) === 'blocked' && t.block && t.block.by && isMeEmail(canonical(t.block.by)) && !isOwner(t)) { openSolveForm(t, 'TODO', anchor, null, { review: true }); return; }
+  if (bucket(t.status) === 'blocked' && t.block && t.block.by && isMeEmail(canonical(t.block.by)) && !isOwner(t)) {
+    const now = Date.now(), last = st._rvOpen || {};
+    if (last.id === id && now - last.at < 500) { st._rvOpen = null; openSolveForm(t, 'TODO', anchor, null, { review: true }); return; }   // double click the status: straight to the review form
+    st._rvOpen = { id, at: now };
+    const m = document.createElement('div'); m.className = 'obx-menu obx-status-menu obx-rvmenu'; m.id = 'obx-menu';
+    m.innerHTML = `<div class="obx-rvm-h"><i class="ti ${MENU_IC[blockKind(t)] || 'ti-lock'}"></i>${esc(nameOf(ownerOf(t)).split(/\s+/)[0])} is waiting on you</div>
+      <button type="button" data-a="rv" class="obx-chip obx-mchip obx-rvm-b" style="--s:#43D9FF"><i class="ti ti-eye-check"></i>READY FOR REVIEW</button>
+      <div class="obx-rvm-n">Tip: double click the status to skip this</div>`;
+    document.body.appendChild(m);
+    const r = anchor && anchor.isConnected ? anchor.getBoundingClientRect() : { left: innerWidth / 2 - 100, bottom: innerHeight / 3, top: innerHeight / 3 };
+    m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
+    m.style.top = (r.bottom + 4 + m.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - 4 - m.offsetHeight) : r.bottom + 4) + 'px';
+    setFocus(id);
+    m.onclick = e => { if (!e.target.closest('[data-a="rv"]')) return; const tt = find(id); closeMenu(true); if (tt) openSolveForm(tt, 'TODO', anchor, null, { review: true }); };
+    setTimeout(() => { document.addEventListener('click', outside, true); document.addEventListener('keydown', menuKey, true); }, 0);
+    return; }
   let pv = null, dr = null;   // the type being looked at (a preview: nothing is saved until a status is picked or SET AS ROUTINE is pressed) and its draft settings
   const m = document.createElement('div'); m.className = 'obx-menu'; m.id = 'obx-menu';
   m.classList.add('obx-status-menu');
