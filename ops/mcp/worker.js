@@ -1618,6 +1618,16 @@ export default {
     if (parts[0] === 'site' && parts[1] === 'log' && req.method === 'POST') return siteLog(req, env);
     const o = await oauth(req, env, url, parts); if (o) return o;
     if (parts[0] !== 'mcp') return new Response('OFF BOX Ops connector. Add ' + url.origin + '/mcp in your AI app as a custom connector and sign in with your OFF BOX Google account.', { status: 200 });
+    if (req.method === 'GET' && !req.headers.get('authorization') && /text\/html/.test(req.headers.get('accept') || '')) {   // opened in a browser: show how to connect instead of raw JSON
+      const u = url.origin + '/mcp';
+      return H(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OFF BOX Ops connector</title><link rel="icon" href="/icon.png"><style>body{margin:0;background:#0F0F0F;color:#E6E6E6;font:15px/1.6 'IBM Plex Sans',system-ui,sans-serif}main{max-width:640px;margin:48px auto;padding:0 20px}h1{font:700 14px 'IBM Plex Mono',monospace;letter-spacing:2px;color:#43D9FF;margin:0 0 6px}h2{font:700 12px 'IBM Plex Mono',monospace;letter-spacing:1.5px;color:#FFB800;margin:28px 0 8px}p{margin:6px 0;color:#BDBDBD}code,pre{font:13px 'IBM Plex Mono',monospace;background:#1A1A1A;border:1px solid #2A2A2A;color:#F2F2F2}code{padding:2px 6px}pre{padding:10px 12px;white-space:pre-wrap;word-break:break-all;margin:6px 0}ol{padding-left:20px;margin:6px 0}li{margin:4px 0}.n{color:#7A7A7A;font-size:13px;margin-top:28px}</style></head><body><main>
+<h1>OFF BOX OPS · AI CONNECTOR</h1><p>This address is for your AI app, not for the browser. Add it in your AI app, then sign in with your OFF BOX Google account (the one you use on the Ops site).</p>
+<h2>CONNECTOR ADDRESS</h2><pre>${u}</pre>
+<h2>CLAUDE</h2><ol><li>Settings &rsaquo; Connectors &rsaquo; Add custom connector.</li><li>Name it <code>OFF BOX Ops</code>, paste the address above, then Connect.</li><li>Sign in with your OFF BOX Google account.</li></ol>
+<h2>CODEX (terminal, on your own computer)</h2><pre>codex mcp add offbox-ops --url ${u}
+codex mcp login offbox-ops</pre><p>A browser opens: sign in with your OFF BOX Google account. Restart Codex, then type <code>/mcp</code> to check it is listed.</p>
+<p class="n">Use your own Google account only. A shared AI account set up with one person's sign-in makes everyone on it act as that person.</p></main></body></html>`);
+    }
     let me = null;
     const auth = req.headers.get('authorization') || '';
     if (/^Bearer\s+/i.test(auth)) { const t = await unseal(env, auth.replace(/^Bearer\s+/i, ''), 'at'); if (t) me = await personByEmail(env, t.e); }
