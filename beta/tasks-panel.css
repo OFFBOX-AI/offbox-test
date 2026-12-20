@@ -6094,3 +6094,10 @@ html body .obx-row.flk:has(> .obx-chip[class*="bk-"]), html body .obx-row.flkr:h
 /* v637 visual fixes: Today "waiting on you" rows show their timer clearly (no yellow block behind it); the comments panel is solid, so the page does not show through it */
 html body #obx-people .obx-dlist li.k-unblock .kl { background: none !important; padding: 0 !important; animation: none !important; }
 html body #obx-info-body > .obx-cmts, html body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: #0C0C0C !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* v638 "+N more" takes no row: a small timer-style block in the left gutter (under the avatar), level with the last shown row, in that state's colour */
+html body #obx-today li.obx-morek { position: absolute !important; left: 4px; width: 50px; margin-top: -25px !important; padding: 0 !important; min-height: 0 !important; height: 18px; display: flex; justify-content: center; z-index: 2; }
+html body #obx-today li.obx-morek .tx { display: inline-flex !important; align-items: center; gap: 2px; padding: 1px 6px; border-radius: 2px; font: 600 10px/16px 'IBM Plex Mono', monospace !important; letter-spacing: 0 !important; text-transform: none !important;
+  color: var(--mc, #BDBDBD) !important; background: color-mix(in srgb, var(--mc, #BDBDBD) 12%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--mc, #BDBDBD) 50%, transparent); }
+html body #obx-today li.obx-morek:hover .tx { background: color-mix(in srgb, var(--mc, #BDBDBD) 24%, transparent); color: #fff !important; }
+html body #obx-today li.obx-morek .tx i { font-size: 10px; }
