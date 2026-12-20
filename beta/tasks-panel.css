@@ -6102,3 +6102,7 @@ html body #obx-today .obx-morek .tx { display: inline-flex !important; align-ite
   color: var(--mc, #BDBDBD) !important; background: color-mix(in srgb, var(--mc, #BDBDBD) 12%, #141414); box-shadow: 0 0 0 1px color-mix(in srgb, var(--mc, #BDBDBD) 50%, transparent); }
 html body #obx-today .obx-morek:hover .tx { background: color-mix(in srgb, var(--mc, #BDBDBD) 26%, #141414); color: #fff !important; }
 html body #obx-today .obx-morek .tx i { font-size: 10px; }
+
+/* v640 the +N block fills the row height, beside the third row, open or closed */
+html body #obx-today .obx-morek { top: 0 !important; bottom: 0 !important; transform: none !important; align-items: stretch; }
+html body #obx-today .obx-morek .tx { height: 100%; box-sizing: border-box; padding: 0 6px !important; }

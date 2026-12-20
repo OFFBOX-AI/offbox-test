@@ -2015,10 +2015,11 @@ const STATE_OF = k => ['done', 'rdone', 'rapp'].includes(k) ? 'done' : k === 'ro
 const STATE_WORD = { blocked: 'waiting', review: 'to review', active: 'active', parked: 'paused', todo: 'to do', done: 'done', unblock: 'blockers', ub: 'blockers', tomorrow: 'tomorrow', rsent: 'in review' };
 function stateGroups(items) { const out = []; items.forEach(it => { const s = STATE_OF(it.k), g = out.find(x => x.s === s); g ? g.items.push(it) : out.push({ s, items: [it] }); }); return out; }
 // put the "+N" block inside the last shown row (it sits in the gutter beside it, so it takes no row of its own)
-function tuck(rows, more) { if (!more) return rows; const a = rows.lastIndexOf('<li class="'), b = a < 0 ? -1 : rows.indexOf('</li>', a); return b < 0 ? rows + more : rows.slice(0, b) + more + rows.slice(b); }
+// always inside the THIRD row, open or closed: the button never moves
+function tuck(rows, more) { if (!more) return rows; let a = -1; for (let i = 0; i < 3; i++) { const j = rows.indexOf('<li class="k-', a + 1); if (j < 0) break; a = j; } const b = a < 0 ? -1 : rows.indexOf('</li>', a); return b < 0 ? rows + more : rows.slice(0, b) + more + rows.slice(b); }
 function moreRow(key, s, hidden, open, n) {
   const ids = k => esc(hidden.filter(t => k(t)).map(t => t.id).join(' '));
-  const attrs = open ? '' : ` data-wm="${ids(t => bucket(t.status) === 'blocked')}" data-rvm="${ids(t => !!t.review)}" data-ubm="${s === 'ub' ? esc(hidden.map(t => t.id).join(' ')) : ''}"`;
+  const attrs = '' && ` data-wm="${ids(t => bucket(t.status) === 'blocked')}" data-rvm="${ids(t => !!t.review)}" data-ubm="${s === 'ub' ? esc(hidden.map(t => t.id).join(' ')) : ''}"`;
   return `<span class="more obx-morek${open ? ' open' : ''}" data-more-k="${esc(key)}"${attrs} style="--mc:${({ blocked: '#FFB800', ub: '#FFB800', review: '#FFB800', active: '#43D9FF', done: '#39D98A', parked: '#9A9A9A' })[s] || '#BDBDBD'}" title="${esc(open ? 'Show only 3' : n + ' more ' + (STATE_WORD[s] || s) + ':\n' + hidden.map(t => t.name).join('\n'))}"><span class="tx">${open ? '<i class="ti ti-chevron-up"></i>less' : `+${n}<i class="ti ti-chevron-down"></i>`}</span></span>`;
 }
 function drawBlockLinks() {
