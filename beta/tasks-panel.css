@@ -6106,3 +6106,4 @@ html body #obx-today .obx-morek .tx i { font-size: 10px; }
 /* v640 the +N block fills the row height, beside the third row, open or closed */
 html body #obx-today .obx-morek { top: 0 !important; bottom: 0 !important; transform: none !important; align-items: stretch; }
 html body #obx-today .obx-morek .tx { height: 100%; box-sizing: border-box; padding: 0 6px !important; }
+html body #obx-today .obx-morek { width: 42px; } html body #obx-today .obx-morek .tx { width: 100%; justify-content: center; }

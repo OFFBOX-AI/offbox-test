@@ -2020,7 +2020,7 @@ function tuck(rows, more) { if (!more) return rows; let a = -1; for (let i = 0; 
 function moreRow(key, s, hidden, open, n) {
   const ids = k => esc(hidden.filter(t => k(t)).map(t => t.id).join(' '));
   const attrs = '' && ` data-wm="${ids(t => bucket(t.status) === 'blocked')}" data-rvm="${ids(t => !!t.review)}" data-ubm="${s === 'ub' ? esc(hidden.map(t => t.id).join(' ')) : ''}"`;
-  return `<span class="more obx-morek${open ? ' open' : ''}" data-more-k="${esc(key)}"${attrs} style="--mc:${({ blocked: '#FFB800', ub: '#FFB800', review: '#FFB800', active: '#43D9FF', done: '#39D98A', parked: '#9A9A9A' })[s] || '#BDBDBD'}" title="${esc(open ? 'Show only 3' : n + ' more ' + (STATE_WORD[s] || s) + ':\n' + hidden.map(t => t.name).join('\n'))}"><span class="tx">${open ? '<i class="ti ti-chevron-up"></i>less' : `+${n}<i class="ti ti-chevron-down"></i>`}</span></span>`;
+  return `<span class="more obx-morek${open ? ' open' : ''}" data-more-k="${esc(key)}"${attrs} style="--mc:${({ blocked: '#FFB800', ub: '#FFB800', review: '#FFB800', active: '#43D9FF', done: '#39D98A', parked: '#9A9A9A' })[s] || '#BDBDBD'}" title="${esc(open ? 'Show only 3' : n + ' more ' + (STATE_WORD[s] || s) + ':\n' + hidden.map(t => t.name).join('\n'))}"><span class="tx">+${n}<i class="ti ti-chevron-${open ? 'up' : 'down'}"></i></span></span>`;
 }
 function drawBlockLinks() {
   const box = byId('obx-people'); if (!box) return;
