@@ -2918,6 +2918,8 @@ function openMenu(id, anchor, blockOnly) {
   { const t = find(id); if (!t || !canEdit(t)) { scheduleRender(); return; } }
   closeMenu(true);
   let t = find(id); if (!t) return;
+  // the person a task waits on gets only their part: hand it back for review. No statuses, types or trash on someone else's blocked task
+  if (bucket(t.status) === 'blocked' && t.block && t.block.by && isMeEmail(canonical(t.block.by)) && !isOwner(t)) { openSolveForm(t, 'TODO', anchor, null, { review: true }); return; }
   let pv = null, dr = null;   // the type being looked at (a preview: nothing is saved until a status is picked or SET AS ROUTINE is pressed) and its draft settings
   const m = document.createElement('div'); m.className = 'obx-menu'; m.id = 'obx-menu';
   m.classList.add('obx-status-menu');
