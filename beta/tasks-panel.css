@@ -6077,19 +6077,3 @@ body.obx-backpick .obx-dlist li.obx-bpli { animation: none !important; box-shado
 .obx-rvmenu .obx-rvm-b { width: 100%; justify-content: center; gap: 6px; padding: 9px 12px; font-size: 12px; font-weight: 700; }
 .obx-rvmenu .obx-rvm-b .ti { font-size: 15px; }
 .obx-rvmenu .obx-rvm-n { font-size: 10px; color: #7a7a7a; text-align: center; }
-
-/* v634 blocker types: shades of yellow and orange, same everywhere (chips, task pill, Today, status menu) */
-.bk-waiting, .obx-mchip[data-s$="|waiting"] { --bk: #FFB800; }
-.bk-review, .obx-mchip[data-s$="|review"] { --bk: #FFDD55; }
-.bk-decision, .obx-mchip[data-s$="|decision"] { --bk: #FF9F1A; }
-.bk-dependency, .obx-mchip[data-s$="|dependency"] { --bk: #FF8424; }
-.bk-changes, .obx-mchip[data-s$="|changes"] { --bk: #FF6A2B; }
-html body .obx-row .obx-chip[class*="bk-"], html body .obx-chip[class*="bk-"], html body .obx-ix-pill[class*="bk-"] { background-color: var(--bk) !important; --s: var(--bk) !important; }
-html body .obx-menu .obx-mchip[data-s*="|"] { --s: var(--bk) !important; }
-html body .obx-menu .obx-mchip[data-s*="|"].cur, html body .obx-menu .obx-mchip[data-s*="|"]:hover { background-color: var(--bk) !important; }
-html body #obx-people .obx-dlist li.k-blocked[class*="bk-"], html body .obx-fold1 li.k-blocked[class*="bk-"] { --k: var(--bk); background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--bk) 10%, transparent) 0 7px, color-mix(in srgb, var(--bk) 4%, transparent) 7px 14px), #222 !important; }
-html body #obx-people .obx-dlist li.k-blocked[class*="bk-"] .bar, html body .obx-fold1 li.k-blocked[class*="bk-"] .bar { background: repeating-linear-gradient(180deg, var(--bk) 0 4px, #141414 4px 7px) !important; }
-html body #obx-people .obx-dlist li.k-blocked[class*="bk-"] .kl, html body .obx-fold1 li.k-blocked[class*="bk-"] .kl { color: var(--bk) !important; }
-html body #obx-people .obx-dlist li.k-unblock[class*="bk-"], html body .obx-dlist li.k-unblock[class*="bk-"] { --k: var(--bk); background: color-mix(in srgb, var(--bk) 6%, #222) !important; }
-html body #obx-people .obx-dlist li.k-unblock[class*="bk-"] .bar, html body .obx-dlist li.k-unblock[class*="bk-"] .bar { background: var(--bk) !important; }
-html body #obx-people .obx-dlist li.k-unblock[class*="bk-"] .kl, html body .obx-dlist li.k-unblock[class*="bk-"] .kl, html body .obx-fold1 li.k-unblock[class*="bk-"] .kl { background: var(--bk) !important; }
