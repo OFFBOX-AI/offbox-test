@@ -7116,10 +7116,13 @@ async function checkVersion() {
   try {
     const html = await fetch(location.pathname + '?vcheck=' + Date.now(), { cache: 'no-store' }).then(r => r.text());
     const m = html.match(/tasks-panel\.js\?v=(\d+)/); const v = m ? +m[1] : 0; if (v <= MY_V) return;
-    if (document.hidden && Date.now() - (PRES.lastInput || 0) > 60000) { location.reload(); return; }
+    // read saver: every reload re-reads the live lists, so a device takes a new version by itself at most once every 2 hours
+    // (a burst of releases used to reload every open tab each time and ran out the daily free reads). Reloading by hand still works.
+    { const last = Number(LS.get('obx_autorl', 0)) || 0; if (Date.now() - last < 2 * 3600000) return; }
+    if (document.hidden && Date.now() - (PRES.lastInput || 0) > 60000) { LS.set('obx_autorl', Date.now()); location.reload(); return; }
     // no button: reload by itself once you've stopped typing for a bit, everything is saved and nothing is open
     const safe = () => Date.now() - (PRES.lastInput || 0) > 20000 && !(DOC.dirty && DOC.dirty.size) && !(DOC.del && DOC.del.size) && !DOC.orderDirty && !byId('obx-tpick') && !byId('obx-crop') && !byId('obx-export') && !DOC.hold && !(typeof UPL !== 'undefined' && UPL.size);
-    const go = () => { window.__obxUpdating = true; try { if (typeof window.saveDraft === 'function') window.saveDraft(); } catch (e) {} location.reload(); };
+    const go = () => { window.__obxUpdating = true; LS.set('obx_autorl', Date.now()); try { if (typeof window.saveDraft === 'function') window.saveDraft(); } catch (e) {} location.reload(); };
     if (safe()) { go(); return; }
     if (!checkVersion._w) checkVersion._w = setInterval(() => { if (safe()) go(); }, 5000);
   } catch (e) {}
