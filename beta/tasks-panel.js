@@ -2020,7 +2020,7 @@ function stateGroups(items) { const out = []; items.forEach(it => { const s = ST
 // put the "+N" block inside the last shown row (it sits in the gutter beside it, so it takes no row of its own)
 // always inside the THIRD row, open or closed: the button never moves
 const MORE_MIN = 2;   // each state shows 2 rows when folded
-function tuck(rows, more, at) { if (!more) return rows; let a = -1; for (let i = 0; i < (at || MORE_MIN); i++) { const j = rows.indexOf('<li class="k-', a + 1); if (j < 0) break; a = j; } const b = a < 0 ? -1 : rows.indexOf('</li>', a); return b < 0 ? rows + more : rows.slice(0, b) + more + rows.slice(b); }
+function tuck(rows, more, at) { if (!more) return rows; let a = -1; for (let i = 0; i < (at || MORE_MIN); i++) { const j = rows.indexOf('<li data-mg="', a + 1); if (j < 0) break; a = j; } const b = a < 0 ? -1 : rows.indexOf('</li>', a); return b < 0 ? rows + more : rows.slice(0, b) + more + rows.slice(b); }
 // how many rows a state shows: what was last dragged or clicked (kept per person and state), else 2
 function moreShown(key, total) { const v = (st.expN || {})[key]; if (v == null) return st.expK.has(key) ? total : Math.min(MORE_MIN, total); return Math.max(MORE_MIN, Math.min(total, v)); }
 function moreRow(key, s, hidden, open, n, total) {
