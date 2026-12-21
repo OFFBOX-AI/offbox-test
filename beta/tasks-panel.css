@@ -6158,3 +6158,7 @@ html body #obx-today .obx-morek .tx i { transition: transform .2s ease; }
 html body #obx-people.obx-mdrag.obx-bl-focus li, html body #obx-people:has(.obx-morek:hover).obx-bl-focus li { opacity: 1 !important; }
 html body #obx-people.obx-mdrag.obx-bl-focus > svg.obx-bl path, html body #obx-people:has(.obx-morek:hover).obx-bl-focus > svg.obx-bl path { opacity: 1 !important; }
 html body.obx-nosel, html body.obx-nosel * { user-select: none !important; -webkit-user-select: none !important; cursor: ns-resize !important; }
+
+/* v656 the tab glides between rows (also while dragging) and no longer flickers away while the list scrolls */
+html body #obx-today .obx-morek { will-change: auto !important; transition: transform .16s cubic-bezier(.2,.7,.2,1) !important; }
+html body #obx-today .obx-morek.drag { transition: transform .09s ease-out !important; }

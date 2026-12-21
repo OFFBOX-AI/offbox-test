@@ -2033,7 +2033,11 @@ function moreRoll(mk, n, follow) {
   const key = mk.dataset.moreK, ul = mk.closest('ul'); if (!ul) return;
   const all = [...ul.querySelectorAll('li[data-mg]')].filter(li => li.dataset.mg === key), tot = all.length;
   all.forEach((li, i) => { if (!li.dataset.mk) return; const hide = i >= n; if (li.classList.contains('obx-xh') !== hide) li.classList.toggle('obx-xh', hide); });
-  const host = all[n - 1]; if (host && mk.parentElement !== host) host.appendChild(mk);
+  const host = all[n - 1];
+  if (host && mk.parentElement !== host) {   // glide to the new row instead of jumping (measure, move, then animate the difference away)
+    const y0 = mk.getBoundingClientRect().top; host.appendChild(mk); const y1 = mk.getBoundingClientRect().top;
+    mk.style.transition = 'none'; mk.style.transform = `translateY(${y0 - y1}px)`; void mk.offsetWidth; mk.style.transition = '';
+  }
   mk.classList.toggle('open', n >= tot);
   const tx = mk.querySelector('.tx'); if (tx) tx.innerHTML = n + `<i class="ti ti-chevron-${n >= tot ? 'up' : 'down'}"></i>`;
   mk.style.transform = follow ? `translateY(${follow}px)` : '';
