@@ -6127,3 +6127,12 @@ html body #obx-list .obx-row.sel.ty-routine > .obx-chip::before, html body #obx-
 
 /* v646 the Active capacity bars stay flat when the section is folded (only the arrow turns) */
 html body .obx-sec.collapsed .obx-sec-btn .obx-capbar i, html body .obx-sec .obx-sec-btn .obx-capbar i { transform: none !important; }
+
+/* v647 the +N is the card's own colour line growing out to the left (a tab joined to the bar), not a separate box */
+html body #obx-today .obx-morek { right: 100% !important; width: 30px !important; }
+html body #obx-today .obx-morek .tx { padding: 0 2px !important; border-radius: 3px 0 0 3px !important; gap: 1px !important; justify-content: center;
+  background: color-mix(in srgb, var(--mc, #BDBDBD) 78%, #000) !important; color: #0F0F0F !important; box-shadow: none !important;
+  text-decoration: none !important; font-weight: 800 !important; font-size: 9.5px !important; }
+html body #obx-today .obx-morek:hover .tx { background: var(--mc, #BDBDBD) !important; color: #0F0F0F !important; }
+html body #obx-today .obx-morek.open .tx { background: var(--mc, #BDBDBD) !important; box-shadow: -2px 0 8px color-mix(in srgb, var(--mc, #BDBDBD) 45%, transparent) !important; }
+html body #obx-today .obx-morek .tx i { font-size: 9px; margin-left: -1px; }
