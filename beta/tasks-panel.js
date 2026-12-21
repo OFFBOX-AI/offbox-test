@@ -2083,7 +2083,8 @@ function drawBlockLinks() {
   box.querySelectorAll('.obx-morek').forEach(mk => { const li = mk.closest('li'), bar = li && li.querySelector('.bar'); if (bar) { const c = getComputedStyle(bar).backgroundColor; if (c && c !== 'rgba(0, 0, 0, 0)') mk.style.setProperty('--mc', c); }
     const ul = mk.closest('ul'); if (ul) { const all = [...ul.querySelectorAll('li[data-mg]')].filter(x => x.dataset.mg === mk.dataset.moreK); moreBand(mk, all, all.filter(x => !x.classList.contains('obx-xh')).length); } });
   if (!box._blRO) { let r = 0; box._blRO = new ResizeObserver(() => { if (!r) r = requestAnimationFrame(() => { r = 0; drawBlockLinks(); }); }); box._blRO.observe(box);
-    box.addEventListener('pointerover', e => { const li = e.target.closest && e.target.closest('li[data-ub], li.k-blocked[data-id], li.k-review[data-id], li.k-unblock[data-id]'); const id = li ? (li.dataset.ubs || li.dataset.ub || li.dataset.id) : ''; if (box._blHot !== id) { box._blHot = id; paintBlHot(box); } });
+    box.addEventListener('pointerover', e => { if (moreDrag.on || (e.target.closest && e.target.closest('.obx-morek'))) { if (box._blHot) { box._blHot = ''; paintBlHot(box); } return; }   // the show-more tab never lights up the blocker lines
+      const li = e.target.closest && e.target.closest('li[data-ub], li.k-blocked[data-id], li.k-review[data-id], li.k-unblock[data-id]'); const id = li ? (li.dataset.ubs || li.dataset.ub || li.dataset.id) : ''; if (box._blHot !== id) { box._blHot = id; paintBlHot(box); } });
     box.addEventListener('pointerleave', () => { box._blHot = ''; box.classList.remove('obx-bl-focus'); box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot')); }); }
   let svg = box.querySelector(':scope > svg.obx-bl'); 
   const br = box.getBoundingClientRect(), pairs = [];

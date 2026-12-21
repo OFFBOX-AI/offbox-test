@@ -6178,7 +6178,7 @@ html body #obx-today .obx-morek .tx i { display: none !important; }
    The tab springs back when let go, and stretches against a limit past the last or first row */
 html body #obx-today .obx-dlist { position: relative; }
 html body #obx-today .obx-dlist > .obx-mband { display: block !important; position: absolute; left: -36px; width: 34px; border-radius: 3px 0 0 3px; pointer-events: none; z-index: 0;
-  background: color-mix(in srgb, var(--mc, #BDBDBD) 13%, transparent) !important; box-shadow: inset 2px 0 0 color-mix(in srgb, var(--mc, #BDBDBD) 70%, transparent) !important;
+  background: color-mix(in srgb, var(--mc, #BDBDBD) 8%, transparent) !important; box-shadow: inset 2px 0 0 color-mix(in srgb, var(--mc, #BDBDBD) 70%, transparent) !important;
   opacity: 0; transition: height .22s cubic-bezier(.2,.7,.2,1), top .22s ease, opacity .18s ease; }
 html body #obx-today .obx-dlist > .obx-mband.on { opacity: 1; }
 html body #obx-today .obx-morek { transition: transform .38s cubic-bezier(.34,1.56,.64,1) !important; transform-origin: 50% 0; }
