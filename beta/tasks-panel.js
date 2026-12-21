@@ -2070,7 +2070,8 @@ document.addEventListener('pointerdown', e => {
     // the tab rides on the last shown row, like the end of a scroll, and leans toward the pointer
     const off = Math.max(-4, Math.min(rh * 0.6, dy - (n - n0) * rh)); moreRoll(mk, n, off); mk.classList.add('drag'); };
   const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
-    mk.classList.remove('drag'); moreDrag.on = false; { const ppl = byId('obx-people'); if (ppl) ppl.classList.remove('obx-mdrag'); } document.body.classList.remove('obx-nosel'); if (on) { moreDrag.justDragged = true; setTimeout(() => { moreDrag.justDragged = false; }, 400); moreRoll(mk, n); moreSave(key, n); } };
+    mk.classList.remove('drag'); moreDrag.on = false; { const ppl = byId('obx-people'); if (ppl) ppl.classList.remove('obx-mdrag'); } document.body.classList.remove('obx-nosel'); if (on) { moreDrag.justDragged = true; setTimeout(() => { moreDrag.justDragged = false; }, 400); moreRoll(mk, n); moreSave(key, n); }
+    if (moreDrag.pending) { moreDrag.pending = false; setTimeout(() => { byId('obx-people').dataset.html = ''; renderToday(); }, 260); } };
   document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
 }, true);
 function drawBlockLinks() {
@@ -2698,6 +2699,7 @@ let _rtRaf = 0, _prRaf = 0;
 function renderTodaySoon() { if (!_rtRaf) _rtRaf = requestAnimationFrame(() => { _rtRaf = 0; renderToday(); }); }
 function presenceSoon() { if (!_prRaf) _prRaf = requestAnimationFrame(() => { _prRaf = 0; renderOnline(); renderViewers(); renderToday(); }); }
 function renderToday() {
+  if (typeof moreDrag !== 'undefined' && moreDrag.on) { moreDrag.pending = true; return; }   // never redraw under a hand that is unrolling a list
   const box = byId('obx-people'); if (!box || !st.user || st.dd) return;
   const now = riyadhNow(), workday = WORK.days.includes(now.day);
   const data = (st.today && st.today.day === todayStr() && st.today.people) || {};
