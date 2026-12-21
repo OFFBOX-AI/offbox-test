@@ -2048,13 +2048,13 @@ document.addEventListener('pointerdown', e => {
   const key = mk.dataset.moreK, tot = +mk.dataset.total || 0, ul = mk.closest('ul'); if (!ul || tot <= MORE_MIN) return;
   const rows = [...ul.querySelectorAll('li[data-mk]')].filter(li => li.dataset.mk === key), all = [...ul.querySelectorAll('li[data-mg]')].filter(li => li.dataset.mg === key), y0 = e.clientY, n0 = moreShown(key, tot);
   const rh = (mk.closest('li') || mk).getBoundingClientRect().height + 3 || 29; let on = false, n = n0;
-  e.stopPropagation(); moreDrag.on = true;
+  e.stopPropagation(); moreDrag.on = true; const ppl = byId('obx-people'); if (ppl) { ppl.classList.add('obx-mdrag'); ppl.classList.remove('obx-bl-focus'); } document.body.classList.add('obx-nosel');
   const mv = ev => { const dy = ev.clientY - y0; if (!on && Math.abs(dy) < 5) return; on = true; ev.preventDefault();
     n = Math.max(MORE_MIN, Math.min(tot, n0 + Math.round(dy / rh)));
     // the tab rides on the last shown row, like the end of a scroll, and leans toward the pointer
     const off = Math.max(-4, Math.min(rh * 0.6, dy - (n - n0) * rh)); moreRoll(mk, n, off); mk.classList.add('drag'); };
   const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
-    mk.classList.remove('drag'); mk.style.transform = ''; moreDrag.on = false; if (on) { moreDrag.justDragged = true; setTimeout(() => { moreDrag.justDragged = false; }, 400); moreSet(key, n); } };
+    mk.classList.remove('drag'); mk.style.transform = ''; moreDrag.on = false; { const ppl = byId('obx-people'); if (ppl) ppl.classList.remove('obx-mdrag'); } document.body.classList.remove('obx-nosel'); if (on) { moreDrag.justDragged = true; setTimeout(() => { moreDrag.justDragged = false; }, 400); moreSet(key, n); } };
   document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
 }, true);
 function drawBlockLinks() {
