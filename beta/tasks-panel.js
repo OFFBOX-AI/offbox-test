@@ -125,7 +125,7 @@ const st = {
   presence: {}, myConn: null, focus: null, treeOrder: {}, meetings: [],
   team: LS.get('obx_team', false), side: LS.get('obx_side', 'left'), lastParent: LS.get('obx_last_parent', ''),
   sound: LS.get('obx_sound', true), todayCollapsed: LS.get('obx_today_collapsed', false),
-  order: LS.get('obx_order', []), dragging: false, activity: {}, expanded: new Set(LS.get('obx_expanded', [])), expK: new Set(LS.get('obx_expk', [])), secClosed: Object.assign({ backlog: true }, LS.get('obx_sec_closed', {})), filter: '', plan: { day: '', ids: [], check: {} },
+  order: LS.get('obx_order', []), dragging: false, activity: {}, expanded: new Set(LS.get('obx_expanded', [])), expK: new Set(LS.get('obx_expk', [])), expN: LS.get('obx_expn', {}) || {}, secClosed: Object.assign({ backlog: true }, LS.get('obx_sec_closed', {})), filter: '', plan: { day: '', ids: [], check: {} },
   seen: new Map(), ready: false, loaded: { open: false, closed: false }, rows: new Map(), sections: {}
 };
 
@@ -255,7 +255,7 @@ function mount() {
     const row = e.target.closest('.obx-person'); if (!row) return;
     const em = row.dataset.email; if (typeof haptic === 'function') haptic(6);
     if ((e.target.closest('.obx-pfold') || (e.target.closest('.who') && !e.target.closest('a, button, .obx-tag, .obx-st, .obx-av'))) && e.target.closest('.obx-person') && e.target.closest('.obx-person').querySelector('.obx-pfold')) { const f = new Set(LS.get('obx_pfold', [])); f.has(em) ? f.delete(em) : f.add(em); LS.set('obx_pfold', [...f]); byId('obx-people').dataset.html = ''; renderToday(); paintFoldAll(); return; }
-    { const mk = e.target.closest('[data-more-k]'); if (mk) { e.stopPropagation(); const k2 = mk.dataset.moreK; st.expK.has(k2) ? st.expK.delete(k2) : st.expK.add(k2); LS.set('obx_expk', [...st.expK]); byId('obx-people').dataset.html = ''; renderToday(); return; } }
+    { const mk = e.target.closest('[data-more-k]'); if (mk) { e.stopPropagation(); if (moreDrag.justDragged) { moreDrag.justDragged = false; return; } const k2 = mk.dataset.moreK, tot = +mk.dataset.total || 0; moreSet(k2, moreShown(k2, tot) >= tot ? MORE_MIN : tot); return; } }
     if (e.target.closest('[data-more]')) { st.expanded.has(em) ? st.expanded.delete(em) : st.expanded.add(em); LS.set('obx_expanded', [...st.expanded]); byId('obx-people').dataset.html = ''; renderToday(); return; }
     { const kl = e.target.closest('li.k-unblock .kl, li.k-blocked .kl'), li0 = kl && kl.closest('li'), tk = li0 && find(li0.dataset.ub || li0.dataset.id);
       if (tk && hasBlock(tk) && bucket(tk.status) === 'blocked') { e.stopPropagation(); openSolveForm(tk, tk.block.prev && bucket(tk.block.prev) !== 'blocked' ? tk.block.prev : 'ACTIVE', kl, (li0.dataset.ubs || '').split(' ').filter(x => x && x !== tk.id)); return; } }   // press the label to solve it: it goes back to how it was
@@ -2019,12 +2019,32 @@ const STATE_WORD = { blocked: 'waiting', review: 'to review', active: 'active', 
 function stateGroups(items) { const out = []; items.forEach(it => { const s = STATE_OF(it.k), g = out.find(x => x.s === s); g ? g.items.push(it) : out.push({ s, items: [it] }); }); return out; }
 // put the "+N" block inside the last shown row (it sits in the gutter beside it, so it takes no row of its own)
 // always inside the THIRD row, open or closed: the button never moves
-function tuck(rows, more) { if (!more) return rows; let a = -1; for (let i = 0; i < 3; i++) { const j = rows.indexOf('<li class="k-', a + 1); if (j < 0) break; a = j; } const b = a < 0 ? -1 : rows.indexOf('</li>', a); return b < 0 ? rows + more : rows.slice(0, b) + more + rows.slice(b); }
-function moreRow(key, s, hidden, open, n) {
+const MORE_MIN = 2;   // each state shows 2 rows when folded
+function tuck(rows, more) { if (!more) return rows; let a = -1; for (let i = 0; i < MORE_MIN; i++) { const j = rows.indexOf('<li class="k-', a + 1); if (j < 0) break; a = j; } const b = a < 0 ? -1 : rows.indexOf('</li>', a); return b < 0 ? rows + more : rows.slice(0, b) + more + rows.slice(b); }
+// how many rows a state shows: what was last dragged or clicked (kept per person and state), else 2
+function moreShown(key, total) { const v = (st.expN || {})[key]; if (v == null) return st.expK.has(key) ? total : Math.min(MORE_MIN, total); return Math.max(MORE_MIN, Math.min(total, v)); }
+function moreRow(key, s, hidden, open, n, total) {
   const ids = k => esc(hidden.filter(t => k(t)).map(t => t.id).join(' '));
   const attrs = '' && ` data-wm="${ids(t => bucket(t.status) === 'blocked')}" data-rvm="${ids(t => !!t.review)}" data-ubm="${s === 'ub' ? esc(hidden.map(t => t.id).join(' ')) : ''}"`;
-  return `<span class="more obx-morek${open ? ' open' : ''}" data-more-k="${esc(key)}"${attrs} style="--mc:${({ blocked: '#FFB800', ub: '#FFB800', review: '#FFB800', active: '#43D9FF', done: '#39D98A', parked: '#9A9A9A' })[s] || '#BDBDBD'}" title="${esc(open ? 'Show only 3' : n + ' more ' + (STATE_WORD[s] || s) + ':\n' + hidden.map(t => t.name).join('\n'))}"><span class="tx">+${n}<i class="ti ti-chevron-${open ? 'up' : 'down'}"></i></span></span>`;
+  return `<span class="more obx-morek${open ? ' open' : ''}" data-more-k="${esc(key)}"${attrs} style="--mc:${({ blocked: '#FFB800', ub: '#FFB800', review: '#FFB800', active: '#43D9FF', done: '#39D98A', parked: '#9A9A9A' })[s] || '#BDBDBD'}" data-total="${total || 0}" title="${esc((open ? 'Click: show only 2' : 'Click: show all · drag down: show more') + (hidden.length ? '\n' + n + ' more ' + (STATE_WORD[s] || s) + ':\n' + hidden.map(t => t.name).join('\n') : ''))}"><span class="tx">${open ? '' : '+' + n}<i class="ti ti-chevron-${open ? 'up' : 'down'}"></i></span></span>`;
 }
+function moreSet(key, n) { st.expN = st.expN || {}; st.expN[key] = n; st.expK.delete(key); LS.set('obx_expk', [...st.expK]); LS.set('obx_expn', st.expN); byId('obx-people').dataset.html = ''; renderToday(); }
+// drag the +N tab down: one more row shows for every row height you pull; let go to keep that many
+const moreDrag = { justDragged: false };
+document.addEventListener('pointerdown', e => {
+  const mk = e.target.closest && e.target.closest('#obx-people [data-more-k]'); if (!mk || e.button !== 0) return;
+  const key = mk.dataset.moreK, tot = +mk.dataset.total || 0, ul = mk.closest('ul'); if (!ul || tot <= MORE_MIN) return;
+  const rows = [...ul.querySelectorAll('li[data-mk]')].filter(li => li.dataset.mk === key), y0 = e.clientY, n0 = moreShown(key, tot);
+  const rh = (mk.closest('li') || mk).getBoundingClientRect().height + 3 || 29; let on = false, n = n0;
+  const mv = ev => { const dy = ev.clientY - y0; if (!on && Math.abs(dy) < 5) return; on = true; ev.preventDefault();
+    n = Math.max(MORE_MIN, Math.min(tot, n0 + Math.round(dy / rh)));
+    rows.forEach((li, i) => li.classList.toggle('obx-xh', MORE_MIN + i >= n));
+    const tx = mk.querySelector('.tx'); if (tx) tx.innerHTML = (n < tot ? '+' + (tot - n) : '') + `<i class="ti ti-chevron-${n < tot ? 'down' : 'up'}"></i>`;
+    mk.classList.add('drag'); };
+  const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+    mk.classList.remove('drag'); if (on) { moreDrag.justDragged = true; setTimeout(() => { moreDrag.justDragged = false; }, 400); moreSet(key, n); } };
+  document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+}, true);
 function drawBlockLinks() {
   const box = byId('obx-people'); if (!box) return;
   if (!box._blRO) { let r = 0; box._blRO = new ResizeObserver(() => { if (!r) r = requestAnimationFrame(() => { r = 0; drawBlockLinks(); }); }); box._blRO.observe(box);
@@ -2680,8 +2700,9 @@ function renderToday() {
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
       const ROW = ({ t, k }) => `<li class="k-${k}${taskType(t) === 'routine' ? ' ty-routine' : ''}${k === 'blocked' ? bkCls(t) : ''}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}<span class="kl">${k === 'blocked' ? ringHTML(t) : ''}${k === 'blocked' ? (hasBlock(t) ? blkIcon(t) + esc(blkShort(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : headLbl(t, k)}</span></li>${solNote(t, k)}`;
       // three per state: each state shows its first 3 rows and a "+ N more" row that opens the rest (and closes them again)
-      goal = `<ul class="obx-dlist">${stateGroups(items).map(g => { const key = p.email + '|' + g.s, all = st.expK.has(key), show = all ? g.items : g.items.slice(0, 3), hid = g.items.slice(show.length);
-        return tuck(show.map((it, i) => i >= 3 ? ROW(it).replace('<li class="', '<li class="obx-xtra ') : ROW(it)).join(''), g.items.length > 3 ? moreRow(key, g.s, hid.map(i => i.t), all, g.items.length - 3) : ''); }).join('')}</ul>`;
+      // each state shows 2 rows; the +N tab beside the 2nd row opens all (click) or a few at a time (drag it down)
+      goal = `<ul class="obx-dlist">${stateGroups(items).map(g => { const key = p.email + '|' + g.s, n = moreShown(key, g.items.length), hid = g.items.slice(n);
+        return tuck(g.items.map((it, i) => i >= MORE_MIN ? ROW(it).replace('<li class="', `<li data-mk="${esc(key)}" class="obx-xtra${i >= n ? ' obx-xh' : ''} `) : ROW(it)).join(''), g.items.length > MORE_MIN ? moreRow(key, g.s, hid.map(i => i.t), n >= g.items.length, g.items.length - n, g.items.length) : ''); }).join('')}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
@@ -2701,12 +2722,12 @@ function renderToday() {
       // A waiting task nobody has in Today is named on the row itself, so the blocker always says what it is for.
       const grp = []; ub.forEach(t => { const k = String((t.block || {}).why || t.name).trim().toLowerCase(); const g = grp.find(x => x.k === k); g ? g.ts.push(t) : grp.push({ k, ts: [t] }); });
       const first = x => String(nameOf(x) || '').split(/\s+/)[0];
-      const ukey = p.email + '|ub', uall = st.expK.has(ukey), grpS = uall ? grp : grp.slice(0, 3), grpH = grp.slice(grpS.length);
-      const rows = grpS.map(({ ts }) => { const t = ts[0];
+      const ukey = p.email + '|ub', un = moreShown(ukey, grp.length), grpS = grp, grpH = grp.slice(un);
+      const rows = grpS.map(({ ts }, gi) => { const t = ts[0];
         const who = [...new Set(ts.map(x => first(blockedWho(x))).filter(Boolean))], lost = ts.filter(x => !shownIds.has(x.id)).map(x => x.name);
         const em = [who.length ? 'blocking ' + who.join(', ') : '', lost.length ? (lost.length > 1 ? lost.length + ' tasks' : lost[0]) : ''].filter(Boolean).join(' · ');
-        return `<li class="k-unblock${bkCls(t)}" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name + (first(blockedWho(x)) ? ' (' + first(blockedWho(x)) + ')' : '')).join('\n'))}"><i class="bar"></i><span class="tx">${esc((t.block || {}).why || t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}${em ? `<em> · ${esc(em)}</em>` : ''}</span><span class="kl">BLOCKER</span></li>`; }).join('');
-      goal = `<ul class="obx-dlist obx-ublist">${tuck(rows, grp.length > 3 ? moreRow(ukey, 'ub', grpH.flatMap(g => g.ts), uall, grp.length - 3) : '')}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
+        return `<li${gi >= MORE_MIN ? ` data-mk="${esc(ukey)}"` : ''} class="k-unblock${bkCls(t)}${gi >= MORE_MIN ? ' obx-xtra' + (gi >= un ? ' obx-xh' : '') : ''}" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name + (first(blockedWho(x)) ? ' (' + first(blockedWho(x)) + ')' : '')).join('\n'))}"><i class="bar"></i><span class="tx">${esc((t.block || {}).why || t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}${em ? `<em> · ${esc(em)}</em>` : ''}</span><span class="kl">BLOCKER</span></li>`; }).join('');
+      goal = `<ul class="obx-dlist obx-ublist">${tuck(rows, grp.length > MORE_MIN ? moreRow(ukey, 'ub', grpH.flatMap(g => g.ts), un >= grp.length, grp.length - un, grp.length) : '')}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
     }
     if (rapp.length) {
       const rows = rapp.map(t => `<li class="k-done k-rapp" data-id="${esc(t.id)}" title="${esc(t.name)}: approved"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="obx-solved" title="${esc(t.solved.text || 'Approved')}">${avatarHTML(t.solved.by, 'obx-solav')}SOLVED</span><span class="kl">DONE</span></li>`).join('');

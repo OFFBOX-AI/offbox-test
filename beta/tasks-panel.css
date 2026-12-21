@@ -6136,3 +6136,9 @@ html body #obx-today .obx-morek .tx { padding: 0 2px !important; border-radius: 
 html body #obx-today .obx-morek:hover .tx { background: var(--mc, #BDBDBD) !important; color: #0F0F0F !important; }
 html body #obx-today .obx-morek.open .tx { background: var(--mc, #BDBDBD) !important; box-shadow: -2px 0 8px color-mix(in srgb, var(--mc, #BDBDBD) 45%, transparent) !important; }
 html body #obx-today .obx-morek .tx i { font-size: 9px; margin-left: -1px; }
+
+/* v648 Today: 2 rows per state; the +N tab beside the 2nd row: click = all / back to 2, drag down = a few more */
+html body #obx-today .obx-dlist > li.obx-xh { display: none !important; }
+html body #obx-today .obx-morek { cursor: ns-resize; touch-action: none; user-select: none; }
+html body #obx-today .obx-morek.drag .tx { background: var(--mc, #BDBDBD) !important; box-shadow: -2px 0 10px color-mix(in srgb, var(--mc, #BDBDBD) 60%, transparent) !important; }
+html body #obx-today .obx-dlist > li.obx-xtra { animation-duration: .14s; }
