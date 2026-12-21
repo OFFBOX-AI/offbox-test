@@ -160,7 +160,10 @@ async function people(env) {   /* the team list lives in Cloudflare's shared cac
   if (CACHE.people && Date.now() - (CACHE.pAt || 0) < 600000) return CACHE.people;
   try { if (env && env.OPS_KV) { const c = await env.OPS_KV.get('people-v1', 'json'); if (c && c.list && Date.now() - c.at < 3600000) { CACHE.people = c.list; CACHE.pAt = Date.now(); return c.list; } } } catch (e) {}
   try { const r = await caches.default.match(PK); if (r) { const c = await r.json(); if (c && c.list && Date.now() - c.at < 600000) { CACHE.people = c.list; CACHE.pAt = c.at; return c.list; } } } catch (e) {}
-  const d = await getDoc(env, 'meta/people'); CACHE.people = (d && d.list) || []; CACHE.pAt = Date.now();
+  let d; try { d = await getDoc(env, 'meta/people'); } catch (e) {   // the live layer is down or out of quota: use the last saved team list, however old
+    let old = CACHE.people; try { if (!old && env && env.OPS_KV) { const c = await env.OPS_KV.get('people-v1', 'json'); old = c && c.list; } } catch (x) {}
+    if (old && old.length) return old; throw e; }
+  CACHE.people = (d && d.list) || []; CACHE.pAt = Date.now();
   try { if (env && env.OPS_KV) { const p = env.OPS_KV.put('people-v1', JSON.stringify({ at: CACHE.pAt, list: CACHE.people })).catch(() => {}); if (CUR_CTX && CUR_CTX.waitUntil) CUR_CTX.waitUntil(p); } } catch (e) {}
   try { await caches.default.put(PK, new Response(JSON.stringify({ at: CACHE.pAt, list: CACHE.people }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=600' } })); } catch (e) {}
   return CACHE.people;
