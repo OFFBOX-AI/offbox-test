@@ -2610,7 +2610,7 @@ function headLbl(t, k) {
 function dayItems(p, tday) {
   const act = activityOf(p), mine = [p.email, ...(p.alt || [])].some(e => isMeEmail(e));
   const chk = mine ? (st.plan.check || {}) : ((act && act.day === tday && act.check) || {});
-  const order = { review: -0.5, blocked: 0, active: 1, parked: 1.5, routine: 1.8, plan: 2, tomorrow: 3, rskip: 3.9, done: 4, rdone: 4 };
+  const order = { active: -1, review: -0.5, blocked: 0, parked: 1.5, routine: 1.8, plan: 2, tomorrow: 3, rskip: 3.9, done: 4, rdone: 4 };
   const pl = planOf(p, tday), has = new Set(pl.map(t => t.id)), who = [p.email, ...(p.alt || [])].map(canonical);
   // a task you own that is blocked always shows under your name, so its blocker has something to point at
   const gone = isMeEmail(p.email) ? new Set((st.plan && st.plan.removed) || []) : new Set();
@@ -2759,7 +2759,12 @@ function renderToday() {
         const who = [...new Set(ts.map(x => first(blockedWho(x))).filter(Boolean))], lost = ts.filter(x => !shownIds.has(x.id)).map(x => x.name);
         const em = [who.length ? 'blocking ' + who.join(', ') : '', lost.length ? (lost.length > 1 ? lost.length + ' tasks' : lost[0]) : ''].filter(Boolean).join(' · ');
         return `<li data-mg="${esc(ukey)}"${gi >= MORE_MIN ? ` data-mk="${esc(ukey)}"` : ''} class="k-unblock${bkCls(t)}${gi >= MORE_MIN ? ' obx-xtra' + (gi >= un ? ' obx-xh' : '') : ''}" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name + (first(blockedWho(x)) ? ' (' + first(blockedWho(x)) + ')' : '')).join('\n'))}"><i class="bar"></i><span class="tx">${esc((t.block || {}).why || t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}${em ? `<em> · ${esc(em)}</em>` : ''}</span><span class="kl">BLOCKER</span></li>`; }).join('');
-      goal = `<ul class="obx-dlist obx-ublist">${tuck(rows, grp.length > MORE_MIN ? moreRow(ukey, 'ub', grpH.flatMap(g => g.ts), un >= grp.length, grp.length - un, grp.length) : '', un)}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
+      { const ubHTML = `<ul class="obx-dlist obx-ublist">${tuck(rows, grp.length > MORE_MIN ? moreRow(ukey, 'ub', grpH.flatMap(g => g.ts), un >= grp.length, grp.length - un, grp.length) : '', un)}</ul>`;
+        if (/obx-dlist/.test(goal)) {   // active work stays on top: the "waiting on you" list goes right under the active rows
+          const m = goal.match(/^<ul class="obx-dlist">([\s\S]*)<\/ul>$/), body = m ? m[1] : null, ak = esc(p.email + '|active');
+          const cut = body == null ? -1 : (() => { const re = /<li data-mg="([^"]*)"/g; let x; while ((x = re.exec(body))) if (x[1] !== ak) return x.index; return -1; })();
+          goal = body != null && body.indexOf(`data-mg="${ak}"`) >= 0 ? (cut < 0 ? goal + ubHTML : `<ul class="obx-dlist">${body.slice(0, cut)}</ul>` + ubHTML + `<ul class="obx-dlist">${body.slice(cut)}</ul>`) : ubHTML + goal;
+        } else goal = ubHTML + (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal); }
     }
     if (rapp.length && !rappIn) {
       const rows = rapp.map(t => `<li class="k-done k-rapp" data-id="${esc(t.id)}" title="${esc(t.name)}: approved"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="obx-solved" title="${esc(t.solved.text || 'Approved')}">${avatarHTML(t.solved.by, 'obx-solav')}SOLVED</span><span class="kl">DONE</span></li>`).join('');
