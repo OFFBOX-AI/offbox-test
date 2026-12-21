@@ -6115,3 +6115,12 @@ html body #obx-today .obx-dlist > li.obx-xtra { position: relative; overflow: vi
 html body #obx-today .obx-dlist > li.obx-xtra::after { content: '' !important; display: block !important; position: absolute; left: -27px; top: -2px; bottom: -2px; width: 0; border-left: 2px dotted color-mix(in srgb, var(--k, #BDBDBD) 70%, transparent); background: none !important; clip-path: none !important; opacity: 1 !important; }
 @keyframes obxXtraIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { html body #obx-today .obx-dlist > li.obx-xtra { animation: none; } }
+
+/* v645 selected card: the blue outline follows the status chip's own shape (routine notches, milestone corner, cut corner)
+   instead of a plain box drawn across it: the chip gets its own blue ring, the rest of the card is outlined from where the chip ends */
+html body #obx-list .obx-row.sel { box-shadow: none !important; }
+html body #obx-list .obx-row.sel > .obx-text { position: static !important; }
+html body #obx-list .obx-row.sel > .obx-text::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; left: var(--chipx, 78px); box-shadow: inset 0 0 0 1px #43D9FF; clip-path: inset(0 0 0 1px); pointer-events: none; z-index: 2; }
+html body #obx-list .obx-row.sel > .obx-chip { box-shadow: inset 0 0 0 1px #43D9FF !important; }
+html body #obx-list .obx-row.sel.ty-routine > .obx-chip, html body #obx-list .obx-row.sel.ty-milestone > .obx-chip { box-shadow: none !important; }
+html body #obx-list .obx-row.sel.ty-routine > .obx-chip::before, html body #obx-list .obx-row.sel.ty-milestone > .obx-chip::before { background: #43D9FF !important; opacity: 1 !important; content: '' !important; position: absolute; inset: 0; display: block !important; }

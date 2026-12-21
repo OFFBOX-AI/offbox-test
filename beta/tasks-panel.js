@@ -517,7 +517,10 @@ const find = id => st.open.get(id) || st.closedToday.get(id) || (st.doneOld && s
 
 // ---- render (keyed: rows are updated in place, so only real changes animate) ------------------------
 let _raf = 0;
-function scheduleRender() { if (_raf) return; _raf = requestAnimationFrame(() => { _raf = 0; render(); }); }
+function scheduleRender() { if (_raf) return; _raf = requestAnimationFrame(() => { _raf = 0; render(); chipX(); }); }
+// where the status chip ends in a card: the selected card's outline starts there, so the chip keeps its own shape
+function chipX() { const c = document.querySelector('#obx-list .obx-row > .obx-chip'), l = byId('obx-list'); if (!c || !l) return;
+  const x = Math.round(c.getBoundingClientRect().right - c.parentElement.getBoundingClientRect().left); if (x > 0 && x !== chipX._x) { chipX._x = x; l.style.setProperty('--chipx', x + 'px'); } }
 
 // ---- parents follow their subtasks --------------------------------------------------------------------
 // A parent's status is never set by hand: one subtask blocked = blocked; else one active = active; else one to do
