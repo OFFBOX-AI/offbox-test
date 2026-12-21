@@ -1460,12 +1460,19 @@ async function siteLog(req, env) {
   const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors });
   let f; try { f = await req.formData(); } catch (e) { return out({ status: 'error', message: 'Bad request' }, 400); }
   let email; try { email = await verifyFirebase(env, f.get('fb_token')); } catch (e) { return out({ status: 'unauthorized', message: 'Sign-in needed: ' + e.message }, 401); }
-  const me = await personByEmail(env, email); if (!me) return out({ status: 'unauthorized', message: 'Not on the team list.' }, 403);
+  let me; try { me = await personByEmail(env, email); } catch (e) { return out({ status: 'error', message: 'Could not read the team list (' + String(e && e.message || e).slice(0, 120) + ').' }, 502); }
+  if (!me) return out({ status: 'unauthorized', message: 'Not on the team list.' }, 403);
   const q = {}; for (const [k, v] of f.entries()) if (typeof v === 'string' && k !== 'fb_token' && k !== 'id_token' && k !== 'as_email') q[k] = v;
-  q.id_token = await serviceIdToken(env); q.as_email = me.email;
-  const body = new URLSearchParams(q);
-  const r = await fetch(WRITE_LOG_URL, { method: 'POST', body, redirect: 'follow' });
-  const t = await r.text(); try { return out(JSON.parse(t)); } catch (e) { return out({ status: 'error', message: 'The log server did not answer properly (' + r.status + ').' }, 502); }
+  // any failure on the way to the Sheet comes back as a readable answer (with CORS), never a bare crash the page can only call "could not reach"
+  for (let n = 0; n < 2; n++) {
+    try {
+      q.id_token = await serviceIdToken(env); q.as_email = me.email;
+      const r = await fetch(WRITE_LOG_URL, { method: 'POST', body: new URLSearchParams(q), redirect: 'follow' });
+      const t = await r.text(); try { return out(JSON.parse(t)); } catch (e) { if (n) return out({ status: 'error', message: 'The log server did not answer properly (' + r.status + ').' }, 502); }
+    } catch (e) { if (n) return out({ status: 'error', message: 'The log server is busy (' + String(e && e.message || e).slice(0, 80) + ').' }, 502); }
+    await new Promise(r => setTimeout(r, 1500));   // one quiet retry: the Sheet's script is often slow on the first call of the morning (a duplicate is ignored there)
+  }
+  return out({ status: 'error', message: 'The log server did not answer.' }, 502);
 }
 async function personByEmail(env, email) {
   const list = await people(env), p = list.find(x => x.email === email || (x.alt || []).includes(email));
