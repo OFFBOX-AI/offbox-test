@@ -2020,7 +2020,7 @@ function stateGroups(items) { const out = []; items.forEach(it => { const s = ST
 // put the "+N" block inside the last shown row (it sits in the gutter beside it, so it takes no row of its own)
 // always inside the THIRD row, open or closed: the button never moves
 const MORE_MIN = 2;   // each state shows 2 rows when folded
-function tuck(rows, more) { if (!more) return rows; let a = -1; for (let i = 0; i < MORE_MIN; i++) { const j = rows.indexOf('<li class="k-', a + 1); if (j < 0) break; a = j; } const b = a < 0 ? -1 : rows.indexOf('</li>', a); return b < 0 ? rows + more : rows.slice(0, b) + more + rows.slice(b); }
+function tuck(rows, more, at) { if (!more) return rows; let a = -1; for (let i = 0; i < (at || MORE_MIN); i++) { const j = rows.indexOf('<li class="k-', a + 1); if (j < 0) break; a = j; } const b = a < 0 ? -1 : rows.indexOf('</li>', a); return b < 0 ? rows + more : rows.slice(0, b) + more + rows.slice(b); }
 // how many rows a state shows: what was last dragged or clicked (kept per person and state), else 2
 function moreShown(key, total) { const v = (st.expN || {})[key]; if (v == null) return st.expK.has(key) ? total : Math.min(MORE_MIN, total); return Math.max(MORE_MIN, Math.min(total, v)); }
 function moreRow(key, s, hidden, open, n, total) {
@@ -2036,16 +2036,18 @@ document.addEventListener('dragstart', e => { if (e.target.closest && (e.target.
 document.addEventListener('pointerdown', e => {
   const mk = e.target.closest && e.target.closest('#obx-people [data-more-k]'); if (!mk || e.button !== 0) return;
   const key = mk.dataset.moreK, tot = +mk.dataset.total || 0, ul = mk.closest('ul'); if (!ul || tot <= MORE_MIN) return;
-  const rows = [...ul.querySelectorAll('li[data-mk]')].filter(li => li.dataset.mk === key), y0 = e.clientY, n0 = moreShown(key, tot);
+  const rows = [...ul.querySelectorAll('li[data-mk]')].filter(li => li.dataset.mk === key), all = [...ul.querySelectorAll('li[data-mg]')].filter(li => li.dataset.mg === key), y0 = e.clientY, n0 = moreShown(key, tot);
   const rh = (mk.closest('li') || mk).getBoundingClientRect().height + 3 || 29; let on = false, n = n0;
   e.stopPropagation(); moreDrag.on = true;
   const mv = ev => { const dy = ev.clientY - y0; if (!on && Math.abs(dy) < 5) return; on = true; ev.preventDefault();
     n = Math.max(MORE_MIN, Math.min(tot, n0 + Math.round(dy / rh)));
     rows.forEach((li, i) => li.classList.toggle('obx-xh', MORE_MIN + i >= n));
+    { const host = all[n - 1]; if (host && mk.parentElement !== host) host.appendChild(mk);   // the tab rides on the last shown row, like the end of a scroll
+      const hr = host ? host.getBoundingClientRect() : null, off = hr ? Math.max(-6, Math.min(rh, ev.clientY - (hr.top + hr.height / 2))) : 0; mk.style.transform = `translateY(${off}px)`; }
     const tx = mk.querySelector('.tx'); if (tx) tx.innerHTML = n + `<i class="ti ti-chevron-${n < tot ? 'down' : 'up'}"></i>`;
     mk.classList.add('drag'); };
   const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
-    mk.classList.remove('drag'); moreDrag.on = false; if (on) { moreDrag.justDragged = true; setTimeout(() => { moreDrag.justDragged = false; }, 400); moreSet(key, n); } };
+    mk.classList.remove('drag'); mk.style.transform = ''; moreDrag.on = false; if (on) { moreDrag.justDragged = true; setTimeout(() => { moreDrag.justDragged = false; }, 400); moreSet(key, n); } };
   document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
 }, true);
 function drawBlockLinks() {
@@ -2705,7 +2707,7 @@ function renderToday() {
       // three per state: each state shows its first 3 rows and a "+ N more" row that opens the rest (and closes them again)
       // each state shows 2 rows; the +N tab beside the 2nd row opens all (click) or a few at a time (drag it down)
       goal = `<ul class="obx-dlist">${stateGroups(items).map(g => { const key = p.email + '|' + g.s, n = moreShown(key, g.items.length), hid = g.items.slice(n);
-        return tuck(g.items.map((it, i) => i >= MORE_MIN ? ROW(it).replace('<li class="', `<li data-mk="${esc(key)}" class="obx-xtra${i >= n ? ' obx-xh' : ''} `) : ROW(it)).join(''), g.items.length > MORE_MIN ? moreRow(key, g.s, hid.map(i => i.t), n >= g.items.length, g.items.length - n, g.items.length) : ''); }).join('')}</ul>`;
+        return tuck(g.items.map((it, i) => ROW(it).replace('<li class="', i >= MORE_MIN ? `<li data-mg="${esc(key)}" data-mk="${esc(key)}" class="obx-xtra${i >= n ? ' obx-xh' : ''} ` : `<li data-mg="${esc(key)}" class="`)).join(''), g.items.length > MORE_MIN ? moreRow(key, g.s, hid.map(i => i.t), n >= g.items.length, g.items.length - n, g.items.length) : '', n); }).join('')}</ul>`;
       withGoal++;
     }
     else if (now.min < WORK.start) goal = '<div class="goal muted">Not started</div>';
@@ -2729,8 +2731,8 @@ function renderToday() {
       const rows = grpS.map(({ ts }, gi) => { const t = ts[0];
         const who = [...new Set(ts.map(x => first(blockedWho(x))).filter(Boolean))], lost = ts.filter(x => !shownIds.has(x.id)).map(x => x.name);
         const em = [who.length ? 'blocking ' + who.join(', ') : '', lost.length ? (lost.length > 1 ? lost.length + ' tasks' : lost[0]) : ''].filter(Boolean).join(' · ');
-        return `<li${gi >= MORE_MIN ? ` data-mk="${esc(ukey)}"` : ''} class="k-unblock${bkCls(t)}${gi >= MORE_MIN ? ' obx-xtra' + (gi >= un ? ' obx-xh' : '') : ''}" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name + (first(blockedWho(x)) ? ' (' + first(blockedWho(x)) + ')' : '')).join('\n'))}"><i class="bar"></i><span class="tx">${esc((t.block || {}).why || t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}${em ? `<em> · ${esc(em)}</em>` : ''}</span><span class="kl">BLOCKER</span></li>`; }).join('');
-      goal = `<ul class="obx-dlist obx-ublist">${tuck(rows, grp.length > MORE_MIN ? moreRow(ukey, 'ub', grpH.flatMap(g => g.ts), un >= grp.length, grp.length - un, grp.length) : '')}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
+        return `<li data-mg="${esc(ukey)}"${gi >= MORE_MIN ? ` data-mk="${esc(ukey)}"` : ''} class="k-unblock${bkCls(t)}${gi >= MORE_MIN ? ' obx-xtra' + (gi >= un ? ' obx-xh' : '') : ''}" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name + (first(blockedWho(x)) ? ' (' + first(blockedWho(x)) + ')' : '')).join('\n'))}"><i class="bar"></i><span class="tx">${esc((t.block || {}).why || t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}${em ? `<em> · ${esc(em)}</em>` : ''}</span><span class="kl">BLOCKER</span></li>`; }).join('');
+      goal = `<ul class="obx-dlist obx-ublist">${tuck(rows, grp.length > MORE_MIN ? moreRow(ukey, 'ub', grpH.flatMap(g => g.ts), un >= grp.length, grp.length - un, grp.length) : '', un)}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
     }
     if (rapp.length) {
       const rows = rapp.map(t => `<li class="k-done k-rapp" data-id="${esc(t.id)}" title="${esc(t.name)}: approved"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="obx-solved" title="${esc(t.solved.text || 'Approved')}">${avatarHTML(t.solved.by, 'obx-solav')}SOLVED</span><span class="kl">DONE</span></li>`).join('');
