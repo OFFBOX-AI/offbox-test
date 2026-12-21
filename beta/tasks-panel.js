@@ -2037,7 +2037,7 @@ function moreRoll(mk, n, follow) {
   const host = all[n - 1];
   if (host && mk.parentElement !== host) {   // glide to the new row instead of jumping (measure, move, then animate the difference away)
     const from = mk.parentElement ? all.indexOf(mk.parentElement) : -1; host.appendChild(mk);
-    if (from >= 0 && !follow) { mk.style.transition = 'none'; mk.style.transform = `translateY(${(from - (n - 1)) * morePitch(host)}px)`; requestAnimationFrame(() => { mk.style.transition = ''; mk.style.transform = ''; }); }
+    if (from >= 0 && !follow) { mk.style.transition = 'none'; mk.style.transform = `translateY(${(from - (n - 1)) * morePitch(host) + ((from === 0) !== (n - 1 === 0) && all[0] && all[0].classList.contains('obx-lead') ? (from === 0 ? -1 : 1) * morePitch(host) * 0.5 : 0)}px)`; requestAnimationFrame(() => { mk.style.transition = ''; mk.style.transform = ''; }); }
   }
   mk.classList.toggle('open', n >= tot);
   if (mk._n !== n) { mk._n = n; moreBand(mk, all, n);
@@ -2047,12 +2047,12 @@ function moreRoll(mk, n, follow) {
 function moreSave(key, n) { st.expN = st.expN || {}; st.expN[key] = n; st.expK.delete(key); LS.set('obx_expk', [...st.expK]); LS.set('obx_expn', st.expN); }   // keep it, no redraw: what is on screen already matches
 // the unrolled list gets a soft band in the gutter, in the row's own line colour, from its first row down to the tab
 // row pitch (row height + gap) in page pixels: read once, then reused (no layout reads while unrolling)
-function morePitch(li) { if (!morePitch.v && li && li.offsetHeight) morePitch.v = li.offsetHeight + 3; return morePitch.v || 29; }
+function morePitch(li) { if (li && li.classList.contains('obx-lead')) li = li.nextElementSibling; if (!morePitch.v && li && li.offsetHeight) morePitch.v = li.offsetHeight + 3; return morePitch.v || 29; }
 // the unrolled list gets a soft band in the gutter, in the row's own line colour, from its first row down to the tab (sized by arithmetic)
 function moreBand(mk, all, n) {
-  const first = all[0]; if (!first) return;
+  const lead = all[0] && all[0].classList.contains('obx-lead'), first = lead ? all[1] : all[0]; if (!first) return;
   let b = first.querySelector(':scope > .obx-mband'); if (!b) { b = document.createElement('i'); b.className = 'obx-mband'; first.appendChild(b); }
-  const on = n > MORE_FOLD, h = on ? n * morePitch(first) - 3 : 0;
+  const rows = lead ? n - 1 : n, on = n > MORE_FOLD && rows > 0, h = on ? rows * morePitch(first) - 3 : 0;
   if (b.style.height !== h + 'px') b.style.height = h + 'px'; b.classList.toggle('on', on);
   const c = mk.style.getPropertyValue('--mc'); if (c && b.style.getPropertyValue('--mc') !== c) b.style.setProperty('--mc', c);
 }
@@ -2065,7 +2065,7 @@ document.addEventListener('pointerdown', e => {
   const mk = e.target.closest && e.target.closest('#obx-people [data-more-k]'); if (!mk || e.button !== 0) return;
   const key = mk.dataset.moreK, tot = +mk.dataset.total || 0, ul = mk.closest('ul'); if (!ul || tot <= MORE_MIN) return;
   const rows = [...ul.querySelectorAll('li[data-mk]')].filter(li => li.dataset.mk === key), all = [...ul.querySelectorAll('li[data-mg]')].filter(li => li.dataset.mg === key), y0 = e.clientY, n0 = moreShown(key, tot);
-  const rh = (mk.closest('li') || mk).getBoundingClientRect().height + 3 || 29; let on = false, n = n0;
+  const rh = morePitch(mk.closest('li')); let on = false, n = n0;
   e.stopPropagation(); moreDrag.on = true; const ppl = byId('obx-people'); if (ppl) { ppl.classList.add('obx-mdrag'); ppl.classList.remove('obx-bl-focus'); } document.body.classList.add('obx-nosel');
   let lastY = y0, fr = 0;
   const mv = ev => { lastY = ev.clientY; if (!on && Math.abs(lastY - y0) < 5) return; ev.preventDefault(); if (!fr) fr = requestAnimationFrame(step); };
@@ -2789,6 +2789,7 @@ function renderToday() {
       if (/obx-ublist/.test(goal || '')) goal = goal.replace('<ul class="obx-dlist obx-ublist">', '<ul class="obx-dlist obx-ublist">' + rows);
       else goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal || '') ? goal : (/missing|muted/.test(goal || '') && !/Weekend/.test(goal || '') ? '' : (goal || '')));
     }
+    if (goal) goal = goal.replace(/<li((?: data-m[gk]="[^"]*")*) class="/, (m0, a) => `<li${a} class="obx-lead `);   // the first task is the lead: two rows tall beside the photo, always on show
     const allP = [...ub.map(t => ({ t, k: 'unblock' })), ...rsent.map(t => ({ t, k: 'unblock' })), ...dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id))];
     const canFold = allP.length > 1;   // one task (or none): nothing to fold, so no fold arrow
     const folded = canFold && new Set(LS.get('obx_pfold', [])).has(p.email);
