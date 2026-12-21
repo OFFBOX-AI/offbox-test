@@ -2030,6 +2030,7 @@ function moreRow(key, s, hidden, open, n, total) {
 }
 // roll a state's list to n rows on screen right away (rows ease open/closed, the tab rides to the last shown row)
 function moreRoll(mk, n, follow) {
+  if (moreDrag) moreDrag.quietUntil = Date.now() + 320;
   const key = mk.dataset.moreK, ul = mk.closest('ul'); if (!ul) return;
   const all = [...ul.querySelectorAll('li[data-mg]')].filter(li => li.dataset.mg === key), tot = all.length;
   all.forEach((li, i) => { if (!li.dataset.mk) return; const hide = i >= n; if (li.classList.contains('obx-xh') !== hide) li.classList.toggle('obx-xh', hide); });
@@ -2056,7 +2057,7 @@ function moreBand(mk, all, n) {
 }
 function moreSet(key, n) { st.expN = st.expN || {}; st.expN[key] = n; st.expK.delete(key); LS.set('obx_expk', [...st.expK]); LS.set('obx_expn', st.expN); byId('obx-people').dataset.html = ''; renderToday(); }
 // drag the +N tab down: one more row shows for every row height you pull; let go to keep that many
-const moreDrag = { justDragged: false };
+var moreDrag = { justDragged: false };
 // the tab is only a show-more handle: it never starts moving the card it sits on
 document.addEventListener('dragstart', e => { if (e.target.closest && (e.target.closest('[data-more-k]') || moreDrag.on)) { e.preventDefault(); e.stopPropagation(); } }, true);
 document.addEventListener('pointerdown', e => {
@@ -2082,6 +2083,8 @@ document.addEventListener('pointerdown', e => {
 }, true);
 function drawBlockLinks() {
   const box = byId('obx-people'); if (!box) return;
+  // while a list is being unrolled (and while its rows ease), the blocker lines wait: redrawing them every frame made the drag stutter
+  if (moreDrag && (moreDrag.on || Date.now() < (moreDrag.quietUntil || 0))) { clearTimeout(moreDrag.lt); moreDrag.lt = setTimeout(drawBlockLinks, Math.max(60, (moreDrag.quietUntil || 0) - Date.now() + 30)); return; }
   box.querySelectorAll('.obx-morek').forEach(mk => { const ulx = mk.closest('ul'), li = ulx && [...ulx.querySelectorAll('li[data-mg]')].find(x => x.dataset.mg === mk.dataset.moreK && !x.querySelector('.obx-prio.crit')), bar = li && li.querySelector('.bar'); if (bar) { const c = getComputedStyle(bar).backgroundColor; if (c && c !== 'rgba(0, 0, 0, 0)') mk.style.setProperty('--mc', c); }
     const ul = mk.closest('ul'); if (ul) { const all = [...ul.querySelectorAll('li[data-mg]')].filter(x => x.dataset.mg === mk.dataset.moreK); moreBand(mk, all, all.filter(x => !x.classList.contains('obx-xh')).length); } });
   if (!box._blRO) { let r = 0; box._blRO = new ResizeObserver(() => { if (!r) r = requestAnimationFrame(() => { r = 0; drawBlockLinks(); }); }); box._blRO.observe(box);
