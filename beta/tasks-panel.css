@@ -6138,7 +6138,18 @@ html body #obx-today .obx-morek.open .tx { background: var(--mc, #BDBDBD) !impor
 html body #obx-today .obx-morek .tx i { font-size: 9px; margin-left: -1px; }
 
 /* v648 Today: 2 rows per state; the +N tab beside the 2nd row: click = all / back to 2, drag down = a few more */
-html body #obx-today .obx-dlist > li.obx-xh { display: none !important; }
 html body #obx-today .obx-morek { cursor: ns-resize; touch-action: none; user-select: none; }
 html body #obx-today .obx-morek.drag .tx { background: var(--mc, #BDBDBD) !important; box-shadow: -2px 0 10px color-mix(in srgb, var(--mc, #BDBDBD) 60%, transparent) !important; }
 html body #obx-today .obx-dlist > li.obx-xtra { animation-duration: .14s; }
+
+/* v653 polish: rows roll open and closed smoothly (height + fade) instead of popping; no replay of the slide on every refresh;
+   no dotted rail; the tab glides between rows */
+html body #obx-today .obx-dlist > li.obx-xtra { animation: none !important; max-height: 48px; transition: max-height .22s cubic-bezier(.2,.7,.2,1), opacity .18s ease, margin .22s ease, padding .22s ease, transform .22s ease; }
+html body #obx-today .obx-dlist > li.obx-xtra::after { display: none !important; }
+html body #obx-today .obx-dlist > li.obx-xh { display: flex !important; max-height: 0 !important; min-height: 0 !important; opacity: 0 !important; margin-top: 0 !important; margin-bottom: -2px !important; padding-top: 0 !important; padding-bottom: 0 !important; border-width: 0 !important; overflow: hidden !important; transform: translateY(-6px); pointer-events: none; }
+html body #obx-today .obx-dlist > li.obx-xh > * { visibility: hidden; }
+html body #obx-today .obx-morek { transition: transform .12s ease-out; will-change: transform; }
+html body #obx-today .obx-morek.drag { transition: none; }
+html body #obx-today .obx-morek .tx { transition: background .18s ease, box-shadow .18s ease, color .18s ease; }
+html body #obx-today .obx-morek .tx i { transition: transform .2s ease; }
+@media (prefers-reduced-motion: reduce) { html body #obx-today .obx-dlist > li.obx-xtra, html body #obx-today .obx-morek { transition: none !important; } }

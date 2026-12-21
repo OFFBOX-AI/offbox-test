@@ -255,7 +255,7 @@ function mount() {
     const row = e.target.closest('.obx-person'); if (!row) return;
     const em = row.dataset.email; if (typeof haptic === 'function') haptic(6);
     if ((e.target.closest('.obx-pfold') || (e.target.closest('.who') && !e.target.closest('a, button, .obx-tag, .obx-st, .obx-av'))) && e.target.closest('.obx-person') && e.target.closest('.obx-person').querySelector('.obx-pfold')) { const f = new Set(LS.get('obx_pfold', [])); f.has(em) ? f.delete(em) : f.add(em); LS.set('obx_pfold', [...f]); byId('obx-people').dataset.html = ''; renderToday(); paintFoldAll(); return; }
-    { const mk = e.target.closest('[data-more-k]'); if (mk) { e.stopPropagation(); if (moreDrag.justDragged) { moreDrag.justDragged = false; return; } const k2 = mk.dataset.moreK, tot = +mk.dataset.total || 0; moreSet(k2, moreShown(k2, tot) >= tot ? MORE_MIN : tot); return; } }
+    { const mk = e.target.closest('[data-more-k]'); if (mk) { e.stopPropagation(); if (moreDrag.justDragged) { moreDrag.justDragged = false; return; } const k2 = mk.dataset.moreK, tot = +mk.dataset.total || 0, to = moreShown(k2, tot) >= tot ? MORE_MIN : tot; moreRoll(mk, to); setTimeout(() => moreSet(k2, to), 260); return; } }
     if (e.target.closest('[data-more]')) { st.expanded.has(em) ? st.expanded.delete(em) : st.expanded.add(em); LS.set('obx_expanded', [...st.expanded]); byId('obx-people').dataset.html = ''; renderToday(); return; }
     { const kl = e.target.closest('li.k-unblock .kl, li.k-blocked .kl'), li0 = kl && kl.closest('li'), tk = li0 && find(li0.dataset.ub || li0.dataset.id);
       if (tk && hasBlock(tk) && bucket(tk.status) === 'blocked') { e.stopPropagation(); openSolveForm(tk, tk.block.prev && bucket(tk.block.prev) !== 'blocked' ? tk.block.prev : 'ACTIVE', kl, (li0.dataset.ubs || '').split(' ').filter(x => x && x !== tk.id)); return; } }   // press the label to solve it: it goes back to how it was
@@ -2028,6 +2028,16 @@ function moreRow(key, s, hidden, open, n, total) {
   const attrs = '' && ` data-wm="${ids(t => bucket(t.status) === 'blocked')}" data-rvm="${ids(t => !!t.review)}" data-ubm="${s === 'ub' ? esc(hidden.map(t => t.id).join(' ')) : ''}"`;
   return `<span draggable="false" class="more obx-morek${open ? ' open' : ''}" data-more-k="${esc(key)}"${attrs} style="--mc:${({ blocked: '#FFB800', ub: '#FFB800', review: '#FFB800', active: '#43D9FF', done: '#39D98A', parked: '#9A9A9A' })[s] || '#BDBDBD'}" data-total="${total || 0}" title="${esc((open ? 'Click: show only 2' : 'Click: show all · drag down: show more') + (hidden.length ? '\n' + n + ' more ' + (STATE_WORD[s] || s) + ':\n' + hidden.map(t => t.name).join('\n') : ''))}"><span class="tx">${(total || 0) - n}<i class="ti ti-chevron-${open ? 'up' : 'down'}"></i></span></span>`;
 }
+// roll a state's list to n rows on screen right away (rows ease open/closed, the tab rides to the last shown row)
+function moreRoll(mk, n, follow) {
+  const key = mk.dataset.moreK, ul = mk.closest('ul'); if (!ul) return;
+  const all = [...ul.querySelectorAll('li[data-mg]')].filter(li => li.dataset.mg === key), tot = all.length;
+  all.forEach((li, i) => { if (!li.dataset.mk) return; const hide = i >= n; if (li.classList.contains('obx-xh') !== hide) li.classList.toggle('obx-xh', hide); });
+  const host = all[n - 1]; if (host && mk.parentElement !== host) host.appendChild(mk);
+  mk.classList.toggle('open', n >= tot);
+  const tx = mk.querySelector('.tx'); if (tx) tx.innerHTML = n + `<i class="ti ti-chevron-${n >= tot ? 'up' : 'down'}"></i>`;
+  mk.style.transform = follow ? `translateY(${follow}px)` : '';
+}
 function moreSet(key, n) { st.expN = st.expN || {}; st.expN[key] = n; st.expK.delete(key); LS.set('obx_expk', [...st.expK]); LS.set('obx_expn', st.expN); byId('obx-people').dataset.html = ''; renderToday(); }
 // drag the +N tab down: one more row shows for every row height you pull; let go to keep that many
 const moreDrag = { justDragged: false };
@@ -2041,11 +2051,8 @@ document.addEventListener('pointerdown', e => {
   e.stopPropagation(); moreDrag.on = true;
   const mv = ev => { const dy = ev.clientY - y0; if (!on && Math.abs(dy) < 5) return; on = true; ev.preventDefault();
     n = Math.max(MORE_MIN, Math.min(tot, n0 + Math.round(dy / rh)));
-    rows.forEach((li, i) => li.classList.toggle('obx-xh', MORE_MIN + i >= n));
-    { const host = all[n - 1]; if (host && mk.parentElement !== host) host.appendChild(mk);   // the tab rides on the last shown row, like the end of a scroll
-      const hr = host ? host.getBoundingClientRect() : null, off = hr ? Math.max(-6, Math.min(rh, ev.clientY - (hr.top + hr.height / 2))) : 0; mk.style.transform = `translateY(${off}px)`; }
-    const tx = mk.querySelector('.tx'); if (tx) tx.innerHTML = n + `<i class="ti ti-chevron-${n < tot ? 'down' : 'up'}"></i>`;
-    mk.classList.add('drag'); };
+    // the tab rides on the last shown row, like the end of a scroll, and leans toward the pointer
+    const off = Math.max(-4, Math.min(rh * 0.6, dy - (n - n0) * rh)); moreRoll(mk, n, off); mk.classList.add('drag'); };
   const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
     mk.classList.remove('drag'); mk.style.transform = ''; moreDrag.on = false; if (on) { moreDrag.justDragged = true; setTimeout(() => { moreDrag.justDragged = false; }, 400); moreSet(key, n); } };
   document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
@@ -2058,7 +2065,7 @@ function drawBlockLinks() {
   let svg = box.querySelector(':scope > svg.obx-bl'); 
   const br = box.getBoundingClientRect(), pairs = [];
   // each end is the task's row, or, when that person is folded, their folded card (the coloured lines under the first task)
-  const vis = x => x && x.offsetParent, q = sel => [...box.querySelectorAll(sel)].find(vis);
+  const vis = x => x && x.offsetParent && !x.classList.contains('obx-xh'), q = sel => [...box.querySelectorAll(sel)].find(vis);
   const ends = new Set(); box.querySelectorAll('li[data-ub], li.k-unblock[data-id]').forEach(u => (u.dataset.ubs || u.dataset.ub || u.dataset.id).split(' ').forEach(i => i && ends.add(i))); box.querySelectorAll('.obx-flines[data-ub]').forEach(f => f.dataset.ub.split(' ').filter(Boolean).forEach(i => ends.add(i))); box.querySelectorAll('.obx-morek[data-ubm]').forEach(f => f.dataset.ubm.split(' ').filter(Boolean).forEach(i => ends.add(i)));
   const card = em => em && [...box.querySelectorAll(':scope > .obx-person')].find(c => canonical(c.dataset.email) === canonical(em));
   ends.forEach(id => {
