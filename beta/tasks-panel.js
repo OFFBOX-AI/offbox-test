@@ -2084,10 +2084,10 @@ document.addEventListener('pointerdown', e => {
 }, true);
 function drawBlockLinks() {
   const box = byId('obx-people'); if (!box) return;
+  if (!(moreDrag && moreDrag.on)) box.querySelectorAll('.obx-morek').forEach(mk => { const ulx = mk.closest('ul'), li = ulx && [...ulx.querySelectorAll('li[data-mg]')].find(x => x.dataset.mg === mk.dataset.moreK && !x.querySelector('.obx-prio.crit')), bar = li && li.querySelector('.bar'); if (bar) { const c = getComputedStyle(bar).backgroundColor; if (c && c !== 'rgba(0, 0, 0, 0)') mk.style.setProperty('--mc', c); }
+    const ul = mk.closest('ul'); if (ul) { const all = [...ul.querySelectorAll('li[data-mg]')].filter(x => x.dataset.mg === mk.dataset.moreK); moreBand(mk, all, all.filter(x => !x.classList.contains('obx-xh')).length); } });
   // while a list is being unrolled (and while its rows ease), the blocker lines wait: redrawing them every frame made the drag stutter
   if (moreDrag && (moreDrag.on || Date.now() < (moreDrag.quietUntil || 0))) { clearTimeout(moreDrag.lt); moreDrag.lt = setTimeout(drawBlockLinks, Math.max(60, (moreDrag.quietUntil || 0) - Date.now() + 30)); return; }
-  box.querySelectorAll('.obx-morek').forEach(mk => { const ulx = mk.closest('ul'), li = ulx && [...ulx.querySelectorAll('li[data-mg]')].find(x => x.dataset.mg === mk.dataset.moreK && !x.querySelector('.obx-prio.crit')), bar = li && li.querySelector('.bar'); if (bar) { const c = getComputedStyle(bar).backgroundColor; if (c && c !== 'rgba(0, 0, 0, 0)') mk.style.setProperty('--mc', c); }
-    const ul = mk.closest('ul'); if (ul) { const all = [...ul.querySelectorAll('li[data-mg]')].filter(x => x.dataset.mg === mk.dataset.moreK); moreBand(mk, all, all.filter(x => !x.classList.contains('obx-xh')).length); } });
   if (!box._blRO) { let r = 0; box._blRO = new ResizeObserver(() => { if (!r) r = requestAnimationFrame(() => { r = 0; drawBlockLinks(); }); }); box._blRO.observe(box);
     box.addEventListener('pointerover', e => { if (moreDrag.on || (e.target.closest && e.target.closest('.obx-morek'))) { if (box._blHot) { box._blHot = ''; paintBlHot(box); } return; }   // the show-more tab never lights up the blocker lines
       const li = e.target.closest && e.target.closest('li[data-ub], li.k-blocked[data-id], li.k-review[data-id], li.k-unblock[data-id]'); const id = li ? (li.dataset.ubs || li.dataset.ub || li.dataset.id) : ''; if (box._blHot !== id) { box._blHot = id; paintBlHot(box); } });

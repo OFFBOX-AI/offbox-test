@@ -6192,3 +6192,8 @@ html body #obx-today .obx-dlist > li > .obx-mband { display: block !important; p
   opacity: 0; transition: height .22s cubic-bezier(.2,.7,.2,1), opacity .18s ease; }
 html body #obx-today .obx-dlist > li > .obx-mband.on { opacity: 1; }
 html body #obx-today .obx-dlist > li:has(> .obx-mband) { position: relative; overflow: visible !important; }
+
+/* v668 the band shows the moment the list opens (no fade-in delay); it only fades when the list folds */
+html body #obx-today .obx-dlist > li > .obx-mband { transition: height .15s cubic-bezier(.2,.7,.2,1), opacity .12s ease !important; }
+html body #obx-today .obx-dlist > li > .obx-mband.on { transition: height .15s cubic-bezier(.2,.7,.2,1), opacity 0s !important; }
+html body #obx-today .obx-dlist > li.obx-xtra { transition: max-height .15s cubic-bezier(.2,.7,.2,1), opacity .12s ease, margin .15s ease, padding .15s ease, transform .15s ease !important; }
