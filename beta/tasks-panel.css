@@ -6146,7 +6146,7 @@ html body #obx-today .obx-dlist > li.obx-xtra { animation-duration: .14s; }
    no dotted rail; the tab glides between rows */
 html body #obx-today .obx-dlist > li.obx-xtra { animation: none !important; max-height: 48px; transition: max-height .22s cubic-bezier(.2,.7,.2,1), opacity .18s ease, margin .22s ease, padding .22s ease, transform .22s ease; }
 html body #obx-today .obx-dlist > li.obx-xtra::after { display: none !important; }
-html body #obx-today .obx-dlist > li.obx-xh { display: flex !important; max-height: 0 !important; min-height: 0 !important; opacity: 0 !important; margin-top: 0 !important; margin-bottom: -2px !important; padding-top: 0 !important; padding-bottom: 0 !important; border-width: 0 !important; overflow: hidden !important; transform: translateY(-6px); pointer-events: none; }
+html body #obx-today .obx-dlist > li.obx-xh { display: flex !important; max-height: 0 !important; min-height: 0 !important; opacity: 0 !important; margin-top: 0 !important; margin-bottom: -3px !important; padding-top: 0 !important; padding-bottom: 0 !important; border-width: 0 !important; overflow: hidden !important; transform: translateY(-6px); pointer-events: none; }
 html body #obx-today .obx-dlist > li.obx-xh > * { visibility: hidden; }
 html body #obx-today .obx-morek { transition: transform .12s ease-out; will-change: transform; }
 html body #obx-today .obx-morek.drag { transition: none; }
