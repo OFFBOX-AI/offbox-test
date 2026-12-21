@@ -2036,24 +2036,25 @@ function moreRoll(mk, n, follow) {
   all.forEach((li, i) => { if (!li.dataset.mk) return; const hide = i >= n; if (li.classList.contains('obx-xh') !== hide) li.classList.toggle('obx-xh', hide); });
   const host = all[n - 1];
   if (host && mk.parentElement !== host) {   // glide to the new row instead of jumping (measure, move, then animate the difference away)
-    const y0 = mk.getBoundingClientRect().top; host.appendChild(mk); const y1 = mk.getBoundingClientRect().top;
-    mk.style.transition = 'none'; mk.style.transform = `translateY(${y0 - y1}px)`; void mk.offsetWidth; mk.style.transition = '';
+    const from = mk.parentElement ? all.indexOf(mk.parentElement) : -1; host.appendChild(mk);
+    if (from >= 0 && !follow) { mk.style.transition = 'none'; mk.style.transform = `translateY(${(from - (n - 1)) * morePitch(host)}px)`; requestAnimationFrame(() => { mk.style.transition = ''; mk.style.transform = ''; }); }
   }
   mk.classList.toggle('open', n >= tot);
-  if (mk._n !== n) { mk._n = n; moreBand(mk, all, n); clearTimeout(mk._bt); mk._bt = setTimeout(() => moreBand(mk, all, n), 250);   // again once the rows finished easing
+  if (mk._n !== n) { mk._n = n; moreBand(mk, all, n);
     const tx = mk.querySelector('.tx'); if (tx) tx.textContent = String(tot - n + 1); }   // the number counts what is left, the held row included
-  if (mk.style.transition !== 'none') mk.style.transform = follow ? `translateY(${follow.toFixed(1)}px)` : '';
+  if (follow || mk.classList.contains('drag')) mk.style.transform = follow ? `translateY(${follow.toFixed(1)}px)` : '';
 }
 function moreSave(key, n) { st.expN = st.expN || {}; st.expN[key] = n; st.expK.delete(key); LS.set('obx_expk', [...st.expK]); LS.set('obx_expn', st.expN); }   // keep it, no redraw: what is on screen already matches
 // the unrolled list gets a soft band in the gutter, in the row's own line colour, from its first row down to the tab
+// row pitch (row height + gap) in page pixels: read once, then reused (no layout reads while unrolling)
+function morePitch(li) { if (!morePitch.v && li && li.offsetHeight) morePitch.v = li.offsetHeight + 3; return morePitch.v || 29; }
+// the unrolled list gets a soft band in the gutter, in the row's own line colour, from its first row down to the tab (sized by arithmetic)
 function moreBand(mk, all, n) {
-  const ul = mk.closest('ul'), key = mk.dataset.moreK; if (!ul || !all.length) return;
-  let b = [...ul.querySelectorAll(':scope > .obx-mband')].find(x => x.dataset.k === key);
-  if (!b) { b = document.createElement('i'); b.className = 'obx-mband'; b.dataset.k = key; ul.appendChild(b); }
-  const ur = ul.getBoundingClientRect(), first = all[0], last = all[Math.max(0, Math.min(all.length, n) - 1)];
-  const top = first.getBoundingClientRect().top - ur.top, bot = last.getBoundingClientRect().bottom - ur.top + (last.classList.contains('obx-xh') ? 0 : 0);
-  b.style.top = top + 'px'; b.style.height = Math.max(0, Math.round(n > MORE_FOLD ? bot - top : 0)) + 'px'; b.classList.toggle('on', n > MORE_FOLD);
-  b.style.setProperty('--mc', mk.style.getPropertyValue('--mc') || '');
+  const first = all[0]; if (!first) return;
+  let b = first.querySelector(':scope > .obx-mband'); if (!b) { b = document.createElement('i'); b.className = 'obx-mband'; first.appendChild(b); }
+  const on = n > MORE_FOLD, h = on ? n * morePitch(first) - 3 : 0;
+  if (b.style.height !== h + 'px') b.style.height = h + 'px'; b.classList.toggle('on', on);
+  const c = mk.style.getPropertyValue('--mc'); if (c && b.style.getPropertyValue('--mc') !== c) b.style.setProperty('--mc', c);
 }
 function moreSet(key, n) { st.expN = st.expN || {}; st.expN[key] = n; st.expK.delete(key); LS.set('obx_expk', [...st.expK]); LS.set('obx_expn', st.expN); byId('obx-people').dataset.html = ''; renderToday(); }
 // drag the +N tab down: one more row shows for every row height you pull; let go to keep that many

@@ -6185,3 +6185,10 @@ html body #obx-today .obx-morek { transition: transform .38s cubic-bezier(.34,1.
 html body #obx-today .obx-morek.drag { transition: transform .08s ease-out !important; }
 html body #obx-today .obx-morek.edge .tx { transform: scaleY(var(--sq, 1)); transform-origin: 50% 0; filter: brightness(1.15); }
 html body #obx-today .obx-morek .tx { transition: transform .38s cubic-bezier(.34,1.56,.64,1), background-color .18s ease, filter .18s ease; }
+
+/* v667 the band now lives in the group's first row (sized without measuring the page) */
+html body #obx-today .obx-dlist > li > .obx-mband { display: block !important; position: absolute; left: -36px; top: 0; width: 34px; border-radius: 3px 0 0 3px; pointer-events: none; z-index: 0;
+  background: color-mix(in srgb, var(--mc, #BDBDBD) 8%, transparent); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--mc, #BDBDBD) 70%, transparent);
+  opacity: 0; transition: height .22s cubic-bezier(.2,.7,.2,1), opacity .18s ease; }
+html body #obx-today .obx-dlist > li > .obx-mband.on { opacity: 1; }
+html body #obx-today .obx-dlist > li:has(> .obx-mband) { position: relative; overflow: visible !important; }
