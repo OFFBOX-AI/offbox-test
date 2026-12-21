@@ -517,8 +517,8 @@ const find = id => st.open.get(id) || st.closedToday.get(id) || (st.doneOld && s
 
 // ---- render (keyed: rows are updated in place, so only real changes animate) ------------------------
 let _raf = 0;
-// a new task starts today (a weekend start moves to Sunday) and is due 3 work days later, Fri/Sat skipped (same rule as the AI connector)
-function defaultDue(day) { let d = dnum(day); const wd = x => new Date(x * 864e5).getUTCDay(); while ([5, 6].includes(wd(d))) d++; let n = 0; while (n < 3) { d++; if (![5, 6].includes(wd(d))) n++; } return new Date(d * 864e5).toISOString().slice(0, 10); }
+// a new task starts the moment it is made (createdAt); it is due at the end of its 3rd work day, the start day counting as day 1 when it is a work day, Fri/Sat skipped (same rule in the AI connector)
+function defaultDue(day) { let d = dnum(day); const wd = x => new Date(x * 864e5).getUTCDay(); let n = 0; for (;;) { if (![5, 6].includes(wd(d))) n++; if (n >= 3) break; d++; } return new Date(d * 864e5).toISOString().slice(0, 10); }
 function scheduleRender() { if (_raf) return; _raf = requestAnimationFrame(() => { _raf = 0; render(); chipX(); }); }
 // where the status chip ends in a card: the selected card's outline starts there, so the chip keeps its own shape
 function chipX() { const c = document.querySelector('#obx-list .obx-row > .obx-chip'), l = byId('obx-list'); if (!c || !l) return;
