@@ -255,7 +255,7 @@ function mount() {
     const row = e.target.closest('.obx-person'); if (!row) return;
     const em = row.dataset.email; if (typeof haptic === 'function') haptic(6);
     if ((e.target.closest('.obx-pfold') || (e.target.closest('.who') && !e.target.closest('a, button, .obx-tag, .obx-st, .obx-av'))) && e.target.closest('.obx-person') && e.target.closest('.obx-person').querySelector('.obx-pfold')) { const f = new Set(LS.get('obx_pfold', [])); f.has(em) ? f.delete(em) : f.add(em); LS.set('obx_pfold', [...f]); byId('obx-people').dataset.html = ''; renderToday(); paintFoldAll(); return; }
-    { const mk = e.target.closest('[data-more-k]'); if (mk) { e.stopPropagation(); if (moreDrag.justDragged) { moreDrag.justDragged = false; return; } const k2 = mk.dataset.moreK, tot = +mk.dataset.total || 0, to = moreShown(k2, tot) >= tot ? MORE_MIN : tot; moreRoll(mk, to); setTimeout(() => moreSet(k2, to), 260); return; } }
+    { const mk = e.target.closest('[data-more-k]'); if (mk) { e.stopPropagation(); if (moreDrag.justDragged) { moreDrag.justDragged = false; return; } const k2 = mk.dataset.moreK, tot = +mk.dataset.total || 0, to = moreShown(k2, tot) >= tot ? Math.min(MORE_FOLD, tot) : tot; moreRoll(mk, to); moreSave(k2, to); return; } }
     if (e.target.closest('[data-more]')) { st.expanded.has(em) ? st.expanded.delete(em) : st.expanded.add(em); LS.set('obx_expanded', [...st.expanded]); byId('obx-people').dataset.html = ''; renderToday(); return; }
     { const kl = e.target.closest('li.k-unblock .kl, li.k-blocked .kl'), li0 = kl && kl.closest('li'), tk = li0 && find(li0.dataset.ub || li0.dataset.id);
       if (tk && hasBlock(tk) && bucket(tk.status) === 'blocked') { e.stopPropagation(); openSolveForm(tk, tk.block.prev && bucket(tk.block.prev) !== 'blocked' ? tk.block.prev : 'ACTIVE', kl, (li0.dataset.ubs || '').split(' ').filter(x => x && x !== tk.id)); return; } }   // press the label to solve it: it goes back to how it was
@@ -2019,10 +2019,10 @@ const STATE_WORD = { blocked: 'waiting', review: 'to review', active: 'active', 
 function stateGroups(items) { const out = []; items.forEach(it => { const s = STATE_OF(it.k), g = out.find(x => x.s === s); g ? g.items.push(it) : out.push({ s, items: [it] }); }); return out; }
 // put the "+N" block inside the last shown row (it sits in the gutter beside it, so it takes no row of its own)
 // always inside the THIRD row, open or closed: the button never moves
-const MORE_MIN = 2;   // each state shows 2 rows when folded
-function tuck(rows, more, at) { if (!more) return rows; let a = -1; for (let i = 0; i < (at || MORE_MIN); i++) { const j = rows.indexOf('<li data-mg="', a + 1); if (j < 0) break; a = j; } const b = a < 0 ? -1 : rows.indexOf('</li>', a); return b < 0 ? rows + more : rows.slice(0, b) + more + rows.slice(b); }
+const MORE_MIN = 1, MORE_FOLD = 2;   // folded = 2 rows; the tab can roll a list up to a single row
+function tuck(rows, more, at) { if (!more) return rows; let a = -1; for (let i = 0; i < (at || MORE_FOLD); i++) { const j = rows.indexOf('<li data-mg="', a + 1); if (j < 0) break; a = j; } const b = a < 0 ? -1 : rows.indexOf('</li>', a); return b < 0 ? rows + more : rows.slice(0, b) + more + rows.slice(b); }
 // how many rows a state shows: what was last dragged or clicked (kept per person and state), else 2
-function moreShown(key, total) { const v = (st.expN || {})[key]; if (v == null) return st.expK.has(key) ? total : Math.min(MORE_MIN, total); return Math.max(MORE_MIN, Math.min(total, v)); }
+function moreShown(key, total) { const v = (st.expN || {})[key]; if (v == null) return st.expK.has(key) ? total : Math.min(MORE_FOLD, total); return Math.max(MORE_MIN, Math.min(total, v)); }
 function moreRow(key, s, hidden, open, n, total) {
   const ids = k => esc(hidden.filter(t => k(t)).map(t => t.id).join(' '));
   const attrs = '' && ` data-wm="${ids(t => bucket(t.status) === 'blocked')}" data-rvm="${ids(t => !!t.review)}" data-ubm="${s === 'ub' ? esc(hidden.map(t => t.id).join(' ')) : ''}"`;
@@ -2039,8 +2039,20 @@ function moreRoll(mk, n, follow) {
     mk.style.transition = 'none'; mk.style.transform = `translateY(${y0 - y1}px)`; void mk.offsetWidth; mk.style.transition = '';
   }
   mk.classList.toggle('open', n >= tot);
+  moreBand(mk, all, n);
   const tx = mk.querySelector('.tx'); if (tx) tx.innerHTML = n + `<i class="ti ti-chevron-${n >= tot ? 'up' : 'down'}"></i>`;
   mk.style.transform = follow ? `translateY(${follow}px)` : '';
+}
+function moreSave(key, n) { st.expN = st.expN || {}; st.expN[key] = n; st.expK.delete(key); LS.set('obx_expk', [...st.expK]); LS.set('obx_expn', st.expN); }   // keep it, no redraw: what is on screen already matches
+// the unrolled list gets a soft band in the gutter, in the row's own line colour, from its first row down to the tab
+function moreBand(mk, all, n) {
+  const ul = mk.closest('ul'), key = mk.dataset.moreK; if (!ul || !all.length) return;
+  let b = [...ul.querySelectorAll(':scope > .obx-mband')].find(x => x.dataset.k === key);
+  if (!b) { b = document.createElement('i'); b.className = 'obx-mband'; b.dataset.k = key; ul.appendChild(b); }
+  const ur = ul.getBoundingClientRect(), first = all[0], last = all[Math.max(0, Math.min(all.length, n) - 1)];
+  const top = first.getBoundingClientRect().top - ur.top, bot = last.getBoundingClientRect().bottom - ur.top + (last.classList.contains('obx-xh') ? 0 : 0);
+  b.style.top = top + 'px'; b.style.height = Math.max(0, Math.round(n > MORE_FOLD ? bot - top : 0)) + 'px'; b.classList.toggle('on', n > MORE_FOLD);
+  b.style.setProperty('--mc', mk.style.getPropertyValue('--mc') || '');
 }
 function moreSet(key, n) { st.expN = st.expN || {}; st.expN[key] = n; st.expK.delete(key); LS.set('obx_expk', [...st.expK]); LS.set('obx_expn', st.expN); byId('obx-people').dataset.html = ''; renderToday(); }
 // drag the +N tab down: one more row shows for every row height you pull; let go to keep that many
@@ -2058,11 +2070,13 @@ document.addEventListener('pointerdown', e => {
     // the tab rides on the last shown row, like the end of a scroll, and leans toward the pointer
     const off = Math.max(-4, Math.min(rh * 0.6, dy - (n - n0) * rh)); moreRoll(mk, n, off); mk.classList.add('drag'); };
   const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
-    mk.classList.remove('drag'); mk.style.transform = ''; moreDrag.on = false; { const ppl = byId('obx-people'); if (ppl) ppl.classList.remove('obx-mdrag'); } document.body.classList.remove('obx-nosel'); if (on) { moreDrag.justDragged = true; setTimeout(() => { moreDrag.justDragged = false; }, 400); moreSet(key, n); } };
+    mk.classList.remove('drag'); moreDrag.on = false; { const ppl = byId('obx-people'); if (ppl) ppl.classList.remove('obx-mdrag'); } document.body.classList.remove('obx-nosel'); if (on) { moreDrag.justDragged = true; setTimeout(() => { moreDrag.justDragged = false; }, 400); moreRoll(mk, n); moreSave(key, n); } };
   document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
 }, true);
 function drawBlockLinks() {
   const box = byId('obx-people'); if (!box) return;
+  box.querySelectorAll('.obx-morek').forEach(mk => { const li = mk.closest('li'), bar = li && li.querySelector('.bar'); if (bar) { const c = getComputedStyle(bar).backgroundColor; if (c && c !== 'rgba(0, 0, 0, 0)') mk.style.setProperty('--mc', c); }
+    const ul = mk.closest('ul'); if (ul) { const all = [...ul.querySelectorAll('li[data-mg]')].filter(x => x.dataset.mg === mk.dataset.moreK); moreBand(mk, all, all.filter(x => !x.classList.contains('obx-xh')).length); } });
   if (!box._blRO) { let r = 0; box._blRO = new ResizeObserver(() => { if (!r) r = requestAnimationFrame(() => { r = 0; drawBlockLinks(); }); }); box._blRO.observe(box);
     box.addEventListener('pointerover', e => { const li = e.target.closest && e.target.closest('li[data-ub], li.k-blocked[data-id], li.k-review[data-id], li.k-unblock[data-id]'); const id = li ? (li.dataset.ubs || li.dataset.ub || li.dataset.id) : ''; if (box._blHot !== id) { box._blHot = id; paintBlHot(box); } });
     box.addEventListener('pointerleave', () => { box._blHot = ''; box.classList.remove('obx-bl-focus'); box.querySelectorAll('.obx-bl-hot').forEach(x => x.classList.remove('obx-bl-hot')); }); }
@@ -2705,7 +2719,7 @@ function renderToday() {
   const shownIds = new Set(); founders.forEach(p => dayItems(p, tday).forEach(i => { if (i.k === 'blocked') shownIds.add(i.t.id); }));   // waiting tasks someone shows in Today
   const html = founders.map(p => {
     const rsent = allTasks().filter(t => t.review && bucket(t.status) === 'todo' && !t.archived && canonical(t.review.by) === canonical(p.email) && canonical(ownerOf(t)) !== canonical(p.email));
-    const rapp = allTasks().filter(t => t.solved && t.solved.approved && t.solved.day === tday && bucket(t.status) === 'done' && canonical(t.solved.by) === canonical(p.email) && canonical(ownerOf(t)) !== canonical(p.email));   // approved today: theirs to celebrate
+    let rappIn = false; const rapp = allTasks().filter(t => t.solved && t.solved.approved && t.solved.day === tday && bucket(t.status) === 'done' && canonical(t.solved.by) === canonical(p.email) && canonical(ownerOf(t)) !== canonical(p.email));   // approved today: theirs to celebrate
     const d = data[p.email] || {}, ub = unblockFor(p.email).filter(t => !(canonical(ownerOf(t)) === canonical(p.email) && !founders.some(q => canonical(q.email) !== canonical(p.email) && dayIdsOf(q.email, tday).includes(t.id))));   // blocked by yourself with nobody else on it: it shows as your waiting task instead
     const off = workday ? offState(p.email) : null;
     let goal;
@@ -2714,10 +2728,12 @@ function renderToday() {
     else if (dayItems(p, tday).length) {
       // Every task of the day, stacked: blocked, active, planned, pushed to tomorrow, done (struck through).
       const items = dayItems(p, tday).filter(i => !ub.some(u => u.id === i.t.id)), chk = isMeEmail(p.email) ? st.plan.check : ((activityOf(p) || {}).check || {});
-      const ROW = ({ t, k }) => `<li class="k-${k}${taskType(t) === 'routine' ? ' ty-routine' : ''}${k === 'blocked' ? bkCls(t) : ''}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}<span class="kl">${k === 'blocked' ? ringHTML(t) : ''}${k === 'blocked' ? (hasBlock(t) ? blkIcon(t) + esc(blkShort(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : headLbl(t, k)}</span></li>${solNote(t, k)}`;
+      const RAPP = t => `<li class="k-done k-rapp" data-id="${esc(t.id)}" title="${esc(t.name)}: approved"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="obx-solved" title="${esc(t.solved.text || 'Approved')}">${avatarHTML(t.solved.by, 'obx-solav')}SOLVED</span><span class="kl">DONE</span></li>`;
+      const ROW = ({ t, k }) => k === 'rapp' ? RAPP(t) : `<li class="k-${k}${taskType(t) === 'routine' ? ' ty-routine' : ''}${k === 'blocked' ? bkCls(t) : ''}" data-id="${esc(t.id)}" title="${esc((chk[t.id] && chk[t.id].reason) || '')}">${prioHTML(t)}<i class="bar"></i><span class="tx">${esc(t.name)}</span>${blkNote(t, k)}<span class="kl">${k === 'blocked' ? ringHTML(t) : ''}${k === 'blocked' ? (hasBlock(t) ? blkIcon(t) + esc(blkShort(t)) : '<span class="nob" title="Blocked, but nobody is set as its blocker">NO BLOCKER</span>') : headLbl(t, k)}</span></li>${solNote(t, k)}`;
       // three per state: each state shows its first 3 rows and a "+ N more" row that opens the rest (and closes them again)
       // each state shows 2 rows; the +N tab beside the 2nd row opens all (click) or a few at a time (drag it down)
-      goal = `<ul class="obx-dlist">${stateGroups(items).map(g => { const key = p.email + '|' + g.s, n = moreShown(key, g.items.length), hid = g.items.slice(n);
+      const SG = stateGroups(items); if (rapp.length) { const dg = SG.find(g => g.s === 'done'); const ex = rapp.map(t => ({ t, k: 'rapp' })); dg ? dg.items.push(...ex) : SG.push({ s: 'done', items: ex }); rappIn = true; }   // tasks approved today belong to the done group (one list, one tab)
+      goal = `<ul class="obx-dlist">${SG.map(g => { const key = p.email + '|' + g.s, n = moreShown(key, g.items.length), hid = g.items.slice(n);
         return tuck(g.items.map((it, i) => ROW(it).replace('<li class="', i >= MORE_MIN ? `<li data-mg="${esc(key)}" data-mk="${esc(key)}" class="obx-xtra${i >= n ? ' obx-xh' : ''} ` : `<li data-mg="${esc(key)}" class="`)).join(''), g.items.length > MORE_MIN ? moreRow(key, g.s, hid.map(i => i.t), n >= g.items.length, g.items.length - n, g.items.length) : '', n); }).join('')}</ul>`;
       withGoal++;
     }
@@ -2745,7 +2761,7 @@ function renderToday() {
         return `<li data-mg="${esc(ukey)}"${gi >= MORE_MIN ? ` data-mk="${esc(ukey)}"` : ''} class="k-unblock${bkCls(t)}${gi >= MORE_MIN ? ' obx-xtra' + (gi >= un ? ' obx-xh' : '') : ''}" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name + (first(blockedWho(x)) ? ' (' + first(blockedWho(x)) + ')' : '')).join('\n'))}"><i class="bar"></i><span class="tx">${esc((t.block || {}).why || t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}${em ? `<em> · ${esc(em)}</em>` : ''}</span><span class="kl">BLOCKER</span></li>`; }).join('');
       goal = `<ul class="obx-dlist obx-ublist">${tuck(rows, grp.length > MORE_MIN ? moreRow(ukey, 'ub', grpH.flatMap(g => g.ts), un >= grp.length, grp.length - un, grp.length) : '', un)}</ul>` + (/obx-dlist/.test(goal) ? goal : (/missing|muted/.test(goal) && !/Weekend/.test(goal) ? '' : goal));
     }
-    if (rapp.length) {
+    if (rapp.length && !rappIn) {
       const rows = rapp.map(t => `<li class="k-done k-rapp" data-id="${esc(t.id)}" title="${esc(t.name)}: approved"><i class="bar"></i><span class="tx">${esc(t.name)}</span><span class="obx-solved" title="${esc(t.solved.text || 'Approved')}">${avatarHTML(t.solved.by, 'obx-solav')}SOLVED</span><span class="kl">DONE</span></li>`).join('');
       if (/<ul class="obx-dlist">/.test(goal || '')) goal = goal.replace(/(<ul class="obx-dlist">[\s\S]*?)(<\/ul>)/, (m0, a, b2) => a + rows + b2);
       else goal = (goal && /obx-dlist/.test(goal) ? goal : '') + `<ul class="obx-dlist">${rows}</ul>`;

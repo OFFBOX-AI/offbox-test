@@ -6162,3 +6162,16 @@ html body.obx-nosel, html body.obx-nosel * { user-select: none !important; -webk
 /* v656 the tab glides between rows (also while dragging) and no longer flickers away while the list scrolls */
 html body #obx-today .obx-morek { will-change: auto !important; transition: transform .16s cubic-bezier(.2,.7,.2,1) !important; }
 html body #obx-today .obx-morek.drag { transition: transform .09s ease-out !important; }
+
+/* v657 the show-more tab: exact line colour of its rows, a grip like the comments handle, a bit more room;
+   an unrolled list gets a soft band in the gutter (its line colour) from the first row down to the tab */
+html body #obx-today .obx-dlist { position: relative; }
+html body #obx-today .obx-dlist > .obx-mband { position: absolute; left: -32px; width: 30px; top: 0; height: 0; border-radius: 4px 0 0 4px; pointer-events: none; z-index: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mc, #BDBDBD) 16%, transparent)); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--mc, #BDBDBD) 55%, transparent);
+  opacity: 0; transition: height .22s cubic-bezier(.2,.7,.2,1), top .22s ease, opacity .2s ease; }
+html body #obx-today .obx-dlist > .obx-mband.on { opacity: 1; }
+html body #obx-today .obx-morek { width: 34px !important; }
+html body #obx-today .obx-morek .tx { position: relative; flex-direction: column; justify-content: center; gap: 0 !important; line-height: 1 !important; padding-top: 3px !important; }
+html body #obx-today .obx-morek .tx::before { content: ''; position: absolute; top: 3px; left: 50%; width: 12px; height: 2px; transform: translateX(-50%); opacity: .55;
+  background: radial-gradient(circle, #0F0F0F 0.9px, transparent 1.1px) 0 0 / 3px 2px repeat-x; }
+html body #obx-today .obx-morek .tx i { display: none; }
