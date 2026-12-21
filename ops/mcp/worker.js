@@ -1304,9 +1304,11 @@ async function callTool0(env, me, name, a = {}) {
       if (wasAct && !nowAct) Object.assign(f, closeAct(t));   // leaving Active: book the stretch now
       else if (!wasAct && nowAct) Object.assign(f, { ...(t.actAt ? { actAt: 0 } : {}), actAt: Date.now(), actBy: (f.assigneeEmails || t.assigneeEmails || []).slice(0, 4) });   // a fresh stretch (a stale start is never counted)
     }
-    if (!dirty.length && f.estimate === undefined && !a.context) return 'Nothing to change.';
+    // any field set above is saved (a repeat rule, type or start change alone used to be dropped: only "dirty" fields were written)
+    const fk = Object.keys(f).length;
+    if (!dirty.length && !fk && !a.context) return 'Nothing to change.';
     const writes = [];
-    if (dirty.length || f.estimate !== undefined) writes.push(updateWrite(env, t.id, f, [...new Set(dirty)], me.email));
+    if (dirty.length || fk) writes.push(updateWrite(env, t.id, f, [...new Set(dirty)], me.email));
     if (moved) {   // subtasks follow: level, pillar and objective
       const walk = (p, lvl, pillar, obj) => (ix.kids.get(p.id) || []).concat(p.notionId ? ix.kids.get(p.notionId) || [] : []).forEach(k => {
         const kf = { level: lvl + 1, pillarName: pillar, objectiveId: lvl + 1 === 2 ? (lvl === 1 ? p.id : obj) : obj };
