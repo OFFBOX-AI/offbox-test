@@ -2039,7 +2039,7 @@ function moreRoll(mk, n, follow) {
     mk.style.transition = 'none'; mk.style.transform = `translateY(${y0 - y1}px)`; void mk.offsetWidth; mk.style.transition = '';
   }
   mk.classList.toggle('open', n >= tot);
-  moreBand(mk, all, n);
+  moreBand(mk, all, n); clearTimeout(mk._bt); mk._bt = setTimeout(() => moreBand(mk, all, n), 250);   // again once the rows finished easing
   const tx = mk.querySelector('.tx'); if (tx) tx.innerHTML = n + `<i class="ti ti-chevron-${n >= tot ? 'up' : 'down'}"></i>`;
   mk.style.transform = follow ? `translateY(${follow}px)` : '';
 }
@@ -2068,9 +2068,13 @@ document.addEventListener('pointerdown', e => {
   const mv = ev => { const dy = ev.clientY - y0; if (!on && Math.abs(dy) < 5) return; on = true; ev.preventDefault();
     n = Math.max(MORE_MIN, Math.min(tot, n0 + Math.round(dy / rh)));
     // the tab rides on the last shown row, like the end of a scroll, and leans toward the pointer
-    const off = Math.max(-4, Math.min(rh * 0.6, dy - (n - n0) * rh)); moreRoll(mk, n, off); mk.classList.add('drag'); };
+    // physical feel: inside the list the tab follows the hand; past the last (or first) row it stretches against a spring and can't go further
+    const raw = dy - (n - n0) * rh, spring = x => 16 * (1 - Math.exp(-x / 45));
+    const edge = (n >= tot && raw > 0) ? 1 : (n <= MORE_MIN && raw < 0) ? -1 : 0;
+    const off = edge > 0 ? spring(raw) : edge < 0 ? -spring(-raw) : Math.max(-rh / 2, Math.min(rh / 2, raw));
+    moreRoll(mk, n, off); mk.classList.add('drag'); mk.classList.toggle('edge', !!edge); if (edge) mk.style.setProperty('--sq', String(1 + Math.min(0.12, Math.abs(off) / 140))); };
   const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
-    mk.classList.remove('drag'); moreDrag.on = false; { const ppl = byId('obx-people'); if (ppl) ppl.classList.remove('obx-mdrag'); } document.body.classList.remove('obx-nosel'); if (on) { moreDrag.justDragged = true; setTimeout(() => { moreDrag.justDragged = false; }, 400); moreRoll(mk, n); moreSave(key, n); }
+    mk.classList.remove('drag', 'edge'); mk.style.removeProperty('--sq'); mk.style.transform = ''; moreDrag.on = false; { const ppl = byId('obx-people'); if (ppl) ppl.classList.remove('obx-mdrag'); } document.body.classList.remove('obx-nosel'); if (on) { moreDrag.justDragged = true; setTimeout(() => { moreDrag.justDragged = false; }, 400); moreRoll(mk, n); moreSave(key, n); }
     if (moreDrag.pending) { moreDrag.pending = false; setTimeout(() => { byId('obx-people').dataset.html = ''; renderToday(); }, 260); } };
   document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
 }, true);
