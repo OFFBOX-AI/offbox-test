@@ -2026,7 +2026,7 @@ function moreShown(key, total) { const v = (st.expN || {})[key]; if (v == null) 
 function moreRow(key, s, hidden, open, n, total) {
   const ids = k => esc(hidden.filter(t => k(t)).map(t => t.id).join(' '));
   const attrs = '' && ` data-wm="${ids(t => bucket(t.status) === 'blocked')}" data-rvm="${ids(t => !!t.review)}" data-ubm="${s === 'ub' ? esc(hidden.map(t => t.id).join(' ')) : ''}"`;
-  return `<span class="more obx-morek${open ? ' open' : ''}" data-more-k="${esc(key)}"${attrs} style="--mc:${({ blocked: '#FFB800', ub: '#FFB800', review: '#FFB800', active: '#43D9FF', done: '#39D98A', parked: '#9A9A9A' })[s] || '#BDBDBD'}" data-total="${total || 0}" title="${esc((open ? 'Click: show only 2' : 'Click: show all · drag down: show more') + (hidden.length ? '\n' + n + ' more ' + (STATE_WORD[s] || s) + ':\n' + hidden.map(t => t.name).join('\n') : ''))}"><span class="tx">${open ? '' : '+' + n}<i class="ti ti-chevron-${open ? 'up' : 'down'}"></i></span></span>`;
+  return `<span class="more obx-morek${open ? ' open' : ''}" data-more-k="${esc(key)}"${attrs} style="--mc:${({ blocked: '#FFB800', ub: '#FFB800', review: '#FFB800', active: '#43D9FF', done: '#39D98A', parked: '#9A9A9A' })[s] || '#BDBDBD'}" data-total="${total || 0}" title="${esc((open ? 'Click: show only 2' : 'Click: show all · drag down: show more') + (hidden.length ? '\n' + n + ' more ' + (STATE_WORD[s] || s) + ':\n' + hidden.map(t => t.name).join('\n') : ''))}"><span class="tx">${(total || 0) - n}<i class="ti ti-chevron-${open ? 'up' : 'down'}"></i></span></span>`;
 }
 function moreSet(key, n) { st.expN = st.expN || {}; st.expN[key] = n; st.expK.delete(key); LS.set('obx_expk', [...st.expK]); LS.set('obx_expn', st.expN); byId('obx-people').dataset.html = ''; renderToday(); }
 // drag the +N tab down: one more row shows for every row height you pull; let go to keep that many
@@ -2039,7 +2039,7 @@ document.addEventListener('pointerdown', e => {
   const mv = ev => { const dy = ev.clientY - y0; if (!on && Math.abs(dy) < 5) return; on = true; ev.preventDefault();
     n = Math.max(MORE_MIN, Math.min(tot, n0 + Math.round(dy / rh)));
     rows.forEach((li, i) => li.classList.toggle('obx-xh', MORE_MIN + i >= n));
-    const tx = mk.querySelector('.tx'); if (tx) tx.innerHTML = (n < tot ? '+' + (tot - n) : '') + `<i class="ti ti-chevron-${n < tot ? 'down' : 'up'}"></i>`;
+    const tx = mk.querySelector('.tx'); if (tx) tx.innerHTML = n + `<i class="ti ti-chevron-${n < tot ? 'down' : 'up'}"></i>`;
     mk.classList.add('drag'); };
   const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
     mk.classList.remove('drag'); if (on) { moreDrag.justDragged = true; setTimeout(() => { moreDrag.justDragged = false; }, 400); moreSet(key, n); } };
