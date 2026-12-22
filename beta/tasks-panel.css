@@ -6320,3 +6320,7 @@ html body #obx-info-body > .obx-cmts, html body.obx-cm-full #obx-info-body > .ob
 #obx-ntf .ntf.k-block:hover, #obx-ntf .ntf.k-block:focus-within { background: linear-gradient(135deg, rgba(255,184,0,0.24), rgba(255,184,0,0.08) 55%, rgba(255,184,0,0.03)), rgba(26,22,12,0.86) !important; }
 #obx-ntf .ntf.k-unblock:hover, #obx-ntf .ntf.k-unblock:focus-within { background: linear-gradient(135deg, rgba(57,217,138,0.24), rgba(57,217,138,0.08) 55%, rgba(57,217,138,0.03)), rgba(12,24,18,0.86) !important; }
 #obx-ntf .ntf.k-block::before { width: 4px; } #obx-ntf .ntf.k-unblock::before { width: 4px; }
+/* v683: same colours as blocker and solved messages inside the comments */
+#obx-ntf .ntf.k-block, #obx-ntf .ntf.k-block:hover, #obx-ntf .ntf.k-block:focus-within { background: linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 50%), rgba(59,49,22,0.88) !important; border-color: #6b5622 !important; }
+#obx-ntf .ntf.k-unblock, #obx-ntf .ntf.k-unblock:hover, #obx-ntf .ntf.k-unblock:focus-within { background: linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 50%), rgba(20,56,43,0.88) !important; border-color: #23664a !important; }
+#obx-ntf .ntf.k-block .ntf-r, #obx-ntf .ntf.k-unblock .ntf-r { background: rgba(0,0,0,0.28); }
