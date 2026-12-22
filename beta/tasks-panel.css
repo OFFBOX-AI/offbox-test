@@ -6314,3 +6314,9 @@ html body #obx-info-body > .obx-cmts, html body.obx-cm-full #obx-info-body > .ob
 #obx-ntf .ntf:hover .ntf-mr, #obx-ntf .ntf:focus-within .ntf-mr { display: none; }
 #obx-ntf .ntf:hover .ntf-x .x, #obx-ntf .ntf:focus-within .ntf-x .x { max-height: calc(100vh - 330px); min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(67,217,255,0.6) rgba(255,255,255,0.06); }
 #obx-ntf .ntf-x .x::-webkit-scrollbar { width: 6px; } #obx-ntf .ntf-x .x::-webkit-scrollbar-thumb { background: rgba(67,217,255,0.6); border-radius: 3px; }
+/* v682: the whole card is tinted by kind: blocker yellow, solved green, comment plain glass with the blue line */
+#obx-ntf .ntf.k-block { background: linear-gradient(135deg, rgba(255,184,0,0.20), rgba(255,184,0,0.06) 55%, rgba(255,184,0,0.02)), rgba(24,21,12,0.72) !important; border-color: rgba(255,184,0,0.45) !important; }
+#obx-ntf .ntf.k-unblock { background: linear-gradient(135deg, rgba(57,217,138,0.20), rgba(57,217,138,0.06) 55%, rgba(57,217,138,0.02)), rgba(12,22,17,0.72) !important; border-color: rgba(57,217,138,0.45) !important; }
+#obx-ntf .ntf.k-block:hover, #obx-ntf .ntf.k-block:focus-within { background: linear-gradient(135deg, rgba(255,184,0,0.24), rgba(255,184,0,0.08) 55%, rgba(255,184,0,0.03)), rgba(26,22,12,0.86) !important; }
+#obx-ntf .ntf.k-unblock:hover, #obx-ntf .ntf.k-unblock:focus-within { background: linear-gradient(135deg, rgba(57,217,138,0.24), rgba(57,217,138,0.08) 55%, rgba(57,217,138,0.03)), rgba(12,24,18,0.86) !important; }
+#obx-ntf .ntf.k-block::before { width: 4px; } #obx-ntf .ntf.k-unblock::before { width: 4px; }
