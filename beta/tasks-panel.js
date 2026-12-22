@@ -9917,6 +9917,7 @@ function cmNotify(c, quiet) {
       <div class="ntf-hint"><span>Enter to send · Shift+Enter new line</span><button type="button" class="ntf-open">Open task <i class="ti ti-arrow-right"></i></button></div>
     </div></div>`;
   el._msgs = msgs; box.prepend(el);
+  requestAnimationFrame(() => { const x = el.querySelector('.ntf-x .x'); if (x && x.scrollHeight > x.clientHeight + 2) x.classList.add('ovf'); });
   requestAnimationFrame(() => el.classList.add('in'));
   el.addEventListener('pointerenter', () => { const x = el.querySelector('.ntf-x .x'); if (x) requestAnimationFrame(() => { x.scrollTop = x.scrollHeight; }); });
   const inp = el.querySelector('textarea'), grow = () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; el.querySelector('.ntf-send').classList.toggle('on', !!inp.value.trim()); };
