@@ -6203,3 +6203,13 @@ html body #obx-today .obx-dlist > li.obx-xtra { transition: max-height .15s cubi
 html body #obx-people .obx-dlist > li.obx-lead { min-height: 55px !important; align-items: center; }
 html body #obx-people .obx-dlist > li.obx-lead > .obx-morek { top: auto !important; bottom: 0 !important; height: 26px !important; }
 html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
+/* v672: calmer message pop-ups. Three at most, short text, one card per task, real times, hidden while the message list is open */
+#obx-ntf { max-height: calc(100vh - 40px); justify-content: flex-end; transition: opacity .15s; }
+#obx-ntf.away { opacity: 0; pointer-events: none; }
+#obx-ntf.away .ntf, #obx-ntf.away .ntf-more { pointer-events: none; }
+#obx-ntf .ntf { flex: none; }
+#obx-ntf .ntf-x .x { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#obx-ntf .ntf-k { display: flex; align-items: center; gap: 8px; }
+#obx-ntf .ntf-k > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#obx-ntf .ntf-n { flex: none; margin-left: auto; padding: 1px 6px; background: rgba(67,217,255,0.15); color: #43D9FF; font: 700 9px/1.4 'IBM Plex Mono', monospace; letter-spacing: .5px; }
+#obx-ntf .ntf-qb.go { background: #43D9FF; color: #0F0F0F; border-color: #43D9FF; }

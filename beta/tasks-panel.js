@@ -9857,7 +9857,7 @@ function startInbox() {
       const isNew = !INB.items.has(c.id); INB.items.set(c.id, c);
       if (isNew && !INB.first && !c.deleted && canonical(c.by) !== canonical(st.me)) fresh.push(c);
     });
-    if (INB.first) [...INB.items.values()].filter(c => cmUnread(c) && Date.now() - tsMs(c.at) < 864e5).sort((a, b) => tsMs(a.at) - tsMs(b.at)).forEach(c => cmNotify(c, true));
+    if (INB.first) ntfSummary([...INB.items.values()].filter(c => cmUnread(c) && Date.now() - tsMs(c.at) < 864e5));
     INB.first = false;
     fresh.forEach(c => cmNotify(c));
     paintBell(); paintUnread();
@@ -9902,8 +9902,11 @@ function cmNotify(c, quiet) {
   }
   let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); try { new MutationObserver(() => { try { fitSide(); } catch (e) {} }).observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); } catch (e) {} }
   if (document.querySelector(`#obx-ntf .ntf[data-cid="${CSS.escape(c.id)}"]`)) return;
-  const el = document.createElement('div'); el.className = 'ntf k-' + esc(c.kind || 'comment'); el.dataset.task = c.taskId; el.dataset.cid = c.id;
-  el.innerHTML = `${avatarHTML(c.by, 'sm')}<div class="ntf-b"><div class="ntf-h"><b>${esc(first)}</b> ${esc(what)}<span class="ntf-t">now</span></div>${t ? `<div class="ntf-k">${esc(t.name)}</div>` : ''}<div class="ntf-x obx-cm"><div class="x">${cmRich(String(c.text || '').slice(0, 900))}</div></div>
+  { const sm = box.querySelector('.ntf-sum'); if (sm) ntfClose(sm, true); }
+  const prev = box.querySelector(`.ntf[data-task="${CSS.escape(c.taskId)}"]:not(.out)`), cnt = prev ? (+prev.dataset.n || 1) + 1 : 1;
+  if (prev) { prev._gone = 1; prev.remove(); }
+  const el = document.createElement('div'); el.className = 'ntf k-' + esc(c.kind || 'comment') + (prev ? ' in' : ''); el.dataset.task = c.taskId; el.dataset.cid = c.id; el.dataset.n = cnt; el.dataset.at = tsMs(c.at) || Date.now();
+  el.innerHTML = `${avatarHTML(c.by, 'sm')}<div class="ntf-b"><div class="ntf-h"><b>${esc(first)}</b> ${esc(what)}<span class="ntf-t">${ntfAgo(tsMs(c.at))}</span></div>${t ? `<div class="ntf-k"><span>${esc(t.name)}</span>${cnt > 1 ? `<span class="ntf-n">${cnt} new</span>` : ''}</div>` : ''}<div class="ntf-x obx-cm"><div class="x">${cmRich(String(c.text || '').slice(0, 900))}</div></div>
     <div class="ntf-q">${ntfQuick(c).map(q => `<button type="button" class="ntf-qb" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div><div class="ntf-r"><input type="text" maxlength="4000" placeholder="Reply…"><button type="button" class="ntf-send" title="Send"><i class="ti ti-send-2"></i></button></div></div><button type="button" class="ntf-c" title="Close"><i class="ti ti-x"></i></button>`;
   box.prepend(el);
   requestAnimationFrame(() => el.classList.add('in'));
@@ -9916,11 +9919,25 @@ function cmNotify(c, quiet) {
   el.addEventListener('click', e => { if (e.target.closest('.ntf-r')) return; cmGo(c.taskId, c.id); ntfClose(el); });
   ntfMore();
 }
+const ntfAgo = ms => { const d = Math.max(0, Date.now() - (ms || Date.now())) / 1000; return d < 60 ? 'now' : d < 3600 ? Math.floor(d / 60) + 'm ago' : d < 86400 ? Math.floor(d / 3600) + 'h ago' : Math.floor(d / 86400) + 'd ago'; };
+setInterval(() => { document.querySelectorAll('#obx-ntf .ntf[data-at] .ntf-t').forEach(x => { x.textContent = ntfAgo(+x.closest('.ntf').dataset.at); });
+  const b = byId('obx-ntf'), lg = byId('obx-isl-log'); if (b) b.classList.toggle('away', !!(INB.open || (lg && lg.classList.contains('on')))); }, 500);
+// on opening the site: one short card for what came in while you were away, not a stack of old messages
+function ntfSummary(list) {
+  if (!list.length) return;
+  let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); }
+  const tasks = new Set(list.map(c => c.taskId)), last = list.slice().sort((a, b) => tsMs(b.at) - tsMs(a.at))[0], who = [...new Set(list.map(c => String(nameOf(c.by) || c.byName || '').split(' ')[0]).filter(Boolean))];
+  const el = document.createElement('div'); el.className = 'ntf ntf-sum'; el.dataset.at = tsMs(last.at) || Date.now();
+  el.innerHTML = `${avatarHTML(last.by, 'sm')}<div class="ntf-b"><div class="ntf-h"><b>${list.length} new message${list.length > 1 ? 's' : ''}</b><span class="ntf-t">${ntfAgo(tsMs(last.at))}</span></div><div class="ntf-x">From ${esc(who.slice(0, 3).join(', ') || 'the team')} on ${tasks.size} task${tasks.size > 1 ? 's' : ''}</div><div class="ntf-q"><button type="button" class="ntf-qb go">Open messages</button></div></div><button type="button" class="ntf-c" title="Close"><i class="ti ti-x"></i></button>`;
+  el.querySelector('.ntf-c').onclick = e => { e.stopPropagation(); ntfClose(el); };
+  el.addEventListener('click', e => { if (e.target.closest('.ntf-c')) return; ntfClose(el); openIslLog('msgs'); });
+  box.prepend(el); requestAnimationFrame(() => el.classList.add('in'));
+}
 function ntfClose(el, now) { if (!el || el._gone) return; el._gone = 1; clearTimeout(el._t); if (now) { el.remove(); ntfMore(); return; } el.classList.remove('in'); el.classList.add('out'); setTimeout(() => { el.remove(); ntfMore(); }, 260); }
 function ntfMore() {
   const box = byId('obx-ntf'); if (!box) return;
-  const cards = [...box.querySelectorAll('.ntf:not(.out)')]; cards.forEach((c, i) => c.classList.toggle('hid', i >= 4));
-  let m = box.querySelector('.ntf-more'); const extra = cards.length - 4;
+  const cards = [...box.querySelectorAll('.ntf:not(.out)')]; cards.forEach((c, i) => c.classList.toggle('hid', i >= 3));
+  let m = box.querySelector('.ntf-more'); const extra = cards.length - 3;
   if (extra > 0) { if (!m) { m = document.createElement('button'); m.type = 'button'; m.className = 'ntf-more'; m.onclick = () => openIslLog('msgs'); box.appendChild(m); } m.textContent = '+' + extra + ' more · open messages'; }
   else if (m) m.remove();
 }
@@ -10160,7 +10177,9 @@ document.addEventListener('scroll', e => {
 // quick replies on the bottom-right pop-ups (like phone notifications): picked from what the message is
 function ntfQuick(c) {
   const t = String(c.text || '').toLowerCase(), k = c.kind || 'comment';
-  if (k === 'blocker' || /\bblock/.test(t)) return ['On it', 'Done, unblocked', 'Need more info'];
+  if (k === 'unblock') return ['Reviewing now 👀', 'Thanks 🙌'];   // they finished their part: you review it
+  if (k === 'block' || k === 'blocker') return ['On it', 'Need more info'];
+  if (/\bblock/.test(t)) return ['On it', 'Done, unblocked', 'Need more info'];
   if (/\b(pay|payment|invoice|transfer)\b/.test(t)) return ['Paid ✅', 'Will pay today', 'Send me the details'];
   if (/\b(review|check|look at|feedback)\b/.test(t)) return ['Looking now 👀', 'Looks good ✅', 'Will review today'];
   if (/\b(when|eta|deadline|by when)\b/.test(t)) return ['Today', 'Tomorrow', 'This week'];
