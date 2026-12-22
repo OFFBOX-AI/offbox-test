@@ -6277,3 +6277,5 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-ntf .ntf.k-ring .ntf-c { position: absolute; top: 8px; right: 8px; }
 #obx-ntf .ntf-r textarea { min-height: 0 !important; height: 22px; margin: 0; box-shadow: none !important; }
 #obx-ntf .ntf-r textarea { overflow-y: hidden; scrollbar-width: none; }
+/* v677: comments are glass again (light blur, cheap), as before v637 */
+html body #obx-info-body > .obx-cmts, html body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01) 45%, rgba(255,255,255,0)), rgba(18,18,20,0.80) !important; -webkit-backdrop-filter: blur(8px) saturate(140%) !important; backdrop-filter: blur(8px) saturate(140%) !important; }
