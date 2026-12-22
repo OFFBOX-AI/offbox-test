@@ -9904,19 +9904,21 @@ function cmNotify(c, quiet) {
   if (document.querySelector(`#obx-ntf .ntf[data-cid="${CSS.escape(c.id)}"]`)) return;
   { const sm = box.querySelector('.ntf-sum'); if (sm) ntfClose(sm, true); }
   const prev = box.querySelector(`.ntf[data-task="${CSS.escape(c.taskId)}"]:not(.out)`), cnt = prev ? (+prev.dataset.n || 1) + 1 : 1;
+  const msgs = (prev && prev._msgs ? prev._msgs : []).concat([c]).slice(-12);
   if (prev) { prev._gone = 1; prev.remove(); }
   const el = document.createElement('div'); el.className = 'ntf k-' + esc(c.kind || 'comment') + (prev ? ' in' : ''); el.dataset.task = c.taskId; el.dataset.cid = c.id; el.dataset.n = cnt; el.dataset.at = tsMs(c.at) || Date.now();
   const smart = ntfSmart(c, t, first), ar = /[\u0600-\u06FF]/.test(String(c.text || ''));
   const kTag = c.kind === 'unblock' ? '<span class="ntf-kt ok">Solved</span>' : c.kind === 'block' ? '<span class="ntf-kt bl">Blocker</span>' : '', stt = t ? bucket(t.status) : '';
   el.innerHTML = `<div class="ntf-top">${avatarHTML(c.by, 'sm')}<b class="ntf-who">${esc(first)}</b>${t ? `<button type="button" class="ntf-task s-${esc(stt)}" title="Open ${esc(t.name)}"><i class="ti ti-file-text"></i><span class="nm">${esc(t.name)}</span>${kTag}${cnt > 1 ? `<span class="ntf-n">${cnt}</span>` : ''}<i class="ti ti-arrow-up-right go"></i></button>` : `<span class="ntf-task none">${kTag}</span>`}<span class="ntf-t">${ntfAgo(tsMs(c.at))}</span><button type="button" class="ntf-c" title="Dismiss"><i class="ti ti-x"></i></button></div>
-    <div class="ntf-x obx-cm"${ar ? ' dir="auto"' : ''}><div class="x">${cmRich(String(c.text || '').slice(0, 900))}</div></div>
+    <div class="ntf-x obx-cm"><div class="x">${msgs.slice(0, -1).map(m => `<div class="ntf-old" dir="auto"><span class="ow">${esc(String(nameOf(m.by) || m.byName || '').split(' ')[0])} · ${ntfAgo(tsMs(m.at))}</span>${cmRich(String(m.text || '').slice(0, 1500))}</div>`).join('')}<div class="ntf-last" dir="auto">${cmRich(String(c.text || '').slice(0, 3000))}</div></div></div>
     <div class="ntf-more-a"><div class="ntf-in">
       <div class="ntf-q">${smart.map(q => `<button type="button" class="ntf-qb${q.act ? ' act' : ''}" data-q="${esc(q.text || '')}"${q.act ? ` data-act="${esc(q.act)}"` : ''} title="${q.act ? '' : 'Click to send. Right-click to edit first'}">${q.act ? '<i class="ti ti-arrow-up-right"></i>' : ''}${esc(q.label)}</button>`).join('')}</div>
       <div class="ntf-r"><textarea rows="1" maxlength="4000" placeholder="Reply to ${esc(first)}…" dir="auto"></textarea><button type="button" class="ntf-send" title="Send (Enter)"><i class="ti ti-arrow-up"></i></button></div>
       <div class="ntf-hint"><span>Enter to send · Shift+Enter new line</span><button type="button" class="ntf-open">Open task <i class="ti ti-arrow-right"></i></button></div>
     </div></div>`;
-  box.prepend(el);
+  el._msgs = msgs; box.prepend(el);
   requestAnimationFrame(() => el.classList.add('in'));
+  el.addEventListener('pointerenter', () => { const x = el.querySelector('.ntf-x .x'); if (x) requestAnimationFrame(() => { x.scrollTop = x.scrollHeight; }); });
   const inp = el.querySelector('textarea'), grow = () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; el.querySelector('.ntf-send').classList.toggle('on', !!inp.value.trim()); };
   const send = () => { const v = inp.value.trim(); if (!v) return; if (!c.test) addCommentTo(c.taskId, v); inp.value = ''; grow(); const q = el.querySelector('.ntf-q'); if (q) q.remove();
     el.querySelector('.ntf-x').insertAdjacentHTML('afterend', `<div class="ntf-me"><i class="ti ti-check"></i> Sent: ${esc(v.slice(0, 140))}</div>`); el.classList.add('done'); cmMarkSeen(c.taskId); el._t = setTimeout(() => ntfClose(el), 2200); };
