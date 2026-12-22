@@ -7754,7 +7754,7 @@ function closeSide() {
 }
 // the full page starts under the clock row and ends level with the tasks card
 // a notification card gets its own room under the page card instead of covering it
-function ntfRoom(inn) { const b = byId('obx-ntf'); if (!b || !inn || !b.querySelector('.ntf:not(.hid)')) return 0; const r = inn.getBoundingClientRect(), bl = innerWidth - b.offsetWidth - (parseFloat(getComputedStyle(b).right) || 20); if (bl > r.right) return 0; return b.offsetHeight + (parseFloat(getComputedStyle(b).bottom) || 20) + 12; }
+function ntfRoom(inn) { return 0; const b = byId('obx-ntf'); if (!b || !inn || !b.querySelector('.ntf:not(.hid)')) return 0; const r = inn.getBoundingClientRect(), bl = innerWidth - b.offsetWidth - (parseFloat(getComputedStyle(b).right) || 20); if (bl > r.right) return 0; return b.offsetHeight + (parseFloat(getComputedStyle(b).bottom) || 20) + 12; }
 function fitSide() {
   if (document.documentElement.classList.contains('obx-fixedpage')) { if (document.body.scrollTop) document.body.scrollTop = 0; if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0; }   // a page nudged by a focus or jump made the measure short: put it back first
   const card = byId('obx-card'), sd = byId('obx-wide'), inn = byId('obx-wide-in'), c = document.querySelector('.container'); if (!card || !sd || !inn || !c) return;
@@ -9900,23 +9900,37 @@ function cmNotify(c, quiet) {
     try { const n = new Notification(first + ' ' + what + (t ? ' · ' + t.name : ''), { body: String(c.text || '').slice(0, 180), tag: 'obx-' + c.id, icon: (st.profiles[canonical(c.by)] || {}).photo || undefined });
       n.onclick = () => { window.focus(); cmGo(c.taskId, c.id); n.close(); }; } catch (e) {}
   }
-  let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); try { new MutationObserver(() => { try { fitSide(); } catch (e) {} }).observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); } catch (e) {} }
+  let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box);  }
   if (document.querySelector(`#obx-ntf .ntf[data-cid="${CSS.escape(c.id)}"]`)) return;
   { const sm = box.querySelector('.ntf-sum'); if (sm) ntfClose(sm, true); }
   const prev = box.querySelector(`.ntf[data-task="${CSS.escape(c.taskId)}"]:not(.out)`), cnt = prev ? (+prev.dataset.n || 1) + 1 : 1;
   if (prev) { prev._gone = 1; prev.remove(); }
   const el = document.createElement('div'); el.className = 'ntf k-' + esc(c.kind || 'comment') + (prev ? ' in' : ''); el.dataset.task = c.taskId; el.dataset.cid = c.id; el.dataset.n = cnt; el.dataset.at = tsMs(c.at) || Date.now();
-  el.innerHTML = `${avatarHTML(c.by, 'sm')}<div class="ntf-b"><div class="ntf-h"><b>${esc(first)}</b> ${esc(what)}<span class="ntf-t">${ntfAgo(tsMs(c.at))}</span></div>${t ? `<div class="ntf-k"><span>${esc(t.name)}</span>${cnt > 1 ? `<span class="ntf-n">${cnt} new</span>` : ''}</div>` : ''}<div class="ntf-x obx-cm"><div class="x">${cmRich(String(c.text || '').slice(0, 900))}</div></div>
-    <div class="ntf-q">${ntfQuick(c).map(q => `<button type="button" class="ntf-qb" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div><div class="ntf-r"><input type="text" maxlength="4000" placeholder="Reply…"><button type="button" class="ntf-send" title="Send"><i class="ti ti-send-2"></i></button></div></div><button type="button" class="ntf-c" title="Close"><i class="ti ti-x"></i></button>`;
+  const smart = ntfSmart(c, t, first), ar = /[\u0600-\u06FF]/.test(String(c.text || ''));
+  el.innerHTML = `<div class="ntf-top">${avatarHTML(c.by, 'sm')}<div class="ntf-h"><b>${esc(first)}</b> <span class="ntf-w">${esc(what)}</span></div><span class="ntf-t">${ntfAgo(tsMs(c.at))}</span><button type="button" class="ntf-c" title="Dismiss"><i class="ti ti-x"></i></button></div>
+    ${t ? `<div class="ntf-k"><i class="ti ti-file-text"></i><span>${esc(t.name)}</span>${cnt > 1 ? `<span class="ntf-n">${cnt} new</span>` : ''}</div>` : ''}
+    <div class="ntf-x obx-cm"${ar ? ' dir="auto"' : ''}><div class="x">${cmRich(String(c.text || '').slice(0, 900))}</div></div>
+    <div class="ntf-more-a"><div class="ntf-in">
+      <div class="ntf-q">${smart.map(q => `<button type="button" class="ntf-qb${q.act ? ' act' : ''}" data-q="${esc(q.text || '')}"${q.act ? ` data-act="${esc(q.act)}"` : ''} title="${q.act ? '' : 'Click to send. Right-click to edit first'}">${q.act ? '<i class="ti ti-arrow-up-right"></i>' : ''}${esc(q.label)}</button>`).join('')}</div>
+      <div class="ntf-r"><textarea rows="1" maxlength="4000" placeholder="Reply to ${esc(first)}…" dir="auto"></textarea><button type="button" class="ntf-send" title="Send (Enter)"><i class="ti ti-arrow-up"></i></button></div>
+      <div class="ntf-hint"><span>Enter to send · Shift+Enter new line</span><button type="button" class="ntf-open">Open task <i class="ti ti-arrow-right"></i></button></div>
+    </div></div>`;
   box.prepend(el);
   requestAnimationFrame(() => el.classList.add('in'));
-  const inp = el.querySelector('input'), send = () => { const v = inp.value.trim(); if (!v) return; addCommentTo(c.taskId, v); inp.value = ''; el.querySelector('.ntf-x').insertAdjacentHTML('afterend', `<div class="ntf-me">You: ${esc(v.slice(0, 120))}</div>`); cmMarkSeen(c.taskId); el._t = setTimeout(() => ntfClose(el), 2500); };
-  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); send(); } if (e.key === 'Escape') ntfClose(el); });
+  const inp = el.querySelector('textarea'), grow = () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; el.querySelector('.ntf-send').classList.toggle('on', !!inp.value.trim()); };
+  const send = () => { const v = inp.value.trim(); if (!v) return; addCommentTo(c.taskId, v); inp.value = ''; grow(); const q = el.querySelector('.ntf-q'); if (q) q.remove();
+    el.querySelector('.ntf-x').insertAdjacentHTML('afterend', `<div class="ntf-me"><i class="ti ti-check"></i> Sent: ${esc(v.slice(0, 140))}</div>`); el.classList.add('done'); cmMarkSeen(c.taskId); el._t = setTimeout(() => ntfClose(el), 2200); };
+  inp.addEventListener('input', grow);
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } if (e.key === 'Escape') { inp.blur(); } });
   inp.addEventListener('focus', () => clearTimeout(el._t));
-  el.querySelectorAll('.ntf-qb').forEach(b => { b.onclick = e => { e.stopPropagation(); inp.value = b.dataset.q; b.classList.add('sent'); send(); el.querySelector('.ntf-q').remove(); }; });   // one-tap quick replies
+  el.querySelectorAll('.ntf-qb').forEach(b => {
+    b.onclick = e => { e.stopPropagation(); if (b.dataset.act) { cmGo(c.taskId, c.id); ntfClose(el); return; } inp.value = b.dataset.q; b.classList.add('sent'); send(); };
+    b.oncontextmenu = e => { if (b.dataset.act) return; e.preventDefault(); e.stopPropagation(); inp.value = b.dataset.q; grow(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); };   // edit a smart reply before sending
+  });
   el.querySelector('.ntf-send').onclick = e => { e.stopPropagation(); send(); };
+  el.querySelector('.ntf-open').onclick = e => { e.stopPropagation(); cmGo(c.taskId, c.id); ntfClose(el); };
   el.querySelector('.ntf-c').onclick = e => { e.stopPropagation(); cmMarkSeen(c.taskId); ntfClose(el); };
-  el.addEventListener('click', e => { if (e.target.closest('.ntf-r')) return; cmGo(c.taskId, c.id); ntfClose(el); });
+  el.addEventListener('click', e => { if (e.target.closest('.ntf-more-a, .ntf-c')) return; cmGo(c.taskId, c.id); ntfClose(el); });
   ntfMore();
 }
 const ntfAgo = ms => { const d = Math.max(0, Date.now() - (ms || Date.now())) / 1000; return d < 60 ? 'now' : d < 3600 ? Math.floor(d / 60) + 'm ago' : d < 86400 ? Math.floor(d / 3600) + 'h ago' : Math.floor(d / 86400) + 'd ago'; };
@@ -9928,16 +9942,48 @@ function ntfSummary(list) {
   let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); }
   const tasks = new Set(list.map(c => c.taskId)), last = list.slice().sort((a, b) => tsMs(b.at) - tsMs(a.at))[0], who = [...new Set(list.map(c => String(nameOf(c.by) || c.byName || '').split(' ')[0]).filter(Boolean))];
   const el = document.createElement('div'); el.className = 'ntf ntf-sum'; el.dataset.at = tsMs(last.at) || Date.now();
-  el.innerHTML = `${avatarHTML(last.by, 'sm')}<div class="ntf-b"><div class="ntf-h"><b>${list.length} new message${list.length > 1 ? 's' : ''}</b><span class="ntf-t">${ntfAgo(tsMs(last.at))}</span></div><div class="ntf-x">From ${esc(who.slice(0, 3).join(', ') || 'the team')} on ${tasks.size} task${tasks.size > 1 ? 's' : ''}</div><div class="ntf-q"><button type="button" class="ntf-qb go">Open messages</button></div></div><button type="button" class="ntf-c" title="Close"><i class="ti ti-x"></i></button>`;
+  el.innerHTML = `<div class="ntf-top">${avatarHTML(last.by, 'sm')}<div class="ntf-h"><b>${list.length} new message${list.length > 1 ? 's' : ''}</b></div><span class="ntf-t">${ntfAgo(tsMs(last.at))}</span><button type="button" class="ntf-c" title="Dismiss"><i class="ti ti-x"></i></button></div><div class="ntf-x">While you were away: ${esc(who.slice(0, 3).join(', ') || 'the team')} on ${tasks.size} task${tasks.size > 1 ? 's' : ''}</div><div class="ntf-q"><button type="button" class="ntf-qb go"><i class="ti ti-inbox"></i>Open messages</button></div>`;
   el.querySelector('.ntf-c').onclick = e => { e.stopPropagation(); ntfClose(el); };
   el.addEventListener('click', e => { if (e.target.closest('.ntf-c')) return; ntfClose(el); openIslLog('msgs'); });
   box.prepend(el); requestAnimationFrame(() => el.classList.add('in'));
 }
+function ntfClearAll() {
+  const box = byId('obx-ntf'); if (!box) return;
+  const cards = [...box.querySelectorAll('.ntf:not(.out)')]; new Set(cards.map(c => c.dataset.task).filter(Boolean)).forEach(id => { try { cmMarkSeen(id); } catch (e) {} });
+  cards.forEach((c, i) => setTimeout(() => ntfClose(c), i * 40)); const bar = box.querySelector('.ntf-bar'); if (bar) bar.remove();
+}
+// smart one-tap replies: read what kind of message it is, who sent it and in which language
+function ntfSmart(c, t, first) {
+  const raw = String(c.text || ''), x = raw.toLowerCase(), k = c.kind || 'comment', ar = /[\u0600-\u06FF]/.test(raw), n = first || '';
+  const R = (label, text) => ({ label, text: text || label }), open = label => ({ label, act: 'open' });
+  if (ar) {
+    if (k === 'unblock') return [open('افتح وراجع'), R('أراجعه الآن 👀'), R('شكرًا لك 🙌')];
+    if (k === 'block') return [open('افتح المهمة'), R('أعمل عليه الآن'), R('أحتاج مزيدًا من التفاصيل')];
+    if (/متى|موعد/.test(raw)) return [R('اليوم'), R('غدًا'), R('خلال هذا الأسبوع')];
+    if (/[؟?]/.test(raw)) return [R('نعم ✅'), R('لا'), R('سأتحقق وأعود إليك')];
+    return [R('تم الاستلام 👍'), R('أعمل عليه'), open('افتح المهمة')];
+  }
+  if (k === 'unblock') return [open('Open & review'), R('Reviewing it now 👀'), R(`Thanks ${n} 🙌`.trim())];
+  if (k === 'block') return [open('Open task'), R('On it, I\'ll update you today'), R('Need more details: what exactly is missing?')];
+  if (/\b(when|eta|by when|deadline|how long)\b/.test(x)) return [R('Today before 5'), R('Tomorrow'), R('This week')];
+  if (/\?\s*$|\?/.test(x) && /^(is|are|can|could|do|does|did|should|will|would|have|has|shall)\b/m.test(x.trim())) return [R('Yes ✅'), R('No'), R('Let me check and get back to you')];
+  if (/\?/.test(x)) return [R('Let me check and get back to you'), R('Good question, give me a minute'), open('Open task')];
+  if (/\b(done|finished|sent|uploaded|fixed|ready|completed|shared)\b/.test(x)) return [R(`Thanks ${n}, reviewing now 👀`.trim()), R('Great work 👏'), open('Open task')];
+  if (/\b(review|check|look at|feedback|thoughts)\b/.test(x)) return [R('Looking now 👀'), R('Looks good ✅'), R('Will review today')];
+  if (/\b(pay|payment|invoice|transfer)\b/.test(x)) return [R('Paid ✅'), R('Will pay today'), R('Send me the details')];
+  if (/\b(sorry|delay|late|stuck|blocked)\b/.test(x)) return [R('No problem, what do you need from me?'), R('Thanks for the heads up'), open('Open task')];
+  return [R('Got it 👍'), R('On it'), open('Open task')];
+}
 function ntfClose(el, now) { if (!el || el._gone) return; el._gone = 1; clearTimeout(el._t); if (now) { el.remove(); ntfMore(); return; } el.classList.remove('in'); el.classList.add('out'); setTimeout(() => { el.remove(); ntfMore(); }, 260); }
 function ntfMore() {
   const box = byId('obx-ntf'); if (!box) return;
-  const cards = [...box.querySelectorAll('.ntf:not(.out)')]; cards.forEach((c, i) => c.classList.toggle('hid', i >= 3));
-  let m = box.querySelector('.ntf-more'); const extra = cards.length - 3;
+  const cards = [...box.querySelectorAll('.ntf:not(.out)')], cap = matchMedia('(max-width: 700px), (pointer: coarse)').matches ? 2 : 3; cards.forEach((c, i) => c.classList.toggle('hid', i >= cap));
+  let bar = box.querySelector('.ntf-bar');
+  if (cards.length >= 2) { if (!bar) { bar = document.createElement('div'); bar.className = 'ntf-bar'; bar.innerHTML = '<span class="nb-n"></span><button type="button" class="nb-all">Clear all <i class="ti ti-x"></i></button>';
+      bar.querySelector('.nb-all').onclick = e => { e.stopPropagation(); ntfClearAll(); }; }
+    box.prepend(bar); bar.querySelector('.nb-n').textContent = cards.length + ' notifications'; }
+  else if (bar) bar.remove();
+  let m = box.querySelector('.ntf-more'); const extra = cards.length - cap;
   if (extra > 0) { if (!m) { m = document.createElement('button'); m.type = 'button'; m.className = 'ntf-more'; m.onclick = () => openIslLog('msgs'); box.appendChild(m); } m.textContent = '+' + extra + ' more · open messages'; }
   else if (m) m.remove();
 }
@@ -10062,7 +10108,7 @@ function ringShow(r) {
   try { tone('ring'); } catch (e) {}
   ringFlicker(r.task);
   if (document.hidden && 'Notification' in window && Notification.permission === 'granted') { try { const n = new Notification(`🔔 ${first} is ringing you`, { body: t ? t.name + (t.block && (t.block || {}).why ? ' · ' + (t.block || {}).why : '') : '', tag: 'obx-ring-' + r.task, renotify: true }); n.onclick = () => { window.focus(); openFromToday(r.task, { comments: true }); n.close(); }; } catch (e) {} }
-  let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box); try { new MutationObserver(() => { try { fitSide(); } catch (e) {} }).observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); } catch (e) {} }
+  let box = byId('obx-ntf'); if (!box) { box = document.createElement('div'); box.id = 'obx-ntf'; document.body.appendChild(box);  }
   let el = RING.cards.get(r.task + '|' + r.from);
   if (el && el.isConnected) { el.dataset.n = String(Number(el.dataset.n || 1) + 1); el.querySelector('.rn').textContent = '×' + el.dataset.n; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return; }
   el = document.createElement('div'); el.className = 'ntf k-ring shake'; el.dataset.task = r.task; el.dataset.n = '1';

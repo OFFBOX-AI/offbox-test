@@ -6213,3 +6213,65 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-ntf .ntf-k > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 #obx-ntf .ntf-n { flex: none; margin-left: auto; padding: 1px 6px; background: rgba(67,217,255,0.15); color: #43D9FF; font: 700 9px/1.4 'IBM Plex Mono', monospace; letter-spacing: .5px; }
 #obx-ntf .ntf-qb.go { background: #43D9FF; color: #0F0F0F; border-color: #43D9FF; }
+/* v673: message pop-ups, rebuilt. Frosted glass cards, compact until you point at one, smart replies, a real reply box, Clear all */
+#obx-ntf { width: 372px; gap: 8px; }
+#obx-ntf .ntf { display: block; padding: 11px 12px 10px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.10); border-left: 1px solid rgba(255,255,255,0.10);
+  background: linear-gradient(135deg, rgba(255,255,255,0.07), rgba(255,255,255,0.015) 45%, rgba(255,255,255,0)), rgba(20,21,24,0.62);
+  -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: 0 14px 40px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08); overflow: hidden;
+  transform: translateX(24px) scale(.98); opacity: 0; transition: transform .26s cubic-bezier(.2,.9,.25,1), opacity .2s, box-shadow .2s, background .2s; }
+#obx-ntf .ntf::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: #43D9FF; }
+#obx-ntf .ntf.k-block::before { background: #FFB800; } #obx-ntf .ntf.k-unblock::before { background: #39D98A; } #obx-ntf .ntf.k-ring::before { background: #FFB800; }
+#obx-ntf .ntf.in { transform: none; opacity: 1; }
+#obx-ntf .ntf.out { transform: translateX(40px); opacity: 0; }
+#obx-ntf .ntf:hover, #obx-ntf .ntf:focus-within { background: linear-gradient(135deg, rgba(255,255,255,0.09), rgba(255,255,255,0.02) 45%, rgba(255,255,255,0)), rgba(22,23,27,0.80); box-shadow: 0 18px 50px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.1); }
+#obx-ntf .ntf-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#obx-ntf .ntf-top .obx-av, #obx-ntf .ntf-top img { flex: none; }
+#obx-ntf .ntf-h { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.55); }
+#obx-ntf .ntf-h b { color: #fff; font-weight: 700; }
+#obx-ntf .ntf-t { float: none; margin: 0; flex: none; font: 10px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.42); }
+#obx-ntf .ntf-c { position: static; flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,0.06); color: rgba(230,230,230,0.6); font-size: 13px; padding: 0; transition: background .12s, color .12s; }
+#obx-ntf .ntf-c:hover { background: rgba(255,255,255,0.16); color: #fff; }
+#obx-ntf .ntf-k { display: flex; align-items: center; gap: 6px; margin: 7px 0 0; font: 600 12px 'IBM Plex Sans', system-ui, sans-serif; color: #fff; }
+#obx-ntf .ntf-k i { color: rgba(230,230,230,0.45); font-size: 13px; }
+#obx-ntf .ntf-k > span:not(.ntf-n) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#obx-ntf .ntf-n { border-radius: 999px; padding: 1px 7px; }
+#obx-ntf .ntf-x { margin-top: 4px; font: 12.5px/1.45 'IBM Plex Sans', system-ui, sans-serif; color: rgba(230,230,230,0.82); }
+#obx-ntf .ntf-x .x { -webkit-line-clamp: 2; }
+#obx-ntf .ntf:hover .ntf-x .x, #obx-ntf .ntf:focus-within .ntf-x .x { -webkit-line-clamp: 8; }
+/* the reply area opens smoothly when you point at a card (always open on touch screens) */
+#obx-ntf .ntf-more-a { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s cubic-bezier(.2,.9,.25,1); }
+#obx-ntf .ntf:hover .ntf-more-a, #obx-ntf .ntf:focus-within .ntf-more-a { grid-template-rows: 1fr; }
+#obx-ntf .ntf-in { min-height: 0; overflow: hidden; }
+#obx-ntf .ntf-q { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+#obx-ntf .ntf-qb { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: #E9E9E9; font: 600 11.5px/1.35 'IBM Plex Sans', system-ui, sans-serif; }
+#obx-ntf .ntf-qb:hover { background: rgba(67,217,255,0.16); border-color: rgba(67,217,255,0.5); color: #fff; }
+#obx-ntf .ntf-qb.act { border-color: rgba(67,217,255,0.45); color: #43D9FF; background: rgba(67,217,255,0.08); }
+#obx-ntf .ntf-qb.go { background: #43D9FF; color: #0F0F0F; border-color: #43D9FF; margin-top: 2px; }
+#obx-ntf .ntf-r { display: flex; align-items: flex-end; gap: 6px; margin-top: 9px; padding: 4px 4px 4px 10px; border-radius: 10px; background: rgba(0,0,0,0.32); border: 1px solid rgba(255,255,255,0.10); transition: border-color .12s; }
+#obx-ntf .ntf-r:focus-within { border-color: rgba(67,217,255,0.6); }
+#obx-ntf .ntf-r textarea { flex: 1; min-width: 0; resize: none; border: 0; outline: none; background: none; color: #EDEDED; font: 12.5px/1.4 'IBM Plex Sans', system-ui, sans-serif; padding: 4px 0; max-height: 120px; }
+#obx-ntf .ntf-send { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: rgba(255,255,255,0.08); color: rgba(230,230,230,0.5); font-size: 15px; transition: background .12s, color .12s, transform .08s; }
+#obx-ntf .ntf-send.on { background: #43D9FF; color: #0F0F0F; }
+#obx-ntf .ntf-send:active { transform: scale(.92); }
+#obx-ntf .ntf-hint { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; font: 10px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.35); }
+#obx-ntf .ntf-open { background: none; border: 0; padding: 2px 0; color: #43D9FF; font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: .5px; cursor: pointer; }
+#obx-ntf .ntf-open:hover { color: #fff; }
+#obx-ntf .ntf-me { display: flex; gap: 5px; align-items: center; margin-top: 6px; color: #39D98A; font: 600 11.5px 'IBM Plex Sans', system-ui, sans-serif; }
+#obx-ntf .ntf.done .ntf-more-a { display: none; }
+/* Clear all */
+#obx-ntf .ntf-bar { pointer-events: auto; flex: none; align-self: flex-end; display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 12px; border-radius: 999px;
+  background: rgba(20,21,24,0.62); -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%); border: 1px solid rgba(255,255,255,0.10); box-shadow: 0 8px 24px rgba(0,0,0,0.4); font: 10px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.6); }
+#obx-ntf .nb-all { display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 999px; padding: 5px 11px; background: rgba(255,255,255,0.1); color: #fff; font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: .5px; cursor: pointer; transition: background .12s; }
+#obx-ntf .nb-all:hover { background: #FF4D6A; }
+#obx-ntf .ntf-more { border-radius: 999px; background: rgba(20,21,24,0.62); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+/* touch screens and phones: everything shown (no hover), two cards at most, Clear all always in reach */
+@media (pointer: coarse), (max-width: 700px) {
+  #obx-ntf .ntf-more-a { grid-template-rows: 1fr; }
+  #obx-ntf .ntf-hint span { display: none; }
+  #obx-ntf .ntf-c { width: 32px; height: 32px; font-size: 16px; }
+  #obx-ntf .nb-all { padding: 8px 14px; font-size: 11px; }
+  #obx-ntf { max-height: 70vh; }
+}
+#obx-ntf .ntf.k-ring { display: grid; grid-template-columns: 30px 1fr; gap: 10px; }
+#obx-ntf .ntf.k-ring .ntf-c { position: absolute; top: 8px; right: 8px; }
