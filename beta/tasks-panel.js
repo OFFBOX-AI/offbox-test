@@ -9968,6 +9968,7 @@ function ntfSmart(c, t, first) {
   }
   if (k === 'unblock') return [open('Open & review'), R('Reviewing it now 👀'), R(`Thanks ${n} 🙌`.trim())];
   if (k === 'block') return [open('Open task'), R('On it, I\'ll update you today'), R('Need more details: what exactly is missing?')];
+  if (/^(let me check|checking|on it|ok|okay|noted|sure|will do|got it)\b/.test(x.trim())) return [R('Thanks 👍'), R('Let me know once it\'s done'), R('Any blockers?')];
   if (/\b(when|eta|by when|deadline|how long)\b/.test(x)) return [R('Today before 5'), R('Tomorrow'), R('This week')];
   if (/\?\s*$|\?/.test(x) && /^(is|are|can|could|do|does|did|should|will|would|have|has|shall)\b/m.test(x.trim())) return [R('Yes ✅'), R('No'), R('Let me check and get back to you')];
   if (/\?/.test(x)) return [R('Let me check and get back to you'), R('Good question, give me a minute')];
