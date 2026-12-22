@@ -9964,18 +9964,18 @@ function ntfSmart(c, t, first) {
     if (k === 'block') return [open('افتح المهمة'), R('أعمل عليه الآن'), R('أحتاج مزيدًا من التفاصيل')];
     if (/متى|موعد/.test(raw)) return [R('اليوم'), R('غدًا'), R('خلال هذا الأسبوع')];
     if (/[؟?]/.test(raw)) return [R('نعم ✅'), R('لا'), R('سأتحقق وأعود إليك')];
-    return [R('تم الاستلام 👍'), R('أعمل عليه'), open('افتح المهمة')];
+    return [R('تم الاستلام 👍'), R('أعمل عليه')];
   }
   if (k === 'unblock') return [open('Open & review'), R('Reviewing it now 👀'), R(`Thanks ${n} 🙌`.trim())];
   if (k === 'block') return [open('Open task'), R('On it, I\'ll update you today'), R('Need more details: what exactly is missing?')];
   if (/\b(when|eta|by when|deadline|how long)\b/.test(x)) return [R('Today before 5'), R('Tomorrow'), R('This week')];
   if (/\?\s*$|\?/.test(x) && /^(is|are|can|could|do|does|did|should|will|would|have|has|shall)\b/m.test(x.trim())) return [R('Yes ✅'), R('No'), R('Let me check and get back to you')];
-  if (/\?/.test(x)) return [R('Let me check and get back to you'), R('Good question, give me a minute'), open('Open task')];
-  if (/\b(done|finished|sent|uploaded|fixed|ready|completed|shared)\b/.test(x)) return [R(`Thanks ${n}, reviewing now 👀`.trim()), R('Great work 👏'), open('Open task')];
+  if (/\?/.test(x)) return [R('Let me check and get back to you'), R('Good question, give me a minute')];
+  if (/\b(done|finished|sent|uploaded|fixed|ready|completed|shared)\b/.test(x)) return [R(`Thanks ${n}, reviewing now 👀`.trim()), R('Great work 👏')];
   if (/\b(review|check|look at|feedback|thoughts)\b/.test(x)) return [R('Looking now 👀'), R('Looks good ✅'), R('Will review today')];
   if (/\b(pay|payment|invoice|transfer)\b/.test(x)) return [R('Paid ✅'), R('Will pay today'), R('Send me the details')];
-  if (/\b(sorry|delay|late|stuck|blocked)\b/.test(x)) return [R('No problem, what do you need from me?'), R('Thanks for the heads up'), open('Open task')];
-  return [R('Got it 👍'), R('On it'), open('Open task')];
+  if (/\b(sorry|delay|late|stuck|blocked)\b/.test(x)) return [R('No problem, what do you need from me?'), R('Thanks for the heads up')];
+  return [R('Got it 👍'), R('On it'), R('Will do today')];
 }
 function ntfClose(el, now) { if (!el || el._gone) return; el._gone = 1; clearTimeout(el._t); if (now) { el.remove(); ntfMore(); return; } el.classList.remove('in'); el.classList.add('out'); setTimeout(() => { el.remove(); ntfMore(); }, 260); }
 function ntfMore() {
