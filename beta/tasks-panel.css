@@ -6307,3 +6307,10 @@ html body #obx-info-body > .obx-cmts, html body.obx-cm-full #obx-info-body > .ob
 #obx-ntf .ntf-x .x { -webkit-mask-image: none; mask-image: none; }
 #obx-ntf .ntf:not(:hover):not(:focus-within) .ntf-x .x.ovf { -webkit-mask-image: linear-gradient(#000 65%, transparent); mask-image: linear-gradient(#000 65%, transparent); }
 #obx-ntf .ntf:not(:hover):not(:focus-within) .ntf-x .x.ovf::after { content: ''; }
+/* v681: no fading text anywhere. A long message says so plainly, and pointing at the card shows all of it with a visible scrollbar */
+#obx-ntf .ntf .ntf-x .x, #obx-ntf .ntf .ntf-x .x.ovf, #obx-ntf .ntf:not(:hover):not(:focus-within) .ntf-x .x.ovf { -webkit-mask-image: none !important; mask-image: none !important; }
+#obx-ntf .ntf-x .x { max-height: 6em; }
+#obx-ntf .ntf-mr { margin-top: 4px; font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: .4px; color: #43D9FF; }
+#obx-ntf .ntf:hover .ntf-mr, #obx-ntf .ntf:focus-within .ntf-mr { display: none; }
+#obx-ntf .ntf:hover .ntf-x .x, #obx-ntf .ntf:focus-within .ntf-x .x { max-height: calc(100vh - 330px); min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(67,217,255,0.6) rgba(255,255,255,0.06); }
+#obx-ntf .ntf-x .x::-webkit-scrollbar { width: 6px; } #obx-ntf .ntf-x .x::-webkit-scrollbar-thumb { background: rgba(67,217,255,0.6); border-radius: 3px; }

@@ -9917,7 +9917,7 @@ function cmNotify(c, quiet) {
       <div class="ntf-hint"><span>Enter to send · Shift+Enter new line</span><button type="button" class="ntf-open">Open task <i class="ti ti-arrow-right"></i></button></div>
     </div></div>`;
   el._msgs = msgs; box.prepend(el);
-  requestAnimationFrame(() => { const x = el.querySelector('.ntf-x .x'); if (x && x.scrollHeight > x.clientHeight + 2) x.classList.add('ovf'); });
+  requestAnimationFrame(() => { const x = el.querySelector('.ntf-x .x'); if (x && x.scrollHeight > x.clientHeight + 2) { x.classList.add('ovf'); x.insertAdjacentHTML('afterend', '<div class="ntf-mr">Point here to read all <i class="ti ti-chevron-down"></i></div>'); } });
   requestAnimationFrame(() => el.classList.add('in'));
   el.addEventListener('pointerenter', () => { const x = el.querySelector('.ntf-x .x'); if (x) requestAnimationFrame(() => { x.scrollTop = x.scrollHeight; }); });
   const inp = el.querySelector('textarea'), grow = () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; el.querySelector('.ntf-send').classList.toggle('on', !!inp.value.trim()); };
@@ -9952,7 +9952,7 @@ function ntfSummary(list) {
   box.prepend(el); requestAnimationFrame(() => el.classList.add('in'));
 }
 // preview hook: shows pop-ups on this screen only, sends nothing (test cards never post a reply)
-window.__obxNtfTest = n => { const ids = [...document.querySelectorAll('.obx-row[data-id]')].map(r => r.dataset.id), p = (st.people || []).filter(x => canonical(x.email) !== canonical(st.me)), T = ['Done. I checked the signed agreement in DocuSign. The Net Revenue definition allows only platform fees, taxes and refunds before the split, so corporate tax is not deductible.', 'When can you send the updated budget?', 'Let me check', 'The delay is because the task needs much more time than planned.', 'هل يمكنك مراجعة الملف اليوم؟'], K = ['unblock', 'comment', 'comment', 'comment', 'comment'];
+window.__obxNtfTest = (n, texts) => { if (Array.isArray(texts)) { const ids0 = [...document.querySelectorAll('.obx-row[data-id]')].map(r => r.dataset.id), p0 = (st.people || []).filter(x => canonical(x.email) !== canonical(st.me)); texts.forEach((tx, i) => cmNotify({ id: 'test' + Date.now() + i, test: true, taskId: ids0[i + 3], by: (p0[i % p0.length] || {}).email, kind: 'comment', text: tx, at: new Date(Date.now() - 60000 * (i + 1)) }, true)); return; } const ids = [...document.querySelectorAll('.obx-row[data-id]')].map(r => r.dataset.id), p = (st.people || []).filter(x => canonical(x.email) !== canonical(st.me)), T = ['Done. I checked the signed agreement in DocuSign. The Net Revenue definition allows only platform fees, taxes and refunds before the split, so corporate tax is not deductible.', 'When can you send the updated budget?', 'Let me check', 'The delay is because the task needs much more time than planned.', 'هل يمكنك مراجعة الملف اليوم؟'], K = ['unblock', 'comment', 'comment', 'comment', 'comment'];
   for (let i = 0; i < (n || 5); i++) cmNotify({ id: 'test' + Date.now() + i, test: true, taskId: ids[i % 3], by: (p[i % p.length] || {}).email, kind: K[i % 5], text: T[i % 5], at: new Date(Date.now() - (9 - i) * 60000) }, true); };
 function ntfClearAll() {
   const box = byId('obx-ntf'); if (!box) return;
