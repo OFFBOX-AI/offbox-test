@@ -9918,7 +9918,7 @@ function cmNotify(c, quiet) {
   box.prepend(el);
   requestAnimationFrame(() => el.classList.add('in'));
   const inp = el.querySelector('textarea'), grow = () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; el.querySelector('.ntf-send').classList.toggle('on', !!inp.value.trim()); };
-  const send = () => { const v = inp.value.trim(); if (!v) return; addCommentTo(c.taskId, v); inp.value = ''; grow(); const q = el.querySelector('.ntf-q'); if (q) q.remove();
+  const send = () => { const v = inp.value.trim(); if (!v) return; if (!c.test) addCommentTo(c.taskId, v); inp.value = ''; grow(); const q = el.querySelector('.ntf-q'); if (q) q.remove();
     el.querySelector('.ntf-x').insertAdjacentHTML('afterend', `<div class="ntf-me"><i class="ti ti-check"></i> Sent: ${esc(v.slice(0, 140))}</div>`); el.classList.add('done'); cmMarkSeen(c.taskId); el._t = setTimeout(() => ntfClose(el), 2200); };
   inp.addEventListener('input', grow);
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } if (e.key === 'Escape') { inp.blur(); } });
@@ -9947,6 +9947,9 @@ function ntfSummary(list) {
   el.addEventListener('click', e => { if (e.target.closest('.ntf-c')) return; ntfClose(el); openIslLog('msgs'); });
   box.prepend(el); requestAnimationFrame(() => el.classList.add('in'));
 }
+// preview hook: shows pop-ups on this screen only, sends nothing (test cards never post a reply)
+window.__obxNtfTest = n => { const ids = [...document.querySelectorAll('.obx-row[data-id]')].map(r => r.dataset.id), p = (st.people || []).filter(x => canonical(x.email) !== canonical(st.me)), T = ['Done. I checked the signed agreement in DocuSign. The Net Revenue definition allows only platform fees, taxes and refunds before the split, so corporate tax is not deductible.', 'When can you send the updated budget?', 'Let me check', 'The delay is because the task needs much more time than planned.', 'هل يمكنك مراجعة الملف اليوم؟'], K = ['unblock', 'comment', 'comment', 'comment', 'comment'];
+  for (let i = 0; i < (n || 5); i++) cmNotify({ id: 'test' + Date.now() + i, test: true, taskId: ids[i % 3], by: (p[i % p.length] || {}).email, kind: K[i % 5], text: T[i % 5], at: new Date(Date.now() - (9 - i) * 60000) }, true); };
 function ntfClearAll() {
   const box = byId('obx-ntf'); if (!box) return;
   const cards = [...box.querySelectorAll('.ntf:not(.out)')]; new Set(cards.map(c => c.dataset.task).filter(Boolean)).forEach(id => { try { cmMarkSeen(id); } catch (e) {} });
