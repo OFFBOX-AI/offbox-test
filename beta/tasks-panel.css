@@ -6279,3 +6279,21 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-ntf .ntf-r textarea { overflow-y: hidden; scrollbar-width: none; }
 /* v677: comments are glass again (light blur, cheap), as before v637 */
 html body #obx-info-body > .obx-cmts, html body.obx-cm-full #obx-info-body > .obx-cmts:not(.min) { background: linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01) 45%, rgba(255,255,255,0)), rgba(18,18,20,0.80) !important; -webkit-backdrop-filter: blur(8px) saturate(140%) !important; backdrop-filter: blur(8px) saturate(140%) !important; }
+/* v678: name, then the task as a pressable block (like a /task link in a page); full, readable message text */
+#obx-ntf { width: 404px; }
+#obx-ntf .ntf-who { flex: none; color: #fff; font: 700 12px 'IBM Plex Sans', system-ui, sans-serif; }
+#obx-ntf .ntf-task { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 6px 0 8px; border-radius: 6px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: #EDEDED; font: 600 12px 'IBM Plex Sans', system-ui, sans-serif; transition: background .12s, border-color .12s; }
+#obx-ntf .ntf-task:hover { background: rgba(67,217,255,0.12); border-color: rgba(67,217,255,0.55); }
+#obx-ntf .ntf-task.none { border: 0; background: none; cursor: default; }
+#obx-ntf .ntf-task > i { flex: none; font-size: 13px; color: rgba(230,230,230,0.5); }
+#obx-ntf .ntf-task.s-active > i:first-child { color: #43D9FF; } #obx-ntf .ntf-task.s-blocked > i:first-child { color: #FFB800; } #obx-ntf .ntf-task.s-done > i:first-child { color: #39D98A; }
+#obx-ntf .ntf-task .nm { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-decoration-color: rgba(230,230,230,0.25); text-underline-offset: 3px; }
+#obx-ntf .ntf-task .go { margin-left: auto; color: rgba(230,230,230,0.45); }
+#obx-ntf .ntf-task:hover .go { color: #43D9FF; }
+#obx-ntf .ntf-kt { flex: none; padding: 0 5px; border-radius: 3px; font: 700 9px/16px 'IBM Plex Mono', monospace; letter-spacing: .6px; text-transform: uppercase; }
+#obx-ntf .ntf-kt.ok { background: rgba(57,217,138,0.15); color: #39D98A; } #obx-ntf .ntf-kt.bl { background: rgba(255,184,0,0.15); color: #FFB800; }
+#obx-ntf .ntf-n { flex: none; margin: 0; border-radius: 999px; padding: 0 6px; font: 700 9px/16px 'IBM Plex Mono', monospace; }
+#obx-ntf .ntf-x { margin-top: 8px; font: 13px/1.5 'IBM Plex Sans', system-ui, sans-serif; color: rgba(236,236,236,0.92); }
+#obx-ntf .ntf-x .x { -webkit-line-clamp: 6; }
+#obx-ntf .ntf:hover .ntf-x .x, #obx-ntf .ntf:focus-within .ntf-x .x { display: block; -webkit-line-clamp: unset; max-height: 260px; overflow-y: auto; padding-right: 4px; }

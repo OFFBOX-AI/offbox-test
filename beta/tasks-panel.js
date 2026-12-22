@@ -9907,8 +9907,8 @@ function cmNotify(c, quiet) {
   if (prev) { prev._gone = 1; prev.remove(); }
   const el = document.createElement('div'); el.className = 'ntf k-' + esc(c.kind || 'comment') + (prev ? ' in' : ''); el.dataset.task = c.taskId; el.dataset.cid = c.id; el.dataset.n = cnt; el.dataset.at = tsMs(c.at) || Date.now();
   const smart = ntfSmart(c, t, first), ar = /[\u0600-\u06FF]/.test(String(c.text || ''));
-  el.innerHTML = `<div class="ntf-top">${avatarHTML(c.by, 'sm')}<div class="ntf-h"><b>${esc(first)}</b> <span class="ntf-w">${esc(what)}</span></div><span class="ntf-t">${ntfAgo(tsMs(c.at))}</span><button type="button" class="ntf-c" title="Dismiss"><i class="ti ti-x"></i></button></div>
-    ${t ? `<div class="ntf-k"><i class="ti ti-file-text"></i><span>${esc(t.name)}</span>${cnt > 1 ? `<span class="ntf-n">${cnt} new</span>` : ''}</div>` : ''}
+  const kTag = c.kind === 'unblock' ? '<span class="ntf-kt ok">Solved</span>' : c.kind === 'block' ? '<span class="ntf-kt bl">Blocker</span>' : '', stt = t ? bucket(t.status) : '';
+  el.innerHTML = `<div class="ntf-top">${avatarHTML(c.by, 'sm')}<b class="ntf-who">${esc(first)}</b>${t ? `<button type="button" class="ntf-task s-${esc(stt)}" title="Open ${esc(t.name)}"><i class="ti ti-file-text"></i><span class="nm">${esc(t.name)}</span>${kTag}${cnt > 1 ? `<span class="ntf-n">${cnt}</span>` : ''}<i class="ti ti-arrow-up-right go"></i></button>` : `<span class="ntf-task none">${kTag}</span>`}<span class="ntf-t">${ntfAgo(tsMs(c.at))}</span><button type="button" class="ntf-c" title="Dismiss"><i class="ti ti-x"></i></button></div>
     <div class="ntf-x obx-cm"${ar ? ' dir="auto"' : ''}><div class="x">${cmRich(String(c.text || '').slice(0, 900))}</div></div>
     <div class="ntf-more-a"><div class="ntf-in">
       <div class="ntf-q">${smart.map(q => `<button type="button" class="ntf-qb${q.act ? ' act' : ''}" data-q="${esc(q.text || '')}"${q.act ? ` data-act="${esc(q.act)}"` : ''} title="${q.act ? '' : 'Click to send. Right-click to edit first'}">${q.act ? '<i class="ti ti-arrow-up-right"></i>' : ''}${esc(q.label)}</button>`).join('')}</div>
@@ -9929,6 +9929,7 @@ function cmNotify(c, quiet) {
   });
   el.querySelector('.ntf-send').onclick = e => { e.stopPropagation(); send(); };
   el.querySelector('.ntf-open').onclick = e => { e.stopPropagation(); cmGo(c.taskId, c.id); ntfClose(el); };
+  { const tb = el.querySelector('button.ntf-task'); if (tb) tb.onclick = e => { e.stopPropagation(); cmGo(c.taskId, c.id); ntfClose(el); }; }
   el.querySelector('.ntf-c').onclick = e => { e.stopPropagation(); cmMarkSeen(c.taskId); ntfClose(el); };
   el.addEventListener('click', e => { if (e.target.closest('.ntf-more-a, .ntf-c')) return; cmGo(c.taskId, c.id); ntfClose(el); });
   ntfMore();
