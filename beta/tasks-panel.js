@@ -5516,74 +5516,156 @@ document.addEventListener('click', e => {
   const pb = c.closest('.obx-pb[data-b]'), b = pb && DOC.data && DOC.data.b[pb.dataset.b]; if (!b) return;
   e.preventDefault(); e.stopPropagation(); datePicker(b, null, c);
 }, true);
-// ---- charts in pages: bar, line or donut from a short list of labels and numbers, in the site's colours ----
+// ---- charts in pages: 12 types from a short table of labels and numbers (one or more series), in the site's colours ----
 const CH_COL = ['#43D9FF', '#48FFA2', '#FFB800', '#A78BFA', '#FF6FB0', '#FF9A3C', '#7DD3FC', '#C4F27A'];
+const CH_TYPES = [['bar', 'ti-chart-bar', 'Bar', 'Compare amounts'], ['line', 'ti-chart-line', 'Line', 'Trend over time'], ['area', 'ti-chart-area-line', 'Area', 'Trend with volume'], ['pie', 'ti-chart-pie', 'Pie', 'Parts of a whole'], ['donut', 'ti-chart-donut', 'Donut', 'Parts with a total'], ['gauge', 'ti-gauge', 'Gauge', 'Half ring split'], ['hbar', 'ti-sort-descending', 'Ranking', 'Top items, sorted'], ['funnel', 'ti-filter', 'Funnel', 'Steps and drop off'], ['progress', 'ti-progress', 'Progress', 'Each item to a goal'], ['split', 'ti-arrows-diff', 'Split', 'This versus that'], ['radar', 'ti-chart-radar', 'Radar', 'Strengths on axes'], ['heatmap', 'ti-layout-grid', 'Heatmap', 'Busy times, grids']];
+const CH_MULTI = new Set(['bar', 'line', 'area', 'radar', 'heatmap']);   // types that draw more than one series
 const chNum = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[,\s]/g, '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))); return isFinite(n) ? n : 0; };
 function chFmt(n, short) {
   const a = Math.abs(n), sg = n < 0 ? '-' : '';
-  if (short || a >= 100000) { const u = a >= 1e9 ? [1e9, 'B'] : a >= 1e6 ? [1e6, 'M'] : a >= 1e3 ? [1e3, 'K'] : [1, '']; const v = a / u[0]; return sg + (v >= 100 || u[1] === '' ? Math.round(v) : Math.round(v * 10) / 10) + u[1]; }
+  if (short || a >= 100000) { const u = a >= 1e9 ? [1e9, 'B'] : a >= 1e6 ? [1e6, 'M'] : a >= 1e3 ? [1e3, 'K'] : [1, '']; const v = a / u[0]; return sg + (v >= 100 || u[1] === '' ? Math.round(v * (u[1] === '' && v < 10 ? 10 : 1)) / (u[1] === '' && v < 10 ? 10 : 1) : Math.round(v * 10) / 10) + u[1]; }
   return sg + (Math.round(a * 100) / 100).toLocaleString('en-US');
 }
 function chNice(max) { if (max <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(max))), m = max / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
 const chEsc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const chCut = (x, n) => { x = String(x || ''); return x.length > n ? x.slice(0, n - 1) + '…' : x; };
-function chartRows(b) { return (b.rows || []).filter(r => r && (String(r[0] || '').trim() || String(r[1] || '').trim())).map(r => [String(r[0] || '').trim(), chNum(r[1]), chNum(r[2])]); }
-function chartSummary(b) { const rows = chartRows(b); return 'Chart' + (b.ttl ? ': ' + b.ttl : '') + (rows.length ? ' (' + rows.map(r => (r[0] || '?') + ' ' + chFmt(r[1]) + (b.ct === 'progress' && r[2] ? ' of ' + chFmt(r[2]) : '')).join(', ') + ')' : ''); }
+// how many number columns: progress always has Now and Goal; others 1 to 8 series
+const chNS = b => b.ct === 'progress' ? 2 : Math.max(1, Math.min(8, b.ns || 1));
+const chSN = (b, s) => (b.ct === 'progress' ? ['Now', 'Goal'][s] : (b.sn && b.sn[s]) || (s ? 'Series ' + (s + 1) : (b.ns > 1 ? 'Series 1' : 'Number')));
+function chartRows(b) { const k = chNS(b); return (b.rows || []).filter(r => r && r.some((c, i) => i <= k && String(c || '').trim())).map(r => [String(r[0] || '').trim(), ...Array.from({ length: k }, (_, s) => chNum(r[s + 1]))]); }
+// a unit like $, SAR or %: money signs go in front, words and % after
+function chUnitFmt(b) { const u = String(b.unit || '').trim().slice(0, 6); if (!u) return (n, sh) => chFmt(n, sh); const pre = /^[$€£¥₹]$/.test(u); return (n, sh) => { const t = chFmt(n, sh), neg = t[0] === '-', a = neg ? t.slice(1) : t; return (neg ? '-' : '') + (pre ? u + a : a + (u === '%' ? '%' : ' ' + u)); }; }
+function chartSummary(b) { const rows = chartRows(b), F = chUnitFmt(b), k = chNS(b); return 'Chart' + (b.ttl ? ': ' + b.ttl : '') + (rows.length ? ' (' + rows.map(r => (r[0] || '?') + ' ' + (b.ct === 'progress' ? F(r[1]) + (r[2] ? ' of ' + F(r[2]) : '') : r.slice(1, k + 1).map(v => F(v)).join(' / '))).join(', ') + ')' : ''); }
 // light = the export look (white paper), otherwise the page's dark look
 function chartSVG(b, light) {
-  const rows = chartRows(b), W = 640, H = 300, ink = light ? '#191919' : '#E6E6E6', sub = light ? '#666' : 'rgba(230,230,230,0.5)', grid = light ? '#E4E4E4' : 'rgba(230,230,230,0.09)', font = "font-family=\"IBM Plex Sans, Arial, sans-serif\"";
-  if (!rows.length) return `<svg viewBox="0 0 ${W} 120" xmlns="http://www.w3.org/2000/svg" ${font}><text x="${W / 2}" y="64" text-anchor="middle" font-size="14" fill="${sub}">Add a label and a number to draw the chart</text></svg>`;
-  const ct = b.ct || 'bar';
-  if (ct === 'donut' || ct === 'pie') {
-    const pie = ct === 'pie', pos = rows.map(r => [r[0], Math.max(0, r[1])]), tot = pos.reduce((a, r) => a + r[1], 0) || 1, cx = 150, cy = 150, R = 118, r0 = pie ? 0 : 74;
-    let a0 = -Math.PI / 2, arcs = '';
+  const rows = chartRows(b), W = 640, ink = light ? '#191919' : '#E6E6E6', sub = light ? '#666' : 'rgba(230,230,230,0.5)', grid = light ? '#E4E4E4' : 'rgba(230,230,230,0.09)', font = "font-family=\"IBM Plex Sans, Arial, sans-serif\"", F = chUnitFmt(b), bg = light ? '#fff' : '#1b1c1e', RED = '#FF6B6B', GREEN = light ? '#12a866' : '#48FFA2';
+  const ct = b.ct || 'bar', ns = CH_MULTI.has(ct) ? chNS(b) : 1, svg = (h, body) => `<svg viewBox="0 0 ${W} ${Math.round(h)}" xmlns="http://www.w3.org/2000/svg" ${font}>${body}</svg>`;
+  if (!rows.length) return svg(120, `<text x="${W / 2}" y="64" text-anchor="middle" font-size="14" fill="${sub}">Add a label and a number to draw the chart</text>`);
+  const col = s => CH_COL[s % CH_COL.length], txt = (x, y, t, o) => `<text x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}"${o ? ' ' + o : ''}>${t}</text>`;
+  // a row of coloured dots naming each series
+  const legend = (y, x0) => { let x = x0 == null ? 4 : x0, out = ''; for (let s = 0; s < ns; s++) { const nm = chEsc(chCut(chSN(b, s), 18)); out += `<rect x="${x}" y="${y - 9}" width="10" height="10" rx="3" fill="${col(s)}"/>` + txt(x + 15, y, nm, `font-size="12" fill="${sub}"`); x += 30 + nm.length * 6.6; } return out; };
+  let H = 300, body = '';
+  if (ct === 'donut' || ct === 'pie' || ct === 'gauge') {
+    const pos = rows.map(r => [r[0], Math.max(0, r[1])]), tot = pos.reduce((a, r) => a + r[1], 0) || 1, gauge = ct === 'gauge', pie = ct === 'pie';
+    const cx = gauge ? W / 2 : 150, cy = gauge ? 190 : 150, R = gauge ? 160 : 118, r0 = pie ? 0 : gauge ? 118 : 74, A0 = gauge ? Math.PI : -Math.PI / 2, SPAN = gauge ? Math.PI : Math.PI * 2;
+    const P = (rr, a) => (cx + rr * Math.cos(a)).toFixed(2) + ' ' + (cy + rr * Math.sin(a)).toFixed(2);
+    let a0 = A0, arcs = gauge ? `<path d="M ${P(R, Math.PI)} A ${R} ${R} 0 0 1 ${P(R, 0)} L ${P(r0, 0)} A ${r0} ${r0} 0 0 0 ${P(r0, Math.PI)} Z" fill="${grid}"/>` : '';
     pos.forEach((r, i) => {
-      const fr = r[1] / tot; if (fr <= 0) return; const a1 = a0 + fr * Math.PI * 2, gap = pos.length > 1 && !pie ? 0.012 : 0, s0 = a0 + gap, s1 = a1 - gap, big = s1 - s0 > Math.PI ? 1 : 0, c = CH_COL[i % CH_COL.length];
-      if (fr >= 0.9999) arcs += `<circle cx="${cx}" cy="${cy}" r="${(R + r0) / 2}" fill="none" stroke="${c}" stroke-width="${R - r0}"/>`;
-      else { const P = (rr, a) => (cx + rr * Math.cos(a)).toFixed(2) + ' ' + (cy + rr * Math.sin(a)).toFixed(2);
-        arcs += `<path d="M ${P(R, s0)} A ${R} ${R} 0 ${big} 1 ${P(R, s1)} L ${P(r0, s1)} A ${r0} ${r0} 0 ${big} 0 ${P(r0, s0)} Z" fill="${c}"${pie ? ` stroke="${light ? '#fff' : '#1c1c1c'}" stroke-width="2" stroke-linejoin="round"` : ''}/>`; }
+      const fr = r[1] / tot; if (fr <= 0) return; const a1 = a0 + fr * SPAN, gap = pos.length > 1 && !pie ? 0.012 : 0, s0 = a0 + gap, s1 = a1 - gap, big = s1 - s0 > Math.PI ? 1 : 0, c = col(i);
+      if (fr >= 0.9999 && !gauge) arcs += `<circle cx="${cx}" cy="${cy}" r="${(R + r0) / 2}" fill="none" stroke="${c}" stroke-width="${R - r0}"/>`;
+      else arcs += `<path d="M ${P(R, s0)} A ${R} ${R} 0 ${big} 1 ${P(R, s1)} L ${P(r0, s1)} A ${r0} ${r0} 0 ${big} 0 ${P(r0, s0)} Z" fill="${c}"${pie ? ` stroke="${bg}" stroke-width="2" stroke-linejoin="round"` : ''}/>`;
       a0 = a1;
     });
-    const lg = pos.slice(0, 8).map((r, i) => { const y = 44 + i * 30 + (8 - Math.min(8, pos.length)) * 15; return `<rect x="330" y="${y - 11}" width="12" height="12" rx="3" fill="${CH_COL[i % CH_COL.length]}"/><text x="352" y="${y}" font-size="14" fill="${ink}">${chEsc(chCut(r[0] || '—', 22))}</text><text x="612" y="${y}" font-size="14" fill="${ink}" text-anchor="end" font-weight="600">${chFmt(r[1])}<tspan fill="${sub}" font-weight="400" dx="8">${Math.round(r[1] * 100 / tot)}%</tspan></text>`; }).join('');
-    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" ${font}>${arcs}${pie ? '' : `<text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="26" font-weight="700" fill="${ink}">${chFmt(tot === 1 && !pos.some(r => r[1]) ? 0 : tot)}</text><text x="${cx}" y="${cy + 20}" text-anchor="middle" font-size="12" fill="${sub}" letter-spacing="1">TOTAL</text>`}${lg}${pos.length > 8 ? `<text x="352" y="${H - 8}" font-size="12" fill="${sub}">+${pos.length - 8} more</text>` : ''}</svg>`;
+    const total = F(tot === 1 && !pos.some(r => r[1]) ? 0 : tot);
+    if (gauge) {
+      H = 290;
+      const lg = pos.slice(0, 6).map((r, i) => [r, i]), per = W / Math.max(1, lg.length);
+      body = arcs + txt(cx, cy - 22, total, `text-anchor="middle" font-size="34" font-weight="700" fill="${ink}"`) + txt(cx, cy + 2, 'TOTAL', `text-anchor="middle" font-size="12" letter-spacing="1" fill="${sub}"`)
+        + lg.map(([r, i]) => { const x = per * (i + 0.5); return `<circle cx="${x - 4 - chCut(r[0] || '—', 14).length * 3.4}" cy="${cy + 52}" r="5" fill="${col(i)}"/>` + txt(x + 6, cy + 57, chEsc(chCut(r[0] || '—', 14)), `text-anchor="middle" font-size="13" fill="${ink}"`) + txt(x, cy + 78, `${F(r[1])} · ${Math.round(r[1] * 100 / tot)}%`, `text-anchor="middle" font-size="12" fill="${sub}"`); }).join('');
+    } else {
+      const lg = pos.slice(0, 8).map((r, i) => { const y = 44 + i * 30 + (8 - Math.min(8, pos.length)) * 15; return `<rect x="330" y="${y - 11}" width="12" height="12" rx="3" fill="${col(i)}"/>` + txt(352, y, chEsc(chCut(r[0] || '—', 22)), `font-size="14" fill="${ink}"`) + `<text x="612" y="${y}" font-size="14" fill="${ink}" text-anchor="end" font-weight="600">${F(r[1])}<tspan fill="${sub}" font-weight="400" dx="8">${Math.round(r[1] * 100 / tot)}%</tspan></text>`; }).join('');
+      body = arcs + (pie ? '' : txt(cx, cy - 2, total, `text-anchor="middle" font-size="26" font-weight="700" fill="${ink}"`) + txt(cx, cy + 20, 'TOTAL', `text-anchor="middle" font-size="12" fill="${sub}" letter-spacing="1"`)) + lg + (pos.length > 8 ? txt(352, H - 8, `+${pos.length - 8} more`, `font-size="12" fill="${sub}"`) : '');
+    }
+    return svg(H, body);
   }
   if (ct === 'hbar') {
-    const n = rows.length, rh = 34, Hh = n * rh + 16, LW = 150, VW = 76, bw = W - LW - VW - 8, mxv = Math.max(1, ...rows.map(r => Math.abs(r[1]))), srt = rows.slice().sort((a, b) => b[1] - a[1]);
-    return `<svg viewBox="0 0 ${W} ${Hh}" xmlns="http://www.w3.org/2000/svg" ${font}>${srt.map((r, i) => { const y = 8 + i * rh, w = Math.max(r[1] ? 2 : 0, Math.abs(r[1]) / mxv * bw);
-      return `<text x="${LW - 12}" y="${y + rh / 2 + 5}" text-anchor="end" font-size="13" fill="${ink}">${chEsc(chCut(r[0] || '—', 20))}</text><rect x="${LW}" y="${y + 6}" width="${bw}" height="${rh - 12}" rx="5" fill="${grid}"/><rect x="${LW}" y="${y + 6}" width="${w.toFixed(1)}" height="${rh - 12}" rx="5" fill="${CH_COL[0]}" fill-opacity="${i ? 0.75 : 1}"/><text x="${W - 4}" y="${y + rh / 2 + 5}" text-anchor="end" font-size="13" font-weight="600" fill="${ink}">${chFmt(r[1])}</text>`; }).join('')}</svg>`;
+    const n = rows.length, rh = 36, LW = 150, VW = 110, bw = W - LW - VW - 8, mxv = Math.max(1, ...rows.map(r => Math.abs(r[1]))), tot = rows.reduce((a, r) => a + Math.max(0, r[1]), 0) || 1, srt = rows.slice().sort((a, b) => b[1] - a[1]);
+    H = n * rh + 16;
+    return svg(H, srt.map((r, i) => { const y = 8 + i * rh, w = Math.max(r[1] ? 2 : 0, Math.abs(r[1]) / mxv * bw);
+      return txt(LW - 12, y + rh / 2 + 5, chEsc(chCut(r[0] || '—', 20)), `text-anchor="end" font-size="13" fill="${ink}"`) + `<rect x="${LW}" y="${y + 7}" width="${bw}" height="${rh - 14}" rx="5" fill="${grid}"/><rect x="${LW}" y="${y + 7}" width="${w.toFixed(1)}" height="${rh - 14}" rx="5" fill="${col(0)}" fill-opacity="${i ? 0.75 : 1}"/>` + `<text x="${W - 4}" y="${y + rh / 2 + 5}" text-anchor="end" font-size="13" font-weight="600" fill="${ink}">${F(r[1])}<tspan fill="${sub}" font-weight="400" dx="8">${Math.round(Math.max(0, r[1]) * 100 / tot)}%</tspan></text>`; }).join(''));
   }
   if (ct === 'funnel') {
-    const n = rows.length, rh = 46, Hh = n * rh + 10, cx = 230, maxW = 420, big = Math.max(1, ...rows.map(r => r[1])), top = Math.max(1, rows[0][1] || big);
-    return `<svg viewBox="0 0 ${W} ${Hh}" xmlns="http://www.w3.org/2000/svg" ${font}>${rows.map((r, i) => { const y = 5 + i * rh, w0 = Math.max(76, Math.max(0, r[1]) / big * maxW), nx = rows[i + 1], w1 = nx ? Math.max(76, Math.max(0, nx[1]) / big * maxW) : w0 * 0.92, c = CH_COL[i % CH_COL.length], pct = Math.round(Math.max(0, r[1]) * 100 / top), prev = i ? rows[i - 1][1] : 0, step = i && prev ? Math.round(r[1] * 100 / prev) : null;
-      return `<path d="M ${(cx - w0 / 2).toFixed(1)} ${y} L ${(cx + w0 / 2).toFixed(1)} ${y} L ${(cx + w1 / 2).toFixed(1)} ${y + rh - 4} L ${(cx - w1 / 2).toFixed(1)} ${y + rh - 4} Z" fill="${c}" fill-opacity="${light ? 0.9 : 0.85}"/><text x="${cx}" y="${y + rh / 2 + 3}" text-anchor="middle" font-size="14" font-weight="700" fill="#0d0f11">${chFmt(r[1])}</text><text x="${cx + maxW / 2 + 18}" y="${y + rh / 2 - 3}" font-size="13" font-weight="600" fill="${ink}">${chEsc(chCut(r[0] || '—', 18))}</text><text x="${cx + maxW / 2 + 18}" y="${y + rh / 2 + 14}" font-size="12" fill="${sub}">${i ? pct + '% of start' + (step != null ? ' · ' + step + '% of last' : '') : 'Start'}</text>`; }).join('')}</svg>`;
+    // like a sales funnel card: each step a column with its name, big number and the drop; one filled shape stepping down underneath
+    const n = rows.length, cw = W / n, top = Math.max(1, rows[0][1] || Math.max(...rows.map(r => r[1]))), AT = 96, AH = 150, AB = AT + AH, hh = v => Math.max(6, Math.max(0, v) / top * AH);
+    H = AB + 6;
+    let d = `M 0 ${AB} L 0 ${(AB - hh(rows[0][1])).toFixed(1)}`;
+    rows.forEach((r, i) => { const x0 = i * cw, x1 = x0 + cw, y = AB - hh(r[1]); d += ` L ${(x1 - cw * 0.28).toFixed(1)} ${y.toFixed(1)}`; if (i < n - 1) { const y2 = AB - hh(rows[i + 1][1]); d += ` C ${(x1 - cw * 0.08).toFixed(1)} ${y.toFixed(1)}, ${(x1 + cw * 0.04).toFixed(1)} ${y2.toFixed(1)}, ${(x1 + cw * 0.16).toFixed(1)} ${y2.toFixed(1)}`; } else d += ` L ${x1} ${y.toFixed(1)}`; });
+    d += ` L ${W} ${AB} Z`;
+    const gid = 'fng' + Math.random().toString(36).slice(2, 8);
+    body = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col(0)}" stop-opacity="${light ? 0.55 : 0.6}"/><stop offset="1" stop-color="${col(0)}" stop-opacity="${light ? 0.12 : 0.08}"/></linearGradient></defs><path d="${d}" fill="url(#${gid})"/>`;
+    rows.forEach((r, i) => { const x = i * cw + 10, prev = i ? rows[i - 1][1] : 0, drop = i && prev ? 100 - Math.round(r[1] * 100 / prev) : null;
+      if (i) body += `<line x1="${i * cw}" x2="${i * cw}" y1="6" y2="${AB}" stroke="${grid}" stroke-width="1"/>`;
+      body += txt(x, 22, chEsc(chCut(r[0] || '—', n > 5 ? 12 : 18)), `font-size="12.5" fill="${sub}"`) + txt(x, 52, F(r[1], n > 5), `font-size="${n > 5 ? 20 : 24}" font-weight="700" fill="${ink}"`)
+        + txt(x, 74, i ? `${Math.round(Math.max(0, r[1]) * 100 / top)}% of start` : 'Start', `font-size="12" fill="${sub}"`) + (drop != null ? txt(i * cw + cw - 10, 74, `−${drop}%`, `text-anchor="end" font-size="12" font-weight="700" fill="${RED}"`) : '');
+    });
+    return svg(H, body);
   }
   if (ct === 'progress') {
-    const n = rows.length, rh = 50, Hh = n * rh + 8, bw = W - 8;
-    return `<svg viewBox="0 0 ${W} ${Hh}" xmlns="http://www.w3.org/2000/svg" ${font}>${rows.map((r, i) => { const y = 6 + i * rh, goal = r[2] > 0 ? r[2] : 0, fr = goal ? Math.max(0, Math.min(1, r[1] / goal)) : 0, done = goal && r[1] >= goal, c = done ? CH_COL[1] : CH_COL[i % CH_COL.length === 1 ? 0 : i % CH_COL.length];
-      return `<text x="4" y="${y + 15}" font-size="14" font-weight="600" fill="${ink}">${chEsc(chCut(r[0] || '—', 40))}</text><text x="${bw + 4}" y="${y + 15}" text-anchor="end" font-size="13" fill="${sub}"><tspan font-weight="700" fill="${ink}">${chFmt(r[1])}</tspan>${goal ? ' / ' + chFmt(goal) + '  ·  ' + Math.round(r[1] * 100 / goal) + '%' : '  ·  add a goal'}</text><rect x="4" y="${y + 24}" width="${bw}" height="14" rx="7" fill="${grid}"/><rect x="4" y="${y + 24}" width="${(fr * bw).toFixed(1)}" height="14" rx="7" fill="${c}"/>`; }).join('')}</svg>`;
+    const n = rows.length, rh = 50, bw = W - 8; H = n * rh + 8;
+    return svg(H, rows.map((r, i) => { const y = 6 + i * rh, goal = r[2] > 0 ? r[2] : 0, fr = goal ? Math.max(0, Math.min(1, r[1] / goal)) : 0, done = goal && r[1] >= goal, c = done ? CH_COL[1] : col(i === 1 ? 0 : i);
+      return txt(4, y + 15, chEsc(chCut(r[0] || '—', 40)), `font-size="14" font-weight="600" fill="${ink}"`) + `<text x="${bw + 4}" y="${y + 15}" text-anchor="end" font-size="13" fill="${sub}"><tspan font-weight="700" fill="${ink}">${F(r[1])}</tspan>${goal ? ' / ' + F(goal) + '  ·  ' + Math.round(r[1] * 100 / goal) + '%' : '  ·  add a goal'}</text><rect x="4" y="${y + 24}" width="${bw}" height="14" rx="7" fill="${grid}"/><rect x="4" y="${y + 24}" width="${(fr * bw).toFixed(1)}" height="14" rx="7" fill="${c}"/>`; }).join(''));
   }
-  const vals = rows.map(r => r[1]), mx = Math.max(0, ...vals), mn = Math.min(0, ...vals), L = 52, Rr = 12, T = 26, B = 40, pw = W - L - Rr, ph = H - T - B;
+  if (ct === 'split') {
+    // this versus that: each item's share in big type, VS between the first two, one bar split by share
+    const pos = rows.slice(0, 6).map(r => [r[0], Math.max(0, r[1])]), tot = pos.reduce((a, r) => a + r[1], 0) || 1, n = pos.length, cw = W / n; H = 150;
+    pos.forEach((r, i) => { const x = i * cw + (n === 2 && i === 1 ? cw - 4 : 4), an = n === 2 && i === 1 ? 'end' : 'start';
+      body += txt(x, 20, chEsc(chCut(r[0] || '—', 22)), `text-anchor="${an}" font-size="13" font-weight="600" fill="${ink}"`) + txt(x, 58, Math.round(r[1] * 100 / tot) + '%', `text-anchor="${an}" font-size="34" font-weight="700" fill="${col(i)}"`) + txt(x, 80, F(r[1]), `text-anchor="${an}" font-size="13" fill="${sub}"`); });
+    if (n === 2) body += `<circle cx="${W / 2}" cy="46" r="20" fill="${grid}" stroke="${light ? '#ccc' : 'rgba(255,255,255,0.12)'}"/>` + txt(W / 2, 51, 'VS', `text-anchor="middle" font-size="13" font-weight="700" fill="${sub}"`);
+    let x = 4; const bw = W - 8, g = n > 1 ? 4 : 0;
+    pos.forEach((r, i) => { const w = Math.max(0, r[1] / tot * (bw - g * (n - 1))); if (w > 0) body += `<rect x="${x.toFixed(1)}" y="106" width="${w.toFixed(1)}" height="14" rx="7" fill="${col(i)}"/>`; x += w + g; });
+    return svg(H, body);
+  }
+  if (ct === 'radar') {
+    const n = rows.length; if (n < 3) return svg(120, txt(W / 2, 64, 'A radar needs at least 3 labels', `text-anchor="middle" font-size="14" fill="${sub}"`));
+    H = 330; const cx = W / 2, cy = 172, R = 122, mx = Math.max(1, ...rows.flatMap(r => r.slice(1, ns + 1))), top = chNice(mx), A = i => -Math.PI / 2 + i * 2 * Math.PI / n, pt = (i, f) => [cx + Math.cos(A(i)) * R * f, cy + Math.sin(A(i)) * R * f];
+    for (let k = 1; k <= 4; k++) body += `<polygon points="${rows.map((_, i) => pt(i, k / 4).map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${grid}" stroke-width="1"/>`;
+    rows.forEach((r, i) => { const [x, y] = pt(i, 1), [lx, ly] = pt(i, 1.16), an = Math.abs(lx - cx) < 8 ? 'middle' : lx > cx ? 'start' : 'end'; body += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${grid}" stroke-width="1"/>` + txt(lx, ly + 4, chEsc(chCut(r[0] || '—', 16)), `text-anchor="${an}" font-size="12.5" fill="${ink}"`); });
+    for (let s = 0; s < ns; s++) { const p = rows.map((r, i) => pt(i, Math.max(0, r[s + 1]) / top)); body += `<polygon points="${p.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="${col(s)}" fill-opacity="${ns > 1 ? 0.18 : 0.28}" stroke="${col(s)}" stroke-width="2" stroke-linejoin="round"/>` + p.map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.2" fill="${col(s)}"/>`).join(''); }
+    if (ns > 1) body += legend(H - 6, W / 2 - ns * 45);
+    return svg(H, body);
+  }
+  if (ct === 'heatmap') {
+    // labels down the side, series across the top: a grid shaded by value
+    const n = rows.length, LW = 110, top = 30, cols = ns, cw = (W - LW - 60) / cols, chh = Math.max(22, Math.min(40, 260 / n)), mx = Math.max(1, ...rows.flatMap(r => r.slice(1, cols + 1))), mn = Math.min(0, ...rows.flatMap(r => r.slice(1, cols + 1)));
+    H = top + n * chh + 10;
+    for (let s = 0; s < cols; s++) body += txt(LW + s * cw + cw / 2, 18, chEsc(chCut(chSN(b, s), cols > 5 ? 6 : 12)), `text-anchor="middle" font-size="12" fill="${sub}"`);
+    rows.forEach((r, i) => { const y = top + i * chh; body += txt(LW - 10, y + chh / 2 + 4, chEsc(chCut(r[0] || '—', 14)), `text-anchor="end" font-size="12.5" fill="${ink}"`);
+      for (let s = 0; s < cols; s++) { const v = r[s + 1], f = (v - mn) / ((mx - mn) || 1), op = 0.08 + f * 0.92; body += `<rect x="${(LW + s * cw + 2).toFixed(1)}" y="${y + 2}" width="${(cw - 4).toFixed(1)}" height="${chh - 4}" rx="4" fill="${col(0)}" fill-opacity="${op.toFixed(2)}"/>` + (cw > 46 && chh > 21 ? txt(LW + s * cw + cw / 2, y + chh / 2 + 4, F(v, true), `text-anchor="middle" font-size="11.5" font-weight="600" fill="${f > 0.55 ? '#0d0f11' : ink}"`) : ''); } });
+    const sx = W - 34; body += `<defs><linearGradient id="hmk" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${col(0)}" stop-opacity="0.08"/><stop offset="1" stop-color="${col(0)}" stop-opacity="1"/></linearGradient></defs><rect x="${sx}" y="${top + 2}" width="10" height="${n * chh - 4}" rx="5" fill="url(#hmk)"/>` + txt(sx + 14, top + 12, F(mx, true), `font-size="10.5" fill="${sub}"`) + txt(sx + 14, top + n * chh - 4, F(mn, true), `font-size="10.5" fill="${sub}"`);
+    return svg(H, body);
+  }
+  // bar, line and area: one or more series on the same labels
+  const all = rows.flatMap(r => r.slice(1, ns + 1)), mx = Math.max(0, ...all), mn = Math.min(0, ...all), KH = b.kpi ? 70 : 0, LGH = ns > 1 ? 24 : 0, L = 56, Rr = 12, T = 26 + KH + LGH, B = 40, ph = 300 - 26 - B, pw = W - L - Rr;
+  H = T + ph + B;
   const step = chNice(Math.max(mx, -mn) / 4) || 1, top = Math.max(step, Math.ceil(mx / step) * step), bot = mn < 0 ? -Math.ceil(-mn / step) * step : 0, span = (top - bot) || 1, Y = v => T + ph - (v - bot) / span * ph, nt = Math.round(span / step);
-  let g = ''; for (let i = 0; i <= nt; i++) { const v = bot + step * i, y = Y(v).toFixed(1); g += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="${grid}" stroke-width="1"/><text x="${L - 8}" y="${+y + 4}" text-anchor="end" font-size="11" fill="${sub}">${chFmt(v, true)}</text>`; }
-  const n = rows.length, slot = pw / n, lab = (x, t) => `<text x="${x.toFixed(1)}" y="${H - B + 20}" text-anchor="middle" font-size="12" fill="${sub}">${chEsc(chCut(t, n > 8 ? 6 : n > 5 ? 10 : 14))}</text>`;
-  const showVal = n <= 12;
-  if (ct === 'line' || ct === 'area') {
-    const ar = ct === 'area';
-    const pts = rows.map((r, i) => [L + slot * (i + 0.5), Y(r[1])]), c = CH_COL[0], line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-    const area = line + ` L ${pts[pts.length - 1][0].toFixed(1)} ${Y(Math.max(bot, 0)).toFixed(1)} L ${pts[0][0].toFixed(1)} ${Y(Math.max(bot, 0)).toFixed(1)} Z`, gid = 'chg' + Math.random().toString(36).slice(2, 8);
-    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" ${font}><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${ar ? (light ? 0.5 : 0.55) : (light ? 0.22 : 0.28)}"/><stop offset="1" stop-color="${c}" stop-opacity="${ar ? 0.1 : 0}"/></linearGradient></defs>${g}<path d="${area}" fill="url(#${gid})"/><path d="${line}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" fill="${light ? '#fff' : '#141414'}" stroke="${c}" stroke-width="2.5"/>${showVal ? `<text x="${p[0].toFixed(1)}" y="${(p[1] - 11).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="600" fill="${ink}">${chFmt(rows[i][1])}</text>` : ''}${lab(p[0], rows[i][0])}`).join('')}</svg>`;
+  if (KH) {   // the big number on top: each series' total, and how the last point moved from the one before
+    let x = 4; for (let s = 0; s < Math.min(ns, 3); s++) { const vs = rows.map(r => r[s + 1]), tot = vs.reduce((a, v) => a + v, 0), last = vs[vs.length - 1], prev = vs[vs.length - 2], ch = vs.length > 1 && prev ? (last - prev) / Math.abs(prev) * 100 : null, big = F(tot);
+      body += txt(x, 16, (ns > 1 ? `<tspan fill="${col(s)}">●</tspan> ` : '') + chEsc(chCut(chSN(b, s) === 'Number' ? 'Total' : chSN(b, s), 20)), `font-size="12" fill="${sub}"`) + txt(x, 50, big, `font-size="${s ? 22 : 30}" font-weight="700" fill="${s ? sub : ink}"`);
+      if (ch != null && s === 0) { const up = ch >= 0, px = x + big.length * 17 + 14; body += `<rect x="${px}" y="30" width="${String(Math.abs(ch).toFixed(1)).length * 7.5 + 30}" height="22" rx="11" fill="${up ? GREEN : RED}" fill-opacity="0.15"/>` + txt(px + 10, 45, `${up ? '▲' : '▼'} ${Math.abs(ch).toFixed(1)}%`, `font-size="12" font-weight="700" fill="${up ? GREEN : RED}"`); }
+      x += Math.max(160, big.length * (s ? 14 : 18) + (s === 0 ? 110 : 40)); }
+    body += txt(4, 66, rows.length > 1 ? 'last vs the one before' : '', `font-size="10.5" fill="${sub}"`);
   }
-  const bw = Math.min(64, slot * 0.58), z = Y(0);
-  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" ${font}>${g}${rows.map((r, i) => { const x = L + slot * (i + 0.5), y = Y(r[1]), h = Math.abs(z - y), yy = Math.min(y, z), c = CH_COL[0];
-    return `<rect x="${(x - bw / 2).toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(h, r[1] ? 1 : 0).toFixed(1)}" rx="3" fill="${c}" fill-opacity="${light ? 1 : 0.9}"/>${showVal ? `<text x="${x.toFixed(1)}" y="${(r[1] >= 0 ? yy - 7 : yy + h + 15).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="600" fill="${ink}">${chFmt(r[1])}</text>` : ''}${lab(x, r[0])}`; }).join('')}<line x1="${L}" x2="${W - Rr}" y1="${z.toFixed(1)}" y2="${z.toFixed(1)}" stroke="${light ? '#999' : 'rgba(230,230,230,0.3)'}" stroke-width="1"/></svg>`;
+  if (LGH) body += legend(KH + 18);
+  for (let i = 0; i <= nt; i++) { const v = bot + step * i, y = Y(v).toFixed(1); body += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="${grid}" stroke-width="1"/>` + txt(L - 8, +y + 4, F(v, true), `text-anchor="end" font-size="11" fill="${sub}"`); }
+  const n = rows.length, slot = pw / n, lab = (x, t) => txt(x, H - B + 20, chEsc(chCut(t, n > 8 ? 6 : n > 5 ? 10 : 14)), `text-anchor="middle" font-size="12" fill="${sub}"`);
+  if (ct === 'line' || ct === 'area') {
+    const ar = ct === 'area', showVal = n <= 12 && ns === 1, base = Y(Math.max(bot, 0));
+    for (let s = ns - 1; s >= 0; s--) {
+      const c = col(s), pts = rows.map((r, i) => [L + slot * (i + 0.5), Y(r[s + 1])]), line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' '), gid = 'chg' + s + Math.random().toString(36).slice(2, 7);
+      if (ar || s === 0) body += `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${ar ? (ns > 1 ? 0.35 : 0.55) : (light ? 0.22 : 0.28)}"/><stop offset="1" stop-color="${c}" stop-opacity="${ar ? 0.05 : 0}"/></linearGradient></defs><path d="${line} L ${pts[pts.length - 1][0].toFixed(1)} ${base.toFixed(1)} L ${pts[0][0].toFixed(1)} ${base.toFixed(1)} Z" fill="url(#${gid})"/>`;
+      body += `<path d="${line}" fill="none" stroke="${c}" stroke-width="${s ? 2 : 2.5}" stroke-linejoin="round" stroke-linecap="round"/>` + pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${s ? 3 : 4}" fill="${bg}" stroke="${c}" stroke-width="2.5"/>` + (showVal ? txt(p[0], p[1] - 11, F(rows[i][1]), `text-anchor="middle" font-size="12" font-weight="600" fill="${ink}"`) : '')).join('');
+    }
+    body += rows.map((r, i) => lab(L + slot * (i + 0.5), r[0])).join('');
+    return svg(H, body);
+  }
+  const gw = Math.min(64 * ns, slot * (ns > 1 ? 0.78 : 0.58)), bw = gw / ns, z = Y(0), showVal = n * ns <= 14;
+  rows.forEach((r, i) => { const cx = L + slot * (i + 0.5);
+    for (let s = 0; s < ns; s++) { const v = r[s + 1], x = cx - gw / 2 + s * bw, y = Y(v), h = Math.abs(z - y), yy = Math.min(y, z);
+      body += `<rect x="${(x + (ns > 1 ? 1.5 : 0)).toFixed(1)}" y="${yy.toFixed(1)}" width="${(bw - (ns > 1 ? 3 : 0)).toFixed(1)}" height="${Math.max(h, v ? 1 : 0).toFixed(1)}" rx="3" fill="${col(s)}" fill-opacity="${light ? 1 : 0.9}"/>` + (showVal ? txt(x + bw / 2, v >= 0 ? yy - 7 : yy + h + 15, F(v, ns > 1), `text-anchor="middle" font-size="${ns > 1 ? 11 : 12}" font-weight="600" fill="${ink}"`) : ''); }
+    body += lab(cx, r[0]); });
+  body += `<line x1="${L}" x2="${W - Rr}" y1="${z.toFixed(1)}" y2="${z.toFixed(1)}" stroke="${light ? '#999' : 'rgba(230,230,230,0.3)'}" stroke-width="1"/>`;
+  return svg(H, body);
 }
 function chartDataHTML(b) {
-  const rows = b.rows && b.rows.length ? b.rows : [['', '']], pg = b.ct === 'progress';
-  return `<div class="ch-data${pg ? ' pg' : ''}"><div class="ch-dh"><span>Label</span><span>${pg ? 'Now' : 'Number'}</span>${pg ? '<span>Goal</span>' : ''}<span></span></div>${rows.map((r, i) => `<div class="ch-row" data-i="${i}"><input class="ch-l" value="${chEsc(r[0] || '')}" placeholder="Label" maxlength="40" spellcheck="false"><input class="ch-v" value="${chEsc(r[1] || '')}" placeholder="0" inputmode="decimal" maxlength="20">${pg ? `<input class="ch-g" value="${chEsc(r[2] || '')}" placeholder="Goal" inputmode="decimal" maxlength="20">` : ''}<button type="button" class="ch-x" title="Remove this row"><i class="ti ti-x"></i></button></div>`).join('')}<button type="button" class="ch-add"><i class="ti ti-plus"></i>Add a row</button></div>`;
+  const ct = b.ct || 'bar', k = chNS(b), multi = CH_MULTI.has(ct), rows = b.rows && b.rows.length ? b.rows : [['', '']], gc = `grid-template-columns: minmax(120px, 1fr) repeat(${k}, ${k > 4 ? 78 : 104}px) 28px`;
+  const hdr = Array.from({ length: k }, (_, s) => ct === 'progress' ? `<span>${chSN(b, s)}</span>` : `<span class="ch-snw"><input class="ch-sn" data-s="${s}" value="${chEsc(chSN(b, s))}" maxlength="24" spellcheck="false" title="Name of this column">${k > 1 ? `<button type="button" class="ch-sx" data-s="${s}" title="Remove this column"><i class="ti ti-x"></i></button>` : ''}</span>`).join('');
+  return `<div class="ch-data"><div class="ch-dh" style="${gc}"><span>${ct === 'heatmap' ? 'Row' : 'Label'}</span>${hdr}<span></span></div>${rows.map((r, i) => `<div class="ch-row" data-i="${i}" style="${gc}"><input class="ch-l" value="${chEsc(r[0] || '')}" placeholder="Label" maxlength="40" spellcheck="false">${Array.from({ length: k }, (_, s) => `<input class="ch-v" data-s="${s + 1}" value="${chEsc(r[s + 1] || '')}" placeholder="${ct === 'progress' && s ? 'Goal' : '0'}" inputmode="decimal" maxlength="20">`).join('')}<button type="button" class="ch-x" title="Remove this row"><i class="ti ti-x"></i></button></div>`).join('')}
+    <div class="ch-tools"><button type="button" class="ch-add"><i class="ti ti-plus"></i>Add a row</button>${multi && k < 8 ? `<button type="button" class="ch-sadd" title="Add a second set of numbers to compare"><i class="ti ti-columns-2"></i>${k === 1 ? 'Compare: add a series' : 'Add a series'}</button>` : ''}
+    <label class="ch-unitw" title="Shown with every number, like $, SAR or %">Unit <input class="ch-unit" value="${chEsc(b.unit || '')}" placeholder="$, SAR, %" maxlength="6" spellcheck="false"></label>${ct === 'bar' || ct === 'line' || ct === 'area' ? `<button type="button" class="ch-kpi${b.kpi ? ' on' : ''}" title="Show the total and the change on top"><i class="ti ti-${b.kpi ? 'check' : 'number'}"></i>Big number on top</button>` : ''}</div></div>`;
 }
 function chartBlockHTML(b) {
-  const open = DOC.chOpen === b.id, ct = b.ct || 'bar';
-  return `<div class="chartw${open ? ' open' : ''}" ${NE} data-ch="${esc(b.id)}"><div class="ch-head"><input class="ch-title" value="${chEsc(b.ttl || '')}" placeholder="Chart title" maxlength="80" spellcheck="false"><div class="ch-types">${[['bar', 'ti-chart-bar', 'Bar'], ['line', 'ti-chart-line', 'Line'], ['pie', 'ti-chart-pie', 'Pie'], ['donut', 'ti-chart-donut', 'Donut'], ['area', 'ti-chart-area-line', 'Area'], ['hbar', 'ti-sort-descending', 'Ranking'], ['funnel', 'ti-filter', 'Funnel'], ['progress', 'ti-progress', 'Progress']].map(([k, ic, n]) => `<button type="button" data-ct="${k}" class="${ct === k ? 'on' : ''}" title="${n} chart"><i class="ti ${ic}"></i>${n}</button>`).join('')}</div><button type="button" class="ch-edit${open ? ' on' : ''}" title="Edit the numbers"><i class="ti ti-table"></i>${open ? 'Done' : 'Edit data'}</button></div><div class="ch-svg">${chartSVG(b)}</div>${open ? chartDataHTML(b) : ''}</div>`;
+  const open = DOC.chOpen === b.id, ct = b.ct || 'bar', cur = CH_TYPES.find(t => t[0] === ct) || CH_TYPES[0];
+  return `<div class="chartw${open ? ' open' : ''}" ${NE} data-ch="${esc(b.id)}"><div class="ch-head"><input class="ch-title" value="${chEsc(b.ttl || '')}" placeholder="Chart title" maxlength="80" spellcheck="false"><div class="ch-tpick"><button type="button" class="ch-tbtn" title="Change the chart type"><i class="ti ${cur[1]}"></i>${cur[2]}<i class="ti ti-chevron-down ch-chev"></i></button><div class="ch-tmenu">${CH_TYPES.map(([k, ic, n, d]) => `<button type="button" data-ct="${k}" class="${ct === k ? 'on' : ''}"><i class="ti ${ic}"></i><b>${n}</b><small>${d}</small></button>`).join('')}</div></div><button type="button" class="ch-edit${open ? ' on' : ''}" title="Edit the numbers"><i class="ti ti-table"></i>${open ? 'Done' : 'Edit data'}</button></div><div class="ch-svg">${chartSVG(b)}</div>${open ? chartDataHTML(b) : ''}</div>`;
 }
 // keep the block, its saved text (what Notion shows) and the picture in step; only the picture is redrawn while typing
 function chartBlock(el) { const w = el && el.closest && el.closest('#obx-doc .chartw'); const b = w && DOC.data && DOC.data.b[w.dataset.ch]; return b ? [w, b] : [null, null]; }
@@ -5592,6 +5674,7 @@ function chartSave(w, b, redrawAll) {
   if (redrawAll) { const pb = w.closest('.obx-pb'); renderBlockAt(b.id); return pb; }
   const sv = w.querySelector('.ch-svg'); if (sv) sv.innerHTML = chartSVG(b);
 }
+const chQ = (b, sel) => document.querySelector(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] ${sel}`);
 ['keydown', 'keyup', 'keypress', 'beforeinput', 'paste', 'cut', 'copy'].forEach(ev => document.addEventListener(ev, e => {
   if (!(e.target && e.target.closest && e.target.closest('#obx-doc .chartw input'))) return;
   e.stopPropagation();   // typing in a chart's boxes never reaches the page editor (no lines deleted or split)
@@ -5599,13 +5682,13 @@ function chartSave(w, b, redrawAll) {
   const inp = e.target, [w, b] = chartBlock(inp); if (!b) return;
   if (e.key === 'Enter') {
     e.preventDefault();
-    if (inp.classList.contains('ch-title')) { const f = w.querySelector('.ch-l'); if (f) f.focus(); else { DOC.chOpen = b.id; renderBlockAt(b.id); const g = document.querySelector(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] .ch-l`); if (g) g.focus(); } return; }
-    const row = inp.closest('.ch-row'), i = row ? +row.dataset.i : -1;
-    if (inp.classList.contains('ch-l')) { const v = row.querySelector('.ch-v'); if (v) { v.focus(); v.select(); } return; }
-    if (inp.classList.contains('ch-v') && row.querySelector('.ch-g')) { const g = row.querySelector('.ch-g'); g.focus(); g.select(); return; }
-    // Enter on a number: next row's label, or a new row at the end
+    if (inp.classList.contains('ch-title')) { const f = w.querySelector('.ch-l'); if (f) f.focus(); else { DOC.chOpen = b.id; renderBlockAt(b.id); const g = chQ(b, '.ch-l'); if (g) g.focus(); } return; }
+    const row = inp.closest('.ch-row'); if (!row) { inp.blur(); return; }
+    const i = +row.dataset.i, boxes = [...row.querySelectorAll('input')], at = boxes.indexOf(inp);
+    if (at < boxes.length - 1) { boxes[at + 1].focus(); boxes[at + 1].select(); return; }
+    // Enter on the last number: next row's label, or a new row at the end
     if (i === (b.rows || []).length - 1) { b.rows.push(['', '']); chartSave(w, b, true); }
-    const nx = document.querySelector(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] .ch-row[data-i="${i + 1}"] .ch-l`); if (nx) nx.focus();
+    const nx = chQ(b, `.ch-row[data-i="${i + 1}"] .ch-l`); if (nx) nx.focus();
   }
   if (e.key === 'Escape') { e.preventDefault(); DOC.chOpen = null; renderBlockAt(b.id); }
 }, true));
@@ -5614,16 +5697,24 @@ document.addEventListener('input', e => {
   e.stopPropagation();
   const inp = e.target, [w, b] = chartBlock(inp); if (!b) return;
   if (inp.classList.contains('ch-title')) b.ttl = inp.value.slice(0, 80);
-  else { const row = inp.closest('.ch-row'), i = +row.dataset.i; b.rows = b.rows || []; b.rows[i] = b.rows[i] || ['', '']; b.rows[i][inp.classList.contains('ch-l') ? 0 : inp.classList.contains('ch-g') ? 2 : 1] = inp.value; }
+  else if (inp.classList.contains('ch-sn')) { b.sn = (b.sn || []).slice(); b.sn[+inp.dataset.s] = inp.value.slice(0, 24); }
+  else if (inp.classList.contains('ch-unit')) b.unit = inp.value.slice(0, 6);
+  else { const row = inp.closest('.ch-row'), i = +row.dataset.i; b.rows = b.rows || []; b.rows[i] = b.rows[i] || ['', '']; b.rows[i][inp.classList.contains('ch-l') ? 0 : +inp.dataset.s] = inp.value; }
   chartSave(w, b);
 }, true);
 document.addEventListener('click', e => {
+  // a click anywhere else closes an open type menu
+  document.querySelectorAll('#obx-doc .chartw.tm-open').forEach(x => { if (!x.contains(e.target)) x.classList.remove('tm-open'); });
   const t = e.target && e.target.closest && e.target.closest('#obx-doc .chartw button'); if (!t) return;
   const [w, b] = chartBlock(t); if (!b) return; e.preventDefault(); e.stopPropagation();
-  if (t.dataset.ct) { if ((b.ct || 'bar') === t.dataset.ct) return; b.ct = t.dataset.ct; if (DOC.chOpen === b.id) { chartSave(w, b, true); const ns = document.querySelector(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] .ch-svg`); if (ns) ns.classList.add('swap'); return; } w.querySelectorAll('.ch-types button').forEach(x => x.classList.toggle('on', x === t)); const sv = w.querySelector('.ch-svg'); if (sv) { sv.classList.remove('swap'); void sv.offsetWidth; sv.classList.add('swap'); } chartSave(w, b); return; }
-  if (t.classList.contains('ch-edit')) { DOC.chOpen = DOC.chOpen === b.id ? null : b.id; renderBlockAt(b.id); if (DOC.chOpen) { const f = document.querySelector(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] .ch-v`); if (f) f.focus(); } return; }
+  if (t.classList.contains('ch-tbtn')) { w.classList.toggle('tm-open'); return; }
+  if (t.dataset.ct) { w.classList.remove('tm-open'); if ((b.ct || 'bar') === t.dataset.ct) return; b.ct = t.dataset.ct; chartSave(w, b, true); const ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); return; }
+  if (t.classList.contains('ch-edit')) { DOC.chOpen = DOC.chOpen === b.id ? null : b.id; renderBlockAt(b.id); if (DOC.chOpen) { const f = chQ(b, '.ch-v'); if (f) f.focus(); } return; }
   if (t.classList.contains('ch-add')) { b.rows = b.rows || []; b.rows.push(['', '']); chartSave(w, b, true); const all = document.querySelectorAll(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] .ch-l`); if (all.length) all[all.length - 1].focus(); return; }
   if (t.classList.contains('ch-x')) { const i = +t.closest('.ch-row').dataset.i; b.rows.splice(i, 1); if (!b.rows.length) b.rows.push(['', '']); chartSave(w, b, true); return; }
+  if (t.classList.contains('ch-sadd')) { const k = chNS(b); b.ns = k + 1; b.sn = (b.sn || []).slice(); if (k === 1 && !b.sn[0]) b.sn[0] = 'Series 1'; b.sn[k] = b.sn[k] || 'Series ' + (k + 1); chartSave(w, b, true); const f = chQ(b, `.ch-row[data-i="0"] .ch-v[data-s="${k + 1}"]`); if (f) f.focus(); return; }
+  if (t.classList.contains('ch-sx')) { const s = +t.dataset.s, k = chNS(b); if (k < 2) return; (b.rows || []).forEach(r => r.splice(s + 1, 1)); b.sn = (b.sn || []).slice(); b.sn.splice(s, 1); b.ns = k - 1; chartSave(w, b, true); return; }
+  if (t.classList.contains('ch-kpi')) { b.kpi = !b.kpi; chartSave(w, b, true); return; }
 }, true);
 // the export gets the chart as a picture (works in PDF, Word and web page)
 async function chartPNG(b) {
@@ -5636,6 +5727,7 @@ async function chartPNG(b) {
     x.drawImage(img, 0, b.ttl ? 34 : 0, W, H); return c.toDataURL('image/png');
   } catch (e) { return ''; }
 }
+window.__obxChartSVG = (b, light) => chartSVG(b, light);   // test hook: draws a chart from data, saves nothing
 function taskChipHtml(id, name) { const t = find(id); return `<span class="tlink" data-tk="${esc(id)}" contenteditable="false"><i class="ti ti-file-text"></i>${esc(t ? t.name : name || 'Task')}</span>`; }
 // ---- link buttons: every link in a page shows as a short named button (Google files get their real product icon) ----
 const GIC = 'https://ssl.gstatic.com/images/branding/product/2x/';
@@ -6232,7 +6324,7 @@ function ceToMd() {
       case 'callout': return '!> ' + (b.em || '💡') + ' ' + t;
       case 'code': return '```\n' + (b.t || '') + '\n```';
       case 'divider': return '---';
-      case 'chart': { const rows = chartRows(b); const pg = b.ct === 'progress'; return (b.ttl ? '**' + b.ttl + '**\n\n' : '') + [pg ? '| Label | Now | Goal |' : '| Label | Number |', pg ? '| --- | --- | --- |' : '| --- | --- |', ...rows.map(r => '| ' + String(r[0] || '').replace(/\|/g, '/') + ' | ' + chFmt(r[1]) + (pg ? ' | ' + (r[2] ? chFmt(r[2]) : '') : '') + ' |')].join('\n'); }
+      case 'chart': { const rows = chartRows(b), F = chUnitFmt(b), kk = (CH_MULTI.has(b.ct || 'bar') || b.ct === 'progress') ? chNS(b) : 1, cols = Array.from({ length: kk }, (_, s) => chSN(b, s)); return (b.ttl ? '**' + b.ttl + '**\n\n' : '') + ['| Label | ' + cols.join(' | ') + ' |', '|' + ' --- |'.repeat(kk + 1), ...rows.map(r => '| ' + String(r[0] || '').replace(/\|/g, '/') + ' | ' + r.slice(1, kk + 1).map(v => F(v)).join(' | ') + ' |')].join('\n'); }
       case 'table': { const rows = (b.rows || []).map(r => '| ' + r.map(c => ceInlineMd(c).replace(/\|/g, '/').replace(/\n/g, ' ')).join(' | ') + ' |'); if (!rows.length) return ''; return [rows[0], '|' + ' --- |'.repeat((b.rows[0] || []).length), ...rows.slice(1)].join('\n'); }
       default: return t;
     }
