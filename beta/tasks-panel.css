@@ -6530,3 +6530,5 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .ch-portal .ch-tmenu { position: fixed; right: auto; overflow-y: auto; display: block; }
 .ch-portal button { font-family: inherit; cursor: pointer; }
 .chartw .ch-tbtn.on { border-color: #43D9FF; }
+/* v718: room for the Soon tag */
+.chartw .ch-tmenu button.soon { padding-right: 48px; }
