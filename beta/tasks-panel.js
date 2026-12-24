@@ -5839,12 +5839,12 @@ function chartSVG0(b, light) {
   }
   if (ct === 'heatmap') {
     // labels down the side, series across the top: a grid shaded by value
-    const n = rows.length, LW = 110, top = 30, cols = ns, cw = (W - LW - 60) / cols, chh = Math.max(22, Math.min(40, 260 / n)), mx = Math.max(1, ...rows.flatMap(r => r.slice(1, cols + 1))), mn = Math.min(0, ...rows.flatMap(r => r.slice(1, cols + 1)));
+    const n = rows.length, LW = 110, top = 30, cols = ns, cw = (W - LW - 84) / cols, chh = Math.max(22, Math.min(40, 260 / n)), mx = Math.max(1, ...rows.flatMap(r => r.slice(1, cols + 1))), mn = Math.min(0, ...rows.flatMap(r => r.slice(1, cols + 1)));
     H = top + n * chh + 10;
     for (let s = 0; s < cols; s++) body += txt(LW + s * cw + cw / 2, 18, chEsc(chCut(chSN(b, s), cols > 5 ? 6 : 12)), `text-anchor="middle" font-size="12" fill="${sub}"`);
     rows.forEach((r, i) => { const y = top + i * chh; const hc = CCF(r[0]), ht = chCut(r[0] || '—', 14); if (hc) body += FLAG(LW - 10 - tw(ht, 12.5) - 21, y + chh / 2 - 6, hc); body += txt(LW - 10, y + chh / 2 + 4, chEsc(ht), `text-anchor="end" font-size="12.5" fill="${ink}"${E(r, 0)}`);
       for (let s = 0; s < cols; s++) { const v = r[s + 1], f = (v - mn) / ((mx - mn) || 1), op = 0.08 + f * 0.92; body += `<rect x="${(LW + s * cw + 2).toFixed(1)}" y="${y + 2}" width="${(cw - 4).toFixed(1)}" height="${chh - 4}" rx="4" fill="${col(0)}" fill-opacity="${op.toFixed(2)}" stroke="${lift(col(0), 0.35)}" stroke-opacity="${(0.25 + op * 0.6).toFixed(2)}" stroke-width="1"/>` + (cw > 46 && chh > 21 ? txt(LW + s * cw + cw / 2, y + chh / 2 + 4, F(v, true), `text-anchor="middle" font-size="11.5" font-weight="600" fill="${f > 0.55 ? '#0d0f11' : ink}"${E(r, s + 1)}`) : ''); } });
-    const sx = W - 34; body += `<defs><linearGradient id="hmk" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${col(0)}" stop-opacity="0.08"/><stop offset="1" stop-color="${col(0)}" stop-opacity="1"/></linearGradient></defs><rect x="${sx}" y="${top + 2}" width="10" height="${n * chh - 4}" rx="5" fill="url(#hmk)"/>` + txt(sx + 14, top + 12, F(mx, true), `font-size="10.5" fill="${sub}"`) + txt(sx + 14, top + n * chh - 4, F(mn, true), `font-size="10.5" fill="${sub}"`);
+    const sx = W - 66; body += `<defs><linearGradient id="hmk${GU}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${col(0)}" stop-opacity="0.08"/><stop offset="1" stop-color="${col(0)}" stop-opacity="1"/></linearGradient></defs><rect x="${sx}" y="${top + 2}" width="10" height="${n * chh - 4}" rx="5" fill="url(#hmk${GU})"/>` + txt(sx + 14, top + 12, F(mx, true), `font-size="10.5" fill="${sub}"`) + txt(sx + 14, top + n * chh - 4, F(mn, true), `font-size="10.5" fill="${sub}"`);
     return svg(H, body);
   }
   if (ct === 'combo') {
@@ -5939,7 +5939,7 @@ function chartSVG0(b, light) {
     let rpad = 0; const xs = c => nc === 1 ? 0 : c * (W - nw - rpad) / (nc - 1);
     const val = nd => Math.max(nd.inV, nd.outV), scale = Math.min(...cols.map(cs => (bot - top - gap * (cs.length - 1)) / (cs.reduce((a, nd) => a + val(nd), 0) || 1)));
     cols.forEach(cs => { let y = top; /* every column starts at the top */ cs.forEach(nd => { nd.x = xs(nd.col); nd.y = y; nd.h = Math.max(4, val(nd) * scale); y += nd.h + gap; }); });
-    { const thin = cols[nc - 1].filter(nd => nd.h < 18 || lw(nd.n) + 20 > nw); if (thin.length) { rpad = Math.max(...thin.map(nd => Math.max(lw(nd.n), chTextW(F(val(nd)), 12)))) + 12; names.forEach(n => { N[n].x = xs(N[n].col); }); } }
+    { const thin = cols[nc - 1].filter(nd => { const ok = lw(nd.n) + 20 <= nw; return !(ok && nd.h >= 44) && !(ok && nd.h >= 17 && lw(nd.n) + chTextW(F(val(nd), true), 12) + 28 <= nw); }); /* last-column boxes whose label goes beside them */ if (thin.length) { rpad = Math.max(...thin.map(nd => Math.max(lw(nd.n), chTextW(F(val(nd)), 12)))) + 12; names.forEach(n => { N[n].x = xs(N[n].col); }); } }
     names.forEach(n => { const nd = N[n]; nd.outs.sort((a, c) => N[a.t].y - N[c.t].y); nd.ins.sort((a, c) => N[a.s].y - N[c.s].y); let o = nd.y; nd.outs.forEach(l => { l.y0 = o; o += l.v * scale; }); let q = nd.y; nd.ins.forEach(l => { l.y1 = q; q += l.v * scale; }); });
     const ncol = nd => nd.outs.length && nd.ins.length ? (light ? '#55534f' : '#4b4d52') : !nd.ins.length ? (light ? '#55534f' : '#3e4045') : col(nd.i);
     links.forEach(l => { const a = N[l.s], z = N[l.t], x0 = a.x + nw, x1 = z.x, w = l.v * scale, mx = (x0 + x1) / 2, c = z.outs.length ? (light ? '#d8d7d2' : 'rgba(230,230,230,0.2)') : col(z.i);
@@ -5947,7 +5947,7 @@ function chartSVG0(b, light) {
     names.forEach(n => { const nd = N[n], c = ncol(nd), fits = lw(n) + 20 <= nw, last = nd.col === nc - 1, ty = nd.y + nd.h / 2;
       const ki = inkOn(c); body += `<rect x="${nd.x.toFixed(1)}" y="${nd.y.toFixed(1)}" width="${nw.toFixed(1)}" height="${nd.h.toFixed(1)}" rx="4" ${GL(c)}/>`;
       if (fits && nd.h >= 44) body += txt(nd.x + 10, nd.y + 20, chEsc(n), `font-size="12.5" font-weight="700" fill="${ki}"`) + txt(nd.x + 10, nd.y + 36, F(val(nd)), `font-size="12" fill="${ki}" fill-opacity="0.85"`);   // name and number inside, at the top of the box
-      else if (fits && nd.h >= 17) body += txt(nd.x + 10, ty + 4.5, chEsc(n) + ` <tspan font-weight="400" fill-opacity="0.8">${F(val(nd), true)}</tspan>`, `font-size="12" font-weight="700" fill="${ki}"`);   // one line inside
+      else if (fits && nd.h >= 17 && lw(n) + chTextW(F(val(nd), true), 12) + 28 <= nw) body += txt(nd.x + 10, ty + 4.5, chEsc(n) + ` <tspan font-weight="400" fill-opacity="0.8">${F(val(nd), true)}</tspan>`, `font-size="12" font-weight="700" fill="${ki}"`);   // one line inside
       else if (last) body += txt(nd.x + nw + 8, ty - 1, chEsc(chCut(n, 24)), `font-size="12.5" font-weight="700" fill="${ink}"`) + txt(nd.x + nw + 8, ty + 13, F(val(nd)), `font-size="12" fill="${sub}"`);   // beside, in the room kept on the right
       else body += txt(nd.x, nd.y - 6, chEsc(chCut(n, 22)) + ` <tspan font-weight="400" fill="${sub}">${F(val(nd), true)}</tspan>`, `font-size="12" font-weight="700" fill="${ink}"`); });   // above a thin box
     return svg(H, body);
