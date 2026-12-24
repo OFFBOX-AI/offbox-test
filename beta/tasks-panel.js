@@ -6,8 +6,23 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut as fbSignOut }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where,
-  onSnapshot, doc, setDoc, getDoc, updateDoc, deleteDoc, deleteField, addDoc, serverTimestamp, arrayUnion, getDocs, getCountFromServer, getDocsFromCache, Timestamp, orderBy, limit }
+  onSnapshot as fbOnSnapshot, doc, setDoc, getDoc as fbGetDoc, updateDoc, deleteDoc, deleteField, addDoc, serverTimestamp, arrayUnion, getDocs as fbGetDocs, getCountFromServer, getDocsFromCache, Timestamp, orderBy, limit }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+// ---- read counter: every database read this tab gets from the server is counted and reported every 5 minutes,
+// so the studio gets a Telegram warning at 30% and 40% of the free daily limit (counts only, nothing about the data) ----
+const RC = { n: 0 };
+function rcSnap(sn) { try { if (!sn || (sn.metadata && sn.metadata.fromCache)) return; if (typeof sn.docChanges === 'function') RC.n += Math.max(1, sn.docChanges().length); else RC.n += 1; } catch (e) {} }
+function onSnapshot(...a) { const k = a.findIndex(x => typeof x === 'function'); if (k >= 0) { const cb = a[k]; a[k] = sn => { rcSnap(sn); return cb(sn); }; } return fbOnSnapshot(...a); }
+async function getDoc(r) { const sn = await fbGetDoc(r); rcSnap(sn); return sn; }
+async function getDocs(q) { const sn = await fbGetDocs(q); try { if (!(sn.metadata && sn.metadata.fromCache)) RC.n += Math.max(1, sn.size); } catch (e) {} return sn; }
+function rcSend(beacon) {
+  const n = RC.n; if (!n) return; RC.n = 0;
+  const url = 'https://offbox-ops.offbox-team.workers.dev/site/reads', body = JSON.stringify({ n });
+  try { if (beacon && navigator.sendBeacon) { navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' })); return; } fetch(url, { method: 'POST', body, keepalive: true }).catch(() => { RC.n += n; }); } catch (e) { RC.n += n; }
+}
+setInterval(() => rcSend(false), 300000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') rcSend(true); });
 import { getDatabase, ref, onValue, set, update, onDisconnect, serverTimestamp as rtNow }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 

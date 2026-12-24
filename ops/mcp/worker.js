@@ -106,6 +106,7 @@ async function fs(env, path, opt = {}) {
   const tok = await accessToken(env);
   const r = await fetch(base(env) + path, { ...opt, headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' } });
   const j = await r.json().catch(() => ({}));
+  try { const m = String(opt.method || 'GET').toUpperCase(); if (r.ok && (m === 'GET' || /:runQuery|:batchGet/.test(path))) RDC.n += Array.isArray(j) ? Math.max(1, j.filter(x => x && (x.document || x.found)).length) : j.documents ? Math.max(1, j.documents.length) : 1; } catch (e) {}   // count our own database reads for the daily read alert
   if (!r.ok) throw new Error('Live layer error ' + r.status + ': ' + ((j.error && j.error.message) || '').slice(0, 200));
   return j;
 }
@@ -1612,6 +1613,15 @@ function cmPair(t, f, me, list) {
 }
 // Cloudflare usage: requests are counted in memory and added to meta/cfusage in batches (one write per ~20 requests)
 const CFC = { n: 0, at: Date.now() };
+// daily database reads, counted by the site tabs and by this Worker, kept in meta/readcount (the free limit's day ends at midnight Pacific)
+const RDC = { n: 0, at: Date.now() };
+function pacificDay() { return 'd' + new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).replace(/-/g, ''); }
+function readsAdd(env, ctx, n) {
+  n = Math.max(0, Math.min(20000, Math.round(Number(n) || 0))); if (!n) return Promise.resolve();
+  const p = fs(env, ':commit', { method: 'POST', body: JSON.stringify({ writes: [{ transform: { document: docName(env, 'meta/readcount'), fieldTransforms: [{ fieldPath: pacificDay(), increment: { integerValue: String(n) } }] } }] }) }).catch(() => {});
+  if (ctx && ctx.waitUntil) ctx.waitUntil(p); return p;
+}
+function rdcFlush(env, ctx) { if (RDC.n < 200 && Date.now() - RDC.at < 300000) return; const k = RDC.n; RDC.n = 0; RDC.at = Date.now(); readsAdd(env, ctx, k); }
 function cfCount(env, ctx) {
   CFC.n++;
   if (CFC.n < 20 && Date.now() - CFC.at < 120000) return;
@@ -1623,7 +1633,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), parts = url.pathname.split('/').filter(Boolean);
     CUR_CTX = ctx; ENVG = env; MEMO = new Map(); OT_PRE = null;
-    try { if (env.SA_KEY) cfCount(env, ctx); } catch (e) {}
+    try { if (env.SA_KEY) { cfCount(env, ctx); rdcFlush(env, ctx); } } catch (e) {}
     if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'www-authenticate' } });
     if (parts[0] === 'icon.png' || parts[0] === 'favicon.ico') return new Response(Uint8Array.from(atob(ICON_B64), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
     if (!env.SA_KEY) return J({ ok: false, error: 'SA_KEY secret is not set yet' }, 500);
@@ -1633,6 +1643,11 @@ export default {
       const list = await people(env), origin = url.origin;
       const rows = await Promise.all(list.map(async p => `${p.name}: ${origin}/mcp/${await founderToken(env, p.email)}`));
       return new Response(rows.join('\n') + '\n', { headers: { 'content-type': 'text/plain' } });
+    }
+    if (parts[0] === 'site' && parts[1] === 'reads' && req.method === 'POST') {   // a site tab reports how many database reads it made (for the read alert)
+      let n = 0; try { n = (await req.json()).n; } catch (e) {}
+      await readsAdd(env, ctx, Math.min(5000, Number(n) || 0));
+      return new Response('ok', { headers: { 'access-control-allow-origin': '*' } });
     }
     if (parts[0] === 'site' && parts[1] === 'log' && req.method === 'POST') return siteLog(req, env);
     const o = await oauth(req, env, url, parts); if (o) return o;
