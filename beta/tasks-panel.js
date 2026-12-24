@@ -5577,13 +5577,16 @@ function chartRows(b) { const k = chNS(b); return (b.rows || []).map((r, oi) => 
 // a unit like $, SAR or %: money signs go in front, words and % after
 function chUnitFmt(b) { const u = String(b.unit || '').trim().slice(0, 6); if (!u) return (n, sh) => chFmt(n, sh); const pre = /^[$€£¥₹]$/.test(u); return (n, sh) => { const t = chFmt(n, sh), neg = t[0] === '-', a = neg ? t.slice(1) : t; return (neg ? '-' : '') + (pre ? u + a : a + (u === '%' ? '%' : ' ' + u)); }; }
 function chartSummary(b) { const rows = chartRows(b), F = chUnitFmt(b), k = chNS(b); return 'Chart' + (b.ttl ? ': ' + b.ttl : '') + (rows.length ? ' (' + rows.map(r => (r[0] || '?') + ' ' + (b.ct === 'progress' ? F(r[1]) + (r[2] ? ' of ' + F(r[2]) : '') : r.slice(1, k + 1).map(v => F(v)).join(' / '))).join(', ') + ')' : ''); }
+// the real width of a label, so a flag sits right next to it
+let CH_MEAS = null;
+function chTextW(t, fs, wt) { try { if (!CH_MEAS) CH_MEAS = document.createElement('canvas').getContext('2d'); CH_MEAS.font = `${wt || 400} ${fs}px "IBM Plex Sans", Arial, sans-serif`; return CH_MEAS.measureText(String(t)).width; } catch (e) { return String(t).length * fs * 0.5; } }
 // light = the export look (white paper), otherwise the page's dark look
 function chartSVG(b, light) {
   const rows = chartRows(b), W = 640, ink = light ? '#191919' : '#E6E6E6', sub = light ? '#666' : 'rgba(230,230,230,0.5)', grid = light ? '#E4E4E4' : 'rgba(230,230,230,0.09)', font = "font-family=\"IBM Plex Sans, Arial, sans-serif\"", F = chUnitFmt(b), bg = light ? '#fff' : '#1b1c1e', RED = '#FF6B6B', GREEN = light ? '#12a866' : '#48FFA2';
   const ct = b.ct || 'bar', ns = CH_MULTI.has(ct) || CH_FIXED[ct] ? chNS(b) : 1, svg = (h, body) => `<svg viewBox="0 0 ${W} ${Math.round(h)}" xmlns="http://www.w3.org/2000/svg" ${font}>${body}</svg>`;
   if (!rows.length) return svg(120, `<text x="${W / 2}" y="64" text-anchor="middle" font-size="14" fill="${sub}">Add a label and a number to draw the chart</text>`);
   // a small flag in front of a label that is a country name (h = flag height, the label is drawn by the caller)
-  const tw = (t, fs) => String(t).length * fs * 0.56, CCF = t => (typeof ccOf === 'function' ? ccOf(t) : '');
+  const tw = (t, fs, wt) => chTextW(t, fs, wt), CCF = t => (typeof ccOf === 'function' ? ccOf(t) : '');
   const FLAG = (x, y, cc, h) => { h = h || 12; const w = h * 4 / 3; return `<image href="${ccUrl(cc)}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" width="${w.toFixed(1)}" height="${h}" preserveAspectRatio="none"/><rect x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" width="${w.toFixed(1)}" height="${h}" rx="1.5" fill="none" stroke="${light ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.18)'}" stroke-width="0.6"/>`; };
   const E = (r, s) => r && r.oi != null ? ` data-e="${r.oi},${s}"` : '';   // marks a number or label that a click can edit
   const col = s => CH_COL[s % CH_COL.length], txt = (x, y, t, o) => `<text x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}"${o ? ' ' + o : ''}>${t}</text>`;
@@ -5720,7 +5723,7 @@ function chartSVG(b, light) {
     for (let v = x0; v <= x1 + 1e-9; v += sx) body += `<line x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}" y1="${T}" y2="${T + ph}" stroke="${grid}"/>` + txt(X(v), T + ph + 16, chFmt(v, true), `text-anchor="middle" font-size="11" fill="${sub}"`);
     body += txt(W - Rr, H - 4, 'X →', `text-anchor="end" font-size="11.5" fill="${sub}"`) + txt(4, 12, '↑ Y', `font-size="11.5" fill="${sub}"`);
     rows.forEach((r, i) => { const x = X(r[1]), y = Y(r[2] || 0), rad = bub ? 6 + Math.sqrt(Math.max(0, r[3] || 0) / zm) * 26 : 6, c = col(bub ? i : 0);
-      body += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" fill="${c}" fill-opacity="${bub ? 0.45 : 0.85}" stroke="${c}" stroke-width="1.5"/>` + (rows.length <= 14 ? (CCF(r[0]) ? FLAG(x - tw(chCut(r[0], 14), 11.5) / 2 - 20, y - rad - 16, CCF(r[0]), 10.5) : '') + txt(CCF(r[0]) ? x + 4 : x, y - rad - 6, chEsc(chCut(r[0], 14)), `text-anchor="middle" font-size="11.5" font-weight="600" fill="${ink}"${E(r, 0)}`) : ''); });
+      body += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" fill="${c}" fill-opacity="${bub ? 0.45 : 0.85}" stroke="${c}" stroke-width="1.5"/>` + (rows.length <= 14 ? (CCF(r[0]) ? FLAG(x + 4 - tw(chCut(r[0], 14), 11.5, 600) / 2 - 18, y - rad - 15.5, CCF(r[0]), 10.5) : '') + txt(CCF(r[0]) ? x + 4 : x, y - rad - 6, chEsc(chCut(r[0], 14)), `text-anchor="middle" font-size="11.5" font-weight="600" fill="${ink}"${E(r, 0)}`) : ''); });
     return svg(H, body);
   }
   if (ct === 'waterfall') {
@@ -5785,7 +5788,7 @@ function chartSVG(b, light) {
   }
   if (LGH) body += legend(KH + 18);
   for (let i = 0; i <= nt; i++) { const v = bot + step * i, y = Y(v).toFixed(1); body += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="${grid}" stroke-width="1"/>` + txt(L - 8, +y + 4, /^[$€£¥₹]$/.test(String(b.unit || '').trim()) ? F(v, true) : chFmt(v, true), `text-anchor="end" font-size="11" fill="${sub}"${i === nt ? ' data-ax="max"' : i === 0 ? ' data-ax="min"' : ''}`); }
-  const n = rows.length, slot = pw / n, lab = (x, t, r) => { const lt = chCut(t, n > 8 ? 6 : n > 5 ? 10 : 14), cc = CCF(t); return (cc ? FLAG(x - tw(lt, 12) / 2 - 10, H - B + 22, cc, 10.5) : '') + txt(cc ? x + 9 : x, H - B + (cc ? 32 + 0 : 20) - (cc ? 0 : 0), chEsc(lt), `text-anchor="middle" font-size="12" fill="${sub}"${E(r, 0)}`); };
+  const n = rows.length, slot = pw / n, lab = (x, t, r) => { const lt = chCut(t, n > 8 ? 6 : n > 5 ? 10 : 14), cc = CCF(t); return (cc ? FLAG(x + 9 - tw(lt, 12) / 2 - 18, H - B + 11, cc, 10.5) : '') + txt(cc ? x + 9 : x, H - B + 20, chEsc(lt), `text-anchor="middle" font-size="12" fill="${sub}"${E(r, 0)}`); };
   if (ct === 'line' || ct === 'area') {
     const ar = ct === 'area', showVal = n <= 12 && ns === 1, base = Y(Math.max(bot, 0));
     for (let s = ns - 1; s >= 0; s--) {
