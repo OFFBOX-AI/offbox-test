@@ -5364,14 +5364,14 @@ function mdToHtml(md) {
 }
 // a gap: click anywhere on the grid and the text starts on that dot. It is a stop at a grid column, like a tab.
 // a task button inside the text: a small box with the task's name; press it to open that task
-// ---- date chips: a date inside the page text that counts down (3 days left, today, 2 days late), always against Riyadh's today ----
+// ---- date chips: a date inside the page text that counts down (3 days left, today); a past date just says how long ago (never "late"), against Riyadh's today ----
 const DMON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function dateLabel(dt) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dt || '')); if (!m) return { date: 'Date', left: '', s: 'far' };
   const n = dnum(dt) - dnum(todayStr()), y = +m[1], thisY = +todayStr().slice(0, 4);
   const date = (+m[3]) + ' ' + DMON[+m[2] - 1] + (y !== thisY ? ' ' + y : '');
-  const left = n < -1 ? (-n) + ' days late' : n === -1 ? '1 day late' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 14 ? n + ' days left' : n < 60 ? Math.round(n / 7) + ' weeks left' : Math.round(n / 30) + ' months left';
-  return { date, left, s: n < 0 ? 'late' : n === 0 ? 'today' : n <= 3 ? 'soon' : 'far' };
+  const left = n < -1 ? (-n < 14 ? (-n) + ' days ago' : -n < 60 ? Math.round(-n / 7) + ' weeks ago' : Math.round(-n / 30) + ' months ago') : n === -1 ? 'Yesterday' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 14 ? n + ' days left' : n < 60 ? Math.round(n / 7) + ' weeks left' : Math.round(n / 30) + ' months left';
+  return { date, left, s: n < 0 ? 'past' : n === 0 ? 'today' : n <= 3 ? 'soon' : 'far' };
 }
 function dateChipHtml(dt) {
   const L = dateLabel(dt);

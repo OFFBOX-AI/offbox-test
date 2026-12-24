@@ -6368,3 +6368,8 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 /* v691: date picker is solid (nothing shows through) and the typing box has room above it */
 #obx-dpick { background: #17181b; }
 #obx-dpick .dpt { margin-top: 8px; }
+/* v692: a past date is not "late": it just says how long ago, in calm grey, no motion */
+#obx-doc .dchip.s-past { border-color: rgba(230,230,230,0.12); background: rgba(255,255,255,0.03); color: rgba(230,230,230,0.6); }
+#obx-doc .dchip.s-past i, #obx-doc .dchip.s-past .dl { color: rgba(230,230,230,0.55); animation: none; }
+#obx-dpick .dpr.s-past { background: rgba(255,255,255,0.04); border-color: rgba(230,230,230,0.14); color: rgba(230,230,230,0.7); }
+#obx-dpick .dpo.s-past small { color: rgba(230,230,230,0.4); }
