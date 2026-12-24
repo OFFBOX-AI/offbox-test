@@ -5946,18 +5946,25 @@ function chartBlockHTML(b) {
   const menu = `<div class="ch-tmenu">${chMenuHTML(b)}</div>`;
   return `<div class="chartw${open ? ' open' : ''}" ${NE} data-ch="${esc(b.id)}"><div class="ch-head"><input class="ch-title" value="${chEsc(b.ttl || '')}" placeholder="Chart title" maxlength="80" spellcheck="false"><div class="ch-tpick"><button type="button" class="ch-tbtn" title="Chart type and style: ${cur[2]}"><i class="ti ${cur[1]}"></i><i class="ti ti-chevron-down ch-chev"></i></button>${menu}</div><button type="button" class="ch-edit${open ? ' on' : ''}" title="${open ? 'Done editing' : 'Edit the numbers'}"><i class="ti ti-${open ? 'check' : 'pencil'}"></i></button></div><div class="ch-svg">${chartSVG(b)}</div>${open ? chartDataHTML(b) : ''}</div>`;
 }
-// the menu floats above everything (the page panel would cut it off), under the button, kept on screen
-function chMenuPlace(w) {
-  const m = w && w.querySelector('.ch-tmenu'), bt = w && w.querySelector('.ch-tbtn'); if (!m || !bt || !w.classList.contains('tm-open')) return;
-  const r = bt.getBoundingClientRect(), mw = Math.min(500, innerWidth - 16); m.style.position = 'fixed'; m.style.width = mw + 'px'; m.style.maxHeight = (innerHeight - 16) + 'px'; m.style.overflowY = 'auto';
+// the menu opens on top of everything: it lives on the page body (the side panel would cut it off), under the chart's button, kept on screen
+function chMenuClose() { document.querySelectorAll('.ch-portal').forEach(x => x.remove()); document.querySelectorAll('#obx-doc .ch-tbtn.on').forEach(x => x.classList.remove('on')); }
+function chMenuOpen(b) {
+  chMenuClose(); const bt = chQ(b, '.ch-tbtn'); if (!bt) return;
+  const p = document.createElement('div'); p.className = 'chartw tm-open ch-portal'; p.dataset.ch = b.id; p.setAttribute('contenteditable', 'false');
+  p.innerHTML = `<div class="ch-tmenu">${chMenuHTML(b)}</div>`; document.body.appendChild(p); bt.classList.add('on'); chMenuPlace(p);
+}
+function chMenuPlace(p) {
+  const m = p && p.querySelector('.ch-tmenu'), bt = p && chQ({ id: p.dataset.ch }, '.ch-tbtn'); if (!m || !bt) return;
+  const r = bt.getBoundingClientRect(), mw = Math.min(500, innerWidth - 16); m.style.width = mw + 'px'; m.style.maxHeight = (innerHeight - 16) + 'px';
   m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.right - mw)) + 'px'; const h = m.offsetHeight; let top = r.bottom + 6; if (top + h > innerHeight - 8) top = Math.max(8, Math.max(r.top - h - 6, innerHeight - h - 8)); m.style.top = top + 'px';
 }
-addEventListener('resize', () => document.querySelectorAll('#obx-doc .chartw.tm-open').forEach(chMenuPlace));
-document.addEventListener('scroll', e => { if (e.target && e.target.closest && e.target.closest('.ch-tmenu')) return; document.querySelectorAll('#obx-doc .chartw.tm-open').forEach(x => x.classList.remove('tm-open')); }, true);
+addEventListener('resize', () => document.querySelectorAll('.ch-portal').forEach(chMenuPlace));
+document.addEventListener('scroll', e => { if (e.target && e.target.closest && e.target.closest('.ch-portal')) return; chMenuClose(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.ch-portal')) chMenuClose(); });
 // keep the block, its saved text (what Notion shows) and the picture in step; only the picture is redrawn while typing
-function chartBlock(el) { const w = el && el.closest && el.closest('#obx-doc .chartw'); const b = w && DOC.data && DOC.data.b[w.dataset.ch]; return b ? [w, b] : [null, null]; }
+function chartBlock(el) { const w = el && el.closest && (el.closest('#obx-doc .chartw') || el.closest('.ch-portal')); const b = w && DOC.data && DOC.data.b[w.dataset.ch]; return b ? [w, b] : [null, null]; }
 function chartSave(w, b, redrawAll) {
-  b.t = chartSummary(b); touch(b.id);
+  b.t = chartSummary(b); touch(b.id); if (w && w.classList.contains('ch-portal')) w = chQ(b, '') || w;
   if (redrawAll) { const pb = w.closest('.obx-pb'); renderBlockAt(b.id); return pb; }
   const sv = w.querySelector('.ch-svg'); if (sv) sv.innerHTML = chartSVG(b);
 }
@@ -5991,13 +5998,13 @@ document.addEventListener('input', e => {
 }, true);
 document.addEventListener('click', e => {
   // a click anywhere else closes an open type menu
-  document.querySelectorAll('#obx-doc .chartw.tm-open').forEach(x => { if (!x.contains(e.target)) x.classList.remove('tm-open'); });
-  const t = e.target && e.target.closest && e.target.closest('#obx-doc .chartw button'); if (!t) return;
+  if (!(e.target && e.target.closest && (e.target.closest('.ch-portal') || e.target.closest('.ch-tbtn')))) chMenuClose();
+  const t = e.target && e.target.closest && (e.target.closest('#obx-doc .chartw button') || e.target.closest('.ch-portal button')); if (!t) return;
   const [w, b] = chartBlock(t); if (!b) return; e.preventDefault(); e.stopPropagation();
-  if (t.classList.contains('ch-tbtn')) { w.classList.toggle('tm-open'); chMenuPlace(w); return; }
+  if (t.classList.contains('ch-tbtn')) { if (document.querySelector(`.ch-portal[data-ch="${CSS.escape(b.id)}"]`)) chMenuClose(); else chMenuOpen(b); return; }
   if (t.dataset.fam) { DOC.chFam = DOC.chFam || {}; DOC.chFam[b.id] = t.dataset.fam; const m = w.querySelector('.ch-tmenu'); if (m) m.innerHTML = chMenuHTML(b); chMenuPlace(w); return; }
-  if (t.dataset.ct) { const same = (b.ct || 'bar') === t.dataset.ct && (!t.dataset.cs || chStyle(b) === t.dataset.cs); chRecent(t.dataset.ct + (t.dataset.cs ? ':' + t.dataset.cs : '')); if (same) { w.classList.remove('tm-open'); return; } b.ct = t.dataset.ct; if (t.dataset.cs) b.cs = t.dataset.cs; chartSave(w, b, true); const nw = chQ(b, ''), ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); if (nw && CH_STYLES[b.ct]) { nw.classList.add('tm-open'); chMenuPlace(nw); } return; }
-  if (t.dataset.cs) { b.cs = t.dataset.cs; chartSave(w, b, true); const nw = chQ(b, ''), ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); if (nw) { nw.classList.add('tm-open'); chMenuPlace(nw); } return; }
+  if (t.dataset.ct) { const same = (b.ct || 'bar') === t.dataset.ct && (!t.dataset.cs || chStyle(b) === t.dataset.cs); chRecent(t.dataset.ct + (t.dataset.cs ? ':' + t.dataset.cs : '')); if (same) { chMenuClose(); return; } b.ct = t.dataset.ct; if (t.dataset.cs) b.cs = t.dataset.cs; chMenuClose(); chartSave(chQ(b, '') || w, b, true); const ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); if (CH_STYLES[b.ct]) chMenuOpen(b); return; }
+  if (t.dataset.cs) { b.cs = t.dataset.cs; chMenuClose(); chartSave(chQ(b, '') || w, b, true); const ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); chMenuOpen(b); return; }
   if (t.classList.contains('ch-edit')) { DOC.chOpen = DOC.chOpen === b.id ? null : b.id; renderBlockAt(b.id); if (DOC.chOpen) { const f = chQ(b, '.ch-v'); if (f) f.focus(); } return; }
   if (t.classList.contains('ch-add')) { b.rows = b.rows || []; b.rows.push(['', '']); chartSave(w, b, true); const all = document.querySelectorAll(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] .ch-l`); if (all.length) all[all.length - 1].focus(); return; }
   if (t.classList.contains('ch-x')) { const i = +t.closest('.ch-row').dataset.i; b.rows.splice(i, 1); if (!b.rows.length) b.rows.push(['', '']); chartSave(w, b, true); return; }
@@ -6059,7 +6066,7 @@ function chPopOpen(w, b, el) {
     if (q === 'dup') { b.rows.splice(ri + 1, 0, (b.rows[ri] || ['', '']).slice()); chPopClose(); chartSave(w, b, true); return; }
     const out = q === '-10' ? n * 0.9 : q === '+10' ? n * 1.1 : q === 'x2' ? n * 2 : q === 'half' ? n / 2 : 0; save(String(Math.round(out * 100) / 100)); }));
 }
-document.addEventListener('mouseover', e => { const t = e.target && e.target.closest && e.target.closest('#obx-doc .chartw .ch-tmenu button[data-why]'); if (!t) return; const inf = t.closest('.ch-tmenu').querySelector('.ch-info'); if (inf) inf.innerHTML = `<b>${chEsc(t.querySelector('b').textContent)}</b> ${chEsc(t.dataset.why)}<span>${chEsc(t.dataset.data)} · ${chEsc(t.dataset.size)}</span>`; });
+document.addEventListener('mouseover', e => { const t = e.target && e.target.closest && e.target.closest('.ch-portal .ch-tmenu button[data-why]'); if (!t) return; const inf = t.closest('.ch-tmenu').querySelector('.ch-info'); if (inf) inf.innerHTML = `<b>${chEsc(t.querySelector('b').textContent)}</b> ${chEsc(t.dataset.why)}<span>${chEsc(t.dataset.data)} · ${chEsc(t.dataset.size)}</span>`; });
 document.addEventListener('mousedown', e => { const p = document.getElementById('ch-pop'); if (p && !p.contains(e.target)) chPopClose(); }, true);
 document.addEventListener('click', e => {
   const el = e.target && e.target.closest && e.target.closest('#obx-doc .chartw .ch-svg [data-e], #obx-doc .chartw .ch-svg [data-ax]'); if (!el) return;

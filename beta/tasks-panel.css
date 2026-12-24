@@ -6525,3 +6525,8 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .chartw .ch-info span { display: block; color: rgba(230,230,230,0.42); font-size: 11.5px; }
 /* v716: the chart menu floats above the page */
 .chartw .ch-tmenu { z-index: 100001; }
+/* v717: the chart menu lives on the page body so nothing cuts it off */
+.ch-portal { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 100001; padding: 0; margin: 0; border: 0; background: none; font-family: 'IBM Plex Sans', Arial, sans-serif; }
+.ch-portal .ch-tmenu { position: fixed; right: auto; overflow-y: auto; display: block; }
+.ch-portal button { font-family: inherit; cursor: pointer; }
+.chartw .ch-tbtn.on { border-color: #43D9FF; }
