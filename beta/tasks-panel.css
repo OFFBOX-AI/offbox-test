@@ -6365,3 +6365,6 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-dpick .dpr.s-today { background: rgba(255,159,26,0.12); border-color: rgba(255,159,26,0.6); color: #FFB45A; }
 #obx-dpick .dpr.s-late { background: rgba(255,77,106,0.1); border-color: rgba(255,77,106,0.5); color: #FF8FA3; }
 #obx-dpick .dpr.bad { cursor: default; background: rgba(255,255,255,0.04); border-color: rgba(230,230,230,0.12); color: rgba(230,230,230,0.6); }
+/* v691: date picker is solid (nothing shows through) and the typing box has room above it */
+#obx-dpick { background: #17181b; }
+#obx-dpick .dpt { margin-top: 8px; }
