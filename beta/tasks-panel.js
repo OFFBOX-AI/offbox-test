@@ -5548,8 +5548,8 @@ function chartSVG(b, light) {
     return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" ${font}>${arcs}<text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="26" font-weight="700" fill="${ink}">${chFmt(tot === 1 && !pos.some(r => r[1]) ? 0 : tot, true)}</text><text x="${cx}" y="${cy + 20}" text-anchor="middle" font-size="12" fill="${sub}" letter-spacing="1">TOTAL</text>${lg}${pos.length > 8 ? `<text x="352" y="${H - 8}" font-size="12" fill="${sub}">+${pos.length - 8} more</text>` : ''}</svg>`;
   }
   const vals = rows.map(r => r[1]), mx = Math.max(0, ...vals), mn = Math.min(0, ...vals), L = 52, Rr = 12, T = 26, B = 40, pw = W - L - Rr, ph = H - T - B;
-  const top = chNice(mx), bot = mn < 0 ? -chNice(-mn) : 0, span = (top - bot) || 1, Y = v => T + ph - (v - bot) / span * ph;
-  let g = ''; for (let i = 0; i <= 4; i++) { const v = bot + span * i / 4, y = Y(v).toFixed(1); g += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="${grid}" stroke-width="1"/><text x="${L - 8}" y="${+y + 4}" text-anchor="end" font-size="11" fill="${sub}">${chFmt(v, true)}</text>`; }
+  const step = chNice(Math.max(mx, -mn) / 4) || 1, top = Math.max(step, Math.ceil(mx / step) * step), bot = mn < 0 ? -Math.ceil(-mn / step) * step : 0, span = (top - bot) || 1, Y = v => T + ph - (v - bot) / span * ph, nt = Math.round(span / step);
+  let g = ''; for (let i = 0; i <= nt; i++) { const v = bot + step * i, y = Y(v).toFixed(1); g += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="${grid}" stroke-width="1"/><text x="${L - 8}" y="${+y + 4}" text-anchor="end" font-size="11" fill="${sub}">${chFmt(v, true)}</text>`; }
   const n = rows.length, slot = pw / n, lab = (x, t) => `<text x="${x.toFixed(1)}" y="${H - B + 20}" text-anchor="middle" font-size="12" fill="${sub}">${chEsc(chCut(t, n > 8 ? 6 : n > 5 ? 10 : 14))}</text>`;
   const showVal = n <= 12;
   if (ct === 'line') {
