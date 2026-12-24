@@ -6643,3 +6643,11 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .obx-iconlib .il-i img { max-width: 20px; max-height: 16px; object-fit: contain; }
 .obx-iconlib .il-i i { font-size: 16px; color: #43D9FF; }
 .obx-iconlib .il-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #E6E6E6; }
+/* v744: header never runs off the edge: the date group moves down a line when there is no room */
+.obx-ix-bar .obx-ix-when { flex: none; }
+.obx-ix-bar .obx-ix-left { padding: 0 7px; }
+.obx-ix-bar { flex-wrap: wrap !important; row-gap: 6px; }
+.obx-ix-bar .obx-ix-people { flex: none; }
+.obx-ix-bar .obx-ix-links { flex: none; }
+/* people picker: avatars never cut at the left edge */
+#obx-ppick.obx-assign .obx-as-p { padding: 0 8px 0 10px; }

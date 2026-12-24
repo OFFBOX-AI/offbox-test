@@ -1953,7 +1953,7 @@ function paintTaskLinks() {
   const list = taskLinksOfDoc(), sig = JSON.stringify(list.map(x => [x.k, x.h || x.tk, x.n]));
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   const groups = []; list.forEach(x => { let g = groups.find(y => y.k === x.k); if (!g) groups.push(g = { k: x.k, icon: x.k === 'task' ? OBX_LOGO : x.icon, items: [] }); g.items.push(x); });
-  box.innerHTML = groups.map((g, i) => `<button type="button" class="obx-tl k-${esc(g.k)}" data-g="${i}" aria-label="${esc(TL_NAME[g.k] || 'Links')}">${g.k === 'msg' ? '<i class="ti ti-message-circle"></i>' : g.icon ? `<img src="${esc(g.icon)}" alt="" draggable="false">` : '<i class="ti ti-link"></i>'}${g.items.length > 1 ? `<b>${g.items.length}</b>` : ''}</button>`).join('');
+  box.innerHTML = groups.map((g, i) => `<button type="button" class="obx-tl k-${esc(g.k)}" data-g="${i}" aria-label="${esc(TL_NAME[g.k] || 'Links')}">${g.k === 'msg' ? '<i class="ti ti-message-circle"></i>' : g.icon ? `<img src="${esc(g.icon)}" alt="" draggable="false" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'ti ti-link'}))">` : '<i class="ti ti-link"></i>'}${g.items.length > 1 ? `<b>${g.items.length}</b>` : ''}</button>`).join('');
   box._groups = groups;
 }
 function tlPop(btn) {
@@ -2003,6 +2003,11 @@ function paintIconLib(t) {
   if (box && box.dataset.tid === t.id) return; if (box) box.remove();
   box = document.createElement('div'); box.id = 'obx-iconlib'; box.dataset.tid = t.id; box.innerHTML = iconLibHTML(); sc.insertBefore(box, sc.firstChild);
 }
+function peopleBtnInner(t) {
+  const em = (t.assigneeEmails || []).map(canonical), ow0 = ownerOf(t), owner = ow0 ? canonical(ow0) : em[0], helpers = em.filter(x => x && x !== owner);
+  return (owner ? `${avatarHTML(owner, 'sm')}<span>${esc(String(nameOf(owner) || '').split(/\s+-\s+|\s+/)[0] || 'Owner')}</span>` : '<i class="ti ti-users"></i><span class="ph">People</span>')
+    + (helpers.length ? `<span class="hs">${helpers.slice(0, 4).map(h => avatarHTML(h, 'sm')).join('')}${helpers.length > 4 ? `<b>+${helpers.length - 4}</b>` : ''}</span>` : '') + '<i class="ti ti-chevron-down cv"></i>';
+}
 async function paintInfo(fresh) {
   const body = byId('obx-info-body'), open = byId('obx-info-open'); if (!body) return;
   const ae = document.activeElement; if (ae && body.contains(ae) && ae.id !== 'obx-doc' && (ae.isContentEditable || ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;   // don't repaint under your cursor (the page itself is never repainted from here)
@@ -2018,7 +2023,7 @@ async function paintInfo(fresh) {
     const keep = body.querySelector('.obx-info-content'), keepHTML = keep && body.dataset.sig && body.dataset.sig.split('|')[0] === t.id ? keep.innerHTML : '';
     body.dataset.sig = sig;
     const person = (em, cls) => `<span class="obx-ix-person ${cls || ''}" data-email="${esc(em)}">${avatarHTML(em, 'sm')}<span>${esc(nameOf(em))}</span>${cls === 'h' ? `<button type="button" class="x" data-act="rmhelper" data-email="${esc(em)}" title="Remove helper"><i class="ti ti-x"></i></button>` : ''}</span>`;
-    const due0 = t.deadline ? (late ? 'Late · ' : due ? 'Today · ' : '') + (t.start && t.start < t.deadline ? fmtDay(t.start) + ' → ' : '') + fmtDay(t.deadline) + (t.dueTime ? ' · ' + t12(t.dueTime) : '') : (t.start ? 'From ' + fmtDay(t.start) : 'No date');
+    const due0 = t.deadline ? (b === 'done' ? (late ? 'Late · ' : due ? 'Today · ' : '') : '') + (t.start && t.start < t.deadline ? fmtDay(t.start) + ' → ' : '') + fmtDay(t.deadline) + (t.dueTime ? ' · ' + t12(t.dueTime) : '') : (t.start ? 'From ' + fmtDay(t.start) : 'No date');
     const sameTask = body.dataset.task === t.id && body.querySelector('#obx-docscroll');
     body.dataset.task = t.id;
     const html = `
@@ -2026,7 +2031,7 @@ async function paintInfo(fresh) {
       <div class="obx-ix-bar">
         <button type="button" class="obx-ix-pill${b === 'blocked' && !tyc ? bkCls(t) : ''}${tyc ? ' ty-' + taskType(t) : ''}${taskType(t) === 'routine' ? (b === 'done' || occOf(t, todayStr()) === 'done' ? ' rt-done' : bucket(t.status) === 'active' ? ' rt-act' : ' rt-todo') : ''}" data-act="status" style="--s:${tyc || COLOR[b]}" title="Status and type">${b === 'blocked' && !typeLbl(t, b) && hasBlock(t) ? blkIcon(t) : ''}${esc(lbl)}<i class="ti ti-chevron-down"></i></button>${taskType(t) === 'routine' ? `<span class="obx-ix-rep" title="Repeats">${esc(repText(t))}</span>` : ''}
         
-        <button type="button" class="obx-ix-people" data-act="people" title="Who is on it: tap to set the owner and helpers">${owner ? `${avatarHTML(canonical(owner), 'sm')}<span>${esc(String(nameOf(canonical(owner)) || '').split(/\s+-\s+|\s+/)[0] || 'Owner')}</span>` : '<i class="ti ti-users"></i><span class="ph">People</span>'}${helpers.length ? `<span class="hs">${helpers.slice(0, 4).map(h => avatarHTML(h, 'sm')).join('')}${helpers.length > 4 ? `<b>+${helpers.length - 4}</b>` : ''}</span>` : ''}<i class="ti ti-chevron-down cv"></i></button>
+        <button type="button" class="obx-ix-people" data-act="people" title="Who is on it: tap to set the owner and helpers">${peopleBtnInner(t)}</button>
         <span class="obx-ix-links" id="obx-ix-links"></span>
         <span class="obx-ix-when"><button type="button" class="obx-ix-date${late ? ' late' : due ? ' today' : ''}${t.deadline ? '' : ' empty'}" data-act="datepick" title="Start and due date"><i class="ti ti-calendar"></i><span>${esc(due0)}</span></button>${dueLeftHTML(t, b)}</span>
       </div>
@@ -11421,10 +11426,10 @@ function tmPaint() {
   const body = byId('obx-info-body'), tid = body && body.dataset.task, bar = body && body.querySelector('.obx-ix-bar'); if (!tid || !bar) return;
   const t = find(tid); if (!t) return;
   const old = body.querySelector('.obx-ix-tm'); if (old) old.remove();
-  { const ob = bar.querySelector('[data-act="owner"]'), ow = ownerOf(t); if (ob && ow) { const e = canonical(ow), nm = String(nameOf(e) || '').split(/\s+-\s+|\s+/)[0] || 'Owner', h = `${avatarHTML(e, 'sm')}<span>${esc(nm)}</span>`; if (ob.dataset.h !== h) { ob.dataset.h = h; ob.innerHTML = h; } } }   // the team name and photo, also when people load after the page
+  { const ob = bar.querySelector('[data-act="people"]'); if (ob) { const h = peopleBtnInner(t); if (ob.dataset.h !== h) { ob.dataset.h = h; ob.innerHTML = h; } } }   // the team name and photo, also when people load after the page
   { let rg = bar.querySelector('.obx-ix-ring'); const rh = ringHTML(t);   // blocked: a ring button (icon only) beside the people, to remind the blocker
     if (rh) { if (!rg) { rg = document.createElement('span'); rg.className = 'obx-ix-ring'; rg.addEventListener('click', e => { const b = e.target.closest('.obx-ring'); if (b) { e.stopPropagation(); ringBlocker(find(b.dataset.id), b); } }); }
-      const by = t.block && canonical((t.block || {}).by), after = [...bar.querySelectorAll('.obx-ix-h[data-email]')].find(x => canonical(x.dataset.email) === by) || bar.querySelector('.obx-ix-helpers') || bar.querySelector('[data-act="owner"]');   /* right beside the blocker's photo */ if (after && rg.previousElementSibling !== after) after.after(rg); if (rg.dataset.h !== rh) { rg.dataset.h = rh; rg.innerHTML = rh; } }
+      const by = t.block && canonical((t.block || {}).by), after = [...bar.querySelectorAll('.obx-ix-h[data-email]')].find(x => canonical(x.dataset.email) === by) || bar.querySelector('.obx-ix-helpers') || bar.querySelector('[data-act="people"]');   /* right beside the blocker's photo */ if (after && rg.previousElementSibling !== after) after.after(rg); if (rg.dataset.h !== rh) { rg.dataset.h = rh; rg.innerHTML = rh; } }
     else if (rg) rg.remove(); }
   const h = ckChipHTML(t) + tmChipHTML(t); let box = bar.querySelector('.obx-ix-right');
   if (!box) { box = document.createElement('span'); box.className = 'obx-ix-right'; bar.appendChild(box); }
