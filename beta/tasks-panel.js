@@ -1923,7 +1923,7 @@ function fmtDay(d) { try { return new Date(d + 'T12:00:00').toLocaleDateString('
 // how long is left until the deadline, in plain words, beside the task's date
 function dueLeftHTML(t, b) {
   if (!t || !t.deadline || b === 'done' || !/^\d{4}-\d{2}-\d{2}/.test(t.deadline)) return '';
-  const day = x => Date.UTC(+x.slice(0, 4), +x.slice(5, 7) - 1, +x.slice(8, 10)), n = Math.round((day(t.deadline) - day(todayStr())) / 864e5);
+  const day = x => Date.UTC(+x.slice(0, 4), +x.slice(5, 7) - 1, +x.slice(8, 10)), n0 = Math.round((day(t.deadline) - day(calToday())) / 864e5), n = (typeof isLate === 'function' && isLate(t)) ? Math.min(-1, n0) : n0;
   const tx = n > 1 ? n + ' days left' : n === 1 ? '1 day left' : n === 0 ? 'Due today' : n === -1 ? '1 day late' : (-n) + ' days late';
   const cls = n < 0 ? 'late' : n <= 2 ? 'soon' : n <= 7 ? 'week' : 'ok';
   return `<span class="obx-ix-left ${cls}" title="Deadline ${esc(t.deadline)}"><i class="ti ti-hourglass${n < 0 ? '-off' : ''}"></i>${tx}</span>`;
