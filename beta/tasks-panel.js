@@ -8396,14 +8396,16 @@ const BAR5D = ['#D63A72', '#13B877', '#D89A12', '#1FA7CC', '#7E45C4'];   // the 
 // Company identity for documents that leave the studio (source: Notion "OFF BOX - Full Info"). Public registration details only.
 const CO = { legal: 'OFF BOX Studios', legalAr: 'شركة أوف بوكس لتطوير الألعاب الإلكترونية', cr: '7051517493', vat: '314200648200003', address: '2962 Abi Muhammad Al Khazraji St, Tuwaiq Dist, Riyadh 14927, Saudi Arabia', email: 'offbox.team@gmail.com' };
 function expEsc(s) { return esc(String(s == null ? '' : s)); }
-async function expBlocksHTML(list) {
+async // in exported files a date box is just its date (bold), no icon, no "days left": that only means something on the live page
+function expDates(html) { if (!html || html.indexOf('dchip') < 0) return html; const d = document.createElement('div'); d.innerHTML = html; d.querySelectorAll('.dchip').forEach(c => { const b = document.createElement('b'); b.className = 'dchip'; b.textContent = dateLabel(c.dataset.dt).date; c.replaceWith(b); }); return d.innerHTML; }
+function expBlocksHTML(list) {
   const nums = numbers(list); let out = '', open = '';
   const close = () => { if (open) { out += `</${open}>`; open = ''; } };
   for (const b of list) {
     const pad = ` data-b="${b.id}"` + (b.d ? ` style="margin-left:${(b.d || 0) * 22}px"` : '');
     const lk = b.k === 'bulleted_list_item' ? 'ul' : b.k === 'numbered_list_item' ? 'ol' : '';
     if (lk !== open) { close(); if (lk) { out += lk === 'ol' ? `<ol start="${nums[b.id] || 1}">` : '<ul>'; open = lk; } }
-    const t = b.t || '';
+    const t = expDates(b.t || '');
     switch (b.k) {
       case 'heading_1': out += `<h2${pad}>${t}</h2>`; break;
       case 'heading_2': out += `<h3${pad}>${t}</h3>`; break;
@@ -8416,7 +8418,7 @@ async function expBlocksHTML(list) {
       case 'code': out += `<pre${pad}>${expEsc(b.t)}</pre>`; break;
       case 'divider': out += `<hr${pad}>`; break;
       case 'pagebreak': out += `<div class="pb"${pad}></div>`; break;
-      case 'table': { const rows = b.rows || []; out += `<table${pad}>${rows.map((r, ri) => `<tr>${r.map(c => ri === 0 && b.hdr ? `<th>${c || ''}</th>` : `<td>${c || ''}</td>`).join('')}</tr>`).join('')}</table>`; break; }
+      case 'table': { const rows = b.rows || []; out += `<table${pad}>${rows.map((r, ri) => `<tr>${r.map(c => ri === 0 && b.hdr ? `<th>${expDates(c || '')}</th>` : `<td>${expDates(c || '')}</td>`).join('')}</tr>`).join('')}</table>`; break; }
       case 'task': { const tk = find(b.task); out += `<div class="sub"${pad}><span class="st">${expEsc(tk ? bucket(tk.status).toUpperCase() : 'TASK')}</span>${expEsc(tk ? tk.name : b.name || 'Task')}</div>`; break; }
       case 'image': { const d = b.img ? await imgData(b.img) : null; let src = d && d.src; if (src && src.startsWith('blob:')) src = await blobToData(src); if (src) out += `<figure${pad}><img src="${src}" alt="" style="${b.sz ? `width:${Math.round(b.sz * 100)}%;` : ''}${b.cols && b.rows ? `aspect-ratio:${b.cols}/${b.rows};object-fit:cover;` : ''}"></figure>`; break; }
       case 'file': out += `<div class="file"${pad}><span class="fi">FILE</span><a href="${expEsc(b.url || '#')}">${expEsc(b.name || 'File')}</a><span class="fsz">${expEsc([fileSize(b.size), b.url ? 'Google Drive' : 'uploading'].filter(Boolean).join(' · '))}</span></div>`; break;
@@ -8478,7 +8480,7 @@ main hr { border: 0; border-top: 0.5pt solid #CCC; margin: 14px 0; }
 main table { border-collapse: collapse; margin: 0 0 10px; font-size: 8.8pt; } main th, main td { border: 0.5pt solid #D5D5D5; padding: 4px 7px; text-align: left; vertical-align: top; } main th { background: #F4F4F4; color: #191919; }
 main figure { margin: 4px 0 12px; } main figure img { max-width: 100%; max-height: 480px; display: block; border: 0.5pt solid #DDD; }
 main .raw img { max-width: 100%; } main .raw { margin: 0 0 9px; }
-main .lchip { display: inline-flex; align-items: center; gap: 4px; border: 0.5pt solid #BBB; padding: 0 5px; color: #191919; font-weight: 600; font-size: .95em; } main .lchip .lic { width: 11px; height: 11px; } main .lchip .lnm::before { content: attr(data-n); } main .lchip .lcp { display: none; } main .tlink { display: inline-block; border: 0.75pt solid #191919; padding: 0 5px; font-weight: 700; color: #191919; font-size: .95em; } main .tlink i { display: none; }
+main .lchip { display: inline-flex; align-items: center; gap: 4px; border: 0.5pt solid #BBB; padding: 0 5px; color: #191919; font-weight: 600; font-size: .95em; } main .lchip .lic { width: 11px; height: 11px; } main .lchip .lnm::before { content: attr(data-n); } main .lchip .lcp { display: none; } main .tlink { display: inline-block; border: 0.75pt solid #191919; padding: 0 5px; font-weight: 700; color: #191919; font-size: .95em; } main .tlink i { display: none; } main .dchip { font-weight: 600; } main .dchip i, main .dchip .dl { display: none; }
 main .file { display: flex; align-items: center; gap: 9px; border: 0.5pt solid #CCC; padding: 7px 11px; margin: 0 0 9px; break-inside: avoid; } main .file .fi { font: 700 6.5pt "Courier New", monospace; letter-spacing: .1em; background: #191919; color: #fff; padding: 2px 5px; } main .file a { color: #191919; font-weight: 700; text-decoration: none; flex: 1; } main .file .fsz { font: 7.5pt "Courier New", monospace; color: #777; }
 main .sub { display: flex; gap: 10px; align-items: baseline; border-bottom: 0.5pt solid #EEE; padding: 4px 0; color: #191919; } main .sub .st { font: 700 6.5pt "Courier New", monospace; letter-spacing: .08em; color: #888; min-width: 60px; }
 section.log { margin-top: 28px; border-top: 0.75pt solid #191919; padding-top: 10px; } section.log h5 { font: 700 6.8pt "Courier New", monospace; letter-spacing: .12em; text-transform: uppercase; color: #999; margin: 0 0 8px; }
