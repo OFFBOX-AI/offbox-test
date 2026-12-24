@@ -5421,6 +5421,25 @@ function parseDateText(txt) {
   if ((m = /^([a-z]{3,9})\.? ?(\d{1,2}) ?(\d{2}|\d{4})?$/.exec(q)) && mon(m[1])) return m[3] ? ok(yr(+m[3]), mon(m[1]), +m[2]) : noYear(mon(m[1]), +m[2]);   // Dec 27, 2026
   return '';
 }
+// typed dates turn into date buttons on the space after them, the same way links do. Only clear dates count:
+// 27/12, 05/01, 27/12/2026, 27-12-26, 27.12.2026, 2026-12-27, 27 Dec, 27th of December 2026, Dec 27, December 27 2026
+const AUTO_DATE_RX = /(?:^|[\s\u00a0(])(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.-]\d{1,2}[\/.-](?:\d{4}|\d{2})|\d{2}\/\d{1,2}|\d{1,2}(?:st|nd|rd|th)? (?:of )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?(?: \d{4})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?(?:,? \d{4})?)$/i;
+function autoDateChip(ed) {
+  const sel = window.getSelection(); if (!sel || !sel.rangeCount) return;
+  const n = sel.focusNode, o = sel.focusOffset;
+  if (!n || n.nodeType !== 3 || !ed.contains(n) || o < 2) return;
+  if (n.parentNode && n.parentNode.closest && n.parentNode.closest('a,code,.lchip,.dchip,.tlink,.mention')) return;
+  const before = n.data.slice(0, o - 1).replace(/\u00a0/g, ' '), m = AUTO_DATE_RX.exec(before); if (!m) return;
+  const tok = m[1]; if (/\bmay\b/.test(tok)) return;   // "we may 5" is not a date; "May 5" is
+  const d = parseDateText(tok); if (!d) return;
+  const r = document.createRange(); r.setStart(n, o - 1 - tok.length); r.setEnd(n, o - 1); r.deleteContents();
+  const tmp = document.createElement('span'); tmp.innerHTML = dateChipHtml(d); const chip = tmp.firstElementChild; r.insertNode(chip);
+  chip.classList.add('pop'); setTimeout(() => chip.classList.remove('pop'), 400);
+  const after = chip.nextSibling, cr = document.createRange();
+  if (after && after.nodeType === 3 && after.data.length) cr.setStart(after, 1); else cr.setStartAfter(chip);
+  cr.collapse(true); sel.removeAllRanges(); sel.addRange(cr);
+}
+window.__obxAutoDateTest = t => { const m = AUTO_DATE_RX.exec(String(t).replace(/\u00a0/g, ' ')); return m && !/\bmay\b/.test(m[1]) ? [m[1], parseDateText(m[1])] : null; };
 window.__obxParseDate = t => parseDateText(t);
 function datePicker(b, range, chip) {
   closeDatePicker(); DOC.hold = Date.now();
@@ -6825,6 +6844,7 @@ function onDocInput(e) {
     for (const [re, k] of SHORT) if (re.test(txt)) { b.t = ''; if (k === 'to_do' && /x/i.test(txt)) b.x = true; setKind(b, k); focusBlock(b.id, 'start'); return; }
     if (/^---$/.test(txt)) { b.t = ''; setKind(b, 'divider'); const nx = DOC.data.b[DOC.data.order[idx(b.id) + 1]]; let to = nx && nx.k === 'paragraph' && !plainOf(nx.t) ? nx : null; if (!to) { to = newBlock('paragraph'); insertAfter(b.id, to); renderDoc(); } focusBlock(to.id, 'start'); return; }
   }
+  if (e.inputType === 'insertText' && /^[\s\u00a0]$/.test(e.data || '')) autoDateChip(ed);   // a date typed in the text becomes a date button by itself, like a link
   b.t = cleanHtml(ed.innerHTML);
   if (!ed.textContent && ed.innerHTML) ed.innerHTML = '';   // keep the "empty line" hint working
   touch(b.id);
