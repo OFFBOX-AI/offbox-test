@@ -6559,3 +6559,5 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .chartw .ch-title { font-family: 'OBX Num', 'IBM Plex Sans', sans-serif; font-stretch: 112%; font-weight: 700; font-size: 17px; letter-spacing: 0.2px; }
 .chartw .ch-title::placeholder { font-weight: 600; }
 .cchip[data-cc^="r-"] .cfl { box-shadow: none; object-fit: contain; border-radius: 0; }
+/* v727: brand logos and number signs in front of words, like flags */
+.cchip[data-cc^="i-"] .cfl, .cchip[data-cc^="m-"] .cfl { width: 15px; height: 15px; box-shadow: none; object-fit: contain; border-radius: 0; top: 2px; }
