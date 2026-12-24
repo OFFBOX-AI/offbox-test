@@ -6631,3 +6631,15 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-findp .it.lni .lchip { flex: 0 1 auto; min-width: 0; margin: 0; }
 #obx-findp .it.lni .ftask { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .obx-ix-bar .obx-ix-left { border-radius: 0; height: 22px; box-sizing: border-box; }
+/* v742: Icon library */
+#obx-iconlib { padding: 4px 2px 14px; }
+.obx-iconlib .il-top { color: rgba(230,230,230,0.6); font-size: 12.5px; margin: 2px 0 10px; }
+.obx-iconlib .il-s { margin: 0 0 14px; }
+.obx-iconlib .il-h { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 700 10.5px 'IBM Plex Mono', monospace; letter-spacing: 1.5px; text-transform: uppercase; color: #fff; }
+.obx-iconlib .il-h b { font-weight: 600; color: #071014; background: #43D9FF; padding: 0 6px; height: 15px; line-height: 15px; }
+.obx-iconlib .il-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 4px; }
+.obx-iconlib .il-t { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; border: 1px solid rgba(255,255,255,0.08); background: linear-gradient(180deg,#1e2023,#18191c); min-width: 0; }
+.obx-iconlib .il-i { flex: none; width: 20px; height: 16px; display: flex; align-items: center; justify-content: center; }
+.obx-iconlib .il-i img { max-width: 20px; max-height: 16px; object-fit: contain; }
+.obx-iconlib .il-i i { font-size: 16px; color: #43D9FF; }
+.obx-iconlib .il-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #E6E6E6; }

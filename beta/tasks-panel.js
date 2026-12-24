@@ -1982,6 +1982,27 @@ function initTaskLinks() {
   body.addEventListener('click', e => { const b = e.target.closest('.obx-tl'); if (b) { e.stopPropagation(); tlPop(b); } }, true);
   let q = 0; new MutationObserver(ms => { if (q) return; if (!ms.some(m => m.target.closest && m.target.closest('#obx-doc') && [...m.addedNodes, ...m.removedNodes].some(n => n.nodeType === 1))) return; q = setTimeout(() => { q = 0; paintTaskLinks(); }, 800); }).observe(body, { childList: true, subtree: true });
 }
+// ---- Icon library: the task named "Icon library" shows every icon the site uses (flags, regions, brands, word signs, link kinds) ----
+function iconLibHTML() {
+  const by = new Map(); CC_RAW.split(';').forEach(p => { const i = p.lastIndexOf('|'); if (i < 1) return; const n = p.slice(0, i), cc = p.slice(i + 1); if (!by.has(cc)) by.set(cc, []); by.get(cc).push(n); });
+  const tile = (img, name, alt) => `<div class="il-t" title="${esc(alt || name)}"><span class="il-i">${img}</span><span class="il-n">${esc(name)}</span></div>`;
+  const pick = ns => ns.find(n => /^[A-Za-z]/.test(n)) || ns[0];
+  const sec = (title, n, body) => `<div class="il-s"><div class="il-h">${esc(title)}<b>${n}</b></div><div class="il-g">${body}</div></div>`;
+  const brands = [], regions = [], flags = [];
+  by.forEach((ns, cc) => { const im = `<img src="${esc(ccUrl(cc))}" alt="" loading="lazy" draggable="false">`, nm = pick(ns), alt = ns.join(' · ');
+    if (/^i-/.test(cc)) brands.push(tile(im, nm, alt)); else if (/^r-/.test(cc)) regions.push(tile(im, nm, alt)); else if (/^[a-z]{2}$/.test(cc)) flags.push(tile(im, nm, alt)); });
+  const words = (typeof CH_MWORD !== 'undefined' ? CH_MWORD : []).map(([re, cc]) => { const w = String(re.source).split('|')[0].replace(/\\b|[?()\\]/g, '').replace(/ \?/g, ' '); return tile(`<img src="${esc(ccUrl(cc))}" alt="" loading="lazy" draggable="false">`, w, String(re.source).replace(/\\b/g, '').split('|').join(' · ')); });
+  const kinds = [['Google Drive', 'https://drive.google.com/file/d/x'], ['Drive folder', 'https://drive.google.com/drive/folders/x'], ['Google Doc', 'https://docs.google.com/document/d/x'], ['Google Sheet', 'https://docs.google.com/spreadsheets/d/x'], ['Google Slides', 'https://docs.google.com/presentation/d/x'], ['Google Form', 'https://docs.google.com/forms/d/x'], ['Gmail', 'https://mail.google.com/mail/'], ['Calendar', 'https://calendar.google.com/'], ['Meet', 'https://meet.google.com/'], ['YouTube', 'https://youtube.com/watch']].map(([n, u]) => tile(`<img src="${esc(linkKind(u).icon)}" alt="" loading="lazy" draggable="false">`, n)).concat([tile(`<img src="${OBX_LOGO}" alt="" draggable="false">`, 'OFF BOX task'), tile('<i class="ti ti-message-circle"></i>', 'Message'), tile('<i class="ti ti-link"></i>', 'Any website')]);
+  return `<div class="obx-iconlib" contenteditable="false"><div class="il-top">Every icon the site uses. Type the word in a page and its icon appears in front of it.</div>`
+    + sec('Link kinds', kinds.length, kinds.join('')) + sec('Brands and partners', brands.length, brands.join('')) + sec('Numbers and words in charts', words.length, words.join('')) + sec('Regions', regions.length, regions.join('')) + sec('Countries', flags.length, flags.join('')) + '</div>';
+}
+function paintIconLib(t) {
+  const sc = byId('obx-docscroll'); if (!sc) return; let box = byId('obx-iconlib');
+  const want = t && /^icon library$/i.test(String(t.name || '').trim());
+  if (!want) { if (box) box.remove(); return; }
+  if (box && box.dataset.tid === t.id) return; if (box) box.remove();
+  box = document.createElement('div'); box.id = 'obx-iconlib'; box.dataset.tid = t.id; box.innerHTML = iconLibHTML(); sc.insertBefore(box, sc.firstChild);
+}
 async function paintInfo(fresh) {
   const body = byId('obx-info-body'), open = byId('obx-info-open'); if (!body) return;
   const ae = document.activeElement; if (ae && body.contains(ae) && ae.id !== 'obx-doc' && (ae.isContentEditable || ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;   // don't repaint under your cursor (the page itself is never repainted from here)
@@ -2020,7 +2041,7 @@ async function paintInfo(fresh) {
     } else body.innerHTML = html;
     if (!keepHTML && !sameTask) { body.classList.remove('in'); void body.offsetWidth; body.classList.add('in'); const sc = byId('obx-docscroll'); if (sc) sc.scrollTop = 0; }
   }
-  initDocEditor(); initTaskLinks();
+  initDocEditor(); initTaskLinks(); paintIconLib(t);
   if (!byId('obx-doc').children.length || DOC.id !== t.id) docOpen(t);
   setTimeout(paintTaskLinks, 50);
   watchComments(t); paintComments();
