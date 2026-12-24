@@ -5596,7 +5596,7 @@ const CH_CAT = [
   ['part', 'Split', 'split', 'ti-arrows-diff', 'This versus that, like PC against Steam Deck', 'Two labels and numbers', '2 to 4 parts'],
   ['part', 'Treemap', 'treemap', 'ti-chart-treemap', 'Many parts as boxes, big ones stand out', 'Labels and numbers', '4 to 40 boxes'],
   ['part', 'Rose', 'rose', 'ti-chart-arcs', 'Sizes around a circle, striking for seasons or regions', 'Labels and numbers', '4 to 12 slices'],
-  ['part', '100% stacked', '', 'ti-chart-bar', 'Shares across groups, each bar adds to 100%', 'Labels and 2 to 6 parts', '2 to 15 bars'],
+  ['part', '100% stacked', 'bar:pct', 'ti-chart-bar', 'Shares across groups, each bar adds to 100%', 'Labels and 2 to 6 parts', '2 to 15 bars'],
   ['part', 'Waffle', '', 'ti-layout-grid', 'A share as a 10 by 10 grid of squares', 'One or a few percentages', '1 to 4 parts'],
   ['part', 'Icon grid', '', 'ti-users', 'Shares shown with little people or icons', 'One or a few percentages', '1 to 4 parts'],
   ['part', 'Sunburst', '', 'ti-chart-donut-4', 'Parts inside parts, in rings', 'A tree of groups with numbers', '2 to 4 levels'],
@@ -5642,7 +5642,7 @@ function chRecent(add) { let r = []; try { r = JSON.parse(localStorage.getItem('
 window.__obxChartCatalog = () => CH_CAT.map(([f, n, k, , why, data, size]) => ({ family: f, name: n, type: k || null, built: !!k, why, data, size }));
 const CH_MULTI = new Set(['bar', 'line', 'area', 'radar', 'heatmap', 'combo']);
 const CH_FIXED = { progress: ['Now', 'Goal'], scatter: ['X', 'Y'], bubble: ['X', 'Y', 'Size'], timeline: ['Start', 'End'], kpi: ['Now', 'Before'], sankey: ['To', 'Value'] };   // types that always take these columns
-const CH_STYLES = { bar: [['group', 'Side by side'], ['stack', 'Stacked']], line: [['straight', 'Straight'], ['smooth', 'Smooth']], area: [['straight', 'Straight'], ['smooth', 'Smooth']], funnel: [['area', 'Flow'], ['cards', 'Step cards'], ['rows', 'Drop-off rows'], ['classic', 'Classic']] };
+const CH_STYLES = { bar: [['group', 'Side by side'], ['stack', 'Stacked'], ['pct', '100%']], line: [['straight', 'Straight'], ['smooth', 'Smooth']], area: [['straight', 'Straight'], ['smooth', 'Smooth'], ['pct', '100%']], funnel: [['area', 'Flow'], ['cards', 'Step cards'], ['rows', 'Drop-off rows'], ['classic', 'Classic']] };
 const chStyle = b => { const st = CH_STYLES[b.ct || 'bar']; return st ? (st.find(x => x[0] === b.cs) || st[0])[0] : ''; };
 // a smooth curve through the points (gentle, never overshoots far)
 function chSmooth(pts) { if (pts.length < 3) return pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' '); let d = 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1); for (let i = 0; i < pts.length - 1; i++) { const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2, t = 0.18; d += ` C ${(p1[0] + (p2[0] - p0[0]) * t).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) * t).toFixed(1)}, ${(p2[0] - (p3[0] - p1[0]) * t).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) * t).toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`; } return d; }   // types that draw more than one series
@@ -5675,10 +5675,41 @@ function chNumFont(body) {
     .replace(/<(text|tspan)([^>]*)>([^<]*)<\/\1>/g, (m, tg, at, t) => / font-family=/.test(at) ? m : CH_NUMRE.test(t.replace(/&[a-z]+;/g, '')) ? `<${tg}${at} ${CH_NUMF}>${t}</${tg}>` : tg === 'tspan' ? `<${tg}${at} ${CH_TXTF}>${t}</${tg}>` : m)
     .replace(/<text([^>]*)>([^<]+)<tspan/g, (m, at, t) => / font-family=/.test(at) || !CH_NUMRE.test(t) ? m : `<text${at} ${CH_NUMF}>${t}<tspan`);
 }
+// axis names: what the numbers on the side and the labels along the bottom mean (guessed, the team can rename or hide them)
+const CH_AXT = /^(bar|line|area|combo|scatter|bubble|waterfall)$/;
+const CCOF = x => { try { return typeof ccOf === 'function' ? ccOf(x) : null; } catch (e) { return null; } };
+function chGuessX(b, rows, ct) {
+  if (ct === 'scatter' || ct === 'bubble') { const n = chSN(b, 0); return n && n !== 'X' ? n : ''; }
+  const L = rows.map(r => String(r[0] || '').trim()).filter(Boolean); if (!L.length) return '';
+  const all = re => L.every(x => re.test(x));
+  if (all(/^(w|wk|week)\s*[-#.]?\s*\d+/i)) return 'Week';
+  if (all(/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(\s+\d{2,4})?$/i)) return 'Month';
+  if (all(/^q[1-4](\s*\d{2,4})?$/i)) return 'Quarter';
+  if (all(/^(19|20)\d{2}$/)) return 'Year';
+  if (all(/^(sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?$/i)) return 'Day';
+  if (all(/^\d{1,4}[-/.]\d{1,2}([-/.]\d{1,4})?$/)) return 'Date';
+  try { if (L.every(x => CCOF(x))) return 'Country'; } catch (e) {}
+  return '';
+}
+function chGuessY(b, ct, ns, pct) {
+  if (pct) return 'Share';
+  let y = ct === 'scatter' || ct === 'bubble' ? chSN(b, 1) : ns === 1 ? chSN(b, 0) : '';
+  if (y === 'Number' || y === 'Y' || y === 'Value') y = '';
+  const u = chUnitNorm(b.unit); return u && u !== '%' ? (y || 'Value') + ' (' + u + ')' : u === '%' ? (y || 'Value') + ' (%)' : y;
+}
+function chAxWrap(b, rows, ct, ns, W, h, body, light, ink, pct, font) {
+  h = Math.round(h);
+  if (!CH_AXT.test(ct) || !rows.length) return `<svg viewBox="0 0 ${W} ${h}" xmlns="http://www.w3.org/2000/svg" ${font}>${body}</svg>`;
+  const gx = chGuessX(b, rows, ct), gy = chGuessY(b, ct, ns, pct), xt = b.xt != null ? b.xt : gx, yt = b.yt != null ? b.yt : gy, LP = 22, BP = 24, W2 = W + LP, H2 = h + BP;
+  const st = `font-family="IBM Plex Mono, Saudi Riyal, monospace" font-size="11" font-weight="600" letter-spacing="1.4" fill="${ink}" fill-opacity="0.78"`;
+  const one = (k, t, g, x, y, rot) => t ? `<text x="${x}" y="${y}" text-anchor="middle" ${st}${rot ? ` transform="rotate(-90 ${x} ${y})"` : ''} data-ax="${k}" data-g="${chEsc(g)}">${chEsc(String(t).toUpperCase())}</text>`
+    : light ? '' : `<text x="${x}" y="${y}" text-anchor="middle" class="ch-axph" font-size="11" fill="${ink}" fill-opacity="0.35"${rot ? ` transform="rotate(-90 ${x} ${y})"` : ''} data-ax="${k}" data-g="${chEsc(g)}">+ ${k === 'xt' ? 'name the bottom' : 'name the side'}</text>`;
+  return `<svg viewBox="0 0 ${W2} ${H2}" xmlns="http://www.w3.org/2000/svg" ${font}><g transform="translate(${LP} 0)">${body}</g>${one('yt', yt, gy, 11, Math.round(h / 2 + 8), true)}${one('xt', xt, gx, Math.round(LP + 56 + (W - 68) / 2), H2 - 8, false)}</svg>`;
+}
 // light = the export look (white paper), otherwise the page's dark look
 function chartSVG(b, light) {
-  const rows = chartRows(b), W = 640, ink = light ? '#191919' : '#E6E6E6', sub = light ? '#666' : 'rgba(230,230,230,0.5)', grid = light ? '#E4E4E4' : 'rgba(230,230,230,0.09)', font = "font-family=\"IBM Plex Sans, Saudi Riyal, Arial, sans-serif\"", F = chUnitFmt(b), bg = light ? '#fff' : '#1b1c1e', RED = '#FF6B6B', GREEN = light ? '#12a866' : '#48FFA2';
-  const ct = b.ct || 'bar', ns = CH_MULTI.has(ct) || CH_FIXED[ct] ? chNS(b) : 1, svg = (h, body) => `<svg viewBox="0 0 ${W} ${Math.round(h)}" xmlns="http://www.w3.org/2000/svg" ${font}>${chNumFont(body)}</svg>`;
+  const rows = chartRows(b), W = 640, ink = light ? '#191919' : '#E6E6E6', sub = light ? '#666' : 'rgba(230,230,230,0.5)', grid = light ? '#E4E4E4' : 'rgba(230,230,230,0.09)', font = "font-family=\"IBM Plex Sans, Saudi Riyal, Arial, sans-serif\"", PCT = (b.ct === 'bar' || b.ct === 'area') && chStyle(b) === 'pct', F = PCT ? (n => (Math.round(n * 10) / 10) + '%') : chUnitFmt(b), bg = light ? '#fff' : '#1b1c1e', RED = '#FF6B6B', GREEN = light ? '#12a866' : '#48FFA2';
+  const ct = b.ct || 'bar', ns = CH_MULTI.has(ct) || CH_FIXED[ct] ? chNS(b) : 1, svg = (h, body) => chAxWrap(b, rows, ct, ns, W, h, chNumFont(body), light, ink, PCT, font);
   if (!rows.length) return svg(120, `<text x="${W / 2}" y="64" text-anchor="middle" font-size="14" fill="${sub}">Add a label and a number to draw the chart</text>`);
   // a small flag in front of a label that is a country name (h = flag height, the label is drawn by the caller)
   const tw = (t, fs, wt) => chTextW(t, fs, wt), CCF = t => (typeof ccOf === 'function' ? ccOf(t) : '');
@@ -5898,7 +5929,9 @@ function chartSVG(b, light) {
     return svg(H, body);
   }
   // bar, line and area: one or more series on the same labels
-  const stack = ct === 'bar' && ns > 1 && chStyle(b) === 'stack', all = stack ? rows.map(r => r.slice(1, ns + 1).reduce((a, v) => a + Math.max(0, v), 0)).concat(rows.flatMap(r => r.slice(1, ns + 1).map(v => Math.min(0, v)))) : rows.flatMap(r => r.slice(1, ns + 1)), mx = Math.max(0, ...all), mn = Math.min(0, ...all), KH = b.kpi ? 46 : 0, LGH = ns > 1 && !KH ? 8 : 0, L = 56, Rr = 12, T = 26 + KH + LGH, B = 40, ph = 300 - 26 - B, pw = W - L - Rr;
+  if (PCT) { if (ns > 1) rows.forEach(r => { const sm = r.slice(1, ns + 1).reduce((a, v) => a + Math.max(0, v), 0) || 1; for (let s = 1; s <= ns; s++) r[s] = Math.max(0, r[s]) * 100 / sm; });   // 100%: every bar is split into shares that add up to 100
+    else { const sm = rows.reduce((a, r) => a + Math.max(0, r[1]), 0) || 1; rows.forEach(r => { r[1] = Math.max(0, r[1]) * 100 / sm; }); } }   // one series: each bar is its share of the total
+  const stack = ct === 'bar' && ns > 1 && (chStyle(b) === 'stack' || PCT), all = stack ? rows.map(r => r.slice(1, ns + 1).reduce((a, v) => a + Math.max(0, v), 0)).concat(rows.flatMap(r => r.slice(1, ns + 1).map(v => Math.min(0, v)))) : rows.flatMap(r => r.slice(1, ns + 1)), mx = Math.max(0, ...all), mn = Math.min(0, ...all), KH = b.kpi && !PCT ? 46 : 0, LGH = ns > 1 && !KH ? 8 : 0, L = 56, Rr = 12, T = 26 + KH + LGH, B = 40, ph = 300 - 26 - B, pw = W - L - Rr;
   H = T + ph + B;
   const ymx = b.ymax != null && b.ymax > mx ? +b.ymax : mx, ymn = b.ymin != null && b.ymin < Math.max(mn, 0.0001) ? +b.ymin : mn, step = chNice(Math.max(ymx - Math.min(0, ymn), 0) / 4) || 1, top = Math.max(step, Math.ceil(ymx / step) * step), bot = ymn < 0 ? -Math.ceil(-ymn / step) * step : (ymn > 0 && b.ymin != null ? Math.floor(ymn / step) * step : 0), span = (top - bot) || 1, Y = v => T + ph - (v - bot) / span * ph, nt = Math.round(span / step);
   if (KH) {   // one compact line on top: the total, its change since the point before, and the other series' totals small beside it
@@ -5911,10 +5944,19 @@ function chartSVG(b, light) {
     if (ns > 1) body += legendR(x < W * 0.55 ? 24 : 46);
   }
   if (LGH) body += legendR(14);
-  for (let i = 0; i <= nt; i++) { const v = bot + step * i, y = Y(v).toFixed(1); body += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="${grid}" stroke-width="1"/>` + txt(L - 8, +y + 4, /^[$€£¥₹]$/.test(String(b.unit || '').trim()) ? F(v, true) : chFmt(v, true), `text-anchor="end" font-size="11" fill="${sub}"${i === nt ? ' data-ax="max"' : i === 0 ? ' data-ax="min"' : ''}`); }
+  for (let i = 0; i <= nt; i++) { const v = bot + step * i, y = Y(v).toFixed(1); body += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="${grid}" stroke-width="1"/>` + txt(L - 8, +y + 4, PCT || /^[$€£¥₹\u20C1]$/.test(chUnitNorm(b.unit)) ? F(v, true) : chFmt(v, true), `text-anchor="end" font-size="11" fill="${sub}"${i === nt ? ' data-ax="max"' : i === 0 ? ' data-ax="min"' : ''}`); }
   const n = rows.length, slot = pw / n, lab = (x, t, r) => { const lt = chCut(t, n > 8 ? 6 : n > 5 ? 10 : 14), cc = CCF(t); return (cc ? FLAG(x + 9 - tw(lt, 12) / 2 - 18, H - B + 11, cc, 10.5) : '') + txt(cc ? x + 9 : x, H - B + 20, chEsc(lt), `text-anchor="middle" font-size="12" fill="${sub}"${E(r, 0)}`); };
   if (ct === 'line' || ct === 'area') {
     const ar = ct === 'area', showVal = n <= 12 && ns === 1, base = Y(Math.max(bot, 0));
+    if (ar && PCT && ns > 1) {   // 100% area: the shares stacked on each other, always filling to the top
+      const xs = rows.map((r, i) => L + slot * (i + 0.5)), cum = rows.map(() => 0), lo = [];
+      for (let s = 0; s < ns; s++) { const low = cum.slice(); rows.forEach((r, i) => { cum[i] += r[s + 1]; }); lo.push([low, cum.slice()]); }
+      lo.forEach(([low, up], s) => { const top = xs.map((x, i) => [x, Y(up[i])]), bt = xs.map((x, i) => [x, Y(low[i])]).reverse();
+        body += `<path d="${top.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')} ${bt.map(p => 'L' + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')} Z" fill="${col(s)}" fill-opacity="${light ? 0.85 : 0.75}" stroke="${bg}" stroke-width="1"/>`;
+        if (n <= 8) rows.forEach((r, i) => { const hh = Y(low[i]) - Y(up[i]); if (hh >= 16) body += txt(xs[i], (Y(low[i]) + Y(up[i])) / 2 + 4, Math.round(r[s + 1]) + '%', `text-anchor="middle" font-size="11" font-weight="700" fill="#10131a"${E(r, s + 1)}`); }); });
+      body += rows.map((r, i) => lab(xs[i], r[0], r)).join('');
+      return svg(H, body);
+    }
     for (let s = ns - 1; s >= 0; s--) {
       const c = col(s), pts = rows.map((r, i) => [L + slot * (i + 0.5), Y(r[s + 1])]), line = chStyle(b) === 'smooth' ? chSmooth(pts) : pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' '), gid = 'chg' + s + Math.random().toString(36).slice(2, 7);
       if (ar || s === 0) body += `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${ar ? (ns > 1 ? 0.35 : 0.55) : (light ? 0.22 : 0.28)}"/><stop offset="1" stop-color="${c}" stop-opacity="${ar ? 0.05 : 0}"/></linearGradient></defs><path d="${line} L ${pts[pts.length - 1][0].toFixed(1)} ${base.toFixed(1)} L ${pts[0][0].toFixed(1)} ${base.toFixed(1)} Z" fill="url(#${gid})"/>`;
@@ -5926,8 +5968,8 @@ function chartSVG(b, light) {
   if (stack) {
     const sw = Math.min(64, slot * 0.58), z0 = Y(0);
     rows.forEach((r, i) => { const cx = L + slot * (i + 0.5); let acc = 0;
-      for (let s = 0; s < ns; s++) { const v = Math.max(0, r[s + 1]); if (!v) continue; const y1 = Y(acc + v), y0 = Y(acc); body += `<rect x="${(cx - sw / 2).toFixed(1)}" y="${y1.toFixed(1)}" width="${sw.toFixed(1)}" height="${Math.max(1, y0 - y1 - (s < ns - 1 ? 1.5 : 0)).toFixed(1)}" rx="${s === ns - 1 || r.slice(s + 2, ns + 1).every(x => !(x > 0)) ? 3 : 0}" fill="${col(s)}" fill-opacity="${light ? 1 : 0.9}"/>`; acc += v; }
-      if (n <= 12) body += txt(cx, Y(acc) - 7, F(acc, true), `text-anchor="middle" font-size="12" font-weight="600" fill="${ink}"`);
+      for (let s = 0; s < ns; s++) { const v = Math.max(0, r[s + 1]); if (!v) continue; const y1 = Y(acc + v), y0 = Y(acc); body += `<rect x="${(cx - sw / 2).toFixed(1)}" y="${y1.toFixed(1)}" width="${sw.toFixed(1)}" height="${Math.max(1, y0 - y1 - (s < ns - 1 ? 1.5 : 0)).toFixed(1)}" rx="${s === ns - 1 || r.slice(s + 2, ns + 1).every(x => !(x > 0)) ? 3 : 0}" fill="${col(s)}" fill-opacity="${light ? 1 : 0.9}"/>` + (PCT && y0 - y1 >= 16 && sw >= 30 ? txt(cx, (y0 + y1) / 2 + 4, Math.round(v) + '%', `text-anchor="middle" font-size="11" font-weight="700" fill="#10131a"${E(r, s + 1)}`) : ''); acc += v; }
+      if (n <= 12 && !PCT) body += txt(cx, Y(acc) - 7, F(acc, true), `text-anchor="middle" font-size="12" font-weight="600" fill="${ink}"`);
       body += lab(cx, r[0], r); });
     body += `<line x1="${L}" x2="${W - Rr}" y1="${z0.toFixed(1)}" y2="${z0.toFixed(1)}" stroke="${light ? '#999' : 'rgba(230,230,230,0.3)'}" stroke-width="1"/>`;
     return svg(H, body);
@@ -5945,7 +5987,13 @@ function chartDataHTML(b) {
   const hdr = Array.from({ length: k }, (_, s) => CH_FIXED[ct] ? `<span style="text-align:right">${chSN(b, s)}</span>` : `<span class="ch-snw">${ct === 'combo' ? `<button type="button" class="ch-sk" data-s="${s}" title="Show this column as bars or a line"><i class="ti ti-${((b.sl || [])[s] || (s ? 'line' : 'bar')) === 'bar' ? 'chart-bar' : 'chart-line'}"></i></button>` : ''}<input class="ch-sn" data-s="${s}" value="${chEsc(chSN(b, s))}" maxlength="24" spellcheck="false" title="Name of this column">${k > 1 ? `<button type="button" class="ch-sx" data-s="${s}" title="Remove this column"><i class="ti ti-x"></i></button>` : ''}</span>`).join('');
   return `<div class="ch-data"><div class="ch-dh" style="${gc}"><span>${ct === 'heatmap' ? 'Row' : ct === 'sankey' ? 'From' : 'Label'}</span>${hdr}<span></span></div>${rows.map((r, i) => `<div class="ch-row" data-i="${i}" style="${gc}"><input class="ch-l" value="${chEsc(r[0] || '')}" placeholder="Label" maxlength="40" spellcheck="false">${Array.from({ length: k }, (_, s) => `<input class="ch-v" data-s="${s + 1}" value="${chEsc(r[s + 1] || '')}" placeholder="${ct === 'timeline' ? (s ? 'End' : 'Start') : CH_FIXED[ct] ? CH_FIXED[ct][s] : '0'}" ${ct === 'timeline' || (ct === 'sankey' && !s) ? 'spellcheck="false"' : 'inputmode="decimal"'} maxlength="24">`).join('')}<button type="button" class="ch-x" title="Remove this row"><i class="ti ti-x"></i></button></div>`).join('')}
     <div class="ch-tools"><button type="button" class="ch-add"><i class="ti ti-plus"></i>Add a row</button>${multi && k < 8 ? `<button type="button" class="ch-sadd" title="Add a second set of numbers to compare"><i class="ti ti-columns-2"></i>${k === 1 ? 'Compare: add a series' : 'Add a series'}</button>` : ''}
-    <label class="ch-unitw" title="Shown with every number, like $, % or the riyal sign (type SAR)">Unit <input class="ch-unit" value="${chEsc(b.unit || '')}" placeholder="$, SAR, %" maxlength="6" spellcheck="false"></label>${ct === 'bar' || ct === 'line' || ct === 'area' ? `<button type="button" class="ch-kpi${b.kpi ? ' on' : ''}" title="Show the total and the change on top"><i class="ti ti-${b.kpi ? 'check' : 'number'}"></i>Big number on top</button>` : ''}</div></div>`;
+    ${chUnitPick(b, 'ch-u')}${(ct === 'bar' || ct === 'area') ? `<button type="button" class="ch-pct${chStyle(b) === 'pct' ? ' on' : ''}" title="Show every bar as shares that add up to 100%"><i class="ti ti-${chStyle(b) === 'pct' ? 'check' : 'percentage'}"></i>100%</button>` : ''}${CH_AXT.test(ct) ? `<label class="ch-axw" title="What the labels along the bottom are">Bottom <input class="ch-xt" value="${chEsc(b.xt != null ? b.xt : '')}" placeholder="${chEsc(chGuessX(b, chartRows(b), ct) || 'e.g. Week')}" maxlength="30" spellcheck="false"></label><label class="ch-axw" title="What the numbers on the side are">Side <input class="ch-yt" value="${chEsc(b.yt != null ? b.yt : '')}" placeholder="${chEsc(chGuessY(b, ct, chNS(b), chStyle(b) === 'pct' && (ct === 'bar' || ct === 'area')) || 'e.g. Wishlists')}" maxlength="30" spellcheck="false"></label>` : ''}${ct === 'bar' || ct === 'line' || ct === 'area' ? `<button type="button" class="ch-kpi${b.kpi ? ' on' : ''}" title="Show the total and the change on top"><i class="ti ti-${b.kpi ? 'check' : 'number'}"></i>Big number on top</button>` : ''}</div></div>`;
+}
+// the unit as icons: no unit, the riyal sign, $, €, %, or anything typed in Other
+const CH_UNITS = [['', '<i class="ti ti-circle-off"></i>', 'No unit'], ['SAR', '<span class="ch-ri">\u20C1</span>', 'Saudi riyal'], ['$', '$', 'US dollar'], ['€', '€', 'Euro'], ['%', '%', 'Percent']];
+function chUnitPick(b, cls) {
+  const cur = chUnitNorm(b.unit), pre = CH_UNITS.some(([u]) => chUnitNorm(u) === cur);
+  return `<div class="ch-units" title="Unit shown with every number">${CH_UNITS.map(([u, ic, t]) => `<button type="button" class="${cls}${chUnitNorm(u) === cur ? ' on' : ''}" data-u="${u}" title="${t}">${ic}</button>`).join('')}${cls === 'ch-u' ? `<input class="ch-unit" value="${pre ? '' : chEsc(b.unit || '')}" placeholder="Other" maxlength="6" spellcheck="false" title="Any other unit, like users or h">` : ''}</div>`;
 }
 // the type menu: quick picks first, then one family at a time, so it never becomes a wall of charts
 function chMenuHTML(b) {
@@ -6013,6 +6061,8 @@ document.addEventListener('input', e => {
   if (inp.classList.contains('ch-title')) b.ttl = inp.value.slice(0, 80);
   else if (inp.classList.contains('ch-sn')) { b.sn = (b.sn || []).slice(); b.sn[+inp.dataset.s] = inp.value.slice(0, 24); }
   else if (inp.classList.contains('ch-unit')) b.unit = inp.value.slice(0, 6);
+  else if (inp.classList.contains('ch-xt')) { if (inp.value.trim()) b.xt = inp.value.slice(0, 30); else delete b.xt; }
+  else if (inp.classList.contains('ch-yt')) { if (inp.value.trim()) b.yt = inp.value.slice(0, 30); else delete b.yt; }
   else { const row = inp.closest('.ch-row'), i = +row.dataset.i; b.rows = b.rows || []; b.rows[i] = b.rows[i] || ['', '']; b.rows[i][inp.classList.contains('ch-l') ? 0 : +inp.dataset.s] = inp.value; }
   chartSave(w, b);
 }, true);
@@ -6031,6 +6081,8 @@ document.addEventListener('click', e => {
   if (t.classList.contains('ch-sadd')) { const k = chNS(b); b.ns = k + 1; b.sn = (b.sn || []).slice(); if (k === 1 && !b.sn[0]) b.sn[0] = 'Series 1'; b.sn[k] = b.sn[k] || 'Series ' + (k + 1); chartSave(w, b, true); const f = chQ(b, `.ch-row[data-i="0"] .ch-v[data-s="${k + 1}"]`); if (f) f.focus(); return; }
   if (t.classList.contains('ch-sx')) { const s = +t.dataset.s, k = chNS(b); if (k < 2) return; (b.rows || []).forEach(r => r.splice(s + 1, 1)); b.sn = (b.sn || []).slice(); b.sn.splice(s, 1); b.ns = k - 1; chartSave(w, b, true); return; }
   if (t.classList.contains('ch-kpi')) { b.kpi = !b.kpi; chartSave(w, b, true); return; }
+  if (t.classList.contains('ch-u')) { b.unit = t.dataset.u; chartSave(w, b, true); return; }
+  if (t.classList.contains('ch-pct')) { if (chStyle(b) === 'pct') b.cs = b.ct === 'bar' ? (chNS(b) > 1 ? 'stack' : 'group') : 'smooth'; else { b.pcPrev = chStyle(b); b.cs = 'pct'; } chartSave(w, b, true); return; }
   if (t.classList.contains('ch-sk')) { const s = +t.dataset.s; b.sl = (b.sl || []).slice(); b.sl[s] = ((b.sl[s] || (s ? 'line' : 'bar')) === 'bar') ? 'line' : 'bar'; chartSave(w, b, true); return; }
 }, true);
 // flags come from the web; for a picture they are copied in so they show offline too
@@ -6063,21 +6115,23 @@ window.__obxChartSVG = (b, light) => chartSVG(b, light);   // test hook: draws a
 function chPopClose() { const p = document.getElementById('ch-pop'); if (p) p.remove(); document.querySelectorAll('#obx-doc .chartw [data-e].ch-on, #obx-doc .chartw [data-ax].ch-on').forEach(x => x.classList.remove('ch-on')); }
 function chPopOpen(w, b, el) {
   chPopClose(); el.classList.add('ch-on');
-  const ax = el.getAttribute('data-ax'), [ri, si] = ax ? [-1, -1] : el.getAttribute('data-e').split(',').map(Number), isLab = !ax && si === 0;
-  const raw = ax ? (b[ax === 'max' ? 'ymax' : 'ymin'] != null ? String(b[ax === 'max' ? 'ymax' : 'ymin']) : '') : String(((b.rows || [])[ri] || [])[si] || '');
-  const what = ax ? (ax === 'max' ? 'Axis top' : 'Axis bottom') : isLab ? 'Label' : (chSN(b, si - 1) === 'Number' ? 'Value' : chSN(b, si - 1)) + ' · ' + chCut(((b.rows || [])[ri] || [])[0] || '', 18);
+  const ax = el.getAttribute('data-ax'), nm = ax === 'xt' || ax === 'yt', [ri, si] = ax ? [-1, -1] : el.getAttribute('data-e').split(',').map(Number), isLab = nm || (!ax && si === 0);
+  const raw = nm ? (b[ax] != null ? String(b[ax]) : el.getAttribute('data-g') || '') : ax ? (b[ax === 'max' ? 'ymax' : 'ymin'] != null ? String(b[ax === 'max' ? 'ymax' : 'ymin']) : '') : String(((b.rows || [])[ri] || [])[si] || '');
+  const what = nm ? (ax === 'xt' ? 'Name of the bottom (labels)' : 'Name of the side (numbers)') : ax ? (ax === 'max' ? 'Axis top' : 'Axis bottom') : isLab ? 'Label' : (chSN(b, si - 1) === 'Number' ? 'Value' : chSN(b, si - 1)) + ' · ' + chCut(((b.rows || [])[ri] || [])[0] || '', 18);
   const p = document.createElement('div'); p.id = 'ch-pop';
   p.innerHTML = `<div class="cp-h">${chEsc(what)}</div><input class="cp-in" value="${chEsc(raw)}" ${isLab ? 'maxlength="40" spellcheck="false"' : 'inputmode="decimal" maxlength="20"'} placeholder="${ax ? 'Auto' : isLab ? 'Label' : '0'}">`
-    + (isLab ? `<div class="cp-q"><button data-q="dup"><i class="ti ti-copy"></i>Duplicate row</button><button data-q="del" class="cp-del"><i class="ti ti-trash"></i>Remove row</button></div>`
+    + (nm ? `<div class="cp-q"><button data-q="auto"><i class="ti ti-wand"></i>Auto</button><button data-q="hide"><i class="ti ti-eye-off"></i>Hide</button></div>`
+      : isLab ? `<div class="cp-q"><button data-q="dup"><i class="ti ti-copy"></i>Duplicate row</button><button data-q="del" class="cp-del"><i class="ti ti-trash"></i>Remove row</button></div>`
       : ax ? `<div class="cp-q"><button data-q="auto"><i class="ti ti-wand"></i>Auto</button></div>`
-      : `<div class="cp-q"><button data-q="-10">−10%</button><button data-q="+10">+10%</button><button data-q="x2">×2</button><button data-q="half">½</button><button data-q="0">0</button></div>`)
+      : `<div class="cp-q"><button data-q="-10">−10%</button><button data-q="+10">+10%</button><button data-q="x2">×2</button><button data-q="half">½</button><button data-q="0">0</button></div>${chUnitPick(b, 'cp-uu')}`)
     + `<div class="cp-f">Enter saves · Tab next · Esc cancels</div>`;
   document.body.appendChild(p);
   const r = el.getBoundingClientRect(), pw = 236; let x = r.left + r.width / 2 - pw / 2, y = r.bottom + 8; x = Math.max(8, Math.min(innerWidth - pw - 8, x)); if (y + 150 > innerHeight) y = r.top - 158;
   p.style.left = x + 'px'; p.style.top = y + 'px';
   const inp = p.querySelector('.cp-in'); inp.focus(); inp.select();
   const save = v => {
-    if (ax) { const k = ax === 'max' ? 'ymax' : 'ymin'; if (String(v).trim() === '') delete b[k]; else b[k] = chNum(v); }
+    if (nm) { if (v === null) delete b[ax]; else b[ax] = String(v).slice(0, 30); }
+    else if (ax) { const k = ax === 'max' ? 'ymax' : 'ymin'; if (String(v).trim() === '') delete b[k]; else b[k] = chNum(v); }
     else { b.rows = b.rows || []; b.rows[ri] = b.rows[ri] || ['', '']; b.rows[ri][si] = isLab ? String(v).slice(0, 40) : String(v).trim(); }
     chPopClose(); chartSave(w, b, true);
   };
@@ -6087,8 +6141,10 @@ function chPopOpen(w, b, el) {
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); save(inp.value); } else if (e.key === 'Escape') { e.preventDefault(); chPopClose(); } else if (e.key === 'Tab') { e.preventDefault(); next(e.shiftKey); } });
   ['keyup', 'keypress', 'beforeinput', 'input', 'paste', 'cut', 'copy'].forEach(ev => inp.addEventListener(ev, e => e.stopPropagation()));
   p.addEventListener('mousedown', e => e.stopPropagation());
+  p.querySelectorAll('.cp-uu').forEach(btn => btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); b.unit = btn.dataset.u; chPopClose(); chartSave(w, b, true); }));
   p.querySelectorAll('[data-q]').forEach(btn => btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const q = btn.dataset.q, n = chNum(inp.value);
-    if (q === 'auto') return save('');
+    if (q === 'auto') return save(nm ? null : '');
+    if (q === 'hide') return save('');
     if (q === 'del') { b.rows.splice(ri, 1); if (!b.rows.length) b.rows.push(['', '']); chPopClose(); chartSave(w, b, true); return; }
     if (q === 'dup') { b.rows.splice(ri + 1, 0, (b.rows[ri] || ['', '']).slice()); chPopClose(); chartSave(w, b, true); return; }
     const out = q === '-10' ? n * 0.9 : q === '+10' ? n * 1.1 : q === 'x2' ? n * 2 : q === 'half' ? n / 2 : 0; save(String(Math.round(out * 100) / 100)); }));

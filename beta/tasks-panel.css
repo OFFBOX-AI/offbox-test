@@ -6539,3 +6539,16 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 @font-face { font-family: 'Saudi Riyal'; font-display: swap; unicode-range: U+20C1, U+E900; src: url(https://cdn.jsdelivr.net/npm/@emran-alhaddad/saudi-riyal-font@1.1.0/fonts/regular/saudi_riyal.woff2) format('woff2'); }
 /* v723: chart numbers use a wide display font (Archivo, expanded width) */
 @font-face { font-family: 'OBX Num'; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url(https://cdn.jsdelivr.net/npm/@fontsource-variable/archivo@5.3.1/files/archivo-latin-wdth-normal.woff2) format('woff2'); }
+/* v724: unit as icons, 100% switch, axis names */
+.chartw .ch-units, #ch-pop .ch-units { display: inline-flex; align-items: center; gap: 3px; padding: 2px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
+.chartw .ch-units button, #ch-pop .ch-units button { min-width: 28px; height: 26px; padding: 0 7px; border-radius: 6px; border: 0; background: transparent; color: rgba(230,230,230,0.7); font: 600 13px 'IBM Plex Sans', 'Saudi Riyal', sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.chartw .ch-units button:hover, #ch-pop .ch-units button:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.chartw .ch-units button.on, #ch-pop .ch-units button.on { background: #43D9FF; color: #0d1117; }
+.chartw .ch-units .ch-ri, #ch-pop .ch-units .ch-ri { font-family: 'Saudi Riyal', sans-serif; font-size: 15px; line-height: 1; }
+.chartw .ch-units .ch-unit { width: 58px; height: 24px; margin-left: 2px; }
+#ch-pop .ch-units { margin-top: 8px; width: 100%; justify-content: space-between; box-sizing: border-box; }
+.chartw .ch-pct.on { background: rgba(67,217,255,0.16); color: #43D9FF; border-color: rgba(67,217,255,0.5); }
+.chartw .ch-axw { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(230,230,230,0.6); }
+.chartw .ch-axw input { width: 110px; }
+.chartw .ch-svg .ch-axph { opacity: 0; transition: opacity .15s; cursor: text; }
+.chartw:hover .ch-svg .ch-axph { opacity: 1; }
