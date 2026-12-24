@@ -5325,6 +5325,7 @@ const SLASH = [
   ['poll', 'Decision / vote', 'ti-chart-bar', 'Ask the team to vote, then mark the decision (shows in the comments too)'],
   ['image', 'Image', 'ti-photo', 'Upload a picture or take a photo'],
   ['file', 'File', 'ti-paperclip', 'Attach any file (saved to Google Drive)'],
+  ['chart', 'Chart', 'ti-chart-histogram', 'Bar, line or donut chart from a few numbers'],
   ['table', 'Table', 'ti-table', 'Rows and columns'],
   ['quote', 'Quote', 'ti-quote', 'Type " and a space'],
   ['callout', 'Callout', 'ti-info-square-rounded', 'Make it stand out'],
@@ -5515,6 +5516,109 @@ document.addEventListener('click', e => {
   const pb = c.closest('.obx-pb[data-b]'), b = pb && DOC.data && DOC.data.b[pb.dataset.b]; if (!b) return;
   e.preventDefault(); e.stopPropagation(); datePicker(b, null, c);
 }, true);
+// ---- charts in pages: bar, line or donut from a short list of labels and numbers, in the site's colours ----
+const CH_COL = ['#43D9FF', '#48FFA2', '#FFB800', '#A78BFA', '#FF6FB0', '#FF9A3C', '#7DD3FC', '#C4F27A'];
+const chNum = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[,\s]/g, '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))); return isFinite(n) ? n : 0; };
+function chFmt(n, short) {
+  const a = Math.abs(n), sg = n < 0 ? '-' : '';
+  if (short || a >= 100000) { const u = a >= 1e9 ? [1e9, 'B'] : a >= 1e6 ? [1e6, 'M'] : a >= 1e3 ? [1e3, 'K'] : [1, '']; const v = a / u[0]; return sg + (v >= 100 || u[1] === '' ? Math.round(v) : Math.round(v * 10) / 10) + u[1]; }
+  return sg + (Math.round(a * 100) / 100).toLocaleString('en-US');
+}
+function chNice(max) { if (max <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(max))), m = max / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+const chEsc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const chCut = (x, n) => { x = String(x || ''); return x.length > n ? x.slice(0, n - 1) + '…' : x; };
+function chartRows(b) { return (b.rows || []).filter(r => r && (String(r[0] || '').trim() || String(r[1] || '').trim())).map(r => [String(r[0] || '').trim(), chNum(r[1])]); }
+function chartSummary(b) { const rows = chartRows(b); return 'Chart' + (b.ttl ? ': ' + b.ttl : '') + (rows.length ? ' (' + rows.map(r => (r[0] || '?') + ' ' + chFmt(r[1])).join(', ') + ')' : ''); }
+// light = the export look (white paper), otherwise the page's dark look
+function chartSVG(b, light) {
+  const rows = chartRows(b), W = 640, H = 300, ink = light ? '#191919' : '#E6E6E6', sub = light ? '#666' : 'rgba(230,230,230,0.5)', grid = light ? '#E4E4E4' : 'rgba(230,230,230,0.09)', font = "font-family=\"IBM Plex Sans, Arial, sans-serif\"";
+  if (!rows.length) return `<svg viewBox="0 0 ${W} 120" xmlns="http://www.w3.org/2000/svg" ${font}><text x="${W / 2}" y="64" text-anchor="middle" font-size="14" fill="${sub}">Add a label and a number to draw the chart</text></svg>`;
+  const ct = b.ct || 'bar';
+  if (ct === 'donut') {
+    const pos = rows.map(r => [r[0], Math.max(0, r[1])]), tot = pos.reduce((a, r) => a + r[1], 0) || 1, cx = 150, cy = 150, R = 118, r0 = 74;
+    let a0 = -Math.PI / 2, arcs = '';
+    pos.forEach((r, i) => {
+      const fr = r[1] / tot; if (fr <= 0) return; const a1 = a0 + fr * Math.PI * 2, gap = pos.length > 1 ? 0.012 : 0, s0 = a0 + gap, s1 = a1 - gap, big = s1 - s0 > Math.PI ? 1 : 0, c = CH_COL[i % CH_COL.length];
+      if (fr >= 0.9999) arcs += `<circle cx="${cx}" cy="${cy}" r="${(R + r0) / 2}" fill="none" stroke="${c}" stroke-width="${R - r0}"/>`;
+      else { const P = (rr, a) => (cx + rr * Math.cos(a)).toFixed(2) + ' ' + (cy + rr * Math.sin(a)).toFixed(2);
+        arcs += `<path d="M ${P(R, s0)} A ${R} ${R} 0 ${big} 1 ${P(R, s1)} L ${P(r0, s1)} A ${r0} ${r0} 0 ${big} 0 ${P(r0, s0)} Z" fill="${c}"/>`; }
+      a0 = a1;
+    });
+    const lg = pos.slice(0, 8).map((r, i) => { const y = 44 + i * 30 + (8 - Math.min(8, pos.length)) * 15; return `<rect x="330" y="${y - 11}" width="12" height="12" rx="3" fill="${CH_COL[i % CH_COL.length]}"/><text x="352" y="${y}" font-size="14" fill="${ink}">${chEsc(chCut(r[0] || '—', 22))}</text><text x="612" y="${y}" font-size="14" fill="${ink}" text-anchor="end" font-weight="600">${chFmt(r[1])}<tspan fill="${sub}" font-weight="400" dx="8">${Math.round(r[1] * 100 / tot)}%</tspan></text>`; }).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" ${font}>${arcs}<text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="26" font-weight="700" fill="${ink}">${chFmt(tot === 1 && !pos.some(r => r[1]) ? 0 : tot, true)}</text><text x="${cx}" y="${cy + 20}" text-anchor="middle" font-size="12" fill="${sub}" letter-spacing="1">TOTAL</text>${lg}${pos.length > 8 ? `<text x="352" y="${H - 8}" font-size="12" fill="${sub}">+${pos.length - 8} more</text>` : ''}</svg>`;
+  }
+  const vals = rows.map(r => r[1]), mx = Math.max(0, ...vals), mn = Math.min(0, ...vals), L = 52, Rr = 12, T = 26, B = 40, pw = W - L - Rr, ph = H - T - B;
+  const top = chNice(mx), bot = mn < 0 ? -chNice(-mn) : 0, span = (top - bot) || 1, Y = v => T + ph - (v - bot) / span * ph;
+  let g = ''; for (let i = 0; i <= 4; i++) { const v = bot + span * i / 4, y = Y(v).toFixed(1); g += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="${grid}" stroke-width="1"/><text x="${L - 8}" y="${+y + 4}" text-anchor="end" font-size="11" fill="${sub}">${chFmt(v, true)}</text>`; }
+  const n = rows.length, slot = pw / n, lab = (x, t) => `<text x="${x.toFixed(1)}" y="${H - B + 20}" text-anchor="middle" font-size="12" fill="${sub}">${chEsc(chCut(t, n > 8 ? 6 : n > 5 ? 10 : 14))}</text>`;
+  const showVal = n <= 12;
+  if (ct === 'line') {
+    const pts = rows.map((r, i) => [L + slot * (i + 0.5), Y(r[1])]), c = CH_COL[0], line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const area = line + ` L ${pts[pts.length - 1][0].toFixed(1)} ${Y(Math.max(bot, 0)).toFixed(1)} L ${pts[0][0].toFixed(1)} ${Y(Math.max(bot, 0)).toFixed(1)} Z`, gid = 'chg' + Math.random().toString(36).slice(2, 8);
+    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" ${font}><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${light ? 0.22 : 0.28}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>${g}<path d="${area}" fill="url(#${gid})"/><path d="${line}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" fill="${light ? '#fff' : '#141414'}" stroke="${c}" stroke-width="2.5"/>${showVal ? `<text x="${p[0].toFixed(1)}" y="${(p[1] - 11).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="600" fill="${ink}">${chFmt(rows[i][1])}</text>` : ''}${lab(p[0], rows[i][0])}`).join('')}</svg>`;
+  }
+  const bw = Math.min(64, slot * 0.58), z = Y(0);
+  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" ${font}>${g}${rows.map((r, i) => { const x = L + slot * (i + 0.5), y = Y(r[1]), h = Math.abs(z - y), yy = Math.min(y, z), c = CH_COL[0];
+    return `<rect x="${(x - bw / 2).toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(h, r[1] ? 1 : 0).toFixed(1)}" rx="3" fill="${c}" fill-opacity="${light ? 1 : 0.9}"/>${showVal ? `<text x="${x.toFixed(1)}" y="${(r[1] >= 0 ? yy - 7 : yy + h + 15).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="600" fill="${ink}">${chFmt(r[1])}</text>` : ''}${lab(x, r[0])}`; }).join('')}<line x1="${L}" x2="${W - Rr}" y1="${z.toFixed(1)}" y2="${z.toFixed(1)}" stroke="${light ? '#999' : 'rgba(230,230,230,0.3)'}" stroke-width="1"/></svg>`;
+}
+function chartDataHTML(b) {
+  const rows = b.rows && b.rows.length ? b.rows : [['', '']];
+  return `<div class="ch-data"><div class="ch-dh"><span>Label</span><span>Number</span></div>${rows.map((r, i) => `<div class="ch-row" data-i="${i}"><input class="ch-l" value="${chEsc(r[0] || '')}" placeholder="Label" maxlength="40" spellcheck="false"><input class="ch-v" value="${chEsc(r[1] || '')}" placeholder="0" inputmode="decimal" maxlength="20"><button type="button" class="ch-x" title="Remove this row"><i class="ti ti-x"></i></button></div>`).join('')}<button type="button" class="ch-add"><i class="ti ti-plus"></i>Add a row</button></div>`;
+}
+function chartBlockHTML(b) {
+  const open = DOC.chOpen === b.id, ct = b.ct || 'bar';
+  return `<div class="chartw${open ? ' open' : ''}" ${NE} data-ch="${esc(b.id)}"><div class="ch-head"><input class="ch-title" value="${chEsc(b.ttl || '')}" placeholder="Chart title" maxlength="80" spellcheck="false"><div class="ch-types">${[['bar', 'ti-chart-bar', 'Bar'], ['line', 'ti-chart-line', 'Line'], ['donut', 'ti-chart-donut', 'Donut']].map(([k, ic, n]) => `<button type="button" data-ct="${k}" class="${ct === k ? 'on' : ''}" title="${n} chart"><i class="ti ${ic}"></i>${n}</button>`).join('')}</div><button type="button" class="ch-edit${open ? ' on' : ''}" title="Edit the numbers"><i class="ti ti-table"></i>${open ? 'Done' : 'Edit data'}</button></div><div class="ch-svg">${chartSVG(b)}</div>${open ? chartDataHTML(b) : ''}</div>`;
+}
+// keep the block, its saved text (what Notion shows) and the picture in step; only the picture is redrawn while typing
+function chartBlock(el) { const w = el && el.closest && el.closest('#obx-doc .chartw'); const b = w && DOC.data && DOC.data.b[w.dataset.ch]; return b ? [w, b] : [null, null]; }
+function chartSave(w, b, redrawAll) {
+  b.t = chartSummary(b); touch(b.id);
+  if (redrawAll) { const pb = w.closest('.obx-pb'); renderBlockAt(b.id); return pb; }
+  const sv = w.querySelector('.ch-svg'); if (sv) sv.innerHTML = chartSVG(b);
+}
+['keydown', 'keyup', 'keypress', 'beforeinput', 'paste', 'cut', 'copy'].forEach(ev => document.addEventListener(ev, e => {
+  if (!(e.target && e.target.closest && e.target.closest('#obx-doc .chartw input'))) return;
+  e.stopPropagation();   // typing in a chart's boxes never reaches the page editor (no lines deleted or split)
+  if (ev !== 'keydown') return;
+  const inp = e.target, [w, b] = chartBlock(inp); if (!b) return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (inp.classList.contains('ch-title')) { const f = w.querySelector('.ch-l'); if (f) f.focus(); else { DOC.chOpen = b.id; renderBlockAt(b.id); const g = document.querySelector(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] .ch-l`); if (g) g.focus(); } return; }
+    const row = inp.closest('.ch-row'), i = row ? +row.dataset.i : -1;
+    if (inp.classList.contains('ch-l')) { const v = row.querySelector('.ch-v'); if (v) { v.focus(); v.select(); } return; }
+    // Enter on a number: next row's label, or a new row at the end
+    if (i === (b.rows || []).length - 1) { b.rows.push(['', '']); chartSave(w, b, true); }
+    const nx = document.querySelector(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] .ch-row[data-i="${i + 1}"] .ch-l`); if (nx) nx.focus();
+  }
+  if (e.key === 'Escape') { e.preventDefault(); DOC.chOpen = null; renderBlockAt(b.id); }
+}, true));
+document.addEventListener('input', e => {
+  if (!(e.target && e.target.closest && e.target.closest('#obx-doc .chartw input'))) return;
+  e.stopPropagation();
+  const inp = e.target, [w, b] = chartBlock(inp); if (!b) return;
+  if (inp.classList.contains('ch-title')) b.ttl = inp.value.slice(0, 80);
+  else { const row = inp.closest('.ch-row'), i = +row.dataset.i; b.rows = b.rows || []; b.rows[i] = b.rows[i] || ['', '']; b.rows[i][inp.classList.contains('ch-l') ? 0 : 1] = inp.value; }
+  chartSave(w, b);
+}, true);
+document.addEventListener('click', e => {
+  const t = e.target && e.target.closest && e.target.closest('#obx-doc .chartw button'); if (!t) return;
+  const [w, b] = chartBlock(t); if (!b) return; e.preventDefault(); e.stopPropagation();
+  if (t.dataset.ct) { if (b.ct === t.dataset.ct) return; b.ct = t.dataset.ct; w.querySelectorAll('.ch-types button').forEach(x => x.classList.toggle('on', x === t)); const sv = w.querySelector('.ch-svg'); if (sv) { sv.classList.remove('swap'); void sv.offsetWidth; sv.classList.add('swap'); } chartSave(w, b); return; }
+  if (t.classList.contains('ch-edit')) { DOC.chOpen = DOC.chOpen === b.id ? null : b.id; renderBlockAt(b.id); if (DOC.chOpen) { const f = document.querySelector(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] .ch-v`); if (f) f.focus(); } return; }
+  if (t.classList.contains('ch-add')) { b.rows = b.rows || []; b.rows.push(['', '']); chartSave(w, b, true); const all = document.querySelectorAll(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] .ch-l`); if (all.length) all[all.length - 1].focus(); return; }
+  if (t.classList.contains('ch-x')) { const i = +t.closest('.ch-row').dataset.i; b.rows.splice(i, 1); if (!b.rows.length) b.rows.push(['', '']); chartSave(w, b, true); return; }
+}, true);
+// the export gets the chart as a picture (works in PDF, Word and web page)
+async function chartPNG(b) {
+  try {
+    const svg = chartSVG(b, true), m = /viewBox="0 0 (\d+) (\d+)"/.exec(svg), W = +(m ? m[1] : 640), H = +(m ? m[2] : 300), k = 2;
+    const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
+    const c = document.createElement('canvas'); c.width = W * k; c.height = (H + (b.ttl ? 34 : 0)) * k; const x = c.getContext('2d'); x.scale(k, k);
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H + 40);
+    if (b.ttl) { x.fillStyle = '#191919'; x.font = '600 15px "IBM Plex Sans", Arial, sans-serif'; x.fillText(String(b.ttl).slice(0, 80), 4, 20); }
+    x.drawImage(img, 0, b.ttl ? 34 : 0, W, H); return c.toDataURL('image/png');
+  } catch (e) { return ''; }
+}
 function taskChipHtml(id, name) { const t = find(id); return `<span class="tlink" data-tk="${esc(id)}" contenteditable="false"><i class="ti ti-file-text"></i>${esc(t ? t.name : name || 'Task')}</span>`; }
 // ---- link buttons: every link in a page shows as a short named button (Google files get their real product icon) ----
 const GIC = 'https://ssl.gstatic.com/images/branding/product/2x/';
@@ -6111,6 +6215,7 @@ function ceToMd() {
       case 'callout': return '!> ' + (b.em || '💡') + ' ' + t;
       case 'code': return '```\n' + (b.t || '') + '\n```';
       case 'divider': return '---';
+      case 'chart': { const rows = chartRows(b); return (b.ttl ? '**' + b.ttl + '**\n\n' : '') + ['| Label | Number |', '| --- | --- |', ...rows.map(r => '| ' + String(r[0] || '').replace(/\|/g, '/') + ' | ' + chFmt(r[1]) + ' |')].join('\n'); }
       case 'table': { const rows = (b.rows || []).map(r => '| ' + r.map(c => ceInlineMd(c).replace(/\|/g, '/').replace(/\n/g, ' ')).join(' | ') + ' |'); if (!rows.length) return ''; return [rows[0], '|' + ' --- |'.repeat((b.rows[0] || []).length), ...rows.slice(1)].join('\n'); }
       default: return t;
     }
@@ -6466,6 +6571,7 @@ function blockInner(b, num) {
     }
     case 'image': return `<div class="imgw" ${NE}>${b.img ? `<span class="imgbox"><img data-img="${esc(b.img)}" alt="" draggable="false"><i class="imgrs ir-r" data-e="r" title="Drag: width, one grid square at a time"></i><i class="imgrs ir-b" data-e="b" title="Drag: height, one grid square at a time"></i><i class="imgrs ir-c" data-e="c" title="Drag: size, one grid square at a time"></i></span>` : '<div class="imgph">Image</div>'}</div>`;
     case 'file': return fileHTML(b);
+    case 'chart': return chartBlockHTML(b);
     case 'raw': return `<div class="raw" ${NE}>${b.html || ''}<span class="rawtag"><i class="ti ti-brand-notion"></i>Edit this part in Notion</span></div>`;
     default: return tx();
   }
@@ -6953,7 +7059,7 @@ function onDocKey(e) {
       else { removeBlock(prevId); renderDoc(); focusBlock(b.id, 'start'); }
       return;
     }
-    if (prev.k === 'raw' || prev.k === 'table' || prev.k === 'code') { if (!plainOf(b.t)) { removeBlock(b.id); renderDoc(); focusBlock(prevId, 'end'); } return; }
+    if (prev.k === 'raw' || prev.k === 'table' || prev.k === 'code' || prev.k === 'chart') { if (!plainOf(b.t)) { removeBlock(b.id); renderDoc(); focusBlock(prevId, 'end'); } return; }
     if (hiddenSet(docList()).has(prevId)) {   /* the line above is folded inside a closed toggle: join this line onto the toggle's title */
       const list = docList(), hid = hiddenSet(list); let j = list.findIndex(x => x.id === prevId); while (j > 0 && hid.has(list[j].id)) j--;
       const tg = list[j]; if (!tg || !DOC_TEXT.has(tg.k)) return;
@@ -7403,15 +7509,17 @@ function slashPick() {
     pollForm(el, (pid, q, opts) => { const bb = (DOC.data && DOC.data.b[b.id]) || b; if (DOC.data && !DOC.data.b[b.id]) { DOC.data.b[b.id] = bb; if (!DOC.data.order.includes(b.id)) DOC.data.order.push(b.id); } bb.k = 'callout'; bb.em = '🗳️'; bb.t = esc('Decision: ' + q + ' (' + opts.join(' / ') + ')'); bb.poll = pid; touch(bb.id); renderDoc(); addComment(DOC.id || CM.id, '🗳️ ' + q + '\n' + opts.map(o => '- ' + o).join('\n'), 'comment', { pollId: pid }); });
     return;
   }
-  if (k === 'divider' || k === 'table' || k === 'pagebreak') {
+  if (k === 'divider' || k === 'table' || k === 'pagebreak' || k === 'chart') {
     const empty = !plainOf(b.t) && b.k === 'paragraph';
     let target = b;
-    if (empty) { b.k = k; b.t = ''; if (k === 'table') { b.rows = [['', ''], ['', ''], ['', '']]; b.hdr = true; } touch(b.id); }
-    else { target = newBlock(k, '', k === 'table' ? { rows: [['', ''], ['', ''], ['', '']], hdr: true } : {}); touch(b.id); insertAfter(b.id, target); }
+    const CH0 = () => ({ ct: 'bar', ttl: '', rows: [['Jan', '120'], ['Feb', '180'], ['Mar', '150'], ['Apr', '240']] });
+    if (empty) { b.k = k; b.t = ''; if (k === 'table') { b.rows = [['', ''], ['', ''], ['', '']]; b.hdr = true; } if (k === 'chart') { Object.assign(b, CH0()); b.t = chartSummary(b); } touch(b.id); }
+    else { target = newBlock(k, '', k === 'table' ? { rows: [['', ''], ['', ''], ['', '']], hdr: true } : k === 'chart' ? CH0() : {}); if (k === 'chart') target.t = chartSummary(target); touch(b.id); insertAfter(b.id, target); }
+    if (k === 'chart') DOC.chOpen = target.id;   // a new chart opens with its numbers ready to edit
     const nx = DOC.data.b[DOC.data.order[idx(target.id) + 1]];
     let tail = nx && nx.k === 'paragraph' && !plainOf(nx.t) ? nx : null; if (!tail) { tail = newBlock('paragraph'); insertAfter(target.id, tail); }
     renderDoc();
-    if (k === 'table') { const c = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(target.id)}"] .cell`); if (c) placeCaret(c, 0); } else focusBlock(tail.id, 'start');
+    if (k === 'table') { const c = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(target.id)}"] .cell`); if (c) placeCaret(c, 0); } else if (k === 'chart') { const c = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(target.id)}"] .ch-title`); if (c) c.focus(); } else focusBlock(tail.id, 'start');
     return;
   }
   if (/^toggle_h/.test(k)) { b.k = 'toggle'; b.lv = +k.slice(-1); } else { b.k = k; if (k === 'toggle') delete b.lv; }
@@ -8436,6 +8544,7 @@ async function expBlocksHTML(list) {
       case 'table': { const rows = b.rows || []; out += `<table${pad}>${rows.map((r, ri) => `<tr>${r.map(c => ri === 0 && b.hdr ? `<th>${expDates(c || '')}</th>` : `<td>${expDates(c || '')}</td>`).join('')}</tr>`).join('')}</table>`; break; }
       case 'task': { const tk = find(b.task); out += `<div class="sub"${pad}><span class="st">${expEsc(tk ? bucket(tk.status).toUpperCase() : 'TASK')}</span>${expEsc(tk ? tk.name : b.name || 'Task')}</div>`; break; }
       case 'image': { const d = b.img ? await imgData(b.img) : null; let src = d && d.src; if (src && src.startsWith('blob:')) src = await blobToData(src); if (src) out += `<figure${pad}><img src="${src}" alt="" style="${b.sz ? `width:${Math.round(b.sz * 100)}%;` : ''}${b.cols && b.rows ? `aspect-ratio:${b.cols}/${b.rows};object-fit:cover;` : ''}"></figure>`; break; }
+      case 'chart': { const png = await chartPNG(b); if (png) out += `<figure class="chart"${pad}><img src="${png}" alt="${expEsc(b.ttl || 'Chart')}" style="width:100%;max-width:640px;border:0"></figure>`; break; }
       case 'file': out += `<div class="file"${pad}><span class="fi">FILE</span><a href="${expEsc(b.url || '#')}">${expEsc(b.name || 'File')}</a><span class="fsz">${expEsc([fileSize(b.size), b.url ? 'Google Drive' : 'uploading'].filter(Boolean).join(' · '))}</span></div>`; break;
       case 'raw': out += `<div class="raw"${pad}>${b.html || ''}</div>`; break;
       default: out += plainOf(t) ? `<p${pad}>${t}</p>` : '<p class="sp">&nbsp;</p>';

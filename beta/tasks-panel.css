@@ -6383,3 +6383,34 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-doc .dchip .dl { position: absolute; left: 50%; bottom: calc(100% + 6px); max-width: none; margin: 0; padding: 4px 8px; border-radius: 5px; transform: translate(-50%, 3px); opacity: 0; pointer-events: none;
   background: #1f2024; border: 1px solid rgba(230,230,230,0.16); box-shadow: 0 8px 20px rgba(0,0,0,0.5); font: 600 11px 'IBM Plex Sans', system-ui, sans-serif; transition: opacity .14s ease, transform .14s ease; z-index: 5; }
 #obx-doc .dchip:hover .dl { max-width: none; margin: 0; opacity: 1; transform: translate(-50%, 0); }
+
+/* v700: chart block in pages (bar, line, donut) */
+.obx-pb.k-chart::before { display: none; }
+.obx-pb .chartw { flex: 1; min-width: 0; margin: 6px 0 10px; padding: 14px 16px 12px; border-radius: 14px; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08); }
+.chartw .ch-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.chartw .ch-title { flex: 1; min-width: 140px; background: none; border: 0; outline: 0; color: #f1f1f1; font: 600 16px/1.3 inherit; font-family: inherit; padding: 4px 2px; border-bottom: 1px solid transparent; }
+.chartw .ch-title:focus { border-bottom-color: rgba(67,217,255,0.5); }
+.chartw .ch-title::placeholder { color: rgba(230,230,230,0.3); }
+.chartw .ch-types { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.06); }
+.chartw button { font-family: inherit; cursor: pointer; }
+.chartw .ch-types button, .chartw .ch-edit { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: rgba(230,230,230,0.6); font-size: 12.5px; font-weight: 600; padding: 5px 10px; border-radius: 7px; transition: background .15s, color .15s; }
+.chartw .ch-types button i, .chartw .ch-edit i { font-size: 15px; }
+.chartw .ch-types button:hover, .chartw .ch-edit:hover { color: #fff; background: rgba(255,255,255,0.06); }
+.chartw .ch-types button.on { color: #0d0f11; background: #43D9FF; }
+.chartw .ch-edit { border: 1px solid rgba(255,255,255,0.1); }
+.chartw .ch-edit.on { color: #0d0f11; background: #48FFA2; border-color: #48FFA2; }
+.chartw .ch-svg { width: 100%; max-width: 720px; }
+.chartw .ch-svg svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chartw .ch-svg.swap svg { animation: chSwap .35s ease; }
+@keyframes chSwap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.chartw .ch-data { margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.1); max-width: 460px; }
+.chartw .ch-dh, .chartw .ch-row { display: grid; grid-template-columns: 1fr 120px 28px; gap: 6px; align-items: center; }
+.chartw .ch-dh { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: rgba(230,230,230,0.4); padding: 0 4px 4px; }
+.chartw .ch-row { margin-bottom: 5px; }
+.chartw .ch-row input { width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; color: #eee; font: 14px inherit; font-family: inherit; padding: 7px 9px; outline: 0; }
+.chartw .ch-row input:focus { border-color: #43D9FF; background: rgba(67,217,255,0.06); }
+.chartw .ch-row .ch-v { text-align: right; font-variant-numeric: tabular-nums; }
+.chartw .ch-x { border: 0; background: none; color: rgba(230,230,230,0.35); border-radius: 6px; height: 28px; }
+.chartw .ch-x:hover { color: #ff6b6b; background: rgba(255,107,107,0.1); }
+.chartw .ch-add { margin-top: 4px; display: inline-flex; align-items: center; gap: 6px; border: 1px dashed rgba(255,255,255,0.16); background: none; color: rgba(230,230,230,0.65); border-radius: 8px; padding: 6px 12px; font-size: 13px; }
+.chartw .ch-add:hover { color: #48FFA2; border-color: #48FFA2; }
