@@ -475,7 +475,11 @@ function listenTasks(opts, apply, onErr) {
   // or no pillars and objectives at all, read the full list again instead of showing a broken tree
   getDocsFromCache(qOpen).then(s => {
     const n0 = Number(LS.get('obx_tsk_n', 0)) || 0, tops = s.docs.filter(d => { const l = Number((d.data() || {}).level); return l === 0 || l === 1; }).length;
-    if (!s.size || tops < 3 || (n0 && s.size < n0 * 0.9)) return full();
+    // a task whose parent is not in the local copy means the copy is missing tasks: read everything again (at most once a day for this reason)
+    const ids = new Set(s.docs.map(d => d.id)), orph = s.docs.filter(d => { const p = (d.data() || {}).parentId; return p && !ids.has(p) && !/^p:/.test(p); }).length;
+    const orphOk = orph && LS.get('obx_tsk_orph', '') !== todayStr();
+    if (orphOk) LS.set('obx_tsk_orph', todayStr());
+    if (!s.size || tops < 3 || (n0 && s.size < n0 * 0.9) || orphOk) return full();
     seed(s); scheduleRender(); start();
   }).catch(full);
 }
