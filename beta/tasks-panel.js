@@ -5519,7 +5519,11 @@ document.addEventListener('click', e => {
 // ---- charts in pages: 12 types from a short table of labels and numbers (one or more series), in the site's colours ----
 const CH_COL = ['#43D9FF', '#48FFA2', '#FFB800', '#A78BFA', '#FF6FB0', '#FF9A3C', '#7DD3FC', '#C4F27A'];
 const CH_TYPES = [['bar', 'ti-chart-bar', 'Bar', 'Compare amounts'], ['line', 'ti-chart-line', 'Line', 'Trend over time'], ['area', 'ti-chart-area-line', 'Area', 'Trend with volume'], ['pie', 'ti-chart-pie', 'Pie', 'Parts of a whole'], ['donut', 'ti-chart-donut', 'Donut', 'Parts with a total'], ['gauge', 'ti-gauge', 'Gauge', 'Half ring split'], ['hbar', 'ti-sort-descending', 'Ranking', 'Top items, sorted'], ['funnel', 'ti-filter', 'Funnel', 'Steps and drop off'], ['progress', 'ti-progress', 'Progress', 'Each item to a goal'], ['split', 'ti-arrows-diff', 'Split', 'This versus that'], ['radar', 'ti-chart-radar', 'Radar', 'Strengths on axes'], ['heatmap', 'ti-layout-grid', 'Heatmap', 'Busy times, grids']];
-const CH_MULTI = new Set(['bar', 'line', 'area', 'radar', 'heatmap']);   // types that draw more than one series
+const CH_MULTI = new Set(['bar', 'line', 'area', 'radar', 'heatmap']);
+const CH_STYLES = { bar: [['group', 'Side by side'], ['stack', 'Stacked']], line: [['straight', 'Straight'], ['smooth', 'Smooth']], area: [['straight', 'Straight'], ['smooth', 'Smooth']], funnel: [['area', 'Flow'], ['cards', 'Step cards'], ['rows', 'Drop-off rows'], ['classic', 'Classic']] };
+const chStyle = b => { const st = CH_STYLES[b.ct || 'bar']; return st ? (st.find(x => x[0] === b.cs) || st[0])[0] : ''; };
+// a smooth curve through the points (gentle, never overshoots far)
+function chSmooth(pts) { if (pts.length < 3) return pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' '); let d = 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1); for (let i = 0; i < pts.length - 1; i++) { const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2, t = 0.18; d += ` C ${(p1[0] + (p2[0] - p0[0]) * t).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) * t).toFixed(1)}, ${(p2[0] - (p3[0] - p1[0]) * t).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) * t).toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`; } return d; }   // types that draw more than one series
 const chNum = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[,\s]/g, '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))); return isFinite(n) ? n : 0; };
 function chFmt(n, short) {
   const a = Math.abs(n), sg = n < 0 ? '-' : '';
@@ -5574,6 +5578,29 @@ function chartSVG(b, light) {
     return svg(H, srt.map((r, i) => { const y = 8 + i * rh, w = Math.max(r[1] ? 2 : 0, Math.abs(r[1]) / mxv * bw);
       return txt(LW - 12, y + rh / 2 + 5, chEsc(chCut(r[0] || '—', 20)), `text-anchor="end" font-size="13" fill="${ink}"`) + `<rect x="${LW}" y="${y + 7}" width="${bw}" height="${rh - 14}" rx="5" fill="${grid}"/><rect x="${LW}" y="${y + 7}" width="${w.toFixed(1)}" height="${rh - 14}" rx="5" fill="${col(0)}" fill-opacity="${i ? 0.75 : 1}"/>` + `<text x="${W - 4}" y="${y + rh / 2 + 5}" text-anchor="end" font-size="13" font-weight="600" fill="${ink}">${F(r[1])}<tspan fill="${sub}" font-weight="400" dx="8">${Math.round(Math.max(0, r[1]) * 100 / tot)}%</tspan></text>`; }).join(''));
   }
+  if (ct === 'funnel' && chStyle(b) === 'cards') {
+    const n = rows.length, gap = 40, cw = (W - gap * (n - 1)) / n, top0 = rows[0][1] || 1; H = 176;
+    rows.forEach((r, i) => { const x = i * (cw + gap), c = col(i), pct = Math.max(0, r[1]) / top0;
+      body += `<rect x="${(x + 0.5).toFixed(1)}" y="10.5" width="${(cw - 1).toFixed(1)}" height="150" rx="12" fill="${light ? '#f6f7f8' : 'rgba(255,255,255,0.04)'}" stroke="${light ? '#e2e4e7' : 'rgba(255,255,255,0.09)'}"/><rect x="${(x + 14).toFixed(1)}" y="10" width="${(cw - 28).toFixed(1)}" height="3" rx="1.5" fill="${c}"/>`
+        + txt(x + 14, 42, `STEP ${i + 1}`, `font-size="11" font-weight="600" fill="${sub}" letter-spacing=".5"`) + txt(x + 14, 61, chEsc(chCut(r[0] || '—', 16)), `font-size="13" font-weight="600" fill="${ink}"`) + txt(x + 14, 98, F(r[1], n > 4), `font-size="${n > 4 ? 18 : 23}" font-weight="700" fill="${ink}"`)
+        + `<rect x="${(x + 14).toFixed(1)}" y="116" width="${(cw - 28).toFixed(1)}" height="7" rx="3.5" fill="${grid}"/><rect x="${(x + 14).toFixed(1)}" y="116" width="${Math.max(4, (cw - 28) * pct).toFixed(1)}" height="7" rx="3.5" fill="${c}"/>` + txt(x + 14, 143, `${Math.round(pct * 100)}% of start`, `font-size="11.5" fill="${sub}"`);
+      if (i) { const ax = x - gap / 2, k = rows[i - 1][1] ? Math.round(r[1] * 100 / rows[i - 1][1]) : 0; body += `<path d="M ${ax - 5} 66 L ${ax + 3} 72 L ${ax - 5} 78" fill="none" stroke="${sub}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="${ax - 19}" y="86" width="38" height="20" rx="10" fill="${RED}" fill-opacity="0.14" stroke="${RED}" stroke-opacity="0.45"/>` + txt(ax, 100, `−${100 - k}%`, `text-anchor="middle" font-size="10.5" font-weight="700" fill="${RED}"`); } });
+    return svg(H, body);
+  }
+  if (ct === 'funnel' && chStyle(b) === 'rows') {
+    const n = rows.length, rh = 58, L = 96, bw = W - L - 4, top0 = rows[0][1] || 1, pid = 'hz' + Math.random().toString(36).slice(2, 7); H = n * rh + 4;
+    body = `<defs><pattern id="${pid}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="${RED}" fill-opacity="0.12"/><rect width="3" height="7" fill="${RED}" fill-opacity="0.4"/></pattern></defs>`;
+    rows.forEach((r, i) => { const y = 4 + i * rh, c = col(i), w = Math.max(4, Math.max(0, r[1]) / top0 * bw), pw = i ? Math.max(0, rows[i - 1][1]) / top0 * bw : w;
+      body += txt(0, y + 24, Math.round(Math.max(0, r[1]) * 100 / top0) + '%', `font-size="22" font-weight="700" fill="${c}"`) + txt(0, y + 42, 'of start', `font-size="11" fill="${sub}"`) + txt(L, y + 13, chEsc(chCut(r[0] || '—', 30)), `font-size="13" font-weight="600" fill="${ink}"`)
+        + `<text x="${W - 4}" y="${y + 13}" text-anchor="end" font-size="13" font-weight="700" fill="${ink}">${F(r[1])}${i ? `<tspan fill="${RED}" font-weight="600" dx="10">−${F(rows[i - 1][1] - r[1])}</tspan>` : ''}</text><rect x="${L}" y="${y + 22}" width="${bw}" height="22" rx="6" fill="${grid}"/>`
+        + (i ? `<rect x="${L}" y="${y + 22}" width="${Math.min(bw, pw).toFixed(1)}" height="22" rx="6" fill="url(#${pid})"/>` : '') + `<rect x="${L}" y="${y + 22}" width="${Math.min(bw, w).toFixed(1)}" height="22" rx="6" fill="${c}"/>`; });
+    return svg(H, body);
+  }
+  if (ct === 'funnel' && chStyle(b) === 'classic') {
+    const n = rows.length, rh = 46, cx = 230, maxW = 420, big = Math.max(1, ...rows.map(r => r[1])), top0 = Math.max(1, rows[0][1] || big); H = n * rh + 10;
+    return svg(H, rows.map((r, i) => { const y = 5 + i * rh, w0 = Math.max(76, Math.max(0, r[1]) / big * maxW), nx = rows[i + 1], w1 = nx ? Math.max(76, Math.max(0, nx[1]) / big * maxW) : w0 * 0.92, prev = i ? rows[i - 1][1] : 0, stp = i && prev ? Math.round(r[1] * 100 / prev) : null;
+      return `<path d="M ${(cx - w0 / 2).toFixed(1)} ${y} L ${(cx + w0 / 2).toFixed(1)} ${y} L ${(cx + w1 / 2).toFixed(1)} ${y + rh - 4} L ${(cx - w1 / 2).toFixed(1)} ${y + rh - 4} Z" fill="${col(i)}" fill-opacity="0.88"/>` + txt(cx, y + rh / 2 + 3, F(r[1]), `text-anchor="middle" font-size="14" font-weight="700" fill="#0d0f11"`) + txt(cx + maxW / 2 + 18, y + rh / 2 - 3, chEsc(chCut(r[0] || '—', 18)), `font-size="13" font-weight="600" fill="${ink}"`) + txt(cx + maxW / 2 + 18, y + rh / 2 + 14, i ? Math.round(Math.max(0, r[1]) * 100 / top0) + '% of start' + (stp != null ? ' · ' + stp + '% of last' : '') : 'Start', `font-size="12" fill="${sub}"`); }).join(''));
+  }
   if (ct === 'funnel') {
     // like a sales funnel card: each step a column with its name, big number and the drop; one filled shape stepping down underneath
     const n = rows.length, cw = W / n, top = Math.max(1, rows[0][1] || Math.max(...rows.map(r => r[1]))), AT = 96, AH = 150, AB = AT + AH, hh = v => Math.max(6, Math.max(0, v) / top * AH);
@@ -5625,7 +5652,7 @@ function chartSVG(b, light) {
     return svg(H, body);
   }
   // bar, line and area: one or more series on the same labels
-  const all = rows.flatMap(r => r.slice(1, ns + 1)), mx = Math.max(0, ...all), mn = Math.min(0, ...all), KH = b.kpi ? 70 : 0, LGH = ns > 1 ? 24 : 0, L = 56, Rr = 12, T = 26 + KH + LGH, B = 40, ph = 300 - 26 - B, pw = W - L - Rr;
+  const stack = ct === 'bar' && ns > 1 && chStyle(b) === 'stack', all = stack ? rows.map(r => r.slice(1, ns + 1).reduce((a, v) => a + Math.max(0, v), 0)).concat(rows.flatMap(r => r.slice(1, ns + 1).map(v => Math.min(0, v)))) : rows.flatMap(r => r.slice(1, ns + 1)), mx = Math.max(0, ...all), mn = Math.min(0, ...all), KH = b.kpi ? 70 : 0, LGH = ns > 1 ? 24 : 0, L = 56, Rr = 12, T = 26 + KH + LGH, B = 40, ph = 300 - 26 - B, pw = W - L - Rr;
   H = T + ph + B;
   const step = chNice(Math.max(mx, -mn) / 4) || 1, top = Math.max(step, Math.ceil(mx / step) * step), bot = mn < 0 ? -Math.ceil(-mn / step) * step : 0, span = (top - bot) || 1, Y = v => T + ph - (v - bot) / span * ph, nt = Math.round(span / step);
   if (KH) {   // the big number on top: each series' total, and how the last point moved from the one before
@@ -5641,11 +5668,20 @@ function chartSVG(b, light) {
   if (ct === 'line' || ct === 'area') {
     const ar = ct === 'area', showVal = n <= 12 && ns === 1, base = Y(Math.max(bot, 0));
     for (let s = ns - 1; s >= 0; s--) {
-      const c = col(s), pts = rows.map((r, i) => [L + slot * (i + 0.5), Y(r[s + 1])]), line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' '), gid = 'chg' + s + Math.random().toString(36).slice(2, 7);
+      const c = col(s), pts = rows.map((r, i) => [L + slot * (i + 0.5), Y(r[s + 1])]), line = chStyle(b) === 'smooth' ? chSmooth(pts) : pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' '), gid = 'chg' + s + Math.random().toString(36).slice(2, 7);
       if (ar || s === 0) body += `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${ar ? (ns > 1 ? 0.35 : 0.55) : (light ? 0.22 : 0.28)}"/><stop offset="1" stop-color="${c}" stop-opacity="${ar ? 0.05 : 0}"/></linearGradient></defs><path d="${line} L ${pts[pts.length - 1][0].toFixed(1)} ${base.toFixed(1)} L ${pts[0][0].toFixed(1)} ${base.toFixed(1)} Z" fill="url(#${gid})"/>`;
       body += `<path d="${line}" fill="none" stroke="${c}" stroke-width="${s ? 2 : 2.5}" stroke-linejoin="round" stroke-linecap="round"/>` + pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${s ? 3 : 4}" fill="${bg}" stroke="${c}" stroke-width="2.5"/>` + (showVal ? txt(p[0], p[1] - 11, F(rows[i][1]), `text-anchor="middle" font-size="12" font-weight="600" fill="${ink}"`) : '')).join('');
     }
     body += rows.map((r, i) => lab(L + slot * (i + 0.5), r[0])).join('');
+    return svg(H, body);
+  }
+  if (stack) {
+    const sw = Math.min(64, slot * 0.58), z0 = Y(0);
+    rows.forEach((r, i) => { const cx = L + slot * (i + 0.5); let acc = 0;
+      for (let s = 0; s < ns; s++) { const v = Math.max(0, r[s + 1]); if (!v) continue; const y1 = Y(acc + v), y0 = Y(acc); body += `<rect x="${(cx - sw / 2).toFixed(1)}" y="${y1.toFixed(1)}" width="${sw.toFixed(1)}" height="${Math.max(1, y0 - y1 - (s < ns - 1 ? 1.5 : 0)).toFixed(1)}" rx="${s === ns - 1 || r.slice(s + 2, ns + 1).every(x => !(x > 0)) ? 3 : 0}" fill="${col(s)}" fill-opacity="${light ? 1 : 0.9}"/>`; acc += v; }
+      if (n <= 12) body += txt(cx, Y(acc) - 7, F(acc, true), `text-anchor="middle" font-size="12" font-weight="600" fill="${ink}"`);
+      body += lab(cx, r[0]); });
+    body += `<line x1="${L}" x2="${W - Rr}" y1="${z0.toFixed(1)}" y2="${z0.toFixed(1)}" stroke="${light ? '#999' : 'rgba(230,230,230,0.3)'}" stroke-width="1"/>`;
     return svg(H, body);
   }
   const gw = Math.min(64 * ns, slot * (ns > 1 ? 0.78 : 0.58)), bw = gw / ns, z = Y(0), showVal = n * ns <= 14;
@@ -5664,8 +5700,9 @@ function chartDataHTML(b) {
     <label class="ch-unitw" title="Shown with every number, like $, SAR or %">Unit <input class="ch-unit" value="${chEsc(b.unit || '')}" placeholder="$, SAR, %" maxlength="6" spellcheck="false"></label>${ct === 'bar' || ct === 'line' || ct === 'area' ? `<button type="button" class="ch-kpi${b.kpi ? ' on' : ''}" title="Show the total and the change on top"><i class="ti ti-${b.kpi ? 'check' : 'number'}"></i>Big number on top</button>` : ''}</div></div>`;
 }
 function chartBlockHTML(b) {
-  const open = DOC.chOpen === b.id, ct = b.ct || 'bar', cur = CH_TYPES.find(t => t[0] === ct) || CH_TYPES[0];
-  return `<div class="chartw${open ? ' open' : ''}" ${NE} data-ch="${esc(b.id)}"><div class="ch-head"><input class="ch-title" value="${chEsc(b.ttl || '')}" placeholder="Chart title" maxlength="80" spellcheck="false"><div class="ch-tpick"><button type="button" class="ch-tbtn" title="Change the chart type"><i class="ti ${cur[1]}"></i>${cur[2]}<i class="ti ti-chevron-down ch-chev"></i></button><div class="ch-tmenu">${CH_TYPES.map(([k, ic, n, d]) => `<button type="button" data-ct="${k}" class="${ct === k ? 'on' : ''}"><i class="ti ${ic}"></i><b>${n}</b><small>${d}</small></button>`).join('')}</div></div><button type="button" class="ch-edit${open ? ' on' : ''}" title="Edit the numbers"><i class="ti ti-table"></i>${open ? 'Done' : 'Edit data'}</button></div><div class="ch-svg">${chartSVG(b)}</div>${open ? chartDataHTML(b) : ''}</div>`;
+  const open = DOC.chOpen === b.id, ct = b.ct || 'bar', cur = CH_TYPES.find(t => t[0] === ct) || CH_TYPES[0], st = CH_STYLES[ct], cs = chStyle(b);
+  const menu = `<div class="ch-tmenu"><div class="ch-mh">Type</div><div class="ch-tgrid">${CH_TYPES.map(([k, ic, n, d]) => `<button type="button" data-ct="${k}" class="${ct === k ? 'on' : ''}"><i class="ti ${ic}"></i><b>${n}</b><small>${d}</small></button>`).join('')}</div>${st ? `<div class="ch-mh">Style</div><div class="ch-sgrid">${st.map(([k, n]) => `<button type="button" data-cs="${k}" class="${cs === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}</div>`;
+  return `<div class="chartw${open ? ' open' : ''}" ${NE} data-ch="${esc(b.id)}"><div class="ch-head"><input class="ch-title" value="${chEsc(b.ttl || '')}" placeholder="Chart title" maxlength="80" spellcheck="false"><div class="ch-tpick"><button type="button" class="ch-tbtn" title="Chart type and style: ${cur[2]}"><i class="ti ${cur[1]}"></i><i class="ti ti-chevron-down ch-chev"></i></button>${menu}</div><button type="button" class="ch-edit${open ? ' on' : ''}" title="${open ? 'Done editing' : 'Edit the numbers'}"><i class="ti ti-${open ? 'check' : 'pencil'}"></i></button></div><div class="ch-svg">${chartSVG(b)}</div>${open ? chartDataHTML(b) : ''}</div>`;
 }
 // keep the block, its saved text (what Notion shows) and the picture in step; only the picture is redrawn while typing
 function chartBlock(el) { const w = el && el.closest && el.closest('#obx-doc .chartw'); const b = w && DOC.data && DOC.data.b[w.dataset.ch]; return b ? [w, b] : [null, null]; }
@@ -5708,7 +5745,8 @@ document.addEventListener('click', e => {
   const t = e.target && e.target.closest && e.target.closest('#obx-doc .chartw button'); if (!t) return;
   const [w, b] = chartBlock(t); if (!b) return; e.preventDefault(); e.stopPropagation();
   if (t.classList.contains('ch-tbtn')) { w.classList.toggle('tm-open'); return; }
-  if (t.dataset.ct) { w.classList.remove('tm-open'); if ((b.ct || 'bar') === t.dataset.ct) return; b.ct = t.dataset.ct; chartSave(w, b, true); const ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); return; }
+  if (t.dataset.ct) { if ((b.ct || 'bar') === t.dataset.ct) { w.classList.remove('tm-open'); return; } b.ct = t.dataset.ct; chartSave(w, b, true); const nw = chQ(b, ''), ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); if (nw && CH_STYLES[b.ct]) nw.classList.add('tm-open'); return; }
+  if (t.dataset.cs) { b.cs = t.dataset.cs; chartSave(w, b, true); const nw = chQ(b, ''), ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); if (nw) nw.classList.add('tm-open'); return; }
   if (t.classList.contains('ch-edit')) { DOC.chOpen = DOC.chOpen === b.id ? null : b.id; renderBlockAt(b.id); if (DOC.chOpen) { const f = chQ(b, '.ch-v'); if (f) f.focus(); } return; }
   if (t.classList.contains('ch-add')) { b.rows = b.rows || []; b.rows.push(['', '']); chartSave(w, b, true); const all = document.querySelectorAll(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] .ch-l`); if (all.length) all[all.length - 1].focus(); return; }
   if (t.classList.contains('ch-x')) { const i = +t.closest('.ch-row').dataset.i; b.rows.splice(i, 1); if (!b.rows.length) b.rows.push(['', '']); chartSave(w, b, true); return; }

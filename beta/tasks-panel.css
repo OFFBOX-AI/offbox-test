@@ -6461,3 +6461,21 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .chartw .ch-unitw { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(230,230,230,0.5); margin-left: auto; }
 .chartw .ch-unit { width: 84px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; color: #eee; font: 13px inherit; font-family: inherit; padding: 6px 8px; outline: 0; }
 .chartw .ch-unit:focus { border-color: #43D9FF; }
+/* v706: top right controls: small type and style dropdown, square pen */
+.chartw .ch-head { flex-wrap: nowrap; }
+.chartw .ch-title { flex: 1 1 auto; }
+.chartw .ch-tbtn { height: 30px; padding: 0 7px; gap: 3px; border-radius: 8px; }
+.chartw .ch-tbtn i { font-size: 16px; }
+.chartw .ch-edit, .chartw .ch-edit.on { margin-left: 0; width: 30px; height: 30px; padding: 0; justify-content: center; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); background: rgba(0,0,0,0.28); color: rgba(230,230,230,0.75); }
+.chartw .ch-edit i { font-size: 16px; }
+.chartw .ch-edit:hover { color: #fff; border-color: rgba(255,255,255,0.3); }
+.chartw .ch-edit.on { background: #48FFA2; border-color: #48FFA2; color: #0d0f11; }
+.chartw .ch-tmenu { left: auto; right: 0; width: 440px; display: none; padding: 8px; }
+.chartw.tm-open .ch-tmenu { display: block; }
+.chartw .ch-tgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.chartw .ch-mh { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: rgba(230,230,230,0.4); font-weight: 700; padding: 4px 6px 6px; }
+.chartw .ch-sgrid { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 4px 4px; }
+.chartw .ch-sgrid button { display: inline-flex; border: 1px solid rgba(255,255,255,0.12); background: none; color: rgba(230,230,230,0.75); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 600; }
+.chartw .ch-sgrid button:hover { color: #fff; border-color: rgba(255,255,255,0.3); }
+.chartw .ch-sgrid button.on { background: rgba(67,217,255,0.15); border-color: #43D9FF; color: #43D9FF; }
+.chartw .ch-tmenu .ch-mh + .ch-tgrid + .ch-mh { margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.07); padding-top: 10px; }
