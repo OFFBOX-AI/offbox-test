@@ -6532,3 +6532,8 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .chartw .ch-tbtn.on { border-color: #43D9FF; }
 /* v718: room for the Soon tag */
 .chartw .ch-tmenu button.soon { padding-right: 48px; }
+/* v722: display number font for charts, and the new Saudi riyal sign (U+20C1) */
+@font-face { font-family: 'Barlow Condensed'; font-weight: 500; font-display: swap; src: url(https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.3.1/files/barlow-condensed-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: swap; src: url(https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.3.1/files/barlow-condensed-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url(https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.3.1/files/barlow-condensed-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Saudi Riyal'; font-display: swap; unicode-range: U+20C1, U+E900; src: url(https://cdn.jsdelivr.net/npm/@emran-alhaddad/saudi-riyal-font@1.1.0/fonts/regular/saudi_riyal.woff2) format('woff2'); }

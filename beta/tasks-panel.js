@@ -5660,15 +5660,25 @@ const chNS = b => CH_FIXED[b.ct] ? CH_FIXED[b.ct].length : Math.max(1, Math.min(
 const chSN = (b, s) => (CH_FIXED[b.ct] ? CH_FIXED[b.ct][s] : (b.sn && b.sn[s]) || (s ? 'Series ' + (s + 1) : (b.ns > 1 ? 'Series 1' : 'Number')));
 function chartRows(b) { const k = chNS(b); return (b.rows || []).map((r, oi) => [r, oi]).filter(([r]) => r && r.some((c, i) => i <= k && String(c || '').trim())).map(([r, oi]) => { const a = [String(r[0] || '').trim(), ...Array.from({ length: k }, (_, s) => chNum(r[s + 1]))]; a.oi = oi; return a; }); }
 // a unit like $, SAR or %: money signs go in front, words and % after
-function chUnitFmt(b) { const u = String(b.unit || '').trim().slice(0, 6); if (!u) return (n, sh) => chFmt(n, sh); const pre = /^[$€£¥₹]$/.test(u); return (n, sh) => { const t = chFmt(n, sh), neg = t[0] === '-', a = neg ? t.slice(1) : t; return (neg ? '-' : '') + (pre ? u + a : a + (u === '%' ? '%' : ' ' + u)); }; }
+// the new official Saudi riyal sign (U+20C1) replaces SAR, SR, ر.س and riyal
+const CH_RIYAL = '\u20C1', chUnitNorm = u => /^(sar|sr|riyal|riyals|rial|ر\.?\s?س\.?|ريال)$/i.test(String(u || '').trim()) ? CH_RIYAL : String(u || '').trim();
+function chUnitFmt(b) { const u = chUnitNorm(b.unit).slice(0, 6); if (!u) return (n, sh) => chFmt(n, sh); const pre = /^[$€£¥₹\u20C1]$/.test(u); return (n, sh) => { const t = chFmt(n, sh), neg = t[0] === '-', a = neg ? t.slice(1) : t; return (neg ? '-' : '') + (pre ? u + (u === CH_RIYAL ? '\u202F' : '') + a : a + (u === '%' ? '%' : ' ' + u)); }; }
 function chartSummary(b) { const rows = chartRows(b), F = chUnitFmt(b), k = chNS(b); return 'Chart' + (b.ttl ? ': ' + b.ttl : '') + (rows.length ? ' (' + rows.map(r => (r[0] || '?') + ' ' + (b.ct === 'progress' ? F(r[1]) + (r[2] ? ' of ' + F(r[2]) : '') : r.slice(1, k + 1).map(v => F(v)).join(' / '))).join(', ') + ')' : ''); }
 // the real width of a label, so a flag sits right next to it
 let CH_MEAS = null;
 function chTextW(t, fs, wt) { try { if (!CH_MEAS) CH_MEAS = document.createElement('canvas').getContext('2d'); CH_MEAS.font = `${wt || 400} ${fs}px "IBM Plex Sans", Arial, sans-serif`; return CH_MEAS.measureText(String(t)).width; } catch (e) { return String(t).length * fs * 0.5; } }
+// numbers in charts use a display number font (Barlow Condensed, tabular digits); words keep the normal font
+const CH_NUMF = 'font-family="Barlow Condensed, Saudi Riyal, IBM Plex Sans, sans-serif" font-variant-numeric="tabular-nums"', CH_TXTF = 'font-family="IBM Plex Sans, Saudi Riyal, Arial, sans-serif"';
+const CH_NUMRE = /^\s*[▲▼↑↓]?\s*[−\-+]?\s*[$€£¥₹\u20C1]?\s*[−\-+]?[\d][\d.,:]*\s*(K|M|B|T|k|%|x|×|\u20C1|[A-Za-z$€£¥₹]{1,5})?\s*(%|\u20C1)?\s*$/;
+function chNumFont(body) {
+  return body
+    .replace(/<(text|tspan)([^>]*)>([^<]*)<\/\1>/g, (m, tg, at, t) => / font-family=/.test(at) ? m : CH_NUMRE.test(t.replace(/&[a-z]+;/g, '')) ? `<${tg}${at} ${CH_NUMF}>${t}</${tg}>` : tg === 'tspan' ? `<${tg}${at} ${CH_TXTF}>${t}</${tg}>` : m)
+    .replace(/<text([^>]*)>([^<]+)<tspan/g, (m, at, t) => / font-family=/.test(at) || !CH_NUMRE.test(t) ? m : `<text${at} ${CH_NUMF}>${t}<tspan`);
+}
 // light = the export look (white paper), otherwise the page's dark look
 function chartSVG(b, light) {
-  const rows = chartRows(b), W = 640, ink = light ? '#191919' : '#E6E6E6', sub = light ? '#666' : 'rgba(230,230,230,0.5)', grid = light ? '#E4E4E4' : 'rgba(230,230,230,0.09)', font = "font-family=\"IBM Plex Sans, Arial, sans-serif\"", F = chUnitFmt(b), bg = light ? '#fff' : '#1b1c1e', RED = '#FF6B6B', GREEN = light ? '#12a866' : '#48FFA2';
-  const ct = b.ct || 'bar', ns = CH_MULTI.has(ct) || CH_FIXED[ct] ? chNS(b) : 1, svg = (h, body) => `<svg viewBox="0 0 ${W} ${Math.round(h)}" xmlns="http://www.w3.org/2000/svg" ${font}>${body}</svg>`;
+  const rows = chartRows(b), W = 640, ink = light ? '#191919' : '#E6E6E6', sub = light ? '#666' : 'rgba(230,230,230,0.5)', grid = light ? '#E4E4E4' : 'rgba(230,230,230,0.09)', font = "font-family=\"IBM Plex Sans, Saudi Riyal, Arial, sans-serif\"", F = chUnitFmt(b), bg = light ? '#fff' : '#1b1c1e', RED = '#FF6B6B', GREEN = light ? '#12a866' : '#48FFA2';
+  const ct = b.ct || 'bar', ns = CH_MULTI.has(ct) || CH_FIXED[ct] ? chNS(b) : 1, svg = (h, body) => `<svg viewBox="0 0 ${W} ${Math.round(h)}" xmlns="http://www.w3.org/2000/svg" ${font}>${chNumFont(body)}</svg>`;
   if (!rows.length) return svg(120, `<text x="${W / 2}" y="64" text-anchor="middle" font-size="14" fill="${sub}">Add a label and a number to draw the chart</text>`);
   // a small flag in front of a label that is a country name (h = flag height, the label is drawn by the caller)
   const tw = (t, fs, wt) => chTextW(t, fs, wt), CCF = t => (typeof ccOf === 'function' ? ccOf(t) : '');
@@ -5935,7 +5945,7 @@ function chartDataHTML(b) {
   const hdr = Array.from({ length: k }, (_, s) => CH_FIXED[ct] ? `<span style="text-align:right">${chSN(b, s)}</span>` : `<span class="ch-snw">${ct === 'combo' ? `<button type="button" class="ch-sk" data-s="${s}" title="Show this column as bars or a line"><i class="ti ti-${((b.sl || [])[s] || (s ? 'line' : 'bar')) === 'bar' ? 'chart-bar' : 'chart-line'}"></i></button>` : ''}<input class="ch-sn" data-s="${s}" value="${chEsc(chSN(b, s))}" maxlength="24" spellcheck="false" title="Name of this column">${k > 1 ? `<button type="button" class="ch-sx" data-s="${s}" title="Remove this column"><i class="ti ti-x"></i></button>` : ''}</span>`).join('');
   return `<div class="ch-data"><div class="ch-dh" style="${gc}"><span>${ct === 'heatmap' ? 'Row' : ct === 'sankey' ? 'From' : 'Label'}</span>${hdr}<span></span></div>${rows.map((r, i) => `<div class="ch-row" data-i="${i}" style="${gc}"><input class="ch-l" value="${chEsc(r[0] || '')}" placeholder="Label" maxlength="40" spellcheck="false">${Array.from({ length: k }, (_, s) => `<input class="ch-v" data-s="${s + 1}" value="${chEsc(r[s + 1] || '')}" placeholder="${ct === 'timeline' ? (s ? 'End' : 'Start') : CH_FIXED[ct] ? CH_FIXED[ct][s] : '0'}" ${ct === 'timeline' || (ct === 'sankey' && !s) ? 'spellcheck="false"' : 'inputmode="decimal"'} maxlength="24">`).join('')}<button type="button" class="ch-x" title="Remove this row"><i class="ti ti-x"></i></button></div>`).join('')}
     <div class="ch-tools"><button type="button" class="ch-add"><i class="ti ti-plus"></i>Add a row</button>${multi && k < 8 ? `<button type="button" class="ch-sadd" title="Add a second set of numbers to compare"><i class="ti ti-columns-2"></i>${k === 1 ? 'Compare: add a series' : 'Add a series'}</button>` : ''}
-    <label class="ch-unitw" title="Shown with every number, like $, SAR or %">Unit <input class="ch-unit" value="${chEsc(b.unit || '')}" placeholder="$, SAR, %" maxlength="6" spellcheck="false"></label>${ct === 'bar' || ct === 'line' || ct === 'area' ? `<button type="button" class="ch-kpi${b.kpi ? ' on' : ''}" title="Show the total and the change on top"><i class="ti ti-${b.kpi ? 'check' : 'number'}"></i>Big number on top</button>` : ''}</div></div>`;
+    <label class="ch-unitw" title="Shown with every number, like $, % or the riyal sign (type SAR)">Unit <input class="ch-unit" value="${chEsc(b.unit || '')}" placeholder="$, SAR, %" maxlength="6" spellcheck="false"></label>${ct === 'bar' || ct === 'line' || ct === 'area' ? `<button type="button" class="ch-kpi${b.kpi ? ' on' : ''}" title="Show the total and the change on top"><i class="ti ti-${b.kpi ? 'check' : 'number'}"></i>Big number on top</button>` : ''}</div></div>`;
 }
 // the type menu: quick picks first, then one family at a time, so it never becomes a wall of charts
 function chMenuHTML(b) {
@@ -6030,10 +6040,17 @@ async function chInlineFlags(svg) {
   await Promise.all(urls.map(async u => { if (CH_FLAG_DATA[u]) return; try { const t = await (await fetch(u)).text(); CH_FLAG_DATA[u] = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(t))); } catch (e) {} }));
   return svg.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/flag-icons@[^"]+\.svg/g, u => CH_FLAG_DATA[u] || u);
 }
+// a picture of the chart can't load web fonts, so the number font and the riyal sign go inside it
+const CH_FONTS = [['Barlow Condensed', 600, 'https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.3.1/files/barlow-condensed-latin-600-normal.woff2'], ['Saudi Riyal', 400, 'https://cdn.jsdelivr.net/npm/@emran-alhaddad/saudi-riyal-font@1.1.0/fonts/regular/saudi_riyal.woff2']], CH_FONT_DATA = {};
+async function chInlineFonts(svg) {
+  await Promise.all(CH_FONTS.map(async ([, , u]) => { if (CH_FONT_DATA[u]) return; try { const bf = new Uint8Array(await (await fetch(u)).arrayBuffer()); let s = ''; for (let i = 0; i < bf.length; i += 8192) s += String.fromCharCode.apply(null, bf.subarray(i, i + 8192)); CH_FONT_DATA[u] = 'data:font/woff2;base64,' + btoa(s); } catch (e) {} }));
+  const css = CH_FONTS.filter(f => CH_FONT_DATA[f[2]]).map(([n, w, u]) => `@font-face{font-family:'${n}';font-weight:100 900;src:url(${CH_FONT_DATA[u]}) format('woff2')}`).join('');
+  return css ? svg.replace(/(<svg[^>]*>)/, `$1<style>${css}</style>`) : svg;
+}
 // the export gets the chart as a picture (works in PDF, Word and web page)
 async function chartPNG(b) {
   try {
-    const svg = await chInlineFlags(chartSVG(b, true)), m = /viewBox="0 0 (\d+) (\d+)"/.exec(svg), W = +(m ? m[1] : 640), H = +(m ? m[2] : 300), k = 2;
+    const svg = await chInlineFonts(await chInlineFlags(chartSVG(b, true))), m = /viewBox="0 0 (\d+) (\d+)"/.exec(svg), W = +(m ? m[1] : 640), H = +(m ? m[2] : 300), k = 2;
     const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
     const c = document.createElement('canvas'); c.width = W * k; c.height = (H + (b.ttl ? 34 : 0)) * k; const x = c.getContext('2d'); x.scale(k, k);
     x.fillStyle = '#fff'; x.fillRect(0, 0, W, H + 40);
