@@ -5785,17 +5785,19 @@ function chartSVG(b, light) {
     // column = longest path from a start (cycles are cut by a depth limit)
     for (let pass = 0; pass < names.length; pass++) links.forEach(l => { if (N[l.t].col < N[l.s].col + 1 && N[l.s].col < names.length) N[l.t].col = N[l.s].col + 1; });
     const nc = Math.max(...names.map(n => N[n].col)) + 1, cols = Array.from({ length: nc }, () => []); names.forEach(n => cols[N[n].col].push(N[n]));
-    H = 340; const top = 8, bot = H - 8, gap = 14, nw = Math.min(120, Math.max(70, W / nc * 0.24)), xs = c => nc === 1 ? 0 : c * (W - nw) / (nc - 1);
+    H = 340; const top = 8, bot = H - 8, gap = 14, lw = n => chTextW(n, 12.5, 700), nw = Math.min(150, Math.max(84, Math.min(W / nc * 0.42, Math.max(...names.map(lw)) + 22)));
+    let rpad = 0; const xs = c => nc === 1 ? 0 : c * (W - nw - rpad) / (nc - 1);
     const val = nd => Math.max(nd.inV, nd.outV), scale = Math.min(...cols.map(cs => (bot - top - gap * (cs.length - 1)) / (cs.reduce((a, nd) => a + val(nd), 0) || 1)));
     cols.forEach(cs => { let y = top + ((bot - top) - (cs.reduce((a, nd) => a + val(nd), 0) * scale + gap * (cs.length - 1))) / 2; cs.forEach(nd => { nd.x = xs(nd.col); nd.y = y; nd.h = Math.max(4, val(nd) * scale); y += nd.h + gap; }); });
+    { const thin = cols[nc - 1].filter(nd => nd.h < 34 || lw(nd.n) + 20 > nw); if (thin.length) { rpad = Math.max(...thin.map(nd => Math.max(lw(nd.n), chTextW(F(val(nd)), 12)))) + 12; names.forEach(n => { N[n].x = xs(N[n].col); }); } }
     names.forEach(n => { const nd = N[n]; nd.outs.sort((a, c) => N[a.t].y - N[c.t].y); nd.ins.sort((a, c) => N[a.s].y - N[c.s].y); let o = nd.y; nd.outs.forEach(l => { l.y0 = o; o += l.v * scale; }); let q = nd.y; nd.ins.forEach(l => { l.y1 = q; q += l.v * scale; }); });
     const ncol = nd => nd.outs.length && nd.ins.length ? (light ? '#55534f' : '#4b4d52') : !nd.ins.length ? (light ? '#55534f' : '#3e4045') : col(nd.i);
-    links.forEach(l => { const a = N[l.s], z = N[l.t], x0 = a.x + nw, x1 = z.x, w = l.v * scale, mx = (x0 + x1) / 2, c = z.outs.length ? (light ? '#d8d7d2' : 'rgba(230,230,230,0.16)') : col(z.i);
+    links.forEach(l => { const a = N[l.s], z = N[l.t], x0 = a.x + nw, x1 = z.x, w = l.v * scale, mx = (x0 + x1) / 2, c = z.outs.length ? (light ? '#d8d7d2' : 'rgba(230,230,230,0.2)') : col(z.i);
       body += `<path d="M ${x0.toFixed(1)} ${l.y0.toFixed(1)} C ${mx.toFixed(1)} ${l.y0.toFixed(1)}, ${mx.toFixed(1)} ${l.y1.toFixed(1)}, ${x1.toFixed(1)} ${l.y1.toFixed(1)} L ${x1.toFixed(1)} ${(l.y1 + w).toFixed(1)} C ${mx.toFixed(1)} ${(l.y1 + w).toFixed(1)}, ${mx.toFixed(1)} ${(l.y0 + w).toFixed(1)}, ${x0.toFixed(1)} ${(l.y0 + w).toFixed(1)} Z" fill="${c}" fill-opacity="${z.outs.length ? 1 : 0.42}"${E(l.r, 2)}><title>${chEsc(l.s)} → ${chEsc(l.t)}: ${F(l.v)}</title></path>`; });
-    names.forEach(n => { const nd = N[n], c = ncol(nd), big = nd.h >= 34;
+    names.forEach(n => { const nd = N[n], c = ncol(nd), big = nd.h >= 34 && lw(n) + 20 <= nw;
       body += `<rect x="${nd.x.toFixed(1)}" y="${nd.y.toFixed(1)}" width="${nw.toFixed(1)}" height="${nd.h.toFixed(1)}" rx="3" fill="${c}"/>`;
-      const tx = big ? nd.x + 10 : nd.col === nc - 1 ? nd.x - 8 : nd.x + nw + 8, an = big ? 'start' : nd.col === nc - 1 ? 'end' : 'start', ty = nd.y + nd.h / 2, fc = big ? '#fff' : ink;
-      body += txt(tx, ty - (big ? 2 : 1), chEsc(chCut(n, Math.floor(nw / 7.2))), `text-anchor="${an}" font-size="12.5" font-weight="700" fill="${fc}"`) + txt(tx, ty + 14, F(val(nd)), `text-anchor="${an}" font-size="12" fill="${big ? 'rgba(255,255,255,0.85)' : sub}"`); });
+      const tx = big ? nd.x + 10 : nd.x + nw + 8, an = 'start', ty = nd.y + nd.h / 2, fc = big ? '#fff' : ink;
+      body += txt(tx, ty - (big ? 2 : 1), chEsc(chCut(n, 28)), `text-anchor="${an}" font-size="12.5" font-weight="700" fill="${fc}"`) + txt(tx, ty + 14, F(val(nd)), `text-anchor="${an}" font-size="12" fill="${big ? 'rgba(255,255,255,0.85)' : sub}"`); });
     return svg(H, body);
   }
   // bar, line and area: one or more series on the same labels
