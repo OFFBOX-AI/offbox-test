@@ -5555,6 +5555,81 @@ document.addEventListener('click', e => {
 // ---- charts in pages: 12 types from a short table of labels and numbers (one or more series), in the site's colours ----
 const CH_COL = ['#43D9FF', '#48FFA2', '#FFB800', '#A78BFA', '#FF6FB0', '#FF9A3C', '#7DD3FC', '#C4F27A'];
 const CH_TYPES = [['bar', 'ti-chart-bar', 'Bar', 'Compare amounts'], ['line', 'ti-chart-line', 'Line', 'Trend over time'], ['area', 'ti-chart-area-line', 'Area', 'Trend with volume'], ['pie', 'ti-chart-pie', 'Pie', 'Parts of a whole'], ['donut', 'ti-chart-donut', 'Donut', 'Parts with a total'], ['gauge', 'ti-gauge', 'Gauge', 'Half ring split'], ['hbar', 'ti-sort-descending', 'Ranking', 'Top items, sorted'], ['funnel', 'ti-filter', 'Funnel', 'Steps and drop off'], ['progress', 'ti-progress', 'Progress', 'Each item to a goal'], ['split', 'ti-arrows-diff', 'Split', 'This versus that'], ['radar', 'ti-chart-radar', 'Radar', 'Strengths on axes'], ['heatmap', 'ti-layout-grid', 'Heatmap', 'Busy times, grids'], ['combo', 'ti-chart-histogram', 'Combo', 'Bars and lines layered'], ['scatter', 'ti-chart-dots-3', 'Scatter', 'Two numbers per item'], ['bubble', 'ti-chart-bubble', 'Bubble', 'Two numbers and a size'], ['waterfall', 'ti-stairs-up', 'Waterfall', 'Ups and downs to a total'], ['treemap', 'ti-chart-treemap', 'Treemap', 'Big parts as boxes'], ['timeline', 'ti-timeline', 'Timeline', 'Plans from start to end'], ['kpi', 'ti-number', 'Stat cards', 'Key numbers and change'], ['rose', 'ti-chart-arcs', 'Rose', 'Sizes around a circle'], ['sankey', 'ti-chart-sankey', 'Sankey', 'Where people flow']];
+// ---- the chart catalogue: every known chart type, what it is for, the data it takes and how much fits ----
+// built: the type key it draws with (with a style for styles); '' = coming. The AI uses this list to pick a chart.
+const CH_FAM = [['compare', 'Compare', 'ti-chart-bar'], ['trend', 'Trend', 'ti-chart-line'], ['part', 'Parts of a whole', 'ti-chart-pie'], ['rank', 'Rank and goals', 'ti-sort-descending'], ['flow', 'Flow and steps', 'ti-chart-sankey'], ['spread', 'Spread', 'ti-chart-dots'], ['relate', 'Relationships', 'ti-chart-dots-3'], ['time', 'Time and plans', 'ti-timeline'], ['map', 'Maps', 'ti-world'], ['numbers', 'Key numbers', 'ti-number']];
+const CH_CAT = [
+  // [family, name, built (type or type:style), icon, what it is for, the data it takes, how much fits]
+  ['compare', 'Bar', 'bar', 'ti-chart-bar', 'Compare amounts across a few groups', 'Labels and one number each', '2 to 20 bars'],
+  ['compare', 'Grouped bars', 'bar:group', 'ti-chart-bar', 'Compare two or more sets side by side, like this year and last', 'Labels and 2 to 4 numbers each', '2 to 12 groups'],
+  ['compare', 'Stacked bars', 'bar:stack', 'ti-chart-bar', 'Totals and what makes them up', 'Labels and 2 to 6 parts each', '2 to 15 bars'],
+  ['compare', 'Lollipop', '', 'ti-chart-dots', 'Like bars but lighter, good for many items', 'Labels and one number each', '5 to 30 items'],
+  ['compare', 'Dumbbell', '', 'ti-arrows-horizontal', 'Before and after for each item', 'Labels and two numbers', '3 to 20 items'],
+  ['compare', 'Butterfly', '', 'ti-arrows-diff', 'Two groups back to back, like men and women by age', 'Labels and two numbers', '4 to 20 rows'],
+  ['compare', 'Diverging bars', '', 'ti-arrows-left-right', 'Above or below a target or zero', 'Labels and a plus or minus number', '3 to 20 items'],
+  ['compare', 'Bullet', '', 'ti-target', 'One number against its target and good or bad ranges', 'Number, target, ranges', '1 to 8 rows'],
+  ['compare', 'Radial bars', '', 'ti-chart-donut-3', 'Bars bent into rings, eye catching for a few items', 'Labels and one number each', '3 to 8 rings'],
+  ['trend', 'Line', 'line', 'ti-chart-line', 'How a number changes over time', 'Time points and a number each', '4 to 60 points'],
+  ['trend', 'Smooth line', 'line:smooth', 'ti-chart-line', 'A softer trend line for presentations', 'Time points and a number each', '4 to 60 points'],
+  ['trend', 'Area', 'area', 'ti-chart-area-line', 'A trend where the size under the line matters', 'Time points and a number each', '4 to 60 points'],
+  ['trend', 'Combo', 'combo', 'ti-chart-histogram', 'Two kinds of numbers on one chart, like money and players', 'Time points and 2 to 4 series', '3 to 24 points'],
+  ['trend', 'Stacked area', '', 'ti-chart-area', 'Trend of a total and its parts', 'Time points and 2 to 6 parts', '4 to 40 points'],
+  ['trend', 'Step line', '', 'ti-stairs', 'Changes that jump, like prices or plan levels', 'Time points and a number', '4 to 40 points'],
+  ['trend', 'Range band', '', 'ti-chart-area-line', 'A middle line with a low to high band, like forecasts', 'Time points, low, middle, high', '4 to 40 points'],
+  ['trend', 'Stream', '', 'ti-wave-sine', 'Many parts flowing over time, organic look', 'Time points and 3 to 10 parts', '8 to 60 points'],
+  ['trend', 'Sparkline', '', 'ti-activity', 'A tiny trend inside a line of text or a table', 'A list of numbers', '5 to 60 points'],
+  ['trend', 'Slope', '', 'ti-trending-up', 'Who went up or down between two moments', 'Labels and a before and after', '3 to 15 lines'],
+  ['trend', 'Bump', '', 'ti-arrows-sort', 'How rankings change over time', 'Items and their rank at each time', '3 to 10 items'],
+  ['part', 'Pie', 'pie', 'ti-chart-pie', 'Parts of one whole, when there are few parts', 'Labels and shares', '2 to 6 slices'],
+  ['part', 'Donut', 'donut', 'ti-chart-donut', 'Parts of a whole with the total in the middle', 'Labels and shares', '2 to 8 slices'],
+  ['part', 'Gauge', 'gauge', 'ti-gauge', 'A half ring split, compact for dashboards', 'Labels and shares', '2 to 5 parts'],
+  ['part', 'Split', 'split', 'ti-arrows-diff', 'This versus that, like PC against Steam Deck', 'Two labels and numbers', '2 to 4 parts'],
+  ['part', 'Treemap', 'treemap', 'ti-chart-treemap', 'Many parts as boxes, big ones stand out', 'Labels and numbers', '4 to 40 boxes'],
+  ['part', 'Rose', 'rose', 'ti-chart-arcs', 'Sizes around a circle, striking for seasons or regions', 'Labels and numbers', '4 to 12 slices'],
+  ['part', '100% stacked', '', 'ti-chart-bar', 'Shares across groups, each bar adds to 100%', 'Labels and 2 to 6 parts', '2 to 15 bars'],
+  ['part', 'Waffle', '', 'ti-layout-grid', 'A share as a 10 by 10 grid of squares', 'One or a few percentages', '1 to 4 parts'],
+  ['part', 'Icon grid', '', 'ti-users', 'Shares shown with little people or icons', 'One or a few percentages', '1 to 4 parts'],
+  ['part', 'Sunburst', '', 'ti-chart-donut-4', 'Parts inside parts, in rings', 'A tree of groups with numbers', '2 to 4 levels'],
+  ['part', 'Packed circles', '', 'ti-circles', 'Groups as circles packed together', 'A tree of groups with numbers', '5 to 60 circles'],
+  ['part', 'Marimekko', '', 'ti-layout-board-split', 'Shares across groups where groups differ in size too', 'Groups, parts and numbers', '2 to 8 groups'],
+  ['part', 'Venn', '', 'ti-circles-relation', 'Overlap between two or three groups', 'Group sizes and overlaps', '2 to 3 groups'],
+  ['rank', 'Ranking', 'hbar', 'ti-sort-descending', 'Top items in order, with each share', 'Labels and one number each', '3 to 20 rows'],
+  ['rank', 'Progress', 'progress', 'ti-progress', 'Each item against its goal', 'Labels, now and goal', '1 to 10 rows'],
+  ['rank', 'Pareto', '', 'ti-chart-bar', 'The few causes that make most of the total', 'Labels and numbers', '4 to 20 bars'],
+  ['rank', 'Bar race', '', 'ti-player-play', 'An animated ranking over time', 'Items and numbers at each time', '5 to 15 items'],
+  ['flow', 'Funnel, flow', 'funnel:area', 'ti-filter', 'Steps and how many are left at each', 'Steps and a number each', '3 to 7 steps'],
+  ['flow', 'Funnel, step cards', 'funnel:cards', 'ti-filter', 'Steps as cards with the drop between them', 'Steps and a number each', '3 to 5 steps'],
+  ['flow', 'Funnel, drop-off rows', 'funnel:rows', 'ti-filter', 'Steps with what was lost at each, clearest for losses', 'Steps and a number each', '3 to 8 steps'],
+  ['flow', 'Funnel, classic', 'funnel:classic', 'ti-filter', 'The classic narrowing funnel shape', 'Steps and a number each', '3 to 6 steps'],
+  ['flow', 'Sankey', 'sankey', 'ti-chart-sankey', 'Where people or money flow, branch by branch', 'From, to and how many', '3 to 30 flows'],
+  ['flow', 'Waterfall', 'waterfall', 'ti-stairs-up', 'How a start number rises and falls to an end total', 'Steps with plus or minus numbers', '3 to 15 steps'],
+  ['flow', 'Chord', '', 'ti-chart-donut-3', 'Flows between groups around a circle', 'From, to and how many', '3 to 12 groups'],
+  ['flow', 'Network', '', 'ti-affiliate', 'Who is connected to whom', 'Pairs of linked items', '5 to 100 items'],
+  ['flow', 'Tree or org chart', '', 'ti-hierarchy-2', 'A hierarchy, like a team or a plan', 'Items and their parent', '3 to 60 items'],
+  ['spread', 'Histogram', '', 'ti-chart-histogram', 'How values are spread out, how many in each range', 'A list of numbers', '20 to 10,000 values'],
+  ['spread', 'Box plot', '', 'ti-box-align-top', 'Middle, spread and outliers of groups', 'Groups and lists of numbers', '2 to 12 groups'],
+  ['spread', 'Violin', '', 'ti-ripple', 'The shape of a spread for each group', 'Groups and lists of numbers', '2 to 8 groups'],
+  ['spread', 'Dot strip', '', 'ti-grain', 'Every value as a dot on a line', 'Groups and numbers', '10 to 300 dots'],
+  ['spread', 'Error bars', '', 'ti-arrows-vertical', 'A number with its uncertainty range', 'Labels, number, low, high', '2 to 15 items'],
+  ['relate', 'Scatter', 'scatter', 'ti-chart-dots-3', 'Whether two numbers go together', 'Items with X and Y', '5 to 500 dots'],
+  ['relate', 'Bubble', 'bubble', 'ti-chart-bubble', 'Two numbers and a size for each item', 'Items with X, Y and size', '3 to 50 bubbles'],
+  ['relate', 'Radar', 'radar', 'ti-chart-radar', 'Strengths on several axes, compare profiles', 'Axes and 1 to 3 series', '3 to 10 axes'],
+  ['relate', 'Heatmap', 'heatmap', 'ti-layout-grid', 'Busy and quiet spots in a grid, like days and hours', 'Rows, columns and a number each', '3 by 3 to 30 by 24'],
+  ['relate', 'Parallel lines', '', 'ti-chart-line', 'Many numbers per item across axes', 'Items and 3 to 8 numbers', '5 to 100 lines'],
+  ['relate', 'Connected scatter', '', 'ti-route', 'Two numbers moving together over time', 'Time points with X and Y', '4 to 30 points'],
+  ['time', 'Timeline', 'timeline', 'ti-timeline', 'Plans from start to end, with today marked', 'Items, start and end dates', '2 to 20 rows'],
+  ['time', 'Calendar heatmap', '', 'ti-calendar-stats', 'Activity for every day of a year, like commits', 'Dates and a number each', '30 to 366 days'],
+  ['time', 'Candlestick', '', 'ti-chart-candle', 'Open, high, low and close, like prices', 'Dates with four numbers', '10 to 120 days'],
+  ['map', 'World map', '', 'ti-world', 'Countries shaded by a number, like players by country', 'Countries and a number each', '1 to 200 countries'],
+  ['map', 'Bubble map', '', 'ti-map-pin', 'Bubbles on places sized by a number', 'Places and a number each', '1 to 100 places'],
+  ['numbers', 'Stat cards', 'kpi', 'ti-number', 'Key numbers with their change', 'Labels, now and before', '1 to 6 cards'],
+  ['numbers', 'Needle gauge', '', 'ti-gauge', 'One number on a dial against its range', 'A number, min and max', '1 dial'],
+  ['numbers', 'Word cloud', '', 'ti-cloud', 'The words people use most, sized by count', 'Words and counts', '10 to 150 words']
+];
+const chCatOf = (ct, cs) => CH_CAT.find(c => c[2] === (cs ? ct + ':' + cs : ct)) || CH_CAT.find(c => c[2] === ct) || CH_CAT.find(c => c[2].split(':')[0] === ct);
+// the types you used last, first in the menu (kept on this browser only)
+function chRecent(add) { let r = []; try { r = JSON.parse(localStorage.getItem('obx_ch_recent') || '[]'); } catch (e) {} if (add) { r = [add, ...r.filter(x => x !== add)].slice(0, 6); try { localStorage.setItem('obx_ch_recent', JSON.stringify(r)); } catch (e) {} } return r; }
+window.__obxChartCatalog = () => CH_CAT.map(([f, n, k, , why, data, size]) => ({ family: f, name: n, type: k || null, built: !!k, why, data, size }));
 const CH_MULTI = new Set(['bar', 'line', 'area', 'radar', 'heatmap', 'combo']);
 const CH_FIXED = { progress: ['Now', 'Goal'], scatter: ['X', 'Y'], bubble: ['X', 'Y', 'Size'], timeline: ['Start', 'End'], kpi: ['Now', 'Before'], sankey: ['To', 'Value'] };   // types that always take these columns
 const CH_STYLES = { bar: [['group', 'Side by side'], ['stack', 'Stacked']], line: [['straight', 'Straight'], ['smooth', 'Smooth']], area: [['straight', 'Straight'], ['smooth', 'Smooth']], funnel: [['area', 'Flow'], ['cards', 'Step cards'], ['rows', 'Drop-off rows'], ['classic', 'Classic']] };
@@ -5852,9 +5927,23 @@ function chartDataHTML(b) {
     <div class="ch-tools"><button type="button" class="ch-add"><i class="ti ti-plus"></i>Add a row</button>${multi && k < 8 ? `<button type="button" class="ch-sadd" title="Add a second set of numbers to compare"><i class="ti ti-columns-2"></i>${k === 1 ? 'Compare: add a series' : 'Add a series'}</button>` : ''}
     <label class="ch-unitw" title="Shown with every number, like $, SAR or %">Unit <input class="ch-unit" value="${chEsc(b.unit || '')}" placeholder="$, SAR, %" maxlength="6" spellcheck="false"></label>${ct === 'bar' || ct === 'line' || ct === 'area' ? `<button type="button" class="ch-kpi${b.kpi ? ' on' : ''}" title="Show the total and the change on top"><i class="ti ti-${b.kpi ? 'check' : 'number'}"></i>Big number on top</button>` : ''}</div></div>`;
 }
+// the type menu: quick picks first, then one family at a time, so it never becomes a wall of charts
+function chMenuHTML(b) {
+  const ct = b.ct || 'bar', cs = chStyle(b), cur = chCatOf(ct, cs), fam = DOC.chFam && DOC.chFam[b.id] || (cur ? cur[0] : 'compare'), st = CH_STYLES[ct];
+  const btn = c => { const [f, n, k, ic, why, data, size] = c, [kt, ks] = (k || '').split(':'), on = k && kt === ct && (!ks || ks === cs);
+    return k ? `<button type="button" data-ct="${kt}"${ks ? ` data-cs="${ks}"` : ''} data-why="${chEsc(why)}" data-size="${chEsc(size)}" data-data="${chEsc(data)}" class="${on ? 'on' : ''}"><i class="ti ${ic}"></i><b>${chEsc(n)}</b></button>`
+      : `<button type="button" class="soon" disabled data-why="${chEsc(why)}" data-size="${chEsc(size)}" data-data="${chEsc(data)}"><i class="ti ${ic}"></i><b>${chEsc(n)}</b><em>Soon</em></button>`; };
+  const quick = [...new Set([...chRecent(), 'bar', 'line', 'donut', 'hbar', 'kpi', 'funnel:area'])].map(k => CH_CAT.find(c => c[2] === k)).filter(Boolean).slice(0, 6);
+  const list = CH_CAT.filter(c => c[0] === fam), built = list.filter(c => c[2]).length;
+  return `<div class="ch-mh">Quick</div><div class="ch-quick">${quick.map(btn).join('')}</div>`
+    + `<div class="ch-fams">${CH_FAM.map(([k, n, ic]) => `<button type="button" data-fam="${k}" class="${k === fam ? 'on' : ''}" title="${chEsc(n)}"><i class="ti ${ic}"></i><span>${chEsc(n)}</span></button>`).join('')}</div>`
+    + `<div class="ch-mh">${chEsc((CH_FAM.find(x => x[0] === fam) || [])[1] || '')} <span>${built} of ${list.length} ready</span></div><div class="ch-tgrid">${list.map(btn).join('')}</div>`
+    + (st ? `<div class="ch-mh">Style</div><div class="ch-sgrid">${st.map(([k, n]) => `<button type="button" data-cs="${k}" class="${cs === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : '')
+    + `<div class="ch-info">${cur ? `<b>${chEsc(cur[1])}</b> ${chEsc(cur[4])}<span>${chEsc(cur[5])} · ${chEsc(cur[6])}</span>` : ''}</div>`;
+}
 function chartBlockHTML(b) {
-  const open = DOC.chOpen === b.id, ct = b.ct || 'bar', cur = CH_TYPES.find(t => t[0] === ct) || CH_TYPES[0], st = CH_STYLES[ct], cs = chStyle(b);
-  const menu = `<div class="ch-tmenu"><div class="ch-mh">Type</div><div class="ch-tgrid">${CH_TYPES.map(([k, ic, n, d]) => `<button type="button" data-ct="${k}" class="${ct === k ? 'on' : ''}"><i class="ti ${ic}"></i><b>${n}</b><small>${d}</small></button>`).join('')}</div>${st ? `<div class="ch-mh">Style</div><div class="ch-sgrid">${st.map(([k, n]) => `<button type="button" data-cs="${k}" class="${cs === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}</div>`;
+  const open = DOC.chOpen === b.id, ct = b.ct || 'bar', cur = CH_TYPES.find(t => t[0] === ct) || CH_TYPES[0];
+  const menu = `<div class="ch-tmenu">${chMenuHTML(b)}</div>`;
   return `<div class="chartw${open ? ' open' : ''}" ${NE} data-ch="${esc(b.id)}"><div class="ch-head"><input class="ch-title" value="${chEsc(b.ttl || '')}" placeholder="Chart title" maxlength="80" spellcheck="false"><div class="ch-tpick"><button type="button" class="ch-tbtn" title="Chart type and style: ${cur[2]}"><i class="ti ${cur[1]}"></i><i class="ti ti-chevron-down ch-chev"></i></button>${menu}</div><button type="button" class="ch-edit${open ? ' on' : ''}" title="${open ? 'Done editing' : 'Edit the numbers'}"><i class="ti ti-${open ? 'check' : 'pencil'}"></i></button></div><div class="ch-svg">${chartSVG(b)}</div>${open ? chartDataHTML(b) : ''}</div>`;
 }
 // keep the block, its saved text (what Notion shows) and the picture in step; only the picture is redrawn while typing
@@ -5898,7 +5987,8 @@ document.addEventListener('click', e => {
   const t = e.target && e.target.closest && e.target.closest('#obx-doc .chartw button'); if (!t) return;
   const [w, b] = chartBlock(t); if (!b) return; e.preventDefault(); e.stopPropagation();
   if (t.classList.contains('ch-tbtn')) { w.classList.toggle('tm-open'); return; }
-  if (t.dataset.ct) { if ((b.ct || 'bar') === t.dataset.ct) { w.classList.remove('tm-open'); return; } b.ct = t.dataset.ct; chartSave(w, b, true); const nw = chQ(b, ''), ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); if (nw && CH_STYLES[b.ct]) nw.classList.add('tm-open'); return; }
+  if (t.dataset.fam) { DOC.chFam = DOC.chFam || {}; DOC.chFam[b.id] = t.dataset.fam; const m = w.querySelector('.ch-tmenu'); if (m) m.innerHTML = chMenuHTML(b); return; }
+  if (t.dataset.ct) { const same = (b.ct || 'bar') === t.dataset.ct && (!t.dataset.cs || chStyle(b) === t.dataset.cs); chRecent(t.dataset.ct + (t.dataset.cs ? ':' + t.dataset.cs : '')); if (same) { w.classList.remove('tm-open'); return; } b.ct = t.dataset.ct; if (t.dataset.cs) b.cs = t.dataset.cs; chartSave(w, b, true); const nw = chQ(b, ''), ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); if (nw && CH_STYLES[b.ct]) nw.classList.add('tm-open'); return; }
   if (t.dataset.cs) { b.cs = t.dataset.cs; chartSave(w, b, true); const nw = chQ(b, ''), ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); if (nw) nw.classList.add('tm-open'); return; }
   if (t.classList.contains('ch-edit')) { DOC.chOpen = DOC.chOpen === b.id ? null : b.id; renderBlockAt(b.id); if (DOC.chOpen) { const f = chQ(b, '.ch-v'); if (f) f.focus(); } return; }
   if (t.classList.contains('ch-add')) { b.rows = b.rows || []; b.rows.push(['', '']); chartSave(w, b, true); const all = document.querySelectorAll(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] .ch-l`); if (all.length) all[all.length - 1].focus(); return; }
@@ -5961,6 +6051,7 @@ function chPopOpen(w, b, el) {
     if (q === 'dup') { b.rows.splice(ri + 1, 0, (b.rows[ri] || ['', '']).slice()); chPopClose(); chartSave(w, b, true); return; }
     const out = q === '-10' ? n * 0.9 : q === '+10' ? n * 1.1 : q === 'x2' ? n * 2 : q === 'half' ? n / 2 : 0; save(String(Math.round(out * 100) / 100)); }));
 }
+document.addEventListener('mouseover', e => { const t = e.target && e.target.closest && e.target.closest('#obx-doc .chartw .ch-tmenu button[data-why]'); if (!t) return; const inf = t.closest('.ch-tmenu').querySelector('.ch-info'); if (inf) inf.innerHTML = `<b>${chEsc(t.querySelector('b').textContent)}</b> ${chEsc(t.dataset.why)}<span>${chEsc(t.dataset.data)} · ${chEsc(t.dataset.size)}</span>`; });
 document.addEventListener('mousedown', e => { const p = document.getElementById('ch-pop'); if (p && !p.contains(e.target)) chPopClose(); }, true);
 document.addEventListener('click', e => {
   const el = e.target && e.target.closest && e.target.closest('#obx-doc .chartw .ch-svg [data-e], #obx-doc .chartw .ch-svg [data-ax]'); if (!el) return;
