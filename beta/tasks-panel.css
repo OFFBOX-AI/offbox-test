@@ -6490,3 +6490,12 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #ch-pop .cp-q button:hover { border-color: #43D9FF; color: #43D9FF; }
 #ch-pop .cp-q .cp-del:hover { border-color: #ff6b6b; color: #ff6b6b; }
 #ch-pop .cp-f { margin-top: 8px; font-size: 10.5px; color: rgba(230,230,230,0.35); }
+/* v708: 20 chart types, bar or line switch per column in Combo */
+.chartw .ch-tmenu { width: 470px; }
+.chartw .ch-tgrid { grid-template-columns: repeat(4, 1fr); }
+.chartw .ch-tmenu button small { display: none; }
+.chartw .ch-tmenu button { grid-template-columns: 20px 1fr; padding: 7px 8px; }
+.chartw .ch-tmenu button i { grid-row: auto; font-size: 17px; }
+.chartw .ch-tmenu button:hover small { display: none; }
+.chartw .ch-sk { border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.25); color: #43D9FF; border-radius: 6px; width: 22px; height: 20px; padding: 0; margin-right: 4px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.chartw .ch-sk i { font-size: 13px; }
