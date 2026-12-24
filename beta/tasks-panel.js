@@ -5402,12 +5402,28 @@ function docRef(id) { return doc(db, 'docs', id); }
 // Firestore can't hold a list inside a list, and rejects empty values: tables are stored as text.
 function storeB(b) { const o = JSON.parse(JSON.stringify(b)); if (o.rows) { o.rj = JSON.stringify(o.rows); delete o.rows; } return o; }
 function storeAll(bs) { return Object.fromEntries(bs.map(b => [b.id, storeB(b)])); }
+// NEOM written anywhere on a page shows the NEOM symbol in front of it, like a country's flag (also text written before the symbol existed)
+function neomify(h) {
+  h = String(h || ''); if (!/NEOM|Neom|نيوم/.test(h)) return h;
+  let skip = 0;
+  return h.split(/(<[^>]+>)/).map(p => {
+    if (p[0] === '<') {
+      if (/^<span\b[^>]*class="(cchip|lchip|mchip|mention|tchip|dchip)/.test(p) || (skip && /^<span\b/.test(p))) skip++;
+      else if (skip && /^<\/span>/.test(p)) skip--;
+      else if (/^<(a|code|pre)\b/.test(p)) skip++;
+      else if (skip && /^<\/(a|code|pre)>/.test(p)) skip--;
+      return p;
+    }
+    return skip ? p : p.replace(/(^|[^A-Za-z0-9\u0600-\u06FF])(NEOM|Neom|نيوم)(?![A-Za-z0-9\u0600-\u06FF])/g, (m, pre, w) => pre + countryChipHtml('i-neom', w));
+  }).join('');
+}
 function loadDocData(d) {
   if (!d) return d; const b = {};
   Object.entries(d.b || {}).forEach(([k, v]) => {
     const o = Object.assign({}, v);
     if (o.rj) { try { o.rows = JSON.parse(o.rj); } catch (e) { o.rows = [['']]; } delete o.rj; }
     if (!o.h) { if (o.k !== 'code') o.t = mdToHtml(o.t || ''); if (o.rows) o.rows = o.rows.map(r => r.map(c => mdToHtml(c || ''))); o.h = 1; }   // older pages were stored as markdown
+    if (o.k !== 'code' && o.k !== 'chart') { if (typeof o.t === 'string') o.t = neomify(o.t); if (o.rows) o.rows = o.rows.map(r => r.map(c => neomify(c))); }
     b[k] = o;
   });
   return Object.assign({}, d, { b });
