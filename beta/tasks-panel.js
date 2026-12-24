@@ -5375,7 +5375,7 @@ function dateLabel(dt) {
 }
 function dateChipHtml(dt) {
   const L = dateLabel(dt);
-  return `<span class="dchip s-${L.s}" data-dt="${esc(dt)}" contenteditable="false" title="${esc(L.date)}: ${esc(L.left)}. Click to change"><i class="ti ti-calendar-event"></i><span class="dl">${esc(L.left)}</span><span class="dd">${esc(L.date)}</span></span>`;
+  return `<span class="dchip s-${L.s}" data-dt="${esc(dt)}" contenteditable="false"><i class="ti ti-calendar-event"></i><span class="dl">${esc(L.left)}</span><span class="dd">${esc(L.date)}</span></span>`;
 }
 // keep every date chip on screen current (it's a countdown): after each redraw, and once a minute
 function dchipPaint(root) {
