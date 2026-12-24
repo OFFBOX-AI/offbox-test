@@ -8396,9 +8396,9 @@ const BAR5D = ['#D63A72', '#13B877', '#D89A12', '#1FA7CC', '#7E45C4'];   // the 
 // Company identity for documents that leave the studio (source: Notion "OFF BOX - Full Info"). Public registration details only.
 const CO = { legal: 'OFF BOX Studios', legalAr: 'شركة أوف بوكس لتطوير الألعاب الإلكترونية', cr: '7051517493', vat: '314200648200003', address: '2962 Abi Muhammad Al Khazraji St, Tuwaiq Dist, Riyadh 14927, Saudi Arabia', email: 'offbox.team@gmail.com' };
 function expEsc(s) { return esc(String(s == null ? '' : s)); }
-async // in exported files a date box is just its date (bold), no icon, no "days left": that only means something on the live page
+// in exported files a date box is just its date (bold), no icon, no "days left": that only means something on the live page
 function expDates(html) { if (!html || html.indexOf('dchip') < 0) return html; const d = document.createElement('div'); d.innerHTML = html; d.querySelectorAll('.dchip').forEach(c => { const b = document.createElement('b'); b.className = 'dchip'; b.textContent = dateLabel(c.dataset.dt).date; c.replaceWith(b); }); return d.innerHTML; }
-function expBlocksHTML(list) {
+async function expBlocksHTML(list) {
   const nums = numbers(list); let out = '', open = '';
   const close = () => { if (open) { out += `</${open}>`; open = ''; } };
   for (const b of list) {
