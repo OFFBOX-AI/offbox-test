@@ -5789,7 +5789,7 @@ function chartSVG0(b, light) {
     rows.forEach((r, i) => { const y = 4 + i * rh, c = col(i), w = Math.max(4, Math.max(0, r[1]) / top0 * bw), pw = i ? Math.max(0, rows[i - 1][1]) / top0 * bw : w;
       body += txt(0, y + 24, Math.round(Math.max(0, r[1]) * 100 / top0) + '%', `font-size="22" font-weight="700" fill="${c}"`) + txt(0, y + 42, 'of start', `font-size="11" fill="${sub}"`) + txt(L, y + 13, chEsc(chCut(r[0] || '—', 30)), `font-size="13" font-weight="600" fill="${ink}"${E(r, 0)}`)
         + `<text x="${W - 4}" y="${y + 13}" text-anchor="end" font-size="13" font-weight="700" fill="${ink}"${E(r, 1)}>${F(r[1])}${i ? (r[1] > rows[i - 1][1] ? `<tspan fill="${GREEN}" font-weight="600" dx="10">+${F(r[1] - rows[i - 1][1])}</tspan>` : `<tspan fill="${RED}" font-weight="600" dx="10">−${F(rows[i - 1][1] - r[1])}</tspan>`) : ''}</text><rect x="${L}" y="${y + 22}" width="${bw}" height="22" rx="6" fill="${grid}"/>`
-        + (i ? `<rect x="${L}" y="${y + 22}" width="${Math.min(bw, pw).toFixed(1)}" height="22" rx="6" fill="url(#${pid})"/>` : '') + `<rect x="${L}" y="${y + 22}" width="${Math.min(bw, w).toFixed(1)}" height="22" rx="6" ${GL(c)}/>`; });
+        + (i ? `<rect x="${L}" y="${y + 22}" width="${Math.min(bw, pw).toFixed(1)}" height="22" rx="6" fill="url(#${pid})"/>` : '') + `<rect x="${L}" y="${y + 22}" width="${Math.min(bw, w).toFixed(1)}" height="22" rx="6" fill="${bg}"/><rect x="${L}" y="${y + 22}" width="${Math.min(bw, w).toFixed(1)}" height="22" rx="6" ${GL(c)}/>`; });
     return svg(H, body);
   }
   if (ct === 'funnel' && chStyle(b) === 'classic') {
@@ -5805,7 +5805,7 @@ function chartSVG0(b, light) {
     rows.forEach((r, i) => { const x0 = i * cw, x1 = x0 + cw, y = AB - hh(r[1]); d += ` L ${(x1 - cw * 0.28).toFixed(1)} ${y.toFixed(1)}`; if (i < n - 1) { const y2 = AB - hh(rows[i + 1][1]); d += ` C ${(x1 - cw * 0.08).toFixed(1)} ${y.toFixed(1)}, ${(x1 + cw * 0.04).toFixed(1)} ${y2.toFixed(1)}, ${(x1 + cw * 0.16).toFixed(1)} ${y2.toFixed(1)}`; } else d += ` L ${x1} ${y.toFixed(1)}`; });
     d += ` L ${W} ${AB} Z`;
     const gid = 'fng' + Math.random().toString(36).slice(2, 8);
-    body = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col(0)}" stop-opacity="${light ? 0.55 : 0.6}"/><stop offset="1" stop-color="${col(0)}" stop-opacity="${light ? 0.12 : 0.08}"/></linearGradient></defs><path d="${d}" fill="url(#${gid})"/>`;
+    body = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col(0)}" stop-opacity="${light ? 0.55 : 0.6}"/><stop offset="1" stop-color="${col(0)}" stop-opacity="${light ? 0.12 : 0.08}"/></linearGradient></defs><path d="${d}" fill="url(#${gid})" stroke="${lift(col(0), 0.35)}" stroke-opacity="0.8" stroke-width="1.3" stroke-linejoin="round"/>`;
     rows.forEach((r, i) => { const x = i * cw + 10, prev = i ? rows[i - 1][1] : 0, drop = i && prev ? 100 - Math.round(r[1] * 100 / prev) : null;
       if (i) body += `<line x1="${i * cw}" x2="${i * cw}" y1="6" y2="${AB}" stroke="${grid}" stroke-width="1"/>`;
       body += (CCF(r[0]) ? FLAG(x, 12, CCF(r[0]), 11) : '') + txt(CCF(r[0]) ? x + 19 : x, 22, chEsc(chCut(r[0] || '—', n > 5 ? 11 : 17)), `font-size="12.5" fill="${sub}"${E(r, 0)}`) + txt(x, 52, F(r[1], n > 5), `font-size="${n > 5 ? 20 : 24}" font-weight="700" fill="${ink}"${E(r, 1)}`)
