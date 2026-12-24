@@ -6378,3 +6378,8 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-doc .dchip .dl { order: 2; display: inline-block; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; margin-left: -5px; font: 500 10.5px 'IBM Plex Mono', monospace; transition: max-width .2s ease, opacity .15s ease, margin-left .2s ease; }
 #obx-doc .dchip:hover .dl { max-width: 120px; opacity: 1; margin-left: 0; }
 #obx-doc .dchip.s-soon .dd { color: #FFB800; } #obx-doc .dchip.s-today .dd { color: #FF9F1A; } #obx-doc .dchip.s-past .dd { color: rgba(230,230,230,0.6); }
+/* v695: the "days left / ago" note floats above the box on hover, so the line never moves */
+#obx-doc .dchip { position: relative; }
+#obx-doc .dchip .dl { position: absolute; left: 50%; bottom: calc(100% + 6px); max-width: none; margin: 0; padding: 4px 8px; border-radius: 5px; transform: translate(-50%, 3px); opacity: 0; pointer-events: none;
+  background: #1f2024; border: 1px solid rgba(230,230,230,0.16); box-shadow: 0 8px 20px rgba(0,0,0,0.5); font: 600 11px 'IBM Plex Sans', system-ui, sans-serif; transition: opacity .14s ease, transform .14s ease; z-index: 5; }
+#obx-doc .dchip:hover .dl { max-width: none; margin: 0; opacity: 1; transform: translate(-50%, 0); }
