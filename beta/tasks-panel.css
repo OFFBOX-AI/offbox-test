@@ -6423,3 +6423,7 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .chartw .ch-title { flex: 1 0 100%; }
 .chartw .ch-types { flex: 0 1 auto; }
 .chartw .ch-edit { margin-left: auto; }
+/* v704: tighter chart type buttons so Edit data stays on the same row */
+.chartw .ch-types button { padding: 5px 8px; font-size: 12px; gap: 4px; }
+.chartw .ch-types button i { font-size: 14px; }
+.chartw .ch-edit { padding: 5px 9px; font-size: 12px; }
