@@ -5306,6 +5306,7 @@ const SLASH = [
   ['toggle_h2', 'Toggle heading 2', 'ti-h-2', 'A medium heading that opens and closes'],
   ['toggle_h3', 'Toggle heading 3', 'ti-h-3', 'A small heading that opens and closes'],
   ['tasklink', 'Task button', 'ti-square-arrow-right', 'A task name in a box, inside your text. Press it to open the task'],
+  ['date', 'Date', 'ti-calendar-event', 'A date in your text that counts down: 3 days left, today, 2 days late'],
   ['poll', 'Decision / vote', 'ti-chart-bar', 'Ask the team to vote, then mark the decision (shows in the comments too)'],
   ['image', 'Image', 'ti-photo', 'Upload a picture or take a photo'],
   ['file', 'File', 'ti-paperclip', 'Attach any file (saved to Google Drive)'],
@@ -5351,7 +5352,7 @@ function trimBlocks(blocks) { const out = (blocks || []).slice(); const empty = 
 const sigRuns = html => mergeRuns(htmlToRich(html).map(x => { const o = Object.assign({}, x); delete o.tk; delete o.pg; return o; }));
 function mergeRuns(rs) { const out = []; rs.forEach(r => { const p = out[out.length - 1], k = o => JSON.stringify(Object.assign({}, o, { t: '' })); if (p && k(p) === k(r)) p.t += r.t; else out.push(Object.assign({}, r)); }); return out.map(r => Object.assign(r, { t: r.t.replace(/\u00a0/g, ' ') })); }
 function docSig(blocks) { return hashStr(JSON.stringify(trimBlocks(blocks).map(b => [b.k === 'pagebreak' ? 'divider' : b.k, b.k === 'raw' ? b.nid : JSON.stringify(b.k === 'code' ? b.t : sigRuns(b.t)), b.x ? 1 : 0, b.d || 0, b.rows ? JSON.stringify(b.rows.map(r => r.map(c => htmlToRich(c)))) : 0, b.hdr ? 1 : 0, b.em || '', b.lang || '', b.lv || 0].concat(b.k === 'image' || b.k === 'file' ? [b.img || b.fid || b.url || ''] : [])))); }
-function plainOf(html) { const d = document.createElement('div'); d.innerHTML = html || ''; d.querySelectorAll('.lchip').forEach(c => { const n = c.querySelector('.lnm'); c.replaceWith((n && n.dataset.n) || 'link'); }); return d.textContent.replace(/ /g, ' ').trim(); }
+function plainOf(html) { const d = document.createElement('div'); d.innerHTML = html || ''; d.querySelectorAll('.lchip').forEach(c => { const n = c.querySelector('.lnm'); c.replaceWith((n && n.dataset.n) || 'link'); }); d.querySelectorAll('.dchip').forEach(c => c.replaceWith(dateLabel(c.dataset.dt).date)); return d.textContent.replace(/ /g, ' ').trim(); }
 
 // ---- rich text: what the editor shows (a small, clean HTML) <-> what Notion holds (annotated runs) --------
 // runs: [{t, b, i, u, s, c (code), h (link), col (Notion colour, e.g. 'blue' or 'blue_background')}]
@@ -5363,6 +5364,80 @@ function mdToHtml(md) {
 }
 // a gap: click anywhere on the grid and the text starts on that dot. It is a stop at a grid column, like a tab.
 // a task button inside the text: a small box with the task's name; press it to open that task
+// ---- date chips: a date inside the page text that counts down (3 days left, today, 2 days late), always against Riyadh's today ----
+const DMON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function dateLabel(dt) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dt || '')); if (!m) return { date: 'Date', left: '', s: 'far' };
+  const n = dnum(dt) - dnum(todayStr()), y = +m[1], thisY = +todayStr().slice(0, 4);
+  const date = (+m[3]) + ' ' + DMON[+m[2] - 1] + (y !== thisY ? ' ' + y : '');
+  const left = n < -1 ? (-n) + ' days late' : n === -1 ? '1 day late' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 14 ? n + ' days left' : n < 60 ? Math.round(n / 7) + ' weeks left' : Math.round(n / 30) + ' months left';
+  return { date, left, s: n < 0 ? 'late' : n === 0 ? 'today' : n <= 3 ? 'soon' : 'far' };
+}
+function dateChipHtml(dt) {
+  const L = dateLabel(dt);
+  return `<span class="dchip s-${L.s}" data-dt="${esc(dt)}" contenteditable="false" title="${esc(L.date)}: ${esc(L.left)}. Click to change"><i class="ti ti-calendar-event"></i><span class="dl">${esc(L.left)}</span><span class="dd">${esc(L.date)}</span></span>`;
+}
+// keep every date chip on screen current (it's a countdown): after each redraw, and once a minute
+function dchipPaint(root) {
+  (root || document).querySelectorAll('.dchip[data-dt]').forEach(c => {
+    const L = dateLabel(c.dataset.dt), cls = 'dchip s-' + L.s;
+    if (c.className !== cls) c.className = cls;
+    const a = c.querySelector('.dl'), b = c.querySelector('.dd');
+    if (a && a.textContent !== L.left) a.textContent = L.left; if (b && b.textContent !== L.date) b.textContent = L.date;
+  });
+}
+setInterval(() => { try { dchipPaint(byId('obx-doc')); } catch (e) {} }, 60000);
+// the picker: quick picks (today, tomorrow, end of the 3rd work day, next Sunday, in a week) or any day on the calendar
+function datePicker(b, range, chip) {
+  closeDatePicker(); DOC.hold = Date.now();
+  const t0 = todayStr(), plus = n => new Date((dnum(t0) + n) * 864e5).toISOString().slice(0, 10), wd = d => new Date(dnum(d) * 864e5).getUTCDay();
+  let sun = 1; while (wd(plus(sun)) !== 0) sun++;
+  const quick = [['Today', t0], ['Tomorrow', plus(1)], ['3 work days', defaultDue(t0)], ['Next Sunday', plus(sun)], ['In 1 week', plus(7)], ['In 2 weeks', plus(14)]];
+  const cur = chip ? chip.dataset.dt : '';
+  const m = document.createElement('div'); m.id = 'obx-dpick';
+  m.innerHTML = `<div class="dph"><i class="ti ti-calendar-event"></i><span>${chip ? 'Change date' : 'Add a date'}</span><button type="button" class="dpx" title="Close"><i class="ti ti-x"></i></button></div>
+    <div class="dpq">${quick.map(([l, d]) => { const L = dateLabel(d); return `<button type="button" class="dpo s-${L.s}${d === cur ? ' on' : ''}" data-d="${d}"><b>${esc(l)}</b><small>${esc(L.date)}</small></button>`; }).join('')}</div>
+    <label class="dpc"><span>Pick a day</span><input type="date" value="${esc(cur || t0)}"></label>
+    ${chip ? '<button type="button" class="dprm"><i class="ti ti-trash"></i>Remove date</button>' : ''}`;
+  document.body.appendChild(m);
+  // place it under where you were typing (or under the chip), kept on screen
+  let r = null; try { r = chip ? chip.getBoundingClientRect() : range && range.getBoundingClientRect(); } catch (e) {}
+  if (!r || (!r.width && !r.height && !r.top)) { const ed = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"] .tx`); r = ed ? ed.getBoundingClientRect() : { left: innerWidth / 2 - 150, bottom: innerHeight / 3 }; }
+  const w = 300; m.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, r.left))) + 'px'; m.style.top = Math.round(Math.min(innerHeight - 330, (r.bottom || r.top) + 8)) + 'px';
+  requestAnimationFrame(() => m.classList.add('in'));
+  const ed = () => document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"] .tx`);
+  const save = el => { const blk = DOC.data && DOC.data.b[b.id]; if (!blk || !el) return; if (el.classList.contains('cell')) blk.rows[+el.dataset.r][+el.dataset.c] = cleanHtml(el.innerHTML); else blk.t = cleanHtml(el.innerHTML); touch(blk.id); };
+  const put = d => {
+    closeDatePicker(); if (!DOC.data || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    if (chip && chip.isConnected) { const tmp = document.createElement('div'); tmp.innerHTML = dateChipHtml(d); const nc = tmp.firstChild; chip.replaceWith(nc); save(edOf ? edOf(nc) : ed()); nc.classList.add('pop'); setTimeout(() => nc.classList.remove('pop'), 400); return; }
+    const e = ed(); if (!e) return;
+    let rr = range && e.contains(range.startContainer) ? range : null;
+    if (!rr) { rr = document.createRange(); rr.selectNodeContents(e); rr.collapse(false); }
+    const tmp = document.createElement('div'); tmp.innerHTML = dateChipHtml(d);
+    const nc = tmp.firstChild, sp = document.createTextNode('\u00a0');
+    rr.deleteContents(); rr.insertNode(sp); rr.insertNode(nc);
+    save(e); nc.classList.add('pop'); setTimeout(() => nc.classList.remove('pop'), 400);
+    try { docBox().focus({ preventScroll: true }); } catch (x) {}
+    const sel = window.getSelection(), after = document.createRange(); after.setStartAfter(sp); after.collapse(true); sel.removeAllRanges(); sel.addRange(after);
+  };
+  m.querySelectorAll('.dpo').forEach(x => { x.onclick = e => { e.stopPropagation(); put(x.dataset.d); }; });
+  const inp = m.querySelector('input[type=date]');
+  inp.addEventListener('change', () => { if (inp.value) put(inp.value); });
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && inp.value) { e.preventDefault(); put(inp.value); } if (e.key === 'Escape') closeDatePicker(); });
+  m.querySelector('.dpx').onclick = e => { e.stopPropagation(); closeDatePicker(); };
+  const rm = m.querySelector('.dprm'); if (rm) rm.onclick = e => { e.stopPropagation(); closeDatePicker(); if (!chip || !chip.isConnected) return; const e2 = edOf ? edOf(chip) : ed(); const nx = chip.nextSibling; chip.remove(); if (nx && nx.nodeType === 3 && /^\u00a0/.test(nx.nodeValue)) nx.nodeValue = nx.nodeValue.slice(1); save(e2); };
+  setTimeout(() => document.addEventListener('pointerdown', dpOutside, true), 0);
+  document.addEventListener('keydown', dpEsc, true);
+}
+function dpOutside(e) { const m = byId('obx-dpick'); if (m && !m.contains(e.target)) closeDatePicker(); }
+function dpEsc(e) { if (e.key === 'Escape' && byId('obx-dpick')) { e.preventDefault(); e.stopPropagation(); closeDatePicker(); } }
+function closeDatePicker() { const m = byId('obx-dpick'); if (m) m.remove(); document.removeEventListener('pointerdown', dpOutside, true); document.removeEventListener('keydown', dpEsc, true); setTimeout(() => { DOC.hold = 0; }, 300); }
+// click a date chip in the page: change it or remove it
+document.addEventListener('click', e => {
+  const c = e.target.closest && e.target.closest('#obx-doc .dchip'); if (!c) return;
+  const pb = c.closest('.obx-pb[data-b]'), b = pb && DOC.data && DOC.data.b[pb.dataset.b]; if (!b) return;
+  e.preventDefault(); e.stopPropagation(); datePicker(b, null, c);
+}, true);
 function taskChipHtml(id, name) { const t = find(id); return `<span class="tlink" data-tk="${esc(id)}" contenteditable="false"><i class="ti ti-file-text"></i>${esc(t ? t.name : name || 'Task')}</span>`; }
 // ---- link buttons: every link in a page shows as a short named button (Google files get their real product icon) ----
 const GIC = 'https://ssl.gstatic.com/images/branding/product/2x/';
@@ -6065,6 +6140,7 @@ function richToHtml(r) {
     if (x.g) return gapHtml(x.g);
     if (x.m) return mentionHtml(x.m, String(x.t || '').replace(/^@/, ''));
     if (x.tk) return taskChipHtml(x.tk, x.t);
+    if (x.dt) return dateChipHtml(x.dt);
     if (x.pg) { const tk = taskByNotion(x.pg); if (tk) return taskChipHtml(tk.id, x.t); }
     if (x.h && /^https?:/.test(x.h) && !/\n/.test(x.t || '')) return linkChipHtml(x.h, x.t);
     let t = esc(x.t || '').replace(/\n/g, '<br>'); if (!t) return '';
@@ -6085,6 +6161,7 @@ function htmlToRich(html) {
     if (tg === 'BR') { out.push(Object.assign({ t: '\n' }, f)); return; }
     if (n.classList && n.classList.contains('mention')) { out.push(Object.assign({ t: n.textContent || '@', m: n.dataset.m || '' }, f)); return; }
     if (n.classList && n.classList.contains('lchip')) { const nm = n.querySelector('.lnm'); out.push(Object.assign({}, f, { t: (nm && (nm.dataset.n || nm.textContent)) || n.dataset.h || 'Link', h: n.dataset.h || '' })); return; }
+    if (n.classList && n.classList.contains('dchip')) { out.push(Object.assign({}, f, { t: dateLabel(n.dataset.dt).date, dt: n.dataset.dt || '' })); return; }
     if (n.classList && n.classList.contains('tlink')) { out.push(Object.assign({ t: n.textContent || 'Task', tk: n.dataset.tk || '' }, f)); return; }
     if (n.classList && n.classList.contains('gap')) { out.push(Object.assign({ t: '  ', g: Math.max(1, Math.min(60, +n.dataset.col || 1)) }, f)); return; }
     if (n.getAttribute && n.getAttribute('contenteditable') === 'false') return;
@@ -6260,7 +6337,7 @@ async function pushNotion(id) {
   DOC.pushing = true;
   try {
     const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : '';
-    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(taskAsLine).map(b => ({ k: b.k === 'pagebreak' ? 'divider' : b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; delete o.m; if (o.tk) { const tk = find(o.tk); if (tk && tk.notionId) o.pg = String(tk.notionId).replace(/-/g, ''); delete o.tk; } return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '', img: b.img || undefined, url: b.k === 'file' ? b.url || '' : undefined, name: b.k === 'file' ? b.name || '' : undefined })), doc: id }) });
+    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(taskAsLine).map(b => ({ k: b.k === 'pagebreak' ? 'divider' : b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; delete o.m; delete o.dt; if (o.tk) { const tk = find(o.tk); if (tk && tk.notionId) o.pg = String(tk.notionId).replace(/-/g, ''); delete o.tk; } return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '', img: b.img || undefined, url: b.k === 'file' ? b.url || '' : undefined, name: b.k === 'file' ? b.name || '' : undefined })), doc: id }) });
     const j = await r.json();
     if (j.ok) { await updateDoc(docRef(id), { notionSig: sig, notionAt: j.at || '', updatedAt: serverTimestamp(), updatedBy: st.me }).catch(() => {}); _content.delete(nid); pendingPush(id, false); if (DOC.id === id) docState('Synced to Notion', 'ok'); }
     else { pendingPush(id, true); console.warn('[OBX] notion push', j.error); }
@@ -7241,6 +7318,7 @@ function slashPick() {
   if (ed) { const off = caretOffset(ed); deleteRange(ed, off - s.cut, off); b.t = cleanHtml(ed.innerHTML); }
   if (k === 'task') { touch(b.id); taskPicker(b); return; }
   if (k === 'tasklink') { touch(b.id); const sel = window.getSelection(); taskPicker(b, 'link', sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null); return; }
+  if (k === 'date') { touch(b.id); const sel = window.getSelection(); datePicker(b, sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null); return; }
   if (k === 'image' || k === 'file') { touch(b.id); pickMedia(k === 'image' ? 'image/*' : '', b.id); return; }
   if (k === 'poll') {   // a decision in the page: the same poll is posted in the comments, so votes in either place count once
     const el = document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"]`) || byId('obx-doc') || document.body;
@@ -10575,3 +10653,5 @@ document.addEventListener('click', e => {   // crumbs outside the task rows too 
   e.preventDefault(); e.stopPropagation(); crumbGo(piece.dataset.node, null);
 }, true);
 
+
+{ const _rdc = renderDoc; renderDoc = function (...a) { const r = _rdc.apply(this, a); try { dchipPaint(byId('obx-doc')); } catch (e) {} return r; }; }

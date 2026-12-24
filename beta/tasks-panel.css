@@ -6322,3 +6322,35 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-ntf .ntf.k-block, #obx-ntf .ntf.k-block:hover, #obx-ntf .ntf.k-block:focus-within { background: linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 50%), rgba(59,49,22,0.88) !important; border-color: #6b5622 !important; }
 #obx-ntf .ntf.k-unblock, #obx-ntf .ntf.k-unblock:hover, #obx-ntf .ntf.k-unblock:focus-within { background: linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 50%), rgba(20,56,43,0.88) !important; border-color: #23664a !important; }
 #obx-ntf .ntf.k-block .ntf-r, #obx-ntf .ntf.k-unblock .ntf-r { background: rgba(0,0,0,0.28); }
+/* v687: date chips in pages. Same block style as task and link buttons; the colour tells how close it is (motion only when it's today or late = your move) */
+#obx-doc .dchip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px; margin: 0 1px; vertical-align: 1px; border-radius: 4px; cursor: pointer; user-select: none;
+  border: 1px solid rgba(230,230,230,0.16); background: rgba(255,255,255,0.05); color: #E6E6E6; font: 600 12px/1 'IBM Plex Sans', system-ui, sans-serif; white-space: nowrap; transition: background .12s, border-color .12s, transform .12s; }
+#obx-doc .dchip:hover { background: rgba(255,255,255,0.1); border-color: rgba(230,230,230,0.3); }
+#obx-doc .dchip i { font-size: 13px; }
+#obx-doc .dchip .dd { font: 500 10.5px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.5); }
+#obx-doc .dchip.s-far i { color: #43D9FF; }
+#obx-doc .dchip.s-soon { border-color: rgba(255,184,0,0.45); background: rgba(255,184,0,0.08); } #obx-doc .dchip.s-soon i, #obx-doc .dchip.s-soon .dl { color: #FFB800; }
+#obx-doc .dchip.s-today { border-color: rgba(255,159,26,0.7); background: rgba(255,159,26,0.14); } #obx-doc .dchip.s-today i, #obx-doc .dchip.s-today .dl { color: #FF9F1A; }
+#obx-doc .dchip.s-late { border-color: rgba(255,77,106,0.7); background: rgba(255,77,106,0.13); } #obx-doc .dchip.s-late i, #obx-doc .dchip.s-late .dl { color: #FF4D6A; }
+#obx-doc .dchip.s-today i, #obx-doc .dchip.s-late i { animation: obxDchipTick 1.6s ease-in-out infinite; }
+@keyframes obxDchipTick { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+#obx-doc .dchip.pop { transform: scale(1.08); }
+@media (prefers-reduced-motion: reduce) { #obx-doc .dchip i { animation: none !important; } }
+/* the picker */
+#obx-dpick { position: fixed; z-index: 99999; width: 300px; padding: 10px; border-radius: 10px; color: #E6E6E6; opacity: 0; transform: translateY(-4px); transition: opacity .14s, transform .14s;
+  background: rgba(22,23,26,0.96); border: 1px solid rgba(230,230,230,0.14); box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+#obx-dpick.in { opacity: 1; transform: none; }
+#obx-dpick .dph { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: 1px; text-transform: uppercase; color: rgba(230,230,230,0.6); }
+#obx-dpick .dph i { color: #43D9FF; font-size: 14px; }
+#obx-dpick .dpx { margin-left: auto; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.06); color: rgba(230,230,230,0.6); cursor: pointer; display: grid; place-items: center; }
+#obx-dpick .dpx:hover { background: rgba(255,255,255,0.16); color: #fff; }
+#obx-dpick .dpq { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#obx-dpick .dpo { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 9px; border-radius: 6px; border: 1px solid rgba(230,230,230,0.12); background: rgba(255,255,255,0.04); color: #EDEDED; cursor: pointer; text-align: left; transition: background .12s, border-color .12s; }
+#obx-dpick .dpo b { font: 600 12.5px 'IBM Plex Sans', system-ui, sans-serif; }
+#obx-dpick .dpo small { font: 10.5px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.45); }
+#obx-dpick .dpo:hover { background: rgba(67,217,255,0.12); border-color: rgba(67,217,255,0.5); }
+#obx-dpick .dpo.on { border-color: #43D9FF; background: rgba(67,217,255,0.16); }
+#obx-dpick .dpc { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 6px 6px 6px 10px; border-radius: 6px; background: rgba(0,0,0,0.3); border: 1px solid rgba(230,230,230,0.1); font: 600 12px 'IBM Plex Sans', system-ui, sans-serif; color: rgba(230,230,230,0.7); }
+#obx-dpick .dpc input { background: rgba(255,255,255,0.06); border: 1px solid rgba(230,230,230,0.14); border-radius: 5px; color: #fff; padding: 4px 6px; font: 12px 'IBM Plex Mono', monospace; color-scheme: dark; }
+#obx-dpick .dprm { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 8px; padding: 7px 10px; border-radius: 6px; border: 1px solid rgba(255,77,106,0.3); background: rgba(255,77,106,0.06); color: #FF8FA3; font: 600 12px 'IBM Plex Sans', system-ui, sans-serif; cursor: pointer; }
+#obx-dpick .dprm:hover { background: rgba(255,77,106,0.16); }
