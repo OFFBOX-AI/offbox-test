@@ -6373,3 +6373,8 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-doc .dchip.s-past i, #obx-doc .dchip.s-past .dl { color: rgba(230,230,230,0.55); animation: none; }
 #obx-dpick .dpr.s-past { background: rgba(255,255,255,0.04); border-color: rgba(230,230,230,0.14); color: rgba(230,230,230,0.7); }
 #obx-dpick .dpo.s-past small { color: rgba(230,230,230,0.4); }
+/* v694: the date box shows just the date; how long ago / how many days left slides out when you point at it */
+#obx-doc .dchip .dd { order: 1; font: 600 12px 'IBM Plex Sans', system-ui, sans-serif; color: inherit; }
+#obx-doc .dchip .dl { order: 2; display: inline-block; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; margin-left: -5px; font: 500 10.5px 'IBM Plex Mono', monospace; transition: max-width .2s ease, opacity .15s ease, margin-left .2s ease; }
+#obx-doc .dchip:hover .dl { max-width: 120px; opacity: 1; margin-left: 0; }
+#obx-doc .dchip.s-soon .dd { color: #FFB800; } #obx-doc .dchip.s-today .dd { color: #FF9F1A; } #obx-doc .dchip.s-past .dd { color: rgba(230,230,230,0.6); }
