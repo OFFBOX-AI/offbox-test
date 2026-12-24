@@ -5398,7 +5398,7 @@ function parseDateText(txt) {
   if (!q) return '';
   q = q.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
   const ok = (y, m, d) => { if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return ''; const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, back = new Date(iso + 'T00:00:00Z'); return back.getUTCDate() === d ? iso : ''; };
-  const noYear = (m, d) => { let r = ok(y0, m, d); if (r && dnum(r) < dnum(t0) - 60) r = ok(y0 + 1, m, d); return r; };   // no year typed: this year, or next year if it's long past
+  const noYear = (m, d) => { let best = ''; [y0 - 1, y0, y0 + 1].forEach(y => { const r = ok(y, m, d); if (r && (!best || Math.abs(dnum(r) - dnum(t0)) < Math.abs(dnum(best) - dnum(t0)))) best = r; }); return best; };   // no year typed: the closest one to today, past or coming
   const yr = y => (y < 100 ? 2000 + y : y);
   if (/^(today|now|اليوم)$/.test(q)) return t0;
   if (/^(tomorrow|tmrw|tmr|غدا|غداً|بكرة|بكره)$/.test(q)) return plus(1);
