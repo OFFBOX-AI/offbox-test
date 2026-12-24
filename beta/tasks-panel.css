@@ -6354,3 +6354,14 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-dpick .dpc input { background: rgba(255,255,255,0.06); border: 1px solid rgba(230,230,230,0.14); border-radius: 5px; color: #fff; padding: 4px 6px; font: 12px 'IBM Plex Mono', monospace; color-scheme: dark; }
 #obx-dpick .dprm { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 8px; padding: 7px 10px; border-radius: 6px; border: 1px solid rgba(255,77,106,0.3); background: rgba(255,77,106,0.06); color: #FF8FA3; font: 600 12px 'IBM Plex Sans', system-ui, sans-serif; cursor: pointer; }
 #obx-dpick .dprm:hover { background: rgba(255,77,106,0.16); }
+#obx-dpick .dpt { margin-bottom: 8px; }
+#obx-dpick .dptx { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(230,230,230,0.16); background: rgba(0,0,0,0.35); color: #fff; font: 13px 'IBM Plex Sans', system-ui, sans-serif; outline: none; }
+#obx-dpick .dptx:focus { border-color: #43D9FF; }
+#obx-dpick .dpr { display: none; align-items: center; gap: 6px; margin-top: 6px; padding: 6px 9px; border-radius: 6px; font: 600 12px 'IBM Plex Sans', system-ui, sans-serif; cursor: pointer; background: rgba(67,217,255,0.1); border: 1px solid rgba(67,217,255,0.4); color: #CFF4FF; }
+#obx-dpick .dpr[class*="s-"], #obx-dpick .dpr.bad { display: flex; }
+#obx-dpick .dpr span { font: 10.5px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.55); }
+#obx-dpick .dpr em { margin-left: auto; font: 10px 'IBM Plex Mono', monospace; font-style: normal; color: rgba(230,230,230,0.45); }
+#obx-dpick .dpr.s-soon { background: rgba(255,184,0,0.1); border-color: rgba(255,184,0,0.45); color: #FFD36A; }
+#obx-dpick .dpr.s-today { background: rgba(255,159,26,0.12); border-color: rgba(255,159,26,0.6); color: #FFB45A; }
+#obx-dpick .dpr.s-late { background: rgba(255,77,106,0.1); border-color: rgba(255,77,106,0.5); color: #FF8FA3; }
+#obx-dpick .dpr.bad { cursor: default; background: rgba(255,255,255,0.04); border-color: rgba(230,230,230,0.12); color: rgba(230,230,230,0.6); }

@@ -5388,6 +5388,40 @@ function dchipPaint(root) {
 }
 setInterval(() => { try { dchipPaint(byId('obx-doc')); } catch (e) {} }, 60000);
 // the picker: quick picks (today, tomorrow, end of the 3rd work day, next Sunday, in a week) or any day on the calendar
+// read a typed date in any common form: 27/12, 27-12-2026, 27.12, 2026-12-27, 27 Dec, Dec 27, December 27 2026, 27th of Dec,
+// today, tomorrow, yesterday, in 3 days, in 2 weeks, next week, Sunday, next Thu, اليوم, غدا, بعد 3 أيام. Day comes first (as in Saudi).
+const DMON_RX = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+const DWK_RX = { sun: 0, mon: 1, tue: 2, tues: 2, wed: 3, thu: 4, thur: 4, thurs: 4, fri: 5, sat: 6 };
+function parseDateText(txt) {
+  const t0 = todayStr(), y0 = +t0.slice(0, 4), plus = n => new Date((dnum(t0) + n) * 864e5).toISOString().slice(0, 10);
+  let q = String(txt || '').trim().toLowerCase().replace(/[،,]/g, ' ').replace(/\s+/g, ' ').replace(/(\d)(st|nd|rd|th)\b/g, '$1').replace(/\bof\b/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!q) return '';
+  q = q.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const ok = (y, m, d) => { if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return ''; const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, back = new Date(iso + 'T00:00:00Z'); return back.getUTCDate() === d ? iso : ''; };
+  const noYear = (m, d) => { let r = ok(y0, m, d); if (r && dnum(r) < dnum(t0) - 60) r = ok(y0 + 1, m, d); return r; };   // no year typed: this year, or next year if it's long past
+  const yr = y => (y < 100 ? 2000 + y : y);
+  if (/^(today|now|اليوم)$/.test(q)) return t0;
+  if (/^(tomorrow|tmrw|tmr|غدا|غداً|بكرة|بكره)$/.test(q)) return plus(1);
+  if (/^(yesterday|أمس|امس)$/.test(q)) return plus(-1);
+  if (/^(day after tomorrow|بعد غد)$/.test(q)) return plus(2);
+  let m;
+  if ((m = /^(?:in |بعد )?(\d{1,3}) ?(d|day|days|يوم|أيام|ايام)( later| from now)?$/.exec(q))) return plus(+m[1]);
+  if ((m = /^(?:in |بعد )?(\d{1,2}) ?(w|wk|week|weeks|أسبوع|اسبوع|أسابيع|اسابيع)( later| from now)?$/.exec(q))) return plus(7 * +m[1]);
+  if ((m = /^(?:in |بعد )?(\d{1,2}) ?(month|months|شهر|أشهر|اشهر)( later| from now)?$/.exec(q))) { const d = new Date(t0 + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + +m[1]); return d.toISOString().slice(0, 10); }
+  if (/^(next week|الأسبوع القادم|الاسبوع القادم)$/.test(q)) return plus(7);
+  if ((m = /^(next |this |coming )?(sun|mon|tues?|wed|thu(?:rs?)?|fri|sat)[a-z]*$/.exec(q))) {
+    const want = DWK_RX[m[2]]; let n = 1; while (new Date((dnum(t0) + n) * 864e5).getUTCDay() !== want) n++;
+    return plus(n);
+  }
+  if ((m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(q))) return ok(+m[1], +m[2], +m[3]);                    // 2026-12-27
+  if ((m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/.exec(q))) return ok(yr(+m[3]), +m[2], +m[1]);           // 27/12/2026, 27-12-26
+  if ((m = /^(\d{1,2})[-/.](\d{1,2})$/.exec(q))) return noYear(+m[2], +m[1]);                                      // 27/12
+  const mon = w => { const k = String(w || '').slice(0, w && w.startsWith('sept') ? 4 : 3); return DMON_RX[k] || 0; };
+  if ((m = /^(\d{1,2}) ?-?([a-z]{3,9})\.? ?(\d{2}|\d{4})?$/.exec(q)) && mon(m[2])) return m[3] ? ok(yr(+m[3]), mon(m[2]), +m[1]) : noYear(mon(m[2]), +m[1]);   // 27 Dec 2026
+  if ((m = /^([a-z]{3,9})\.? ?(\d{1,2}) ?(\d{2}|\d{4})?$/.exec(q)) && mon(m[1])) return m[3] ? ok(yr(+m[3]), mon(m[1]), +m[2]) : noYear(mon(m[1]), +m[2]);   // Dec 27, 2026
+  return '';
+}
+window.__obxParseDate = t => parseDateText(t);
 function datePicker(b, range, chip) {
   closeDatePicker(); DOC.hold = Date.now();
   const t0 = todayStr(), plus = n => new Date((dnum(t0) + n) * 864e5).toISOString().slice(0, 10), wd = d => new Date(dnum(d) * 864e5).getUTCDay();
@@ -5397,6 +5431,7 @@ function datePicker(b, range, chip) {
   const m = document.createElement('div'); m.id = 'obx-dpick';
   m.innerHTML = `<div class="dph"><i class="ti ti-calendar-event"></i><span>${chip ? 'Change date' : 'Add a date'}</span><button type="button" class="dpx" title="Close"><i class="ti ti-x"></i></button></div>
     <div class="dpq">${quick.map(([l, d]) => { const L = dateLabel(d); return `<button type="button" class="dpo s-${L.s}${d === cur ? ' on' : ''}" data-d="${d}"><b>${esc(l)}</b><small>${esc(L.date)}</small></button>`; }).join('')}</div>
+    <div class="dpt"><input type="text" class="dptx" placeholder="Type a date: 27/12, 27 Dec, next Sunday, in 3 days…" autocomplete="off" spellcheck="false" dir="auto"><div class="dpr"></div></div>
     <label class="dpc"><span>Pick a day</span><input type="date" value="${esc(cur || t0)}"></label>
     ${chip ? '<button type="button" class="dprm"><i class="ti ti-trash"></i>Remove date</button>' : ''}`;
   document.body.appendChild(m);
@@ -5421,6 +5456,14 @@ function datePicker(b, range, chip) {
     const sel = window.getSelection(), after = document.createRange(); after.setStartAfter(sp); after.collapse(true); sel.removeAllRanges(); sel.addRange(after);
   };
   m.querySelectorAll('.dpo').forEach(x => { x.onclick = e => { e.stopPropagation(); put(x.dataset.d); }; });
+  const tx = m.querySelector('.dptx'), out = m.querySelector('.dpr');
+  const show = () => { const d = parseDateText(tx.value); if (!tx.value.trim()) { out.className = 'dpr'; out.innerHTML = ''; return d; }
+    if (!d) { out.className = 'dpr bad'; out.innerHTML = '<i class="ti ti-help-circle"></i>Not sure which day that is'; return d; }
+    const L = dateLabel(d); out.className = 'dpr s-' + L.s; out.innerHTML = `<i class="ti ti-calendar-event"></i><b>${esc(L.left)}</b><span>${esc(L.date)}</span><em>Enter to add</em>`; return d; };
+  tx.addEventListener('input', show);
+  tx.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); const d = show(); if (d) put(d); } if (e.key === 'Escape') { e.preventDefault(); closeDatePicker(); } });
+  out.addEventListener('click', e => { e.stopPropagation(); const d = parseDateText(tx.value); if (d) put(d); });
+  setTimeout(() => { try { tx.focus({ preventScroll: true }); } catch (x) {} }, 30);
   const inp = m.querySelector('input[type=date]');
   inp.addEventListener('change', () => { if (inp.value) put(inp.value); });
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && inp.value) { e.preventDefault(); put(inp.value); } if (e.key === 'Escape') closeDatePicker(); });
