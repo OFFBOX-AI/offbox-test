@@ -466,12 +466,18 @@ function listenTasks(opts, apply, onErr) {
   st.unsubs.push(() => { clearInterval(rot); if (unsub) unsub(); });
   const start = () => { delta(); rot = setInterval(delta, 30 * 60000); };   // moving the window keeps reconnects cheap
   const full = () => getDocs(qOpen).then(s => { st.open.clear(); seed(s); st.loaded.open = true; st.fromCache = false;
-    LS.set(FK, todayStr()); LS.set(SK, since); scheduleRender(); start(); }).catch(e => { console.warn('[OBX] tasks full', e.code || e); fallback(); });
+    LS.set(FK, todayStr()); LS.set(SK, since); LS.set('obx_tsk_n', s.size); scheduleRender(); start(); }).catch(e => { console.warn('[OBX] tasks full', e.code || e); fallback(); });
   /* read saver: the full list of open tasks (~330 reads) is re-read at most every 3 days per device; in between the local copy
      plus "changed since" catches everything, because every write bumps updatedAt */
   const fk = LS.get(FK, ''), stale = !fk || (Date.parse(todayStr()) - Date.parse(fk)) > 3 * 86400000 || isNaN(Date.parse(fk));
   if (!since || stale) { full(); return; }
-  getDocsFromCache(qOpen).then(s => { if (!s.size) return full(); seed(s); scheduleRender(); start(); }).catch(full);
+  // the browser's local copy can lose tasks (cleared storage, a new sign-in): if it holds far fewer than the last full read,
+  // or no pillars and objectives at all, read the full list again instead of showing a broken tree
+  getDocsFromCache(qOpen).then(s => {
+    const n0 = Number(LS.get('obx_tsk_n', 0)) || 0, tops = s.docs.filter(d => { const l = Number((d.data() || {}).level); return l === 0 || l === 1; }).length;
+    if (!s.size || tops < 3 || (n0 && s.size < n0 * 0.9)) return full();
+    seed(s); scheduleRender(); start();
+  }).catch(full);
 }
 function listen() {
   const opts = { includeMetadataChanges: true };
