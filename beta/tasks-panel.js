@@ -5930,7 +5930,7 @@ function chartDataHTML(b) {
 // the type menu: quick picks first, then one family at a time, so it never becomes a wall of charts
 function chMenuHTML(b) {
   const ct = b.ct || 'bar', cs = chStyle(b), cur = chCatOf(ct, cs), fam = DOC.chFam && DOC.chFam[b.id] || (cur ? cur[0] : 'compare'), st = CH_STYLES[ct];
-  const btn = c => { const [f, n, k, ic, why, data, size] = c, [kt, ks] = (k || '').split(':'), on = k && kt === ct && (!ks || ks === cs);
+  const btn = c => { const [f, n, k, ic, why, data, size] = c, [kt, ks] = (k || '').split(':'), on = k && kt === ct && (ks ? ks === cs : !CH_CAT.some(x => x[2] === ct + ':' + cs));
     return k ? `<button type="button" data-ct="${kt}"${ks ? ` data-cs="${ks}"` : ''} data-why="${chEsc(why)}" data-size="${chEsc(size)}" data-data="${chEsc(data)}" class="${on ? 'on' : ''}"><i class="ti ${ic}"></i><b>${chEsc(n)}</b></button>`
       : `<button type="button" class="soon" disabled data-why="${chEsc(why)}" data-size="${chEsc(size)}" data-data="${chEsc(data)}"><i class="ti ${ic}"></i><b>${chEsc(n)}</b><em>Soon</em></button>`; };
   const quick = [...new Set([...chRecent(), 'bar', 'line', 'donut', 'hbar', 'kpi', 'funnel:area'])].map(k => CH_CAT.find(c => c[2] === k)).filter(Boolean).slice(0, 6);
@@ -5946,6 +5946,14 @@ function chartBlockHTML(b) {
   const menu = `<div class="ch-tmenu">${chMenuHTML(b)}</div>`;
   return `<div class="chartw${open ? ' open' : ''}" ${NE} data-ch="${esc(b.id)}"><div class="ch-head"><input class="ch-title" value="${chEsc(b.ttl || '')}" placeholder="Chart title" maxlength="80" spellcheck="false"><div class="ch-tpick"><button type="button" class="ch-tbtn" title="Chart type and style: ${cur[2]}"><i class="ti ${cur[1]}"></i><i class="ti ti-chevron-down ch-chev"></i></button>${menu}</div><button type="button" class="ch-edit${open ? ' on' : ''}" title="${open ? 'Done editing' : 'Edit the numbers'}"><i class="ti ti-${open ? 'check' : 'pencil'}"></i></button></div><div class="ch-svg">${chartSVG(b)}</div>${open ? chartDataHTML(b) : ''}</div>`;
 }
+// the menu floats above everything (the page panel would cut it off), under the button, kept on screen
+function chMenuPlace(w) {
+  const m = w && w.querySelector('.ch-tmenu'), bt = w && w.querySelector('.ch-tbtn'); if (!m || !bt || !w.classList.contains('tm-open')) return;
+  const r = bt.getBoundingClientRect(), mw = Math.min(500, innerWidth - 16); m.style.position = 'fixed'; m.style.width = mw + 'px'; m.style.maxHeight = (innerHeight - 16) + 'px'; m.style.overflowY = 'auto';
+  m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.right - mw)) + 'px'; const h = m.offsetHeight; let top = r.bottom + 6; if (top + h > innerHeight - 8) top = Math.max(8, Math.max(r.top - h - 6, innerHeight - h - 8)); m.style.top = top + 'px';
+}
+addEventListener('resize', () => document.querySelectorAll('#obx-doc .chartw.tm-open').forEach(chMenuPlace));
+document.addEventListener('scroll', e => { if (e.target && e.target.closest && e.target.closest('.ch-tmenu')) return; document.querySelectorAll('#obx-doc .chartw.tm-open').forEach(x => x.classList.remove('tm-open')); }, true);
 // keep the block, its saved text (what Notion shows) and the picture in step; only the picture is redrawn while typing
 function chartBlock(el) { const w = el && el.closest && el.closest('#obx-doc .chartw'); const b = w && DOC.data && DOC.data.b[w.dataset.ch]; return b ? [w, b] : [null, null]; }
 function chartSave(w, b, redrawAll) {
@@ -5986,10 +5994,10 @@ document.addEventListener('click', e => {
   document.querySelectorAll('#obx-doc .chartw.tm-open').forEach(x => { if (!x.contains(e.target)) x.classList.remove('tm-open'); });
   const t = e.target && e.target.closest && e.target.closest('#obx-doc .chartw button'); if (!t) return;
   const [w, b] = chartBlock(t); if (!b) return; e.preventDefault(); e.stopPropagation();
-  if (t.classList.contains('ch-tbtn')) { w.classList.toggle('tm-open'); return; }
-  if (t.dataset.fam) { DOC.chFam = DOC.chFam || {}; DOC.chFam[b.id] = t.dataset.fam; const m = w.querySelector('.ch-tmenu'); if (m) m.innerHTML = chMenuHTML(b); return; }
-  if (t.dataset.ct) { const same = (b.ct || 'bar') === t.dataset.ct && (!t.dataset.cs || chStyle(b) === t.dataset.cs); chRecent(t.dataset.ct + (t.dataset.cs ? ':' + t.dataset.cs : '')); if (same) { w.classList.remove('tm-open'); return; } b.ct = t.dataset.ct; if (t.dataset.cs) b.cs = t.dataset.cs; chartSave(w, b, true); const nw = chQ(b, ''), ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); if (nw && CH_STYLES[b.ct]) nw.classList.add('tm-open'); return; }
-  if (t.dataset.cs) { b.cs = t.dataset.cs; chartSave(w, b, true); const nw = chQ(b, ''), ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); if (nw) nw.classList.add('tm-open'); return; }
+  if (t.classList.contains('ch-tbtn')) { w.classList.toggle('tm-open'); chMenuPlace(w); return; }
+  if (t.dataset.fam) { DOC.chFam = DOC.chFam || {}; DOC.chFam[b.id] = t.dataset.fam; const m = w.querySelector('.ch-tmenu'); if (m) m.innerHTML = chMenuHTML(b); chMenuPlace(w); return; }
+  if (t.dataset.ct) { const same = (b.ct || 'bar') === t.dataset.ct && (!t.dataset.cs || chStyle(b) === t.dataset.cs); chRecent(t.dataset.ct + (t.dataset.cs ? ':' + t.dataset.cs : '')); if (same) { w.classList.remove('tm-open'); return; } b.ct = t.dataset.ct; if (t.dataset.cs) b.cs = t.dataset.cs; chartSave(w, b, true); const nw = chQ(b, ''), ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); if (nw && CH_STYLES[b.ct]) { nw.classList.add('tm-open'); chMenuPlace(nw); } return; }
+  if (t.dataset.cs) { b.cs = t.dataset.cs; chartSave(w, b, true); const nw = chQ(b, ''), ns = chQ(b, '.ch-svg'); if (ns) ns.classList.add('swap'); if (nw) { nw.classList.add('tm-open'); chMenuPlace(nw); } return; }
   if (t.classList.contains('ch-edit')) { DOC.chOpen = DOC.chOpen === b.id ? null : b.id; renderBlockAt(b.id); if (DOC.chOpen) { const f = chQ(b, '.ch-v'); if (f) f.focus(); } return; }
   if (t.classList.contains('ch-add')) { b.rows = b.rows || []; b.rows.push(['', '']); chartSave(w, b, true); const all = document.querySelectorAll(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] .ch-l`); if (all.length) all[all.length - 1].focus(); return; }
   if (t.classList.contains('ch-x')) { const i = +t.closest('.ch-row').dataset.i; b.rows.splice(i, 1); if (!b.rows.length) b.rows.push(['', '']); chartSave(w, b, true); return; }
