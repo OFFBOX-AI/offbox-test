@@ -5444,7 +5444,7 @@ function autoDateChip(ed) {
   const sel = window.getSelection(); if (!sel || !sel.rangeCount) return;
   const n = sel.focusNode, o = sel.focusOffset;
   if (!n || n.nodeType !== 3 || !ed.contains(n) || o < 2) return;
-  if (n.parentNode && n.parentNode.closest && n.parentNode.closest('a,code,.lchip,.dchip,.tlink,.mention')) return;
+  if (n.parentNode && n.parentNode.closest && n.parentNode.closest('a,code,.lchip,.dchip,.cchip,.tlink,.mention')) return;
   const before = n.data.slice(0, o - 1).replace(/\u00a0/g, ' '), m = AUTO_DATE_RX.exec(before); if (!m) return;
   const tok = m[1]; if (/\bmay\b/.test(tok)) return;   // "we may 5" is not a date; "May 5" is
   const d = parseDateText(tok); if (!d) return;
@@ -5457,6 +5457,42 @@ function autoDateChip(ed) {
 }
 window.__obxAutoDateTest = t => { const m = AUTO_DATE_RX.exec(String(t).replace(/\u00a0/g, ' ')); return m && !/\bmay\b/.test(m[1]) ? [m[1], parseDateText(m[1])] : null; };
 window.__obxParseDate = t => parseDateText(t);
+// ---- countries: every country name (English or Arabic) gets its flag, in text and in charts ----
+const CC_RAW = 'South Georgia and the South Sandwich Islands|gs;جورجيا الجنوبية وجزر ساندويتش الجنوبية|gs;سانت هيلينا وأسينشين وتريستان دا كونا|sh;United States Minor Outlying Islands|um;Heard Island and McDonald Islands|hm;Democratic Republic of the Congo|cd;Lao People\'s Democratic Republic|la;Saint Vincent and the Grenadines|vc;Bonaire, Sint Eustatius and Saba|bq;Micronesia, Federated States of|fm;The Republic of North Macedonia|mk;British Indian Ocean Territory|io;أراض فرنسية جنوبية وأنتارتيكية|tf;Holy See (Vatican City State)|va;إقليم المحيط الهندي البريطاني|io;Netherlands (Kingdom of the)|nl;Falkland Islands (Malvinas)|fk;French Southern Territories|tf;United Republic of Tanzania|tz;جمهورية الكونغو الديمقراطية|cd;سانت مارتن (الجزء الهولندي)|sx;People\'s Republic of China|cn;Saint Martin (French part)|mf;سانت مارتن (الجزء الفرنسي)|mf;Saint Pierre and Miquelon|pm;Taiwan, Province of China|tw;Sint Maarten (Dutch part)|sx;جزيرة هيرد وجزر ماكدونالد|hm;ولايات ميكرونيسيا المتحدة|fm;الجزر الكاريبية الهولندية|bq;Central African Republic|cf;Islamic Republic of Iran|ir;Northern Mariana Islands|mp;Turks and Caicos Islands|tc;United States of America|us;الإمارات العربية المتحدة|ae;المملكة العربية السعودية|sa;Cocos (Keeling) Islands|cc;Virgin Islands, British|vg;القارة القطبية الجنوبية|aq;سانت فينسنت والغرينادين|vc;Bosnia and Herzegovina|ba;Republic of The Gambia|gm;Svalbard and Jan Mayen|sj;جمهورية أفريقيا الوسطى|cf;جزر العذراء البريطانية|vg;Republic of the Congo|cg;Saint Kitts and Nevis|kn;Sao Tome and Principe|st;جزر العذراء الأمريكية|vi;Moldova, Republic of|md;Syrian Arab Republic|sy;United Arab Emirates|ae;Virgin Islands, U.S.|vi;جزر ماريانا الشمالية|mp;جزر الولايات المتحدة|um;Antigua and Barbuda|ag;Trinidad and Tobago|tt;جمهورية الدومينيكان|do;بابوا غينيا الجديدة|pg;Dominican Republic|do;Korea, Republic of|kr;State of Palestine|ps;Russian Federation|ru;سفالبارد ويان ماين|sj;Brunei Darussalam|bn;Equatorial Guinea|gq;Republic of Korea|kr;Wallis and Futuna|wf;جزيرة عيد الميلاد|cx;بولينزيا الفرنسية|pf;كاليدونيا الجديدة|nc;ساو تومي وبرينسيب|st;جزر توركس وكايكوس|tc;Christmas Island|cx;French Polynesia|pf;Marshall Islands|mh;Papua New Guinea|pg;Pitcairn Islands|pn;Saint Barthélemy|bl;أنتيغوا وباربودا|ag;غينيا الاستوائية|gq;مقدونيا الشمالية|mk;سانت كيتس ونيفيس|kn;سان بيير وميكلون|pm;ترينيداد وتوباغو|tt;الولايات المتحدة|us;The Netherlands|nl;North Macedonia|mk;Solomon Islands|sb;ساموا الأمريكية|as;البوسنة والهرسك|ba;جمهورية الكونغو|cg;غويانا الفرنسية|gf;المملكة المتحدة|gb;الصحراء الغربية|eh;American Samoa|as;Cayman Islands|ky;Czech Republic|cz;Norfolk Island|nf;United Kingdom|gb;Western Sahara|eh;جمهورية التشيك|cz;كوريا الشمالية|kp;كوريا الجنوبية|kr;Bouvet Island|bv;Cote d\'Ivoire|ci;Côte d\'Ivoire|ci;Faroe Islands|fo;French Guiana|gf;Guinea-Bissau|gw;Liechtenstein|li;New Caledonia|nc;Great Britain|gb;United States|us;Åland Islands|ax;Aland Islands|ax;روسيا البيضاء|by;جزيرة نورفولك|nf;تيمور الشرقية|tl;Burkina Faso|bf;Cook Islands|ck;Saint Helena|sh;Saudi Arabia|sa;Sierra Leone|sl;South Africa|za;Turkmenistan|tm;بوركينا فاسو|bf;الرأس الأخضر|cv;جزر المالديف|mv;جنوب أفريقيا|za;والس وفوتونا|wf;الجبل الأسود|me;سان بارتيلمي|bl;جنوب السودان|ss;Afghanistan|af;Ivory Coast|ci;El Salvador|sv;North Korea|kp;South Korea|kr;Netherlands|nl;New Zealand|nz;Philippines|ph;Puerto Rico|pr;Saint Lucia|lc;Switzerland|ch;Timor-Leste|tl;Isle of Man|im;South Sudan|ss;جزيرة بوفيه|bv;جزر فوكلاند|fk;غينيا بيساو|gw;جزر بيتكيرن|pn;Antarctica|aq;Azerbaijan|az;Bangladesh|bd;Cape Verde|cv;Costa Rica|cr;The Gambia|gm;Guadeloupe|gp;Kazakhstan|kz;Kyrgyzstan|kg;Luxembourg|lu;Madagascar|mg;Martinique|mq;Mauritania|mr;Montserrat|ms;Mozambique|mz;San Marino|sm;Seychelles|sc;Tajikistan|tj;Uzbekistan|uz;Montenegro|me;جزر كايمان|ky;ساحل العاج|ci;قيرغيزستان|kg;ليختنشتاين|li;جزر مارشال|mh;لا ريونيون|re;سانت لوسيا|lc;سان مارينو|sm;جزر سليمان|sb;تركمانستان|tm;الأوروغواي|uy;جزر أولاند|ax;Argentina|ar;Australia|au;Gibraltar|gi;Greenland|gl;Guatemala|gt;Hong Kong|hk;Indonesia|id;Lithuania|lt;Mauritius|mu;Nicaragua|ni;Palestine|ps;Singapore|sg;Sri Lanka|lk;Venezuela|ve;أفغانستان|af;الأرجنتين|ar;الكاميرون|cm;جزر كوكوس|cc;جزر القمر|km;كوستاريكا|cr;الإكوادور|ec;السلفادور|sv;غواتيمالا|gt;الفاتيكان|va;هونغ كونغ|hk;إندونيسيا|id;كازاخستان|kz;لوكسمبورغ|lu;موريتانيا|mr;نيوزيلندا|nz;نيكاراغوا|ni;بورتوريكو|pr;سوازيلاند|sz;طاجيكستان|tj;أوزبكستان|uz;جزيرة مان|im;اندونيسيا|id;Anguilla|ai;Barbados|bb;Botswana|bw;Bulgaria|bg;Cambodia|kh;Cameroon|cm;Colombia|co;Djibouti|dj;Dominica|dm;Ethiopia|et;Honduras|hn;Kiribati|ki;Malaysia|my;Maldives|mv;Mongolia|mn;Pakistan|pk;Paraguay|py;Pitcairn|pn;Portugal|pt;Slovakia|sk;Slovenia|si;Suriname|sr;Eswatini|sz;Tanzania|tz;Thailand|th;Zimbabwe|zw;Guernsey|gg;أستراليا|au;أذربيجان|az;بنغلاديش|bd;باربادوس|bb;بوتسوانا|bw;البرازيل|br;كولومبيا|co;الدنمارك|dk;دومينيكا|dm;جزر فارو|fo;جبل طارق|gi;جرينلاند|gl;كيريباتي|ki;ليتوانيا|lt;مارتينيك|mq;موريشيوس|mu;مونتسرات|ms;باراغواي|py;البرتغال|pt;السعودية|sa;سيراليون|sl;سنغافورة|sg;سلوفاكيا|sk;سلوفينيا|si;سريلانكا|lk;تانزانيا|tz;أوكرانيا|ua;زيمبابوي|zw;Emirates|ae;Scotland|gb-sct;الإمارات|ae;الامارات|ae;بريطانيا|gb;استراليا|au;Albania|al;Algeria|dz;Andorra|ad;Armenia|am;Austria|at;Bahamas|bs;Bahrain|bh;Belarus|by;Belgium|be;Bermuda|bm;Bolivia|bo;Burundi|bi;Comoros|km;Croatia|hr;Czechia|cz;Denmark|dk;Ecuador|ec;Eritrea|er;Estonia|ee;Finland|fi;Georgia|ge;Germany|de;Grenada|gd;Hungary|hu;Iceland|is;Ireland|ie;Jamaica|jm;Lebanon|lb;Lesotho|ls;Liberia|lr;Mayotte|yt;Morocco|ma;Myanmar|mm;Namibia|na;Nigeria|ng;Reunion|re;Romania|ro;Senegal|sn;Somalia|so;Tokelau|tk;Tunisia|tn;Türkiye|tr;Ukraine|ua;Uruguay|uy;Vanuatu|vu;Vietnam|vn;Curaçao|cw;ألبانيا|al;الجزائر|dz;أنغويلا|ai;أرمينيا|am;باهاماس|bs;البحرين|bh;بوليفيا|bo;بلغاريا|bg;بوروندي|bi;كمبوديا|kh;جزر كوك|ck;كرواتيا|hr;إريتريا|er;إستونيا|ee;إثيوبيا|et;الغابون|ga;ألمانيا|de;اليونان|gr;غرينادا|gd;غوادلوب|gp;هندوراس|hn;آيسلندا|is;أيرلندا|ie;إسرائيل|il;إيطاليا|it;جامايكا|jm;اليابان|jp;ليبيريا|lr;ماليزيا|my;المكسيك|mx;مولدوفا|md;منغوليا|mn;موزمبيق|mz;ناميبيا|na;نيجيريا|ng;النرويج|no;باكستان|pk;الفلبين|ph;رومانيا|ro;السنغال|sn;الصومال|so;إسبانيا|es;السودان|sd;سورينام|sr;تايلاند|th;توكيلاو|tk;فانواتو|vu;فنزويلا|ve;كوراساو|cw;Holland|nl;Britain|gb;England|gb-eng;Moldova|md;المانيا|de;ايطاليا|it;اسبانيا|es;Angola|ao;Belize|bz;Bhutan|bt;Brazil|br;Canada|ca;Cyprus|cy;France|fr;Gambia|gm;Greece|gr;Guinea|gn;Guyana|gy;Israel|il;Jordan|jo;Kuwait|kw;Latvia|lv;Malawi|mw;Mexico|mx;Monaco|mc;Norway|no;Panama|pa;Poland|pl;Russia|ru;Rwanda|rw;Sweden|se;Taiwan|tw;Turkey|tr;Tuvalu|tv;Uganda|ug;U.S.A.|us;Zambia|zm;Jersey|je;Serbia|rs;Kosovo|xk;أندورا|ad;أنغولا|ao;النمسا|at;بلجيكا|be;برمودا|bm;بروناي|bn;جيبوتي|dj;فنلندا|fi;غامبيا|gm;جورجيا|ge;العراق|iq;الأردن|jo;الكويت|kw;لاتفيا|lv;ليسوتو|ls;مدغشقر|mg;مالاوي|mw;موناكو|mc;المغرب|ma;هولندا|nl;النيجر|ne;فلسطين|ps;بولندا|pl;رواندا|rw;السويد|se;سويسرا|ch;تايوان|tw;توفالو|tv;أوغندا|ug;فيتنام|vn;زامبيا|zm;غيرنزي|gg;كوسوفو|xk;أمريكا|us;امريكا|us;الاردن|jo;Aruba|aw;Benin|bj;Chile|cl;China|cn;Congo|cg;Egypt|eg;Gabon|ga;Ghana|gh;Haiti|ht;India|in;Italy|it;Japan|jp;Kenya|ke;Libya|ly;Macao|mo;Malta|mt;Nauru|nr;Nepal|np;Niger|ne;Palau|pw;Qatar|qa;Samoa|ws;Spain|es;Sudan|sd;Tonga|to;Yemen|ye;أروبا|aw;بوتان|bt;تشيلي|cl;الصين|cn;فرنسا|fr;غينيا|gn;غيانا|gy;هايتي|ht;المجر|hu;الهند|in;إيران|ir;كينيا|ke;لبنان|lb;ليبيا|ly;ماكاو|mo;مالطا|mt;مايوت|yt;بورما|mm;ناورو|nr;نيبال|np;نييوي|nu;بالاو|pw;روسيا|ru;ساموا|ws;سوريا|sy;تونغا|to;تركيا|tr;اليمن|ye;جيرزي|je;صربيا|rs;Saudi|sa;Korea|kr;Syria|sy;Wales|gb-wls;Macau|mo;عُمان|om;ايران|ir;كوريا|kr;Chad|td;Cuba|cu;Fiji|fj;Guam|gu;Iran|ir;Iraq|iq;Mali|ml;Niue|nu;Oman|om;Peru|pe;Togo|tg;بليز|bz;بنين|bj;كندا|ca;تشاد|td;كوبا|cu;قبرص|cy;فيجي|fj;غانا|gh;غوام|gu;لاوس|la;مالي|ml;عمان|om;بنما|pa;بيرو|pe;سيشل|sc;توغو|tg;تونس|tn;Laos|la;UAE|ae;USA|us;مصر|eg;قطر|qa;KSA|sa;UK|gb';
+let CC_MAP = null;
+function ccMap() { if (CC_MAP) return CC_MAP; CC_MAP = new Map(); CC_RAW.split(';').forEach(p => { const i = p.lastIndexOf('|'); if (i > 0) { const n = p.slice(0, i); CC_MAP.set(n.toLowerCase(), [n, p.slice(i + 1)]); } }); return CC_MAP; }
+// the code for a country name, or '' (English names need a capital first letter, short ones like UAE all capitals, so "turkey" or "us" stay plain words)
+function ccOf(name) {
+  const t = String(name || '').trim().replace(/\s+/g, ' '); if (t.length < 2 || t.length > 60) return '';
+  const hit = ccMap().get(t.toLowerCase()); if (!hit) return '';
+  const [canon, cc] = hit; if (/^[A-Za-z]/.test(t)) { if (canon.length <= 4 && canon === canon.toUpperCase() ? t !== canon : !/^[A-Z]/.test(t)) return ''; }
+  return cc;
+}
+const ccUrl = cc => `https://cdn.jsdelivr.net/npm/flag-icons@7.9.0/flags/4x3/${cc}.svg`;
+const ccEmoji = cc => /^[a-z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc.toUpperCase()].map(c => 0x1F1E6 + c.charCodeAt(0) - 65)) : '🏳️';
+function countryChipHtml(cc, name) { return `<span class="cchip" data-cc="${esc(cc)}" contenteditable="false"><img class="cfl" src="${ccUrl(cc)}" alt="" draggable="false">${esc(name)}</span>`; }
+// typing a country name and a space turns it into the name with its flag in front
+function autoCountryChip(ed) {
+  const sel = window.getSelection(); if (!sel || !sel.rangeCount) return;
+  const n = sel.focusNode, o = sel.focusOffset;
+  if (!n || n.nodeType !== 3 || !ed.contains(n) || o < 3) return;
+  if (n.parentNode && n.parentNode.closest && n.parentNode.closest('a,code,.lchip,.dchip,.cchip,.tlink,.mention')) return;
+  const before = n.data.slice(0, o - 1).replace(/\u00a0/g, ' '), words = before.split(' ');
+  for (let k = Math.min(5, words.length); k >= 1; k--) {
+    const tok = words.slice(words.length - k).join(' ').replace(/^[(\["'«]+|[)\]"'».,:;!?،]+$/g, ''); if (!tok) continue;
+    const cc = ccOf(tok); if (!cc) continue;
+    const end = before.length - (words[words.length - 1].length - words[words.length - 1].replace(/[)\]"'».,:;!?،]+$/g, '').length), start = end - tok.length;
+    if (start < 0 || before.slice(start, end) !== tok) continue;
+    const r = document.createRange(); r.setStart(n, start); r.setEnd(n, end); r.deleteContents();
+    const tmp = document.createElement('span'); tmp.innerHTML = countryChipHtml(cc, tok); const chip = tmp.firstElementChild; r.insertNode(chip);
+    chip.classList.add('pop'); setTimeout(() => chip.classList.remove('pop'), 400);
+    const cr = document.createRange(), sp = sel.focusNode === n ? null : null; const after = chip.nextSibling;
+    if (after && after.nodeType === 3) { let p = 0; while (p < after.data.length && /[)\]"'».,:;!?،]/.test(after.data[p])) p++; cr.setStart(after, Math.min(after.data.length, p + 1)); } else cr.setStartAfter(chip);
+    cr.collapse(true); sel.removeAllRanges(); sel.addRange(cr); return;
+  }
+}
+window.__obxCountry = t => ccOf(t);
+
 function datePicker(b, range, chip) {
   closeDatePicker(); DOC.hold = Date.now();
   const t0 = todayStr(), plus = n => new Date((dnum(t0) + n) * 864e5).toISOString().slice(0, 10), wd = d => new Date(dnum(d) * 864e5).getUTCDay();
@@ -5546,6 +5582,9 @@ function chartSVG(b, light) {
   const rows = chartRows(b), W = 640, ink = light ? '#191919' : '#E6E6E6', sub = light ? '#666' : 'rgba(230,230,230,0.5)', grid = light ? '#E4E4E4' : 'rgba(230,230,230,0.09)', font = "font-family=\"IBM Plex Sans, Arial, sans-serif\"", F = chUnitFmt(b), bg = light ? '#fff' : '#1b1c1e', RED = '#FF6B6B', GREEN = light ? '#12a866' : '#48FFA2';
   const ct = b.ct || 'bar', ns = CH_MULTI.has(ct) || CH_FIXED[ct] ? chNS(b) : 1, svg = (h, body) => `<svg viewBox="0 0 ${W} ${Math.round(h)}" xmlns="http://www.w3.org/2000/svg" ${font}>${body}</svg>`;
   if (!rows.length) return svg(120, `<text x="${W / 2}" y="64" text-anchor="middle" font-size="14" fill="${sub}">Add a label and a number to draw the chart</text>`);
+  // a small flag in front of a label that is a country name (h = flag height, the label is drawn by the caller)
+  const tw = (t, fs) => String(t).length * fs * 0.56, CCF = t => (typeof ccOf === 'function' ? ccOf(t) : '');
+  const FLAG = (x, y, cc, h) => { h = h || 12; const w = h * 4 / 3; return `<image href="${ccUrl(cc)}" x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" width="${w.toFixed(1)}" height="${h}" preserveAspectRatio="none"/><rect x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}" width="${w.toFixed(1)}" height="${h}" rx="1.5" fill="none" stroke="${light ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.18)'}" stroke-width="0.6"/>`; };
   const E = (r, s) => r && r.oi != null ? ` data-e="${r.oi},${s}"` : '';   // marks a number or label that a click can edit
   const col = s => CH_COL[s % CH_COL.length], txt = (x, y, t, o) => `<text x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}"${o ? ' ' + o : ''}>${t}</text>`;
   // a row of coloured dots naming each series
@@ -5569,16 +5608,16 @@ function chartSVG(b, light) {
       body = arcs + txt(cx, cy - 22, total, `text-anchor="middle" font-size="34" font-weight="700" fill="${ink}"`) + txt(cx, cy + 2, 'TOTAL', `text-anchor="middle" font-size="12" letter-spacing="1" fill="${sub}"`)
         + lg.map(([r, i]) => { const x = per * (i + 0.5); return `<circle cx="${x - 4 - chCut(r[0] || '—', 14).length * 3.4}" cy="${cy + 52}" r="5" fill="${col(i)}"/>` + txt(x + 6, cy + 57, chEsc(chCut(r[0] || '—', 14)), `text-anchor="middle" font-size="13" fill="${ink}"${E(rows[i], 0)}`) + txt(x, cy + 78, pctU ? FL(r[1]) : `${FL(r[1])} · ${Math.round(r[1] * 100 / tot)}%`, `text-anchor="middle" font-size="12" fill="${sub}"${E(rows[i], 1)}`); }).join('');
     } else {
-      const lg = pos.slice(0, 8).map((r, i) => { const y = 44 + i * 30 + (8 - Math.min(8, pos.length)) * 15; return `<rect x="330" y="${y - 11}" width="12" height="12" rx="3" fill="${col(i)}"/>` + txt(352, y, chEsc(chCut(r[0] || '—', 22)), `font-size="14" fill="${ink}"${E(rows[i], 0)}`) + `<text x="612" y="${y}" font-size="14" fill="${ink}" text-anchor="end" font-weight="600"${E(rows[i], 1)}>${FL(r[1])}${pctU ? '' : `<tspan fill="${sub}" font-weight="400" dx="8">${Math.round(r[1] * 100 / tot)}%</tspan>`}</text>`; }).join('');
+      const lg = pos.slice(0, 8).map((r, i) => { const y = 44 + i * 30 + (8 - Math.min(8, pos.length)) * 15; return `<rect x="330" y="${y - 11}" width="12" height="12" rx="3" fill="${col(i)}"/>` + (CCF(r[0]) ? FLAG(352, y - 11, CCF(r[0])) : '') + txt(CCF(r[0]) ? 374 : 352, y, chEsc(chCut(r[0] || '—', CCF(r[0]) ? 19 : 22)), `font-size="14" fill="${ink}"${E(rows[i], 0)}`) + `<text x="612" y="${y}" font-size="14" fill="${ink}" text-anchor="end" font-weight="600"${E(rows[i], 1)}>${FL(r[1])}${pctU ? '' : `<tspan fill="${sub}" font-weight="400" dx="8">${Math.round(r[1] * 100 / tot)}%</tspan>`}</text>`; }).join('');
       body = arcs + (pie ? '' : txt(cx, cy - 2, total, `text-anchor="middle" font-size="${total.length > 9 ? 19 : total.length > 7 ? 22 : 26}" font-weight="700" fill="${ink}"`) + txt(cx, cy + 20, 'TOTAL', `text-anchor="middle" font-size="12" fill="${sub}" letter-spacing="1"`)) + lg + (pos.length > 8 ? txt(352, H - 8, `+${pos.length - 8} more`, `font-size="12" fill="${sub}"`) : '');
     }
     return svg(H, body);
   }
   if (ct === 'hbar') {
-    const n = rows.length, rh = 36, LW = 150, VW = 110, bw = W - LW - VW - 8, mxv = Math.max(1, ...rows.map(r => Math.abs(r[1]))), tot = rows.reduce((a, r) => a + Math.max(0, r[1]), 0) || 1, srt = rows.slice().sort((a, b) => b[1] - a[1]);
+    const n = rows.length, rh = 36, LW = rows.some(r => CCF(r[0])) ? 176 : 150, VW = 110, bw = W - LW - VW - 8, mxv = Math.max(1, ...rows.map(r => Math.abs(r[1]))), tot = rows.reduce((a, r) => a + Math.max(0, r[1]), 0) || 1, srt = rows.slice().sort((a, b) => b[1] - a[1]);
     H = n * rh + 16;
     return svg(H, srt.map((r, i) => { const y = 8 + i * rh, w = Math.max(r[1] ? 2 : 0, Math.abs(r[1]) / mxv * bw);
-      return txt(LW - 12, y + rh / 2 + 5, chEsc(chCut(r[0] || '—', 20)), `text-anchor="end" font-size="13" fill="${ink}"${E(r, 0)}`) + `<rect x="${LW}" y="${y + 7}" width="${bw}" height="${rh - 14}" rx="5" fill="${grid}"/><rect x="${LW}" y="${y + 7}" width="${w.toFixed(1)}" height="${rh - 14}" rx="5" fill="${col(0)}" fill-opacity="${i ? 0.75 : 1}"/>` + `<text x="${W - 4}" y="${y + rh / 2 + 5}" text-anchor="end" font-size="13" font-weight="600" fill="${ink}"${E(r, 1)}>${F(r[1])}${String(b.unit || '').trim() === '%' ? '' : `<tspan fill="${sub}" font-weight="400" dx="8">${Math.round(Math.max(0, r[1]) * 100 / tot)}%</tspan>`}</text>`; }).join(''));
+      const cc = CCF(r[0]), lt = chCut(r[0] || '—', 20); return (cc ? FLAG(LW - 12 - tw(lt, 13) - 22, y + rh / 2 - 6, cc) : '') + txt(LW - 12, y + rh / 2 + 5, chEsc(lt), `text-anchor="end" font-size="13" fill="${ink}"${E(r, 0)}`) + `<rect x="${LW}" y="${y + 7}" width="${bw}" height="${rh - 14}" rx="5" fill="${grid}"/><rect x="${LW}" y="${y + 7}" width="${w.toFixed(1)}" height="${rh - 14}" rx="5" fill="${col(0)}" fill-opacity="${i ? 0.75 : 1}"/>` + `<text x="${W - 4}" y="${y + rh / 2 + 5}" text-anchor="end" font-size="13" font-weight="600" fill="${ink}"${E(r, 1)}>${F(r[1])}${String(b.unit || '').trim() === '%' ? '' : `<tspan fill="${sub}" font-weight="400" dx="8">${Math.round(Math.max(0, r[1]) * 100 / tot)}%</tspan>`}</text>`; }).join(''));
   }
   if (ct === 'funnel' && chStyle(b) === 'cards') {
     const n = rows.length, gap = 40, cw = (W - gap * (n - 1)) / n, top0 = rows[0][1] || 1; H = 176;
@@ -5648,7 +5687,7 @@ function chartSVG(b, light) {
     const n = rows.length, LW = 110, top = 30, cols = ns, cw = (W - LW - 60) / cols, chh = Math.max(22, Math.min(40, 260 / n)), mx = Math.max(1, ...rows.flatMap(r => r.slice(1, cols + 1))), mn = Math.min(0, ...rows.flatMap(r => r.slice(1, cols + 1)));
     H = top + n * chh + 10;
     for (let s = 0; s < cols; s++) body += txt(LW + s * cw + cw / 2, 18, chEsc(chCut(chSN(b, s), cols > 5 ? 6 : 12)), `text-anchor="middle" font-size="12" fill="${sub}"`);
-    rows.forEach((r, i) => { const y = top + i * chh; body += txt(LW - 10, y + chh / 2 + 4, chEsc(chCut(r[0] || '—', 14)), `text-anchor="end" font-size="12.5" fill="${ink}"${E(r, 0)}`);
+    rows.forEach((r, i) => { const y = top + i * chh; const hc = CCF(r[0]), ht = chCut(r[0] || '—', 14); if (hc) body += FLAG(LW - 10 - tw(ht, 12.5) - 21, y + chh / 2 - 6, hc); body += txt(LW - 10, y + chh / 2 + 4, chEsc(ht), `text-anchor="end" font-size="12.5" fill="${ink}"${E(r, 0)}`);
       for (let s = 0; s < cols; s++) { const v = r[s + 1], f = (v - mn) / ((mx - mn) || 1), op = 0.08 + f * 0.92; body += `<rect x="${(LW + s * cw + 2).toFixed(1)}" y="${y + 2}" width="${(cw - 4).toFixed(1)}" height="${chh - 4}" rx="4" fill="${col(0)}" fill-opacity="${op.toFixed(2)}"/>` + (cw > 46 && chh > 21 ? txt(LW + s * cw + cw / 2, y + chh / 2 + 4, F(v, true), `text-anchor="middle" font-size="11.5" font-weight="600" fill="${f > 0.55 ? '#0d0f11' : ink}"${E(r, s + 1)}`) : ''); } });
     const sx = W - 34; body += `<defs><linearGradient id="hmk" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${col(0)}" stop-opacity="0.08"/><stop offset="1" stop-color="${col(0)}" stop-opacity="1"/></linearGradient></defs><rect x="${sx}" y="${top + 2}" width="10" height="${n * chh - 4}" rx="5" fill="url(#hmk)"/>` + txt(sx + 14, top + 12, F(mx, true), `font-size="10.5" fill="${sub}"`) + txt(sx + 14, top + n * chh - 4, F(mn, true), `font-size="10.5" fill="${sub}"`);
     return svg(H, body);
@@ -5675,19 +5714,19 @@ function chartSVG(b, light) {
   if (ct === 'scatter' || ct === 'bubble') {
     // each row is a dot: X and Y (and size for bubbles), named by its label
     const bub = ct === 'bubble', L = 56, Rr = 16, T = 20, B = 46, ph = 240, pw = W - L - Rr, xs = rows.map(r => r[1]), ys = rows.map(r => r[2] || 0), zs = rows.map(r => r[3] || 0);
-    const rng = (a, pad) => { let lo = Math.min(...a), hi = Math.max(...a); if (lo === hi) { lo -= 1; hi += 1; } const st = chNice((hi - lo) / 4) || 1; return [Math.floor(lo / st) * st, Math.ceil(hi / st) * st, st]; };
+    const rng = a => { let lo = Math.min(...a), hi = Math.max(...a); if (lo === hi) { lo -= 1; hi += 1; } const st = chNice((hi - lo) / 4) || 1; let l = Math.floor(lo / st) * st, h = Math.ceil(hi / st) * st; if (hi - h > -st * 0.15) h += st; if (lo - l < st * 0.15) l -= st; if (lo >= 0 && l < 0) l = 0; return [l, h, st]; };   // room around the edge dots
     const [x0, x1, sx] = rng(xs), [y0, y1, sy] = rng(ys), zm = Math.max(1, ...zs), X = v => L + (v - x0) / ((x1 - x0) || 1) * pw, Y = v => T + ph - (v - y0) / ((y1 - y0) || 1) * ph; H = T + ph + B;
     for (let v = y0; v <= y1 + 1e-9; v += sy) body += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${grid}"/>` + txt(L - 8, Y(v) + 4, chFmt(v, true), `text-anchor="end" font-size="11" fill="${sub}"`);
     for (let v = x0; v <= x1 + 1e-9; v += sx) body += `<line x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}" y1="${T}" y2="${T + ph}" stroke="${grid}"/>` + txt(X(v), T + ph + 16, chFmt(v, true), `text-anchor="middle" font-size="11" fill="${sub}"`);
     body += txt(W - Rr, H - 4, 'X →', `text-anchor="end" font-size="11.5" fill="${sub}"`) + txt(4, 12, '↑ Y', `font-size="11.5" fill="${sub}"`);
     rows.forEach((r, i) => { const x = X(r[1]), y = Y(r[2] || 0), rad = bub ? 6 + Math.sqrt(Math.max(0, r[3] || 0) / zm) * 26 : 6, c = col(bub ? i : 0);
-      body += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" fill="${c}" fill-opacity="${bub ? 0.45 : 0.85}" stroke="${c}" stroke-width="1.5"/>` + (rows.length <= 14 ? txt(x, y - rad - 6, chEsc(chCut(r[0], 14)), `text-anchor="middle" font-size="11.5" font-weight="600" fill="${ink}"${E(r, 0)}`) : ''); });
+      body += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" fill="${c}" fill-opacity="${bub ? 0.45 : 0.85}" stroke="${c}" stroke-width="1.5"/>` + (rows.length <= 14 ? (CCF(r[0]) ? FLAG(x - tw(chCut(r[0], 14), 11.5) / 2 - 20, y - rad - 16, CCF(r[0]), 10.5) : '') + txt(CCF(r[0]) ? x + 4 : x, y - rad - 6, chEsc(chCut(r[0], 14)), `text-anchor="middle" font-size="11.5" font-weight="600" fill="${ink}"${E(r, 0)}`) : ''); });
     return svg(H, body);
   }
   if (ct === 'waterfall') {
     // start, ups and downs, and the end total: green adds, red takes away
     const n = rows.length, L = 56, Rr = 12, T = 20, B = 40, ph = 236, pw = W - L - Rr; let acc = 0; const steps = rows.map((r, i) => { const a = acc; acc += r[1]; return [a, acc, r]; }); steps.push([0, acc, Object.assign(['Total', acc], { oi: null })]);
-    const all = steps.flatMap(s => [s[0], s[1]]), mx = Math.max(0, ...all), mn = Math.min(0, ...all), st = chNice((mx - mn) / 4) || 1, top = Math.ceil(mx / st) * st || st, bot = Math.floor(mn / st) * st, Y = v => T + ph - (v - bot) / ((top - bot) || 1) * ph, slot = pw / steps.length, bw = Math.min(56, slot * 0.6); H = T + ph + B;
+    const all = steps.flatMap(s => [s[0], s[1]]), mx = Math.max(0, ...all), mn = Math.min(0, ...all), st = chNice((mx - mn) / 5) || 1, top = Math.ceil(mx / st) * st || st, bot = Math.floor(mn / st) * st, Y = v => T + ph - (v - bot) / ((top - bot) || 1) * ph, slot = pw / steps.length, bw = Math.min(56, slot * 0.6); H = T + ph + B;
     for (let v = bot; v <= top + 1e-9; v += st) body += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${grid}"/>` + txt(L - 8, Y(v) + 4, chFmt(v, true), `text-anchor="end" font-size="11" fill="${sub}"`);
     steps.forEach(([a, z, r], i) => { const last = i === steps.length - 1, x = L + slot * (i + 0.5), y = Y(Math.max(a, z)), h = Math.max(1, Math.abs(Y(a) - Y(z))), c = last || i === 0 ? col(0) : z >= a ? GREEN : RED;
       body += `<rect x="${(x - bw / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${c}" fill-opacity="${light ? 0.95 : 0.85}"/>` + txt(x, y - 6, (i && !last && z >= a ? '+' : '') + F(last ? z : r[1], true), `text-anchor="middle" font-size="11.5" font-weight="600" fill="${ink}"${last ? '' : E(r, 1)}`) + txt(x, H - B + 20, chEsc(chCut(r[0], 10)), `text-anchor="middle" font-size="12" fill="${last ? ink : sub}"${last ? '' : E(r, 0)}`);
@@ -5696,24 +5735,24 @@ function chartSVG(b, light) {
   }
   if (ct === 'treemap') {
     // boxes sized by value, biggest first (squarified)
-    const items = rows.map((r, i) => ({ r, v: Math.max(0, r[1]), i })).filter(o => o.v > 0).sort((a, c) => c.v - a.v), tot = items.reduce((a, o) => a + o.v, 0) || 1; H = 300;
+    const items = rows.map((r, i) => ({ r, v: Math.max(0, r[1]), i })).filter(o => o.v > 0).sort((a, c) => c.v - a.v), tot = items.reduce((a, o) => a + o.v, 0) || 1, shortAll = items.length && items[0].v >= 100000; H = 300;
     const out = []; (function lay(list, x, y, w, h) { if (!list.length) return; if (list.length === 1) { out.push([list[0], x, y, w, h]); return; }
       const s = list.reduce((a, o) => a + o.v, 0); let acc = 0, k = 0; while (k < list.length - 1 && (acc + list[k].v) / s < 0.5) acc += list[k++].v; if (!k) { acc = list[0].v; k = 1; }
       const f = acc / s; if (w >= h) { lay(list.slice(0, k), x, y, w * f, h); lay(list.slice(k), x + w * f, y, w * (1 - f), h); } else { lay(list.slice(0, k), x, y, w, h * f); lay(list.slice(k), x, y + h * f, w, h * (1 - f)); } })(items, 0, 0, W, H);
     out.forEach(([o, x, y, w, h], j) => { const c = col(j); body += `<rect x="${(x + 2).toFixed(1)}" y="${(y + 2).toFixed(1)}" width="${Math.max(0, w - 4).toFixed(1)}" height="${Math.max(0, h - 4).toFixed(1)}" rx="8" fill="${c}" fill-opacity="${light ? 0.85 : 0.8}"/>`;
-      if (w > 60 && h > 38) body += txt(x + 12, y + 24, chEsc(chCut(o.r[0], Math.max(4, Math.floor(w / 8)))), `font-size="${w > 160 ? 14 : 12}" font-weight="700" fill="#0d0f11"${E(o.r, 0)}`) + (h > 56 ? txt(x + 12, y + 44, `${F(o.v, w < 120)} · ${Math.round(o.v * 100 / tot)}%`, `font-size="12" fill="rgba(13,15,17,0.75)"${E(o.r, 1)}`) : ''); });
+      if (w > 60 && h > 38) body += txt(x + 12, y + 24, chEsc(chCut(o.r[0], Math.max(4, Math.floor(w / 8)))), `font-size="${w > 160 ? 14 : 12}" font-weight="700" fill="#0d0f11"${E(o.r, 0)}`) + (h > 56 ? txt(x + 12, y + 44, `${F(o.v, shortAll || w < 120)} · ${Math.round(o.v * 100 / tot)}%`, `font-size="12" fill="rgba(13,15,17,0.75)"${E(o.r, 1)}`) : ''); });
     return svg(H, body);
   }
   if (ct === 'timeline') {
     // a plan: each row runs from a start to an end (dates like 2026-01-10, or plain numbers like week 1 to 4)
     const dv = v => { const t = String(v == null ? '' : v).trim(); if (!t) return null; if (/^-?[\d.,]+$/.test(t)) return chNum(t); const d = typeof parseDateText === 'function' ? parseDateText(t) : null; return d ? Date.parse(d) / 864e5 : null; };
     const raw = (b.rows || []), items = rows.map(r => { const src = raw[r.oi] || []; const a = dv(src[1]), z = dv(src[2]); return { r, a: a == null ? 0 : a, z: z == null ? (a == null ? 0 : a) : z, date: !/^-?[\d.,]+$/.test(String(src[1] || '').trim()) }; });
-    const lo = Math.min(...items.map(o => Math.min(o.a, o.z))), hi = Math.max(...items.map(o => Math.max(o.a, o.z))), span = (hi - lo) || 1, LW = 150, rh = 34, T = 28, pw = W - LW - 10, X = v => LW + (v - lo) / span * pw; H = T + items.length * rh + 8;
+    const lo = Math.min(...items.map(o => Math.min(o.a, o.z))), hi = Math.max(...items.map(o => Math.max(o.a, o.z))), span = (hi - lo) || 1, LW = 150, rh = 34, T = 28, pw = W - LW - 10, X = v => LW + (v - lo) / span * pw; H = T + items.length * rh + 22;
     const isDate = items.some(o => o.date), lab = v => isDate ? new Date(v * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : chFmt(v, true);
     for (let k = 0; k <= 4; k++) { const v = lo + span * k / 4, x = X(v); body += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${T - 6}" y2="${H - 4}" stroke="${grid}"/>` + txt(x, 14, lab(v), `text-anchor="${k === 0 ? 'start' : k === 4 ? 'end' : 'middle'}" font-size="11" fill="${sub}"`); }
-    if (isDate) { const today = Date.parse(new Date().toISOString().slice(0, 10)) / 864e5; if (today >= lo && today <= hi) body += `<line x1="${X(today).toFixed(1)}" x2="${X(today).toFixed(1)}" y1="${T - 6}" y2="${H - 4}" stroke="${RED}" stroke-width="1.5" stroke-dasharray="4 3"/>` + txt(X(today) + 4, T - 8, 'Today', `font-size="10.5" font-weight="700" fill="${RED}"`); }
+    if (isDate) { const today = Date.parse(new Date().toISOString().slice(0, 10)) / 864e5; if (today >= lo && today <= hi) body += `<line x1="${X(today).toFixed(1)}" x2="${X(today).toFixed(1)}" y1="${T - 6}" y2="${H - 4}" stroke="${RED}" stroke-width="1.5" stroke-dasharray="4 3"/>` + txt(X(today) + 4, H - 6, 'Today', `font-size="10.5" font-weight="700" fill="${RED}"`); }
     items.forEach((o, i) => { const y = T + i * rh, x0 = X(Math.min(o.a, o.z)), x1 = X(Math.max(o.a, o.z)), c = col(i);
-      body += txt(LW - 12, y + rh / 2 + 4, chEsc(chCut(o.r[0], 20)), `text-anchor="end" font-size="12.5" fill="${ink}"${E(o.r, 0)}`) + `<rect x="${x0.toFixed(1)}" y="${y + 7}" width="${Math.max(8, x1 - x0).toFixed(1)}" height="${rh - 14}" rx="${(rh - 14) / 2}" fill="${c}" fill-opacity="0.9"${E(o.r, 1)}/>`; });
+      const tc = CCF(o.r[0]), tl = chCut(o.r[0], 20); if (tc) body += FLAG(LW - 12 - tw(tl, 12.5) - 21, y + rh / 2 - 6, tc); body += txt(LW - 12, y + rh / 2 + 4, chEsc(tl), `text-anchor="end" font-size="12.5" fill="${ink}"${E(o.r, 0)}`) + `<rect x="${x0.toFixed(1)}" y="${y + 7}" width="${Math.max(8, x1 - x0).toFixed(1)}" height="${rh - 14}" rx="${(rh - 14) / 2}" fill="${c}" fill-opacity="0.9"${E(o.r, 1)}/>`; });
     return svg(H, body);
   }
   if (ct === 'kpi') {
@@ -5722,7 +5761,7 @@ function chartSVG(b, light) {
     items.forEach((r, i) => { const x = (i % per) * (cw + gap), y = Math.floor(i / per) * (chh + gap) + 1, prev = r[2], ch = prev ? (r[1] - prev) / Math.abs(prev) * 100 : null, up = ch >= 0, big = F(r[1]);
       body += `<rect x="${(x + 0.5).toFixed(1)}" y="${y + 0.5}" width="${(cw - 1).toFixed(1)}" height="${chh - 1}" rx="12" fill="${light ? '#f6f7f8' : 'rgba(255,255,255,0.04)'}" stroke="${light ? '#e2e4e7' : 'rgba(255,255,255,0.09)'}"/><rect x="${(x + 14).toFixed(1)}" y="${y}" width="28" height="3" rx="1.5" fill="${col(i)}"/>`
         + txt(x + 14, y + 28, chEsc(chCut(r[0], 24)), `font-size="12.5" font-weight="600" fill="${sub}"${E(r, 0)}`) + txt(x + 14, y + 66, big, `font-size="${big.length > 9 ? 22 : 28}" font-weight="700" fill="${ink}"${E(r, 1)}`)
-        + (ch != null ? `<rect x="${x + 14}" y="${y + 78}" width="${String(Math.abs(ch).toFixed(1)).length * 7.2 + 28}" height="20" rx="10" fill="${up ? GREEN : RED}" fill-opacity="0.15"/>` + txt(x + 23, y + 92, `${up ? '▲' : '▼'} ${Math.abs(ch).toFixed(1)}%`, `font-size="11.5" font-weight="700" fill="${up ? GREEN : RED}"`) + txt(x + 14 + String(Math.abs(ch).toFixed(1)).length * 7.2 + 36, y + 92, 'vs ' + F(prev, true), `font-size="11" fill="${sub}"${E(r, 2)}`) : txt(x + 14, y + 92, 'add the number before to see the change', `font-size="10.5" fill="${sub}"`)); });
+        + (ch != null ? `<rect x="${x + 14}" y="${y + 78}" width="${String(Math.abs(ch).toFixed(1)).length * 7.4 + 40}" height="20" rx="10" fill="${up ? GREEN : RED}" fill-opacity="0.15"/>` + txt(x + 23, y + 92, `${up ? '▲' : '▼'} ${Math.abs(ch).toFixed(1)}%`, `font-size="11.5" font-weight="700" fill="${up ? GREEN : RED}"`) + txt(x + 14 + String(Math.abs(ch).toFixed(1)).length * 7.4 + 48, y + 92, 'vs ' + F(prev, Math.abs(prev) >= 100000), `font-size="11" fill="${sub}"${E(r, 2)}`) : txt(x + 14, y + 92, 'add the number before to see the change', `font-size="10.5" fill="${sub}"`)); });
     return svg(H, body);
   }
   if (ct === 'rose') {
@@ -5730,7 +5769,7 @@ function chartSVG(b, light) {
     const n = rows.length, cx = 170, cy = 150, R = 130, mx = Math.max(1, ...rows.map(r => r[1])), a = Math.PI * 2 / n, P = (rr, t) => (cx + rr * Math.cos(t)).toFixed(2) + ' ' + (cy + rr * Math.sin(t)).toFixed(2); H = 300;
     for (let k = 1; k <= 3; k++) body += `<circle cx="${cx}" cy="${cy}" r="${(R * k / 3).toFixed(1)}" fill="none" stroke="${grid}"/>`;
     rows.forEach((r, i) => { const t0 = -Math.PI / 2 + i * a + 0.02, t1 = t0 + a - 0.04, rr = Math.max(4, Math.sqrt(Math.max(0, r[1]) / mx) * R); body += `<path d="M ${cx} ${cy} L ${P(rr, t0)} A ${rr.toFixed(1)} ${rr.toFixed(1)} 0 ${a > Math.PI ? 1 : 0} 1 ${P(rr, t1)} Z" fill="${col(i)}" fill-opacity="0.85"/>`; });
-    body += rows.slice(0, 8).map((r, i) => { const y = 44 + i * 30 + (8 - Math.min(8, n)) * 15; return `<rect x="350" y="${y - 11}" width="12" height="12" rx="3" fill="${col(i)}"/>` + txt(372, y, chEsc(chCut(r[0], 20)), `font-size="14" fill="${ink}"${E(r, 0)}`) + txt(612, y, F(r[1]), `text-anchor="end" font-size="14" font-weight="600" fill="${ink}"${E(r, 1)}`); }).join('');
+    body += rows.slice(0, 8).map((r, i) => { const y = 44 + i * 30 + (8 - Math.min(8, n)) * 15; return `<rect x="350" y="${y - 11}" width="12" height="12" rx="3" fill="${col(i)}"/>` + (CCF(r[0]) ? FLAG(372, y - 11, CCF(r[0])) : '') + txt(CCF(r[0]) ? 394 : 372, y, chEsc(chCut(r[0], 18)), `font-size="14" fill="${ink}"${E(r, 0)}`) + txt(612, y, F(r[1]), `text-anchor="end" font-size="14" font-weight="600" fill="${ink}"${E(r, 1)}`); }).join('');
     return svg(H, body);
   }
   // bar, line and area: one or more series on the same labels
@@ -5746,7 +5785,7 @@ function chartSVG(b, light) {
   }
   if (LGH) body += legend(KH + 18);
   for (let i = 0; i <= nt; i++) { const v = bot + step * i, y = Y(v).toFixed(1); body += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="${grid}" stroke-width="1"/>` + txt(L - 8, +y + 4, /^[$€£¥₹]$/.test(String(b.unit || '').trim()) ? F(v, true) : chFmt(v, true), `text-anchor="end" font-size="11" fill="${sub}"${i === nt ? ' data-ax="max"' : i === 0 ? ' data-ax="min"' : ''}`); }
-  const n = rows.length, slot = pw / n, lab = (x, t, r) => txt(x, H - B + 20, chEsc(chCut(t, n > 8 ? 6 : n > 5 ? 10 : 14)), `text-anchor="middle" font-size="12" fill="${sub}"${E(r, 0)}`);
+  const n = rows.length, slot = pw / n, lab = (x, t, r) => { const lt = chCut(t, n > 8 ? 6 : n > 5 ? 10 : 14), cc = CCF(t); return (cc ? FLAG(x - tw(lt, 12) / 2 - 10, H - B + 22, cc, 10.5) : '') + txt(cc ? x + 9 : x, H - B + (cc ? 32 + 0 : 20) - (cc ? 0 : 0), chEsc(lt), `text-anchor="middle" font-size="12" fill="${sub}"${E(r, 0)}`); };
   if (ct === 'line' || ct === 'area') {
     const ar = ct === 'area', showVal = n <= 12 && ns === 1, base = Y(Math.max(bot, 0));
     for (let s = ns - 1; s >= 0; s--) {
@@ -5837,10 +5876,17 @@ document.addEventListener('click', e => {
   if (t.classList.contains('ch-kpi')) { b.kpi = !b.kpi; chartSave(w, b, true); return; }
   if (t.classList.contains('ch-sk')) { const s = +t.dataset.s; b.sl = (b.sl || []).slice(); b.sl[s] = ((b.sl[s] || (s ? 'line' : 'bar')) === 'bar') ? 'line' : 'bar'; chartSave(w, b, true); return; }
 }, true);
+// flags come from the web; for a picture they are copied in so they show offline too
+const CH_FLAG_DATA = {};
+async function chInlineFlags(svg) {
+  const urls = [...new Set((svg.match(/https:\/\/cdn\.jsdelivr\.net\/npm\/flag-icons@[^"]+\.svg/g) || []))];
+  await Promise.all(urls.map(async u => { if (CH_FLAG_DATA[u]) return; try { const t = await (await fetch(u)).text(); CH_FLAG_DATA[u] = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(t))); } catch (e) {} }));
+  return svg.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/flag-icons@[^"]+\.svg/g, u => CH_FLAG_DATA[u] || u);
+}
 // the export gets the chart as a picture (works in PDF, Word and web page)
 async function chartPNG(b) {
   try {
-    const svg = chartSVG(b, true), m = /viewBox="0 0 (\d+) (\d+)"/.exec(svg), W = +(m ? m[1] : 640), H = +(m ? m[2] : 300), k = 2;
+    const svg = await chInlineFlags(chartSVG(b, true)), m = /viewBox="0 0 (\d+) (\d+)"/.exec(svg), W = +(m ? m[1] : 640), H = +(m ? m[2] : 300), k = 2;
     const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
     const c = document.createElement('canvas'); c.width = W * k; c.height = (H + (b.ttl ? 34 : 0)) * k; const x = c.getContext('2d'); x.scale(k, k);
     x.fillStyle = '#fff'; x.fillRect(0, 0, W, H + 40);
@@ -6592,6 +6638,7 @@ function richToHtml(r) {
     if (x.m) return mentionHtml(x.m, String(x.t || '').replace(/^@/, ''));
     if (x.tk) return taskChipHtml(x.tk, x.t);
     if (x.dt) return dateChipHtml(x.dt);
+    if (x.cc) return countryChipHtml(x.cc, x.t || '');
     if (x.pg) { const tk = taskByNotion(x.pg); if (tk) return taskChipHtml(tk.id, x.t); }
     if (x.h && /^https?:/.test(x.h) && !/\n/.test(x.t || '')) return linkChipHtml(x.h, x.t);
     let t = esc(x.t || '').replace(/\n/g, '<br>'); if (!t) return '';
@@ -6613,6 +6660,7 @@ function htmlToRich(html) {
     if (n.classList && n.classList.contains('mention')) { out.push(Object.assign({ t: n.textContent || '@', m: n.dataset.m || '' }, f)); return; }
     if (n.classList && n.classList.contains('lchip')) { const nm = n.querySelector('.lnm'); out.push(Object.assign({}, f, { t: (nm && (nm.dataset.n || nm.textContent)) || n.dataset.h || 'Link', h: n.dataset.h || '' })); return; }
     if (n.classList && n.classList.contains('dchip')) { out.push(Object.assign({}, f, { t: dateLabel(n.dataset.dt).date, dt: n.dataset.dt || '' })); return; }
+    if (n.classList && n.classList.contains('cchip')) { out.push(Object.assign({}, f, { t: n.textContent || '', cc: n.dataset.cc || '' })); return; }
     if (n.classList && n.classList.contains('tlink')) { out.push(Object.assign({ t: n.textContent || 'Task', tk: n.dataset.tk || '' }, f)); return; }
     if (n.classList && n.classList.contains('gap')) { out.push(Object.assign({ t: '  ', g: Math.max(1, Math.min(60, +n.dataset.col || 1)) }, f)); return; }
     if (n.getAttribute && n.getAttribute('contenteditable') === 'false') return;
@@ -6630,7 +6678,7 @@ function htmlToRich(html) {
   [...root.childNodes].forEach(x => walk(x, {}));
   // join neighbours that look the same; drop a trailing newline
   const m = [];
-  out.forEach(x => { const p = m[m.length - 1], k = o => JSON.stringify([o.b, o.i, o.u, o.s, o.c, o.h, o.col, o.bg]); if (p && !p.g && !x.g && !p.m && !x.m && !p.dt && !x.dt && k(p) === k(x)) p.t += x.t; else m.push(Object.assign({}, x)); });
+  out.forEach(x => { const p = m[m.length - 1], k = o => JSON.stringify([o.b, o.i, o.u, o.s, o.c, o.h, o.col, o.bg]); if (p && !p.g && !x.g && !p.m && !x.m && !p.dt && !x.dt && !p.cc && !x.cc && k(p) === k(x)) p.t += x.t; else m.push(Object.assign({}, x)); });
   if (m.length && m[m.length - 1].t.endsWith('\n')) { m[m.length - 1].t = m[m.length - 1].t.slice(0, -1); if (!m[m.length - 1].t) m.pop(); }
   return m;
 }
@@ -6788,7 +6836,7 @@ async function pushNotion(id) {
   DOC.pushing = true;
   try {
     const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : '';
-    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(taskAsLine).map(b => ({ k: b.k === 'pagebreak' ? 'divider' : b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; delete o.m; delete o.dt; if (o.tk) { const tk = find(o.tk); if (tk && tk.notionId) o.pg = String(tk.notionId).replace(/-/g, ''); delete o.tk; } return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '', img: b.img || undefined, url: b.k === 'file' ? b.url || '' : undefined, name: b.k === 'file' ? b.name || '' : undefined })), doc: id }) });
+    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(taskAsLine).map(b => ({ k: b.k === 'pagebreak' ? 'divider' : b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; delete o.m; delete o.dt; if (o.cc) { o.t = ccEmoji(o.cc) + ' ' + (o.t || ''); delete o.cc; } if (o.tk) { const tk = find(o.tk); if (tk && tk.notionId) o.pg = String(tk.notionId).replace(/-/g, ''); delete o.tk; } return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '', img: b.img || undefined, url: b.k === 'file' ? b.url || '' : undefined, name: b.k === 'file' ? b.name || '' : undefined })), doc: id }) });
     const j = await r.json();
     if (j.ok) { await updateDoc(docRef(id), { notionSig: sig, notionAt: j.at || '', updatedAt: serverTimestamp(), updatedBy: st.me }).catch(() => {}); _content.delete(nid); pendingPush(id, false); if (DOC.id === id) docState('Synced to Notion', 'ok'); }
     else { pendingPush(id, true); console.warn('[OBX] notion push', j.error); }
@@ -7234,7 +7282,7 @@ function onDocInput(e) {
     for (const [re, k] of SHORT) if (re.test(txt)) { b.t = ''; if (k === 'to_do' && /x/i.test(txt)) b.x = true; setKind(b, k); focusBlock(b.id, 'start'); return; }
     if (/^---$/.test(txt)) { b.t = ''; setKind(b, 'divider'); const nx = DOC.data.b[DOC.data.order[idx(b.id) + 1]]; let to = nx && nx.k === 'paragraph' && !plainOf(nx.t) ? nx : null; if (!to) { to = newBlock('paragraph'); insertAfter(b.id, to); renderDoc(); } focusBlock(to.id, 'start'); return; }
   }
-  if (e.inputType === 'insertText' && /^[\s\u00a0]$/.test(e.data || '')) autoDateChip(ed);   // a date typed in the text becomes a date button by itself, like a link
+  if (e.inputType === 'insertText' && /^[\s\u00a0]$/.test(e.data || '')) { autoDateChip(ed); autoCountryChip(ed); }   // a date typed in the text becomes a date button by itself, like a link; a country gets its flag
   b.t = cleanHtml(ed.innerHTML);
   if (!ed.textContent && ed.innerHTML) ed.innerHTML = '';   // keep the "empty line" hint working
   touch(b.id);

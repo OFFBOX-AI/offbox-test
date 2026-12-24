@@ -6499,3 +6499,8 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .chartw .ch-tmenu button:hover small { display: none; }
 .chartw .ch-sk { border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.25); color: #43D9FF; border-radius: 6px; width: 22px; height: 20px; padding: 0; margin-right: 4px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
 .chartw .ch-sk i { font-size: 13px; }
+/* v709: a country name in a page gets its flag in front */
+.cchip { display: inline-flex; align-items: center; gap: 5px; vertical-align: baseline; white-space: nowrap; }
+.cchip .cfl { width: 18px; height: 13.5px; border-radius: 2.5px; object-fit: cover; box-shadow: 0 0 0 0.6px rgba(255,255,255,0.22); position: relative; top: 1px; flex: none; }
+.cchip.pop .cfl { animation: cflPop .35s ease; }
+@keyframes cflPop { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
