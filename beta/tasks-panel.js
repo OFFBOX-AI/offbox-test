@@ -361,7 +361,7 @@ onAuthStateChanged(auth, user => {
     // the log page still knows who you are (signed in this month) but the tasks' own sign-in was lost: get a fresh one by itself
     try { const a = JSON.parse(localStorage.getItem('offbox_auth_v1') || 'null'), month = new Date().toLocaleDateString('en-CA', tz).slice(0, 7);
       if (a && a.email && a.month === month && !window.__obxReauth) { window.__obxReauth = 1; showEmpty('SIGNING YOU BACK IN…');
-        setTimeout(() => { if (auth.currentUser) return; if (a.token && a.exp * 1000 > Date.now() + 30000) signInWithToken(a.token); else if (window.OBXFreshToken) window.OBXFreshToken().then(() => { if (!auth.currentUser) showEmpty('SIGN IN TO SEE TASKS'); }); }, 1200);
+        setTimeout(() => { if (auth.currentUser) return; if (a.token && a.exp * 1000 > Date.now() + 30000) signInWithToken(a.token); else if (window.OBXFreshToken) window.OBXFreshToken().then(() => { setTimeout(() => { if (auth.currentUser) return; showEmpty('SIGN IN TO SEE TASKS'); if (window.OBXSignInGate) window.OBXSignInGate('Your sign-in ran out. Sign in with Google once to bring everything back.'); }, 2500); }); }, 1200);
         setTimeout(() => { window.__obxReauth = 0; }, 180000); } } catch (e) {}
     return; }
   st.myEmails = [st.me];
