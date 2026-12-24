@@ -6072,6 +6072,13 @@ document.addEventListener('click', e => {
   const el = e.target && e.target.closest && e.target.closest('#obx-doc .chartw .ch-svg [data-e], #obx-doc .chartw .ch-svg [data-ax]'); if (!el) return;
   const [w, b] = chartBlock(el); if (!b) return; e.preventDefault(); e.stopPropagation(); chPopOpen(w, b, el);
 }, true);
+// for the AI: put chart blocks at the end of the page that is open now (headings and charts), saved like typed ones
+window.__obxAddCharts = list => {
+  if (!DOC.data || !DOC.id) return 'no page open';
+  let last = DOC.data.order[DOC.data.order.length - 1];
+  (list || []).forEach(it => { const nb = it.h ? newBlock(it.h, chEsc(it.text || '')) : newBlock('chart', '', Object.assign({ ct: 'bar', rows: [] }, it.chart)); if (!it.h) nb.t = chartSummary(nb); insertAfter(last, nb); touch(nb.id); last = nb.id; });
+  renderDoc(); return 'added ' + (list || []).length;
+};
 function taskChipHtml(id, name) { const t = find(id); return `<span class="tlink" data-tk="${esc(id)}" contenteditable="false"><i class="ti ti-file-text"></i>${esc(t ? t.name : name || 'Task')}</span>`; }
 // ---- link buttons: every link in a page shows as a short named button (Google files get their real product icon) ----
 const GIC = 'https://ssl.gstatic.com/images/branding/product/2x/';
