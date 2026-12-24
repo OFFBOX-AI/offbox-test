@@ -6537,3 +6537,5 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 @font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: swap; src: url(https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.3.1/files/barlow-condensed-latin-600-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url(https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.3.1/files/barlow-condensed-latin-700-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Saudi Riyal'; font-display: swap; unicode-range: U+20C1, U+E900; src: url(https://cdn.jsdelivr.net/npm/@emran-alhaddad/saudi-riyal-font@1.1.0/fonts/regular/saudi_riyal.woff2) format('woff2'); }
+/* v723: chart numbers use a wide display font (Archivo, expanded width) */
+@font-face { font-family: 'OBX Num'; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url(https://cdn.jsdelivr.net/npm/@fontsource-variable/archivo@5.3.1/files/archivo-latin-wdth-normal.woff2) format('woff2'); }

@@ -5666,9 +5666,9 @@ function chUnitFmt(b) { const u = chUnitNorm(b.unit).slice(0, 6); if (!u) return
 function chartSummary(b) { const rows = chartRows(b), F = chUnitFmt(b), k = chNS(b); return 'Chart' + (b.ttl ? ': ' + b.ttl : '') + (rows.length ? ' (' + rows.map(r => (r[0] || '?') + ' ' + (b.ct === 'progress' ? F(r[1]) + (r[2] ? ' of ' + F(r[2]) : '') : r.slice(1, k + 1).map(v => F(v)).join(' / '))).join(', ') + ')' : ''); }
 // the real width of a label, so a flag sits right next to it
 let CH_MEAS = null;
-function chTextW(t, fs, wt) { try { if (!CH_MEAS) CH_MEAS = document.createElement('canvas').getContext('2d'); CH_MEAS.font = `${wt || 400} ${fs}px "IBM Plex Sans", Arial, sans-serif`; return CH_MEAS.measureText(String(t)).width; } catch (e) { return String(t).length * fs * 0.5; } }
-// numbers in charts use a display number font (Barlow Condensed, tabular digits); words keep the normal font
-const CH_NUMF = 'font-family="Barlow Condensed, Saudi Riyal, IBM Plex Sans, sans-serif" font-variant-numeric="tabular-nums"', CH_TXTF = 'font-family="IBM Plex Sans, Saudi Riyal, Arial, sans-serif"';
+function chTextW(t, fs, wt) { try { if (!CH_MEAS) CH_MEAS = document.createElement('canvas').getContext('2d'); const num = typeof CH_NUMRE !== 'undefined' && CH_NUMRE.test(String(t)); CH_MEAS.font = num ? `${wt || 400} ${fs}px "OBX Num", "IBM Plex Sans", sans-serif` : `${wt || 400} ${fs}px "IBM Plex Sans", Arial, sans-serif`; try { CH_MEAS.fontStretch = num ? 'expanded' : 'normal'; } catch (e) {} return CH_MEAS.measureText(String(t)).width; } catch (e) { return String(t).length * fs * 0.5; } }
+// numbers in charts use a wide display number font (Archivo Expanded, tabular digits); words keep the normal font
+const CH_NUMF = 'font-family="OBX Num, Saudi Riyal, IBM Plex Sans, sans-serif" font-stretch="125%" font-variant-numeric="tabular-nums"', CH_TXTF = 'font-family="IBM Plex Sans, Saudi Riyal, Arial, sans-serif"';
 const CH_NUMRE = /^\s*[▲▼↑↓]?\s*[−\-+]?\s*[$€£¥₹\u20C1]?\s*[−\-+]?[\d][\d.,:]*\s*(K|M|B|T|k|%|x|×|\u20C1|[A-Za-z$€£¥₹]{1,5})?\s*(%|\u20C1)?\s*$/;
 function chNumFont(body) {
   return body
@@ -6041,10 +6041,10 @@ async function chInlineFlags(svg) {
   return svg.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/flag-icons@[^"]+\.svg/g, u => CH_FLAG_DATA[u] || u);
 }
 // a picture of the chart can't load web fonts, so the number font and the riyal sign go inside it
-const CH_FONTS = [['Barlow Condensed', 600, 'https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.3.1/files/barlow-condensed-latin-600-normal.woff2'], ['Saudi Riyal', 400, 'https://cdn.jsdelivr.net/npm/@emran-alhaddad/saudi-riyal-font@1.1.0/fonts/regular/saudi_riyal.woff2']], CH_FONT_DATA = {};
+const CH_FONTS = [['OBX Num', 700, 'https://cdn.jsdelivr.net/npm/@fontsource-variable/archivo@5.3.1/files/archivo-latin-wdth-normal.woff2'], ['Saudi Riyal', 400, 'https://cdn.jsdelivr.net/npm/@emran-alhaddad/saudi-riyal-font@1.1.0/fonts/regular/saudi_riyal.woff2']], CH_FONT_DATA = {};
 async function chInlineFonts(svg) {
   await Promise.all(CH_FONTS.map(async ([, , u]) => { if (CH_FONT_DATA[u]) return; try { const bf = new Uint8Array(await (await fetch(u)).arrayBuffer()); let s = ''; for (let i = 0; i < bf.length; i += 8192) s += String.fromCharCode.apply(null, bf.subarray(i, i + 8192)); CH_FONT_DATA[u] = 'data:font/woff2;base64,' + btoa(s); } catch (e) {} }));
-  const css = CH_FONTS.filter(f => CH_FONT_DATA[f[2]]).map(([n, w, u]) => `@font-face{font-family:'${n}';font-weight:100 900;src:url(${CH_FONT_DATA[u]}) format('woff2')}`).join('');
+  const css = CH_FONTS.filter(f => CH_FONT_DATA[f[2]]).map(([n, w, u]) => `@font-face{font-family:'${n}';font-weight:100 900;font-stretch:62% 125%;src:url(${CH_FONT_DATA[u]}) format('woff2')}`).join('');
   return css ? svg.replace(/(<svg[^>]*>)/, `$1<style>${css}</style>`) : svg;
 }
 // the export gets the chart as a picture (works in PDF, Word and web page)
