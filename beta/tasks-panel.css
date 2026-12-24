@@ -6419,3 +6419,7 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .chartw .ch-data.pg { max-width: 560px; }
 .chartw .ch-data.pg .ch-dh, .chartw .ch-data.pg .ch-row { grid-template-columns: 1fr 110px 110px 28px; }
 .chartw .ch-row .ch-g { text-align: right; font-variant-numeric: tabular-nums; }
+/* v703: chart header, title on its own line, types and Edit data share the row below */
+.chartw .ch-title { flex: 1 0 100%; }
+.chartw .ch-types { flex: 0 1 auto; }
+.chartw .ch-edit { margin-left: auto; }
