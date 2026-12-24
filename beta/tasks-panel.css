@@ -6615,11 +6615,11 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 /* v740: the page's links as icons */
 .obx-ix-links { display: inline-flex; align-items: center; gap: 3px; }
 .obx-ix-links:empty { display: none; }
-.obx-tl { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; border: 1px solid rgba(230,230,230,0.1); background: rgba(255,255,255,0.03); cursor: pointer; color: #43D9FF; }
-.obx-tl:hover { border-color: rgba(67,217,255,0.55); background: rgba(67,217,255,0.08); }
-.obx-tl img { width: 14px; height: 14px; object-fit: contain; }
-.obx-tl i { font-size: 14px; }
-.obx-tl b { position: absolute; top: -6px; right: -6px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 7px; background: #43D9FF; color: #071014; font: 700 8.5px/13px 'IBM Plex Mono', monospace; text-align: center; }
+.obx-lkb { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; border: 1px solid rgba(230,230,230,0.1); background: rgba(255,255,255,0.03); cursor: pointer; color: #43D9FF; }
+.obx-lkb:hover { border-color: rgba(67,217,255,0.55); background: rgba(67,217,255,0.08); }
+.obx-lkb img { width: 14px; height: 14px; object-fit: contain; }
+.obx-lkb i { font-size: 14px; }
+.obx-lkb b { position: absolute; top: -6px; right: -6px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 7px; background: #43D9FF; color: #071014; font: 700 8.5px/13px 'IBM Plex Mono', monospace; text-align: center; }
 #obx-tl-pop { position: fixed; z-index: 100003; max-width: 360px; padding: 6px; background: #0b0d11; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; box-shadow: 0 16px 36px rgba(0,0,0,0.6); display: none; flex-direction: column; align-items: flex-start; }
 #obx-tl-pop.on { display: flex; }
 #obx-tl-pop .h { display: flex; width: 100%; gap: 6px; padding: 2px 4px 6px; font: 700 10px 'IBM Plex Mono', monospace; letter-spacing: 1.4px; text-transform: uppercase; color: #fff; }
@@ -6651,3 +6651,6 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .obx-ix-bar .obx-ix-links { flex: none; }
 /* people picker: avatars never cut at the left edge */
 #obx-ppick.obx-assign .obx-as-p { padding: 0 8px 0 10px; }
+/* v745: rows out of view are not drawn (long lists stay light) */
+#obx-tree-body > .obx-tn.v2 { content-visibility: auto; contain-intrinsic-size: auto 27px; }
+#obx-sec-todo .obx-sec-rows > .obx-row, #obx-sec-backlog .obx-sec-rows > .obx-row { content-visibility: auto; contain-intrinsic-size: auto 48px; }

@@ -826,7 +826,7 @@ function renderTree(live) {   // live: during a drag (a parent opened under the 
   const before = new Set([...body.querySelectorAll('.obx-tn[data-node]')].map(x => x.dataset.node));
   const nodesIn = new Set([...html.matchAll(/data-node="([^"]*)"/g)].map(m => m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')));
   const put = () => {
-    if (live) treeReconcile(body, html); else body.innerHTML = html;
+    if (live || (before.size && !animate)) treeReconcile(body, html); else body.innerHTML = html;   /* an update from the team changes only its own rows */
     if (animate && before.size) {   // opening: new rows grow in from nothing, so the box stretches down smoothly
       body.querySelectorAll('.obx-tn[data-node]').forEach(el => { if (before.has(el.dataset.node)) return; el.style.overflow = 'hidden'; el.animate([{ height: '0px', minHeight: '0px', opacity: 0 }, { height: '27px', minHeight: '27px', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }).onfinish = () => { el.style.overflow = ''; }; });
     }
@@ -1953,7 +1953,7 @@ function paintTaskLinks() {
   const list = taskLinksOfDoc(), sig = JSON.stringify(list.map(x => [x.k, x.h || x.tk, x.n]));
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   const groups = []; list.forEach(x => { let g = groups.find(y => y.k === x.k); if (!g) groups.push(g = { k: x.k, icon: x.k === 'task' ? OBX_LOGO : x.icon, items: [] }); g.items.push(x); });
-  box.innerHTML = groups.map((g, i) => `<button type="button" class="obx-tl k-${esc(g.k)}" data-g="${i}" aria-label="${esc(TL_NAME[g.k] || 'Links')}">${g.k === 'msg' ? '<i class="ti ti-message-circle"></i>' : g.icon ? `<img src="${esc(g.icon)}" alt="" draggable="false" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'ti ti-link'}))">` : '<i class="ti ti-link"></i>'}${g.items.length > 1 ? `<b>${g.items.length}</b>` : ''}</button>`).join('');
+  box.innerHTML = groups.map((g, i) => `<button type="button" class="obx-lkb k-${esc(g.k)}" data-g="${i}" aria-label="${esc(TL_NAME[g.k] || 'Links')}">${g.k === 'msg' ? '<i class="ti ti-message-circle"></i>' : g.icon ? `<img src="${esc(g.icon)}" alt="" draggable="false" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'ti ti-link'}))">` : '<i class="ti ti-link"></i>'}${g.items.length > 1 ? `<b>${g.items.length}</b>` : ''}</button>`).join('');
   box._groups = groups;
 }
 function tlPop(btn) {
@@ -1977,9 +1977,9 @@ function tlPop(btn) {
 function tlHide(ms) { clearTimeout(TLK.t); TLK.t = setTimeout(() => { const m = byId('obx-tl-pop'); if (m) m.classList.remove('on'); }, ms); }
 function initTaskLinks() {
   if (TLK.on) return; const body = byId('obx-info-body'); if (!body) return; TLK.on = 1;
-  body.addEventListener('mouseover', e => { const b = e.target.closest('.obx-tl'); if (b) tlPop(b); });
-  body.addEventListener('mouseout', e => { if (e.target.closest('.obx-tl')) tlHide(350); });
-  body.addEventListener('click', e => { const b = e.target.closest('.obx-tl'); if (b) { e.stopPropagation(); tlPop(b); } }, true);
+  body.addEventListener('mouseover', e => { const b = e.target.closest('.obx-lkb'); if (b) tlPop(b); });
+  body.addEventListener('mouseout', e => { if (e.target.closest('.obx-lkb')) tlHide(350); });
+  body.addEventListener('click', e => { const b = e.target.closest('.obx-lkb'); if (b) { e.stopPropagation(); tlPop(b); } }, true);
   let q = 0; new MutationObserver(ms => { if (q) return; if (!ms.some(m => m.target.closest && m.target.closest('#obx-doc') && [...m.addedNodes, ...m.removedNodes].some(n => n.nodeType === 1))) return; q = setTimeout(() => { q = 0; paintTaskLinks(); }, 800); }).observe(body, { childList: true, subtree: true });
 }
 // ---- Icon library: the task named "Icon library" shows every icon the site uses (flags, regions, brands, word signs, link kinds) ----
@@ -4696,6 +4696,7 @@ function treeReconcile(body, html) {
     if (o.innerHTML !== n.innerHTML) o.innerHTML = n.innerHTML;
     if (o.className !== n.className) o.className = n.className;
     const sa = n.getAttribute('style') || ''; if ((o.getAttribute('style') || '') !== sa) o.setAttribute('style', sa);
+    ['title', 'data-id', 'data-doc'].forEach(k => { const v = n.getAttribute(k); if (o.getAttribute(k) !== v) { if (v === null) o.removeAttribute(k); else o.setAttribute(k, v); } });
     return o;
   });
   next.forEach((el, i) => { if (body.children[i] !== el) body.insertBefore(el, body.children[i] || null); });
@@ -8188,8 +8189,32 @@ const SYNC_ANIMS = new Set(['obxBlFlow5', 'obxFlicker2', 'obxBlFlow4', 'obxBlFlo
 let _syncT = 0;
 function syncAnims() {
   _syncT = 0;
-  try { document.getAnimations().forEach(a => { if (a.animationName && SYNC_ANIMS.has(a.animationName) && a.startTime !== 0) a.startTime = 0; }); } catch (e) {}
+  try { const amb = []; document.getAnimations().forEach(a => {
+    if (a.animationName && AMB.ok && ambient(a)) { amb.push(a); return; }
+    if (a.animationName && SYNC_ANIMS.has(a.animationName) && a.startTime !== 0) a.startTime = 0;
+  }); AMB.list = amb; } catch (e) {}
 }
+// Glows, breathing dots and moving stripes repaint the page, and the browser does that at the screen's full rate (60 to 165 a second).
+// One shared tick moves them all together instead: 12 a second while you use the page, 4 a second while another app is in front.
+// Movement and fades that the graphics card can do alone are left as they are.
+const AMB = { list: [], known: new WeakMap(), ok: true, last: 0 };
+const AMB_FREE = new Set(['transform', 'opacity', 'translate', 'scale', 'rotate', 'offset', 'computedOffset', 'easing', 'composite']);
+const AMB_ALSO = new Set(['obxTwinkle', 'obxQHead', 'obxBreatheDot']);   // fades inside clipped shapes: the graphics card can't do these alone
+function ambient(a) {
+  const k = AMB.known.get(a); if (k) return k.on;
+  const e = a.effect, g = e && e.getTiming(); let on = false;
+  if (g && g.iterations === Infinity && a.playState === 'running') { const ks = [...new Set(e.getKeyframes().flatMap(f => Object.keys(f)))].filter(x => !['offset', 'computedOffset', 'easing', 'composite'].includes(x)); on = AMB_ALSO.has(a.animationName) || e.target instanceof SVGElement || !ks.length || ks.some(x => !AMB_FREE.has(x)); }
+  const base = SYNC_ANIMS.has(a.animationName) ? 0 : (a.startTime || document.timeline.currentTime);
+  AMB.known.set(a, { on, base }); if (on) { a.pause(); a.currentTime = document.timeline.currentTime - base; }
+  return on;
+}
+function ambTick() {
+  if (document.hidden || !AMB.list.length || document.body.classList.contains('obx-away')) return;
+  const now = document.timeline.currentTime; if (!document.hasFocus() && now - AMB.last < 240) return; AMB.last = now;
+  AMB.list.filter(a => a.playState !== 'idle').forEach(a => { const k = AMB.known.get(a); if (k) a.currentTime = now - k.base; });   // read all first, then move all: one style pass, not one per effect
+}
+setInterval(() => requestAnimationFrame(ambTick), 83);
+setInterval(() => { if (!document.hidden && !_syncT) syncAnims(); }, 1500);   // effects that start from a colour or state change
 // only when new elements appear (not on every class/style change: the clock, cursor and island change those many times a second)
 new MutationObserver(recs => {
   if (_syncT || document.hidden) return;

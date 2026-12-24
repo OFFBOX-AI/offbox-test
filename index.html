@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="tasks-panel.css?v=744">
+<link rel="stylesheet" href="tasks-panel.css?v=745">
 <style>
   .auth-gate { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
     background: rgba(10,10,10,0.96); padding: 24px; }
@@ -385,6 +385,13 @@
     letter-spacing: 0.5px;
   }
 
+  .clock-ms { position: relative; display: inline-block; }
+  .clock-ms .msr-g { visibility: hidden; }
+  .clock-ms .msr-w { position: absolute; inset: 0; overflow: hidden; contain: strict; }
+  .clock-ms .msr { position: absolute; left: 0; top: 0; width: 100%; height: 2000%; will-change: transform; animation: msReel 1s steps(20) infinite; }
+  .clock-ms .msr i { display: flex; align-items: center; height: 5%; font-style: normal; }
+  @keyframes msReel { to { transform: translateY(-100%); } }
+
   .clock-ampm {
     font-size: 16px;
     color: #0F0F0F;
@@ -512,6 +519,8 @@
     clip-path: inset(0 100% 0 0);
     pointer-events: none;
   }
+  #clock-progress-ms-fill { clip-path: none; transform: translateX(-100%); will-change: transform; animation: msFill 1s linear infinite; }
+  @keyframes msFill { from { transform: translateX(-100%); } to { transform: translateX(0); } }
 
   /* TOP: minute progress over 60 minutes (an hour). Track is dim, fill is solid color that interpolates green→pink over the hour. */
   .clock-progress-min {
@@ -10314,6 +10323,12 @@
 
   let clockInit = false;
   let lastH24 = 0, lastM = 0, lastS = 0;
+  // the running hundredths: a strip of numbers slid by the graphics card, so the page is not redrawn 20 times a second
+  function msReel(ms) {
+    const e = document.getElementById('clock-ms'); if (!e || e._reel) return; e._reel = 1;
+    let n = ''; for (let i = 0; i < 20; i++) n += '<i>' + String(i * 5 + (i * 7) % 5).padStart(2, '0') + '</i>';
+    e.innerHTML = '<span class="msr-g">00</span><span class="msr-w"><span class="msr" style="animation-delay:-' + ms + 'ms">' + n + '</span></span>';
+  }
   function updateClock() {
     const now = new Date();
     const h24 = now.getHours();
@@ -10331,7 +10346,7 @@
     __sT(document.getElementById('clock-minutes'), pad(m));
     __sT(document.getElementById('clock-seconds'), pad(s));
     { const sT = (id, v) => { const e = document.getElementById(id); if (e && e.textContent !== String(v)) e.textContent = v; };
-      sT('clock-ms', padMs2(ms)); sT('clock-ampm', ampm); sT('clock-24', pad(h24) + ':' + pad(m) + ':' + pad(s)); }
+      msReel(ms); sT('clock-ampm', ampm); sT('clock-24', pad(h24) + ':' + pad(m) + ':' + pad(s)); }
 
     const block = document.getElementById('clock-block');
     if (block) {
@@ -10444,7 +10459,7 @@
   // mathematically impossible to drift: the percentage is computed from Date.now() % 1000 every frame.
   // On each wrap (ms goes from ~999 back to ~0 = a full second completed) we briefly light up the track
   // via the .pulse class so the bar's reset doesn't feel like it disappeared.
-  let lastMsValue = 0;
+  // Runs on the graphics card (CSS animation msFill), so the page is not redrawn on every frame of the screen.
   function msBarLoop() {
     if (msBarLoop.css) return; msBarLoop.css = true;
     { const f = document.getElementById('clock-progress-ms-fill'), t = document.getElementById('clock-progress-ms'), d = -(Date.now() % 1000) + 'ms';
@@ -10454,19 +10469,13 @@
     return;
     const msFill = document.getElementById('clock-progress-ms-fill');
     const msTrack = document.getElementById('clock-progress-ms');
-    const ms = Date.now() % 1000;
-    if (msFill) {
-      const percent = (ms / 1000) * 100;
-      msFill.style.clipPath = 'inset(0 ' + (100 - percent) + '% 0 0)';
-    }
-    // Wrap detection: last frame was near the end of the second, this frame is near the start
-    if (lastMsValue > 900 && ms < 100 && msTrack) {
+    if (msFill && !msFill._on) { msFill._on = 1; msFill.style.animationDelay = '-' + (Date.now() % 1000) + 'ms'; }
+    if (msTrack && !document.hidden && msTrack.offsetWidth) {   // a new second: light the track up briefly
       msTrack.classList.remove('pulse');
       void msTrack.offsetWidth; // force reflow so the animation restarts cleanly each second
       msTrack.classList.add('pulse');
     }
-    lastMsValue = ms;
-    requestAnimationFrame(msBarLoop);
+    setTimeout(msBarLoop, 1000 - (Date.now() % 1000) + 4);
   }
 
   function triggerPageHourFlash(isPM) {
@@ -10623,6 +10632,6 @@
   }
 </script>
 
-<script type="module" src="tasks-panel.js?v=744"></script>
+<script type="module" src="tasks-panel.js?v=745"></script>
 </body>
 </html>
