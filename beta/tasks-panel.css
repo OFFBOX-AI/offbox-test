@@ -6589,3 +6589,10 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-links-pop .none { padding: 18px 10px; color: rgba(230,230,230,0.45); text-align: center; }
 #obx-links-pop .tk span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #obx-links-pop .tk i { flex: none; }
+/* v737: days left to the deadline, beside the task date */
+.obx-ix-bar .obx-ix-left { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 4px; font: 700 11px 'IBM Plex Mono', monospace; letter-spacing: .4px; text-transform: uppercase; white-space: nowrap; flex: none; }
+.obx-ix-bar .obx-ix-left i { font-size: 13px; }
+.obx-ix-left.ok { color: #3BE08F; background: rgba(59,224,143,0.12); border: 1px solid rgba(59,224,143,0.35); }
+.obx-ix-left.week { color: #43D9FF; background: rgba(67,217,255,0.12); border: 1px solid rgba(67,217,255,0.35); }
+.obx-ix-left.soon { color: #FFC83D; background: rgba(255,200,61,0.14); border: 1px solid rgba(255,200,61,0.45); }
+.obx-ix-left.late { color: #fff; background: #FF4483; border: 1px solid #FF4483; }
