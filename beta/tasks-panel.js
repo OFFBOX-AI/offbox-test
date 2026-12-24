@@ -6144,6 +6144,19 @@ async function chartPNG(b) {
     x.drawImage(img, 0, b.ttl ? 34 : 0, W, H); return c.toDataURL('image/png');
   } catch (e) { return ''; }
 }
+// the chart's box sits on the page's dotted grid: its top, left, width and height all land on grid lines
+function chSnap(box) {
+  if (!box) return; const br = box.getBoundingClientRect(), G = typeof GRID === 'number' ? GRID : 24;
+  box.querySelectorAll(':scope > .obx-pb .chartw').forEach(w => {
+    const pb = w.closest('.obx-pb'); if (!pb || pb.offsetParent === null) return;
+    w.style.marginTop = '0px'; w.style.minHeight = ''; w.style.width = ''; w.style.marginLeft = '0px';
+    let r = w.getBoundingClientRect(); if (!r.width) return;
+    const pr = w.parentElement.getBoundingClientRect(), pcs = getComputedStyle(w.parentElement), dx = (((r.left - br.left) % G) + G) % G, ml = dx ? G - dx : 0, avail = Math.min(pr.right - (parseFloat(pcs.paddingRight) || 0), br.right - (parseFloat(getComputedStyle(box).paddingRight) || 0)) - r.left - ml, wd = Math.max(G * 8, Math.floor(avail / G) * G);
+    const dy = (((r.top - br.top) % G) + G) % G, mt = dy ? G - dy : 0;
+    w.style.marginLeft = ml + 'px'; w.style.width = wd + 'px'; w.style.marginTop = mt + 'px';
+    const h = w.offsetHeight; w.style.minHeight = Math.ceil(h / G) * G + 'px';
+  });
+}
 window.__obxChartSVG = (b, light) => chartSVG(b, light);   // test hook: draws a chart from data, saves nothing
 // ---- fast editing right on the chart: click any number, label or the axis top/bottom ----
 function chPopClose() { const p = document.getElementById('ch-pop'); if (p) p.remove(); document.querySelectorAll('#obx-doc .chartw [data-e].ch-on, #obx-doc .chartw [data-ax].ch-on').forEach(x => x.classList.remove('ch-on')); }
@@ -7302,7 +7315,7 @@ function snapGrid(box) {
   if (sc && !sc._ro) { sc._ro = new ResizeObserver(() => paintDecor()); sc._ro.observe(sc); gridScroll(sc, box); }
   if (!box._ro) { box._ro = new ResizeObserver(() => paintDecor()); box._ro.observe(box); }
   if (sc) { const cs = getComputedStyle(sc), avail = sc.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2, w = Math.max(GRID * 8, Math.floor(avail / GRID) * GRID); if (box.style.width !== w + 'px') box.style.width = w + 'px'; }
-  layoutGaps(box); layoutMedia(box); fitGrips(); if (PG.on) schedulePages();
+  layoutGaps(box); layoutMedia(box); if (typeof chSnap === 'function') chSnap(box); fitGrips(); if (PG.on) schedulePages();
   // the page's bottom room is sized so even the furthest scroll lands on a grid line
   // there is always room to scroll on past the last line (about half a screen of empty grid to write in)
   if (sc) {

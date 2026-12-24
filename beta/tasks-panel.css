@@ -6553,7 +6553,7 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .chartw .ch-svg .ch-axph { opacity: 0; transition: opacity .15s; cursor: text; }
 .chartw:hover .ch-svg .ch-axph { opacity: 1; }
 /* v725 speed: charts off screen are skipped by the browser (no layout, no painting) until you scroll near them */
-#obx-doc > .obx-pb.k-chart { content-visibility: auto; contain-intrinsic-size: auto 420px; }
+#obx-doc > .obx-pb.k-chart { content-visibility: auto; contain-intrinsic-size: auto 432px; }
 #obx-doc .chartw .ch-svg.ch-lazy { width: 100%; max-width: 720px; }
 /* v726: chart titles in a display font; regions show their shape instead of a flag */
 .chartw .ch-title { font-family: 'OBX Num', 'IBM Plex Sans', sans-serif; font-stretch: 112%; font-weight: 700; font-size: 17px; letter-spacing: 0.2px; }
@@ -6561,3 +6561,5 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .cchip[data-cc^="r-"] .cfl { box-shadow: none; object-fit: contain; border-radius: 0; }
 /* v727: brand logos and number signs in front of words, like flags */
 .cchip[data-cc^="i-"] .cfl, .cchip[data-cc^="m-"] .cfl { width: 15px; height: 15px; box-shadow: none; object-fit: contain; border-radius: 0; top: 2px; }
+/* v735: the chart sits on its own solid panel (the page's dots no longer show through) and its box snaps to the dotted grid */
+.obx-pb .chartw { margin: 0; flex: none; box-sizing: border-box; background: linear-gradient(180deg, #1e2023 0%, #18191c 100%); border: 1px solid rgba(255,255,255,0.09); box-shadow: inset 0 1px 0 rgba(255,255,255,0.04); }
