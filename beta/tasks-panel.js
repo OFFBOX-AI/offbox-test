@@ -5707,7 +5707,8 @@ function chAxWrap(b, rows, ct, ns, W, h, body, light, ink, pct, font) {
   return `<svg viewBox="0 0 ${W2} ${H2}" xmlns="http://www.w3.org/2000/svg" ${font}><g transform="translate(${LP} 0)">${body}</g>${one('yt', yt, gy, 11, Math.round(h / 2 + 8), true)}${one('xt', xt, gx, Math.round(LP + 56 + (W - 68) / 2), H2 - 8, false)}</svg>`;
 }
 // light = the export look (white paper), otherwise the page's dark look
-function chartSVG(b, light) {
+function chartSVG(b, light) { const k = chKey(b, light); if (k && CH_SVGC.has(k)) return CH_SVGC.get(k); const v = chartSVG0(b, light); if (k) { if (CH_SVGC.size > 300) CH_SVGC.delete(CH_SVGC.keys().next().value); CH_SVGC.set(k, v); } return v; }
+function chartSVG0(b, light) {
   const rows = chartRows(b), W = 640, ink = light ? '#191919' : '#E6E6E6', sub = light ? '#666' : 'rgba(230,230,230,0.5)', grid = light ? '#E4E4E4' : 'rgba(230,230,230,0.09)', font = "font-family=\"IBM Plex Sans, Saudi Riyal, Arial, sans-serif\"", PCT = (b.ct === 'bar' || b.ct === 'area') && chStyle(b) === 'pct', F = PCT ? (n => (Math.round(n * 10) / 10) + '%') : chUnitFmt(b), bg = light ? '#fff' : '#1b1c1e', RED = '#FF6B6B', GREEN = light ? '#12a866' : '#48FFA2';
   const ct = b.ct || 'bar', ns = CH_MULTI.has(ct) || CH_FIXED[ct] ? chNS(b) : 1, svg = (h, body) => chAxWrap(b, rows, ct, ns, W, h, chNumFont(body), light, ink, PCT, font);
   if (!rows.length) return svg(120, `<text x="${W / 2}" y="64" text-anchor="middle" font-size="14" fill="${sub}">Add a label and a number to draw the chart</text>`);
@@ -6009,10 +6010,19 @@ function chMenuHTML(b) {
     + (st ? `<div class="ch-mh">Style</div><div class="ch-sgrid">${st.map(([k, n]) => `<button type="button" data-cs="${k}" class="${cs === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : '')
     + `<div class="ch-info">${cur ? `<b>${chEsc(cur[1])}</b> ${chEsc(cur[4])}<span>${chEsc(cur[5])} · ${chEsc(cur[6])}</span>` : ''}</div>`;
 }
+// speed: a chart's picture is drawn once per change (kept in memory), and only when it is near the screen
+const CH_SVGC = new Map(), CH_DRAWN = new Set();
+function chKey(b, light) { try { return (light ? 'L' : 'D') + JSON.stringify(b, (k, v) => k === 't' ? undefined : v); } catch (e) { return ''; } }
+function chAspect(b) { const m = /viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/.exec(chartSVG(b)); return m ? m[1] + '/' + m[2] : '640/320'; }
+function chLazyOk(b) { if (CH_DRAWN.has(b.id) || DOC.chOpen === b.id || typeof IntersectionObserver === 'undefined') return false; chLazySoon(); return true; }
+let CH_IO = null, CH_LZT = 0;
+function chLazySoon() { if (CH_LZT) return; CH_LZT = setTimeout(() => { CH_LZT = 0;
+  if (!CH_IO) CH_IO = new IntersectionObserver(es => es.forEach(en => { if (!en.isIntersecting) return; const el = en.target; CH_IO.unobserve(el); const w = el.closest('.chartw'), id = w && w.dataset.ch, b = id && DOC.data && DOC.data.b[id]; if (!b) return; el.innerHTML = chartSVG(b); el.classList.remove('ch-lazy'); el.style.aspectRatio = ''; CH_DRAWN.add(id); }), { rootMargin: '900px 0px' });
+  document.querySelectorAll('#obx-doc .ch-svg.ch-lazy').forEach(el => CH_IO.observe(el)); }, 0); }
 function chartBlockHTML(b) {
   const open = DOC.chOpen === b.id, ct = b.ct || 'bar', cur = CH_TYPES.find(t => t[0] === ct) || CH_TYPES[0];
-  const menu = `<div class="ch-tmenu">${chMenuHTML(b)}</div>`;
-  return `<div class="chartw${open ? ' open' : ''}" ${NE} data-ch="${esc(b.id)}"><div class="ch-head"><input class="ch-title" value="${chEsc(b.ttl || '')}" placeholder="Chart title" maxlength="80" spellcheck="false"><div class="ch-tpick"><button type="button" class="ch-tbtn" title="Chart type and style: ${cur[2]}"><i class="ti ${cur[1]}"></i><i class="ti ti-chevron-down ch-chev"></i></button>${menu}</div><button type="button" class="ch-edit${open ? ' on' : ''}" title="${open ? 'Done editing' : 'Edit the numbers'}"><i class="ti ti-${open ? 'check' : 'pencil'}"></i></button></div><div class="ch-svg">${chartSVG(b)}</div>${open ? chartDataHTML(b) : ''}</div>`;
+  const menu = '';   // the type menu is built only when opened (on the page body), not inside every chart
+  return `<div class="chartw${open ? ' open' : ''}" ${NE} data-ch="${esc(b.id)}"><div class="ch-head"><input class="ch-title" value="${chEsc(b.ttl || '')}" placeholder="Chart title" maxlength="80" spellcheck="false"><div class="ch-tpick"><button type="button" class="ch-tbtn" title="Chart type and style: ${cur[2]}"><i class="ti ${cur[1]}"></i><i class="ti ti-chevron-down ch-chev"></i></button>${menu}</div><button type="button" class="ch-edit${open ? ' on' : ''}" title="${open ? 'Done editing' : 'Edit the numbers'}"><i class="ti ti-${open ? 'check' : 'pencil'}"></i></button></div><div class="ch-svg${chLazyOk(b) ? ' ch-lazy" style="aspect-ratio:' + chAspect(b) + '"' : '"'}>${chLazyOk(b) ? '' : chartSVG(b)}</div>${open ? chartDataHTML(b) : ''}</div>`;
 }
 // the menu opens on top of everything: it lives on the page body (the side panel would cut it off), under the chart's button, kept on screen
 function chMenuClose() { document.querySelectorAll('.ch-portal').forEach(x => x.remove()); document.querySelectorAll('#obx-doc .ch-tbtn.on').forEach(x => x.classList.remove('on')); }
@@ -6034,7 +6044,7 @@ function chartBlock(el) { const w = el && el.closest && (el.closest('#obx-doc .c
 function chartSave(w, b, redrawAll) {
   b.t = chartSummary(b); touch(b.id); if (w && w.classList.contains('ch-portal')) w = chQ(b, '') || w;
   if (redrawAll) { const pb = w.closest('.obx-pb'); renderBlockAt(b.id); return pb; }
-  const sv = w.querySelector('.ch-svg'); if (sv) sv.innerHTML = chartSVG(b);
+  const sv = w.querySelector('.ch-svg'); if (sv) { sv.innerHTML = chartSVG(b); sv.classList.remove('ch-lazy'); sv.style.aspectRatio = ''; CH_DRAWN.add(b.id); }
 }
 const chQ = (b, sel) => document.querySelector(`#obx-doc .chartw[data-ch="${CSS.escape(b.id)}"] ${sel}`);
 ['keydown', 'keyup', 'keypress', 'beforeinput', 'paste', 'cut', 'copy'].forEach(ev => document.addEventListener(ev, e => {

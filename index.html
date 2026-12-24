@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="tasks-panel.css?v=724">
+<link rel="stylesheet" href="tasks-panel.css?v=725">
 <style>
   .auth-gate { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
     background: rgba(10,10,10,0.96); padding: 24px; }
@@ -10187,6 +10187,8 @@
   }
 
   let lastDayIdx = -1;
+  function __sT(e, v) { if (e && e.textContent !== String(v)) e.textContent = v; }
+  function __sS(e, k, v) { if (e && e.style[k] !== String(v)) e.style[k] = v; }
   function updateDayDisplay() {
     const days = ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
     const daysShort = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
@@ -10215,21 +10217,15 @@
     const blocks = document.querySelectorAll('.day-block');
 
     // Theme color
-    display.style.setProperty('--theme-color', themeColor);
-    numEl.textContent = dayIdx + 1;
-    nameEl.textContent = days[dayIdx];
-
-    if (isWorkDay) {
-      display.classList.remove('weekend');
-    } else {
-      display.classList.add('weekend');
-    }
+    // only touch the page when something changed (this runs 20 times a second; unchanged writes still made the browser restyle)
+    if (display.style.getPropertyValue('--theme-color') !== themeColor) display.style.setProperty('--theme-color', themeColor);
+    if (numEl.textContent !== String(dayIdx + 1)) __sT(numEl, dayIdx + 1);
+    if (nameEl.textContent !== days[dayIdx]) __sT(nameEl, days[dayIdx]);
+    display.classList.toggle('weekend', !isWorkDay);
     // Mark which blocks are filled (past + today) and which one is the current
     blocks.forEach(function(b, i) {
-      b.classList.remove('current');
-      if (isWorkDay && i <= dayIdx) b.classList.add('filled');
-      else b.classList.remove('filled');
-      if (isWorkDay && i === dayIdx) b.classList.add('current');
+      b.classList.toggle('filled', isWorkDay && i <= dayIdx);
+      b.classList.toggle('current', isWorkDay && i === dayIdx);
     });
 
     // Day passed effect (when dayIdx changes from a known value)
@@ -10247,8 +10243,8 @@
     // Current shift label, in shift color
     const shiftLabelEl = document.getElementById('day-shift-label');
     if (shiftLabelEl && segInfo) {
-      shiftLabelEl.textContent = segInfo.name;
-      shiftLabelEl.style.color = segInfo.color;
+      __sT(shiftLabelEl, segInfo.name);
+      __sS(shiftLabelEl, "color", segInfo.color);
       shiftLabelEl.classList.toggle('is-active', segInfo.name !== 'OFF');
     }
 
@@ -10259,20 +10255,20 @@
     const pctNextEl = document.getElementById('day-percent-next');
 
     if (segInfo) {
-      if (pctTimeEl) pctTimeEl.textContent = formatTimeRemaining(segInfo.remainingMs);
+      if (pctTimeEl) __sT(pctTimeEl, formatTimeRemaining(segInfo.remainingMs));
       const pct = Math.max(0, Math.min(100, segInfo.percentLeft));
       const intPart = Math.floor(pct);
       const decPart = Math.floor((pct - intPart) * 100);
-      if (pctNumEl) pctNumEl.textContent = intPart;
-      if (pctDecEl) pctDecEl.textContent = String(decPart).padStart(2, '0');
+      if (pctNumEl) __sT(pctNumEl, intPart);
+      if (pctDecEl) __sT(pctDecEl, String(decPart).padStart(2, '0'));
       if (pctNextEl) {
-        pctNextEl.textContent = segInfo.nextName;
-        pctNextEl.style.color = segInfo.nextColor;
+        __sT(pctNextEl, segInfo.nextName);
+        __sS(pctNextEl, "color", segInfo.nextColor);
       }
       // Color the percentage itself by the CURRENT shift: cyan in 1st, white in break/off, green in 2nd
       const dayPercentEl = document.getElementById('day-percent');
       if (dayPercentEl) {
-        dayPercentEl.style.color = segInfo.color;
+        __sS(dayPercentEl, "color", segInfo.color);
       }
     }
 
@@ -10291,14 +10287,14 @@
           dimBg = buildOffDutyBarBackground(0.3, segInfo.offTotalMs);
           brightBg = buildOffDutyBarBackground(1, segInfo.offTotalMs);
         }
-        dayBar.style.backgroundImage = dimBg.image;
-        dayBar.style.backgroundSize = dimBg.size;
-        dayBar.style.backgroundRepeat = dimBg.repeat;
-        dayBar.style.backgroundPosition = '0 0, 0 0';
-        dayFill.style.backgroundImage = brightBg.image;
-        dayFill.style.backgroundSize = brightBg.size;
-        dayFill.style.backgroundRepeat = brightBg.repeat;
-        dayFill.style.backgroundPosition = '0 0, 0 0';
+        __sS(dayBar, "backgroundImage", dimBg.image);
+        __sS(dayBar, "backgroundSize", dimBg.size);
+        __sS(dayBar, "backgroundRepeat", dimBg.repeat);
+        __sS(dayBar, "backgroundPosition", '0 0, 0 0');
+        __sS(dayFill, "backgroundImage", brightBg.image);
+        __sS(dayFill, "backgroundSize", brightBg.size);
+        __sS(dayFill, "backgroundRepeat", brightBg.repeat);
+        __sS(dayFill, "backgroundPosition", '0 0, 0 0');
         dayBar.dataset.barMode = targetMode;
       }
 
@@ -10312,7 +10308,7 @@
         progress = segInfo.offProgress;
       }
       progress = Math.max(0, Math.min(100, progress));
-      dayFill.style.clipPath = 'inset(0 ' + (100 - progress) + '% 0 0)';
+      __sS(dayFill, "clipPath", 'inset(0 ' + (100 - progress) + '% 0 0)');
     }
   }
 
@@ -10334,16 +10330,13 @@
     hoursEl.textContent = h12;
     document.getElementById('clock-minutes').textContent = pad(m);
     document.getElementById('clock-seconds').textContent = pad(s);
-    document.getElementById('clock-ms').textContent = padMs2(ms);
-    document.getElementById('clock-ampm').textContent = ampm;
-    document.getElementById('clock-24').textContent = pad(h24) + ':' + pad(m) + ':' + pad(s);
+    { const sT = (id, v) => { const e = document.getElementById(id); if (e && e.textContent !== String(v)) e.textContent = v; };
+      sT('clock-ms', padMs2(ms)); sT('clock-ampm', ampm); sT('clock-24', pad(h24) + ':' + pad(m) + ':' + pad(s)); }
 
     const block = document.getElementById('clock-block');
     if (block) {
-      if (ampm === 'PM') { block.classList.add('is-pm'); block.classList.remove('is-am'); }
-      else { block.classList.add('is-am'); block.classList.remove('is-pm'); }
-      if (m >= 30) block.classList.add('mins-half2');
-      else block.classList.remove('mins-half2');
+      block.classList.toggle('is-pm', ampm === 'PM'); block.classList.toggle('is-am', ampm !== 'PM');
+      block.classList.toggle('mins-half2', m >= 30);
     }
 
     // Progress bars
@@ -10630,6 +10623,6 @@
   }
 </script>
 
-<script type="module" src="tasks-panel.js?v=724"></script>
+<script type="module" src="tasks-panel.js?v=725"></script>
 </body>
 </html>

@@ -6552,3 +6552,6 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .chartw .ch-axw input { width: 110px; }
 .chartw .ch-svg .ch-axph { opacity: 0; transition: opacity .15s; cursor: text; }
 .chartw:hover .ch-svg .ch-axph { opacity: 1; }
+/* v725 speed: charts off screen are skipped by the browser (no layout, no painting) until you scroll near them */
+#obx-doc > .obx-pb.k-chart { content-visibility: auto; contain-intrinsic-size: auto 420px; }
+#obx-doc .chartw .ch-svg.ch-lazy { width: 100%; max-width: 720px; }
