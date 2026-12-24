@@ -188,7 +188,7 @@ function mount() {
       <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion" aria-label="Open in Notion"><img src="notion-logo.png" alt="" width="18" height="18"></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
         </div>
       </div>
-      <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><span class="obx-ver" id="obx-ver"></span><div class="obx-trash" id="obx-trash" title="Trash: drop a task here to throw it away. Click to see and restore."><span class="obx-trash-ic"><i class="ti ti-trash"></i></span><span class="obx-trash-lb">Trash</span><span class="obx-trash-tx"><b>Drop in the trash</b><small>It leaves your lists. You can restore it.</small></span><span class="obx-trash-n" id="obx-trash-n"></span></div><button type="button" class="snd obx-export" id="obx-backup" title="Back up everything to a file"><i class="ti ti-download"></i><span></span></button><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
+      <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><span class="obx-ver" id="obx-ver"></span><div class="obx-trash" id="obx-trash" title="Trash: drop a task here to throw it away. Click to see and restore."><span class="obx-trash-ic"><i class="ti ti-trash"></i></span><span class="obx-trash-lb">Trash</span><span class="obx-trash-tx"><b>Drop in the trash</b><small>It leaves your lists. You can restore it.</small></span><span class="obx-trash-n" id="obx-trash-n"></span></div><button type="button" class="obx-linksbtn" id="obx-linksbtn" title="Every link and file in the tasks, by name"><i class="ti ti-link"></i>Links</button><button type="button" class="snd obx-export" id="obx-backup" title="Back up everything to a file"><i class="ti ti-download"></i><span></span></button><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
     </div>
   </div>`;
   const container = document.querySelector('.container') || document.body;
@@ -4651,7 +4651,50 @@ function paintTrashList() {
     ? list.map(e => `<div class="r"><i class="ti ti-file-text"></i><span title="${esc(e.name)}">${esc(e.name)}</span><small>${esc(presAgo(e.at))}</small><button type="button" data-id="${esc(e.id)}">Restore</button></div>`).join('')
     : '<div class="none">Empty. Drag a task here to throw it away.</div>');
 }
-function initTrash() {
+// ---- Links: every link and file kept in task pages, by its readable name, in one list ----
+const LNK = { all: null, at: 0, q: '' };
+function linksOfDoc(tid, d) {
+  const out = [], seen = new Set(), add = (h, n, kind) => { h = String(h || '').trim(); if (!/^https?:/i.test(h) || seen.has(h)) return; seen.add(h); out.push({ tid, h, n: String(n || '').trim(), kind }); };
+  Object.values((d && d.b) || {}).forEach(b => {
+    const t = String(b.t || '') + ' ' + ((b.rows || []).flat ? (b.rows || []).flat().join(' ') : '');
+    t.replace(/<span class="lchip[^"]*" data-h="([^"]+)"[^>]*>[\s\S]*?data-n="([^"]*)"/g, (m, h, n) => { add(h.replace(/&amp;/g, '&'), n.replace(/&amp;/g, '&')); return m; });
+    t.replace(/<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, (m, h, n) => { add(h.replace(/&amp;/g, '&'), n.replace(/<[^>]+>/g, '')); return m; });
+    t.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, (m, n, h) => { add(h, n); return m; });
+    if (b.url) add(b.url, b.name || b.ttl || '', 'file');
+  });
+  return out;
+}
+async function loadAllLinks(force) {
+  if (LNK.all && !force && Date.now() - LNK.at < 10 * 60000) return LNK.all;   // one read of the pages per 10 minutes at most
+  let snap; try { snap = await getDocs(query(collection(db, 'docs'))); } catch (e) { console.warn('[OBX] links', e.code || e); return LNK.all || []; }
+  const all = []; snap.docs.forEach(x => { const t = find(x.id); if (!t || t.archived) return; all.push(...linksOfDoc(x.id, loadDocData(x.data()))); });
+  LNK.all = all; LNK.at = Date.now(); return all;
+}
+function paintLinks() {
+  const m = byId('obx-links-pop'); if (!m || !m.classList.contains('on')) return;
+  const list = (LNK.all || []).map(l => { const t = find(l.tid), K = linkKind(l.h), nm = l.n && l.n !== l.h ? l.n : K.name; return Object.assign({}, l, { K, nm, tn: t ? t.name : '', path: t ? (c => [c.pillar].concat(c.list || []).filter(Boolean).map(x => String(x).replace(/^OBJ:\s*/i, '')).join(' › '))(crumbsOf(t)) : '' }); })
+    .filter(l => !LNK.q || (l.nm + ' ' + l.tn + ' ' + l.K.name).toLowerCase().includes(LNK.q.toLowerCase()))
+    .sort((a, b) => a.path.localeCompare(b.path) || a.tn.localeCompare(b.tn) || a.nm.localeCompare(b.nm));
+  const body = byId('obx-links-list'); if (!body) return;
+  body.innerHTML = LNK.all === null ? '<div class="none">Loading the links…</div>' : !list.length ? `<div class="none">${LNK.q ? 'No link matches that.' : 'No links in the task pages yet.'}</div>`
+    : list.map(l => `<div class="r"><span class="ic">${l.K.k === 'msg' ? '<i class="ti ti-message-circle"></i>' : l.K.icon ? `<img src="${esc(l.K.icon)}" alt="">` : '<i class="ti ti-link"></i>'}</span><a class="nm" href="${esc(l.h)}" target="_blank" rel="noopener" title="${esc(l.h)}">${esc(l.nm)}</a><small class="kd">${l.K.name !== l.nm ? esc(l.K.name) : ""}</small><button type="button" class="tk" data-tid="${esc(l.tid)}" title="${esc(l.path)}"><i class="ti ti-file-text"></i><span>${esc(l.tn)}</span></button></div>`).join('');
+  const n = byId('obx-links-n'); if (n) n.textContent = LNK.all ? `${list.length} link${list.length === 1 ? '' : 's'}` : '';
+}
+function initLinks() {
+  const bt = byId('obx-linksbtn'); if (!bt || bt._on) return; bt._on = 1;
+  bt.addEventListener('click', async () => {
+    let m = byId('obx-links-pop');
+    if (!m) { m = document.createElement('div'); m.id = 'obx-links-pop'; m.innerHTML = `<div class="h"><i class="ti ti-link"></i>Links<span id="obx-links-n"></span><button type="button" class="x" title="Close"><i class="ti ti-x"></i></button></div><input class="q" placeholder="Search links, files and tasks" spellcheck="false"><div class="list" id="obx-links-list"></div>`; document.body.appendChild(m);
+      m.querySelector('.q').addEventListener('input', e => { LNK.q = e.target.value; paintLinks(); });
+      m.addEventListener('click', e => { if (e.target.closest('.x')) { m.classList.remove('on'); return; } const tb = e.target.closest('button.tk'); if (tb) { selectTask(tb.dataset.tid); m.classList.remove('on'); } });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && m.classList.contains('on')) m.classList.remove('on'); });
+      document.addEventListener('pointerdown', ev => { if (m.classList.contains('on') && !ev.target.closest('#obx-links-pop, #obx-linksbtn')) m.classList.remove('on'); }, true); }
+    if (m.classList.contains('on')) { m.classList.remove('on'); return; }
+    m.classList.add('on'); paintLinks(); try { await loadAllLinks(); paintLinks(); } catch (e) { console.warn('[OBX] links paint', e && e.stack || e); } const q = m.querySelector('.q'); if (q) q.focus();
+  });
+}
+window.__obxLinks = async () => { await loadAllLinks(true); return (LNK.all || []).length; };   // test hook
+function initTrash() { initLinks();
   const t = byId('obx-trash'); if (!t) return;
   paintTrash();
   t.addEventListener('click', () => {
@@ -5715,7 +5758,7 @@ function chAxWrap(b, rows, ct, ns, W, h, body, light, ink, pct, font) {
   return `<svg viewBox="0 0 ${W2} ${H2}" xmlns="http://www.w3.org/2000/svg" ${font}><g transform="translate(${LP} 0)">${body}</g>${one('yt', yt, gy, 11, Math.round(h / 2 + 8), true)}${one('xt', xt, gx, Math.round(LP + 56 + (W - 68) / 2), H2 - 8, false)}</svg>`;
 }
 // an icon for a label: a country's flag, a region's shape, a brand's logo (Discord, Steam...) or a sign for common numbers (revenue, wishlists...)
-const CH_MWORD = [[/revenue|income|sales|earnings|إيرادات|مبيعات|دخل/i, 'm-cash'], [/wish ?lists?|قائمة الرغبات|أمنيات/i, 'm-heart'], [/players?|gamers?|لاعب/i, 'm-gamepad'], [/followers?|subscribers?|members?|community|متابع|مشترك|أعضاء|مجتمع/i, 'm-group'], [/\busers?\b|customers?|مستخدم|عملاء/i, 'm-users'], [/downloads?|installs?|تحميل|تنزيل/i, 'm-download'], [/views?|impressions?|watch|مشاهد/i, 'm-eye'], [/likes?|إعجاب/i, 'm-like'], [/orders?|purchases?|bought|شراء|طلبات/i, 'm-cart'], [/reviews?|ratings?|stars?|تقييم|مراجع/i, 'm-star'], [/budget|ميزانية/i, 'm-wallet'], [/costs?|expenses?|spend|burn|تكلف|مصروف|مصاريف/i, 'm-receipt'], [/profit|growth|ربح|نمو/i, 'm-trend'], [/clicks?|نقر/i, 'm-click'], [/sign ?ups?|registrations?|تسجيل/i, 'm-userplus'], [/hours?|time|minutes|ساع|وقت/i, 'm-clock'], [/messages?|comments?|رسائل|تعليق/i, 'm-msg'], [/shares?|مشارك/i, 'm-share'], [/visits?|visitors?|traffic|زيار|زوار/i, 'm-world'], [/events?|فعالي/i, 'm-cal'], [/cash|runway|price|funding|money|سيولة|تمويل|سعر/i, 'm-coin'], [/goals?|targets?|هدف/i, 'm-target'], [/tickets?|تذاكر/i, 'm-ticket'], [/videos?|trailers?|فيديو/i, 'm-video'], [/e-?mails?|newsletter|بريد/i, 'm-mail'], [/launch|release|إطلاق/i, 'm-flag'], [/demo|playtest|beta|\btests?\b|تجرب|ديمو/i, 'm-flask'], [/updates?|patch|تحديث/i, 'm-update'], [/pitch|deck|presentation|meeting|اجتماع|عرض/i, 'm-pres']];
+const CH_MWORD = [[/revenue|income|sales|earnings|إيرادات|مبيعات|دخل/i, 'm-cash'], [/wish ?lists?|قائمة الرغبات|أمنيات/i, 'm-star'], [/players?|gamers?|لاعب/i, 'm-gamepad'], [/followers?|subscribers?|members?|community|متابع|مشترك|أعضاء|مجتمع/i, 'm-group'], [/\busers?\b|customers?|مستخدم|عملاء/i, 'm-users'], [/downloads?|installs?|تحميل|تنزيل/i, 'm-download'], [/views?|impressions?|watch|مشاهد/i, 'm-eye'], [/likes?|إعجاب/i, 'm-like'], [/orders?|purchases?|bought|شراء|طلبات/i, 'm-cart'], [/reviews?|ratings?|stars?|تقييم|مراجع/i, 'm-star'], [/budget|ميزانية/i, 'm-wallet'], [/costs?|expenses?|spend|burn|تكلف|مصروف|مصاريف/i, 'm-receipt'], [/profit|growth|ربح|نمو/i, 'm-trend'], [/clicks?|نقر/i, 'm-click'], [/sign ?ups?|registrations?|تسجيل/i, 'm-userplus'], [/hours?|time|minutes|ساع|وقت/i, 'm-clock'], [/messages?|comments?|رسائل|تعليق/i, 'm-msg'], [/shares?|مشارك/i, 'm-share'], [/visits?|visitors?|traffic|زيار|زوار/i, 'm-world'], [/events?|فعالي/i, 'm-cal'], [/cash|runway|price|funding|money|سيولة|تمويل|سعر/i, 'm-coin'], [/goals?|targets?|هدف/i, 'm-target'], [/tickets?|تذاكر/i, 'm-ticket'], [/videos?|trailers?|فيديو/i, 'm-video'], [/e-?mails?|newsletter|بريد/i, 'm-mail'], [/launch|release|إطلاق/i, 'm-flag'], [/demo|playtest|beta|\btests?\b|تجرب|ديمو/i, 'm-flask'], [/updates?|patch|تحديث/i, 'm-update'], [/pitch|deck|presentation|meeting|اجتماع|عرض/i, 'm-pres']];
 function chIconOf(t) {
   t = String(t || '').trim(); if (!t || typeof ccOf !== 'function') return '';
   const c = ccOf(t); if (c) return c;
