@@ -6222,7 +6222,7 @@ function htmlToRich(html) {
   [...root.childNodes].forEach(x => walk(x, {}));
   // join neighbours that look the same; drop a trailing newline
   const m = [];
-  out.forEach(x => { const p = m[m.length - 1], k = o => JSON.stringify([o.b, o.i, o.u, o.s, o.c, o.h, o.col, o.bg]); if (p && !p.g && !x.g && !p.m && !x.m && k(p) === k(x)) p.t += x.t; else m.push(Object.assign({}, x)); });
+  out.forEach(x => { const p = m[m.length - 1], k = o => JSON.stringify([o.b, o.i, o.u, o.s, o.c, o.h, o.col, o.bg]); if (p && !p.g && !x.g && !p.m && !x.m && !p.dt && !x.dt && k(p) === k(x)) p.t += x.t; else m.push(Object.assign({}, x)); });
   if (m.length && m[m.length - 1].t.endsWith('\n')) { m[m.length - 1].t = m[m.length - 1].t.slice(0, -1); if (!m[m.length - 1].t) m.pop(); }
   return m;
 }
