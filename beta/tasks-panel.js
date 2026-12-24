@@ -188,7 +188,7 @@ function mount() {
       <div class="obx-info" id="obx-info"><div class="obx-info-h"><span class="obx-label">Task details</span><a class="obx-info-open" id="obx-info-open" target="_blank" rel="noopener" hidden title="Open in Notion" aria-label="Open in Notion"><img src="notion-logo.png" alt="" width="18" height="18"></a></div><div class="obx-info-body" id="obx-info-body"><div class="obx-info-empty"><i class="ti ti-hand-click"></i>Click a task to see what it is about.</div></div></div>
         </div>
       </div>
-      <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><span class="obx-ver" id="obx-ver"></span><div class="obx-trash" id="obx-trash" title="Trash: drop a task here to throw it away. Click to see and restore."><span class="obx-trash-ic"><i class="ti ti-trash"></i></span><span class="obx-trash-lb">Trash</span><span class="obx-trash-tx"><b>Drop in the trash</b><small>It leaves your lists. You can restore it.</small></span><span class="obx-trash-n" id="obx-trash-n"></span></div><button type="button" class="obx-linksbtn" id="obx-linksbtn" title="Every link and file in the tasks, by name"><i class="ti ti-link"></i>Links</button><button type="button" class="snd obx-export" id="obx-backup" title="Back up everything to a file"><i class="ti ti-download"></i><span></span></button><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
+      <div class="obx-foot" id="obx-foot"><i class="dot"></i><span id="obx-foot-txt">Connecting</span><span class="obx-ver" id="obx-ver"></span><div class="obx-trash" id="obx-trash" title="Trash: drop a task here to throw it away. Click to see and restore."><span class="obx-trash-ic"><i class="ti ti-trash"></i></span><span class="obx-trash-lb">Trash</span><span class="obx-trash-tx"><b>Drop in the trash</b><small>It leaves your lists. You can restore it.</small></span><span class="obx-trash-n" id="obx-trash-n"></span></div><button type="button" class="snd obx-export" id="obx-backup" title="Back up everything to a file"><i class="ti ti-download"></i><span></span></button><button type="button" class="snd" id="obx-sound" title="Blocker sound on/off"><i class="ti ti-volume"></i></button></div>
     </div>
   </div>`;
   const container = document.querySelector('.container') || document.body;
@@ -1580,7 +1580,7 @@ function aiHighlight(tid, hl, n = 0) {
 }
 // ---- smart search: lives in the dynamic bar. Tasks, page text and comments together; typo-tolerant; words like
 // "blocked" / "active" / "done" or a teammate's name narrow it. Open with the search button or by tapping Shift twice.
-const FIND = { cm: [], cmAt: 0, dc: [], dcAt: 0, busy: false };
+const FIND = { cm: [], cmAt: 0, dc: [], dcAt: 0, ln: [], busy: false };
 const fNorm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
 const fPlain = s => String(s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/https?:\/\/\S+/g, ' ').replace(/\{[a-z_]+\}|\{\/\}|\*\*|__|~~|`|\[\[task:[^|\]]*\|([^\]]*)\]\]/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
 function fLev1(a, b) { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return e + (a.length - i) + (b.length - j) <= 1; }
@@ -1588,7 +1588,7 @@ function fWord(w, hay, words) { if (hay.includes(w)) return 2; if (w.length >= 4
 function findLoad() {   // comments and pages are read once, then kept for 10 minutes (search only; the rest of the site never reads them this way)
   if (FIND.busy) return; const now = Date.now(), jobs = [];
   if (now - FIND.cmAt > 600000) jobs.push(getDocs(query(collection(db, 'comments'), orderBy('at', 'desc'), limit(500))).then(sn => { FIND.cm = sn.docs.map(d => ({ id: d.id, ...d.data() })).filter(c => !c.deleted && c.text && c.taskId); FIND.cmAt = Date.now(); }));
-  if (now - FIND.dcAt > 600000) jobs.push(getDocs(collection(db, 'docs')).then(sn => { FIND.dc = []; sn.docs.forEach(d => { const x = d.data() || {}, bb = x.b || {}; (x.order || Object.keys(bb)).forEach(bid => { const blk = bb[bid]; const t = blk && fPlain(blk.t); if (t) FIND.dc.push({ tid: d.id, bid, t, k: blk.k || '' }); }); }); FIND.dcAt = Date.now(); }));
+  if (now - FIND.dcAt > 600000) jobs.push(getDocs(collection(db, 'docs')).then(sn => { FIND.dc = []; FIND.ln = []; sn.docs.forEach(d => { const x = d.data() || {}, bb = x.b || {}; try { FIND.ln.push(...linksOfDoc(d.id, loadDocData(x))); } catch (e) {} (x.order || Object.keys(bb)).forEach(bid => { const blk = bb[bid]; const t = blk && fPlain(blk.t); if (t) FIND.dc.push({ tid: d.id, bid, t, k: blk.k || '' }); }); }); FIND.dcAt = Date.now(); }));
   if (!jobs.length) return; FIND.busy = true; const p = byId('obx-findp'); if (p) p.classList.add('ld');
   Promise.allSettled(jobs).then(() => { FIND.busy = false; const pp = byId('obx-findp'); if (pp) { pp.classList.remove('ld'); if (!pp.hidden && pp._paint) pp._paint(); } });
 }
@@ -1608,11 +1608,11 @@ function openFind() {
   let p = byId('obx-findp');
   if (!p) {
     p = document.createElement('div'); p.id = 'obx-findp';
-    p.innerHTML = '<span class="fbg"><i></i><i></i><i></i><i></i></span><span class="fglow"></span><div class="fi"><button type="button" class="fx" id="obx-findx" title="Close search"><i class="ti ti-search"></i></button><input id="obx-findq" placeholder="Search anything…   (tap ⇧ Shift to close)" autocomplete="off" spellcheck="false"><span class="ld"><i></i><i></i><i></i></span><div class="ftabs" id="obx-ftabs"><button data-t="tk" class="on" title="Tasks only"><i class="ti ti-checklist"></i></button><button data-t="cm" class="on" title="Comments only"><i class="ti ti-message-circle"></i></button><button data-t="pg" class="on" title="Task details only"><i class="ti ti-file-text"></i></button></div></div><div class="fr" id="obx-findr"></div><div class="fgrip" id="obx-fgrip" title="Drag to resize (flick it!)"><i></i></div>';
+    p.innerHTML = '<span class="fbg"><i></i><i></i><i></i><i></i></span><span class="fglow"></span><div class="fi"><button type="button" class="fx" id="obx-findx" title="Close search"><i class="ti ti-search"></i></button><input id="obx-findq" placeholder="Search anything…   (tap ⇧ Shift to close)" autocomplete="off" spellcheck="false"><span class="ld"><i></i><i></i><i></i></span><div class="ftabs" id="obx-ftabs"><button data-t="tk" class="on" title="Tasks only"><i class="ti ti-checklist"></i></button><button data-t="cm" class="on" title="Comments only"><i class="ti ti-message-circle"></i></button><button data-t="pg" class="on" title="Task details only"><i class="ti ti-file-text"></i></button><button data-t="ln" class="on" title="Links only: files, emails and pages, by name"><i class="ti ti-link"></i></button></div></div><div class="fr" id="obx-findr"></div><div class="fgrip" id="obx-fgrip" title="Drag to resize (flick it!)"><i></i></div>';
     document.body.appendChild(p);
     const q = byId('obx-findq'), r = byId('obx-findr'); let sel = 0, flat = [];
     const STAT = { blocked: 'blocked', waiting: 'blocked', active: 'active', doing: 'active', done: 'done', finished: 'done', todo: 'todo', paused: 'parked', backlog: 'backlog' };
-    const go = h => { closeFind(); if (!h) return; selectTask(h.tid); try { revealInTree(h.tid, true); } catch (e) {}
+    const go = h => { if (h && h.kind === 'ln') { window.open(h.h, '_blank', 'noopener'); return; } closeFind(); if (!h) return; selectTask(h.tid); try { revealInTree(h.tid, true); } catch (e) {}
       if (h.kind === 'pg') { try { aiShowOpen('page'); aiHighlight(h.tid, { bids: [h.bid], phrase: h.ph || '' }); } catch (e) {} }
       else if (h.kind === 'cm') { try { aiShowOpen('cm'); cmGo(h.tid, h.cid); } catch (e) {} }
       else if (h.kind === 'cmo') { try { aiShowOpen('cm'); } catch (e) {} } };
@@ -1654,14 +1654,19 @@ function openFind() {
             CMs.push({ kind: 'cm', tid: c.taskId, cid: c.id, sc: sc + cmHeat(ms), t, c, ms }); });
         }
       }
+      const LN = [];
+      FIND.ln.forEach(l => { if (!tOk(l.tid)) return; const t = pool.get(l.tid); if ((fStat && stOf(t) !== fStat) || !whoOk(t)) return; const K = linkKind(l.h), nm = l.n && l.n !== l.h ? l.n : K.name;
+        const sc = raw.length ? score(nm + ' ' + K.name + ' ' + t.name, nm) : 0; if (raw.length && !sc) return; if (!raw.length) return; LN.push({ kind: 'ln', tid: l.tid, h: l.h, nm, K, sc: sc + heat(t), t }); });
+      LN.sort((x, y) => y.sc - x.sc);
       T.sort((x, y) => y.sc - x.sc); PG.sort((x, y) => y.sc - x.sc); CMs.sort((x, y) => y.sc - x.sc || y.ms - x.ms);
-      const on3 = FIND.on || new Set(['tk', 'cm', 'pg']), one = on3.size === 1;
-      FIND.counts = { tk: T.length, cm: CMs.length, pg: PG.length };
-      const groups = [['tk', 'Tasks', 'ti-checklist', T.slice(0, one ? 40 : 6), T.length], ['cm', 'Comments', 'ti-message-circle', CMs.slice(0, one ? 40 : 5), CMs.length], ['pg', 'Task details', 'ti-file-text', PG.slice(0, one ? 40 : 5), PG.length]].filter(g => g[3].length && on3.has(g[0]));
+      const on3 = FIND.on || new Set(['tk', 'cm', 'pg', 'ln']), one = on3.size === 1;
+      FIND.counts = { tk: T.length, cm: CMs.length, pg: PG.length, ln: LN.length };
+      const groups = [['tk', 'Tasks', 'ti-checklist', T.slice(0, one ? 40 : 6), T.length], ['cm', 'Comments', 'ti-message-circle', CMs.slice(0, one ? 40 : 5), CMs.length], ['pg', 'Task details', 'ti-file-text', PG.slice(0, one ? 40 : 5), PG.length], ['ln', 'Links', 'ti-link', LN.slice(0, one ? 60 : 6), LN.length]].filter(g => g[3].length && on3.has(g[0]));
       flat = groups.flatMap(g => g[3]); sel = Math.min(sel, Math.max(0, flat.length - 1));
       const chips = (fLate ? '<span class="fc">LATE</span>' : '') + (fStat ? `<span class="fc">${esc(LABEL[fStat] || fStat)}</span>` : '') + (fWho ? `<span class="fc">${esc(String(nameOf(fWho) || '').split(' ')[0])}</span>` : '');
       let i = -1; const row = h => { i++; const on = i === sel ? ' on' : '', b = stOf(h.t), col = COLOR[b] || '#888', tn = esc(h.t.name);
         if (h.kind === 'tk') return `<div class="it card${on}" data-i="${i}" data-id="${esc(h.tid)}"><div class="obx-row fr-row" data-id="${esc(h.tid)}"></div></div>`;
+        if (h.kind === 'ln') return `<div class="it lni${on}" data-i="${i}">${linkChipHtml(h.h, h.nm).replace(/\u2060/g, '').replace(' contenteditable="false"', '')}<span class="ftask" title="Open this task" style="--k:${col}"><i class="bar"></i>${tn}</span></div>`;
         if (h.kind === 'pg') return `<div class="it${on}" data-i="${i}"><i class="ti ti-file-text ic"></i><div class="tx"><b class="sn">${fMark(h.txt, ws, 90)}</b><span>${tn}</span></div></div>`;
         const kd = h.c.kind === 'block' ? '<i class="k bl">BLOCKER</i>' : h.c.kind === 'unblock' ? '<i class="k ok">SOLVED</i>' : '';
         return `<div class="it cmi${on}" data-i="${i}">${typeof avatarHTML === 'function' ? avatarHTML(h.c.by, 'sm') : '<i class="ti ti-message-circle ic"></i>'}<div class="tx"><span class="who">${esc(String(h.c.byName || nameOf(h.c.by) || '').split(' ')[0])}<span class="ftask" title="Open this task" style="--k:${col}"><i class="bar"></i>${tn}</span>${kd}<small>${h.ms ? esc(agoShort(h.ms)) + ' ago' : ''}</small></span><b class="sn">${fMark(fPlain(h.c.text), ws, 140)}</b></div></div>`; };
@@ -1681,6 +1686,7 @@ function openFind() {
       else if (ev.key === 'Enter' && flat[sel]) { ev.preventDefault(); go(flat[sel]); }
     });
     r.addEventListener('mousedown', ev => { const it = ev.target.closest('.it'); if (!it) return; const h = flat[Number(it.dataset.i)];
+      if (h && h.kind === 'ln' && ev.target.closest('.lcp')) { ev.preventDefault(); try { navigator.clipboard.writeText(h.h); toast('Link copied'); } catch (e) {} return; }
       if (ev.target.closest('.ftask') && h) { ev.preventDefault(); go({ kind: 'tk', tid: h.tid }); return; }   // the small task chip on a comment opens the task itself
       if (it.classList.contains('card')) return;   // cards: a click opens (below); pressing and moving drags it like This week
       ev.preventDefault(); go(h); });
@@ -1691,8 +1697,8 @@ function openFind() {
     document.addEventListener('mousedown', ev => { const pp = byId('obx-findp'); if (pp && !pp.hidden && !pp.contains(ev.target) && !ev.target.closest('#obx-findb, #obx-menu, .obx-menu, .obx-pick, .obx-toast, [role="dialog"]')) closeFind(); }, true);
     addEventListener('resize', () => { const pp = byId('obx-findp'); if (pp && !pp.hidden) findPlace(); });
     document.addEventListener('click', ev => { const pp = byId('obx-findp'); if (pp && !pp.hidden && ev.target.closest('#obx-menu, .obx-menu')) setTimeout(() => { if (!pp.hidden) paint(); }, 450); }, true);   // a status picked from a card's menu shows at once
-    byId('obx-ftabs').addEventListener('mousedown', ev => { const bt = ev.target.closest('button'); if (!bt) return; ev.preventDefault(); const on = FIND.on || (FIND.on = new Set(['tk', 'cm', 'pg'])), k = bt.dataset.t; if (on.has(k)) { if (on.size > 1) on.delete(k); } else on.add(k); LS.set('obx_find_on', [...on]); byId('obx-ftabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', on.has(x.dataset.t)));   /* saved; all three on by default; tap one to hide or show it */ sel = 0; paint(); q.focus(); });
-    { const sv = LS.get('obx_find_on', null); if (Array.isArray(sv) && sv.length) FIND.on = new Set(sv.filter(x => ['tk', 'cm', 'pg'].includes(x))); if (!FIND.on || !FIND.on.size) FIND.on = new Set(['tk', 'cm', 'pg']);
+    byId('obx-ftabs').addEventListener('mousedown', ev => { const bt = ev.target.closest('button'); if (!bt) return; ev.preventDefault(); const on = FIND.on || (FIND.on = new Set(['tk', 'cm', 'pg', 'ln'])), k = bt.dataset.t; if (on.has(k)) { if (on.size > 1) on.delete(k); } else on.add(k); LS.set('obx_find_on', [...on]); byId('obx-ftabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', on.has(x.dataset.t)));   /* saved; all three on by default; tap one to hide or show it */ sel = 0; paint(); q.focus(); });
+    { const sv = LS.get('obx_find_on', null); if (Array.isArray(sv) && sv.length) FIND.on = new Set(sv.filter(x => ['tk', 'cm', 'pg', 'ln'].includes(x))); if (FIND.on && !LS.get('obx_find_ln', false)) { FIND.on.add('ln'); LS.set('obx_find_ln', true); } if (!FIND.on || !FIND.on.size) FIND.on = new Set(['tk', 'cm', 'pg', 'ln']);
       byId('obx-ftabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', FIND.on.has(x.dataset.t))); }   // your filter choice is remembered
     byId('obx-findx').addEventListener('mousedown', ev => { ev.preventDefault(); closeFind(); });   // the search button sits right here while open: press it again to close
     findCloneRowCss();
@@ -1984,7 +1990,7 @@ async function paintInfo(fresh) {
   if (t.notionUrl) { open.href = t.notionUrl; open.hidden = false; } else open.hidden = true;
   const b = bk(t), today = todayStr();
   const owner = ownerOf(t), helpers = (t.assigneeEmails || []).slice(1);
-  const sig = [t.id, t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId, t.type || '', JSON.stringify(t.rep || ''), t.start || '', t.startTime || '', t.dueTime || '', isLate(t) ? 'L' : '', calToday()].join('|');
+  const sig = [t.id, t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId, t.type || '', JSON.stringify(t.rep || ''), t.start || '', t.startTime || '', t.dueTime || '', isLate(t) ? 'L' : '', calToday(), (st.people || []).length].join('|');
   if (body.dataset.sig !== sig || fresh) {
     const lbl = typeLbl(t, b) || (b === 'blocked' ? blockLabel(t) : LABEL[b] || t.status), tyc = taskType(t) === 'milestone' ? COLOR.milestone : taskType(t) === 'routine' ? COLOR.done : '';
     const late = b !== 'done' && isLate(t), due = b !== 'done' && isDueToday(t);

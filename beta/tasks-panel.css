@@ -6626,3 +6626,8 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-tl-pop .h span { margin-left: auto; color: rgba(230,230,230,0.45); }
 #obx-tl-pop .lchip { cursor: pointer; max-width: 100%; }
 .lchip.k-task { --lc: 255,200,61; }
+/* v741: links inside search */
+#obx-findp .it.lni { display: flex; align-items: center; gap: 8px; }
+#obx-findp .it.lni .lchip { flex: 0 1 auto; min-width: 0; margin: 0; }
+#obx-findp .it.lni .ftask { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obx-ix-bar .obx-ix-left { border-radius: 0; height: 22px; box-sizing: border-box; }
