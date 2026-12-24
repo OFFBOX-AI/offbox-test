@@ -6479,3 +6479,14 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .chartw .ch-sgrid button:hover { color: #fff; border-color: rgba(255,255,255,0.3); }
 .chartw .ch-sgrid button.on { background: rgba(67,217,255,0.15); border-color: #43D9FF; color: #43D9FF; }
 .chartw .ch-tmenu .ch-mh + .ch-tgrid + .ch-mh { margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.07); padding-top: 10px; }
+/* v707: click to edit right on the chart */
+.chartw .ch-svg [data-e], .chartw .ch-svg [data-ax] { cursor: text; transition: fill .12s; }
+.chartw .ch-svg text[data-e]:hover, .chartw .ch-svg tspan[data-e]:hover, .chartw .ch-svg [data-ax]:hover, .chartw .ch-svg .ch-on { fill: #43D9FF; text-decoration: underline dotted; }
+#ch-pop { position: fixed; z-index: 100000; width: 236px; padding: 10px; border-radius: 12px; background: #17181b; border: 1px solid rgba(67,217,255,0.45); box-shadow: 0 14px 40px rgba(0,0,0,0.6); font-family: 'IBM Plex Sans', Arial, sans-serif; }
+#ch-pop .cp-h { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: rgba(230,230,230,0.5); font-weight: 700; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ch-pop .cp-in { width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.35); border: 1px solid #43D9FF; border-radius: 8px; color: #fff; font: 600 15px 'IBM Plex Sans', Arial, sans-serif; padding: 7px 9px; outline: 0; }
+#ch-pop .cp-q { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+#ch-pop .cp-q button { display: inline-flex; align-items: center; gap: 4px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.03); color: rgba(230,230,230,0.85); border-radius: 7px; padding: 4px 8px; font: 600 12px 'IBM Plex Sans', Arial, sans-serif; cursor: pointer; }
+#ch-pop .cp-q button:hover { border-color: #43D9FF; color: #43D9FF; }
+#ch-pop .cp-q .cp-del:hover { border-color: #ff6b6b; color: #ff6b6b; }
+#ch-pop .cp-f { margin-top: 8px; font-size: 10.5px; color: rgba(230,230,230,0.35); }

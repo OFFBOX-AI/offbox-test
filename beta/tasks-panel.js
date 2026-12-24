@@ -5536,7 +5536,7 @@ const chCut = (x, n) => { x = String(x || ''); return x.length > n ? x.slice(0, 
 // how many number columns: progress always has Now and Goal; others 1 to 8 series
 const chNS = b => b.ct === 'progress' ? 2 : Math.max(1, Math.min(8, b.ns || 1));
 const chSN = (b, s) => (b.ct === 'progress' ? ['Now', 'Goal'][s] : (b.sn && b.sn[s]) || (s ? 'Series ' + (s + 1) : (b.ns > 1 ? 'Series 1' : 'Number')));
-function chartRows(b) { const k = chNS(b); return (b.rows || []).filter(r => r && r.some((c, i) => i <= k && String(c || '').trim())).map(r => [String(r[0] || '').trim(), ...Array.from({ length: k }, (_, s) => chNum(r[s + 1]))]); }
+function chartRows(b) { const k = chNS(b); return (b.rows || []).map((r, oi) => [r, oi]).filter(([r]) => r && r.some((c, i) => i <= k && String(c || '').trim())).map(([r, oi]) => { const a = [String(r[0] || '').trim(), ...Array.from({ length: k }, (_, s) => chNum(r[s + 1]))]; a.oi = oi; return a; }); }
 // a unit like $, SAR or %: money signs go in front, words and % after
 function chUnitFmt(b) { const u = String(b.unit || '').trim().slice(0, 6); if (!u) return (n, sh) => chFmt(n, sh); const pre = /^[$€£¥₹]$/.test(u); return (n, sh) => { const t = chFmt(n, sh), neg = t[0] === '-', a = neg ? t.slice(1) : t; return (neg ? '-' : '') + (pre ? u + a : a + (u === '%' ? '%' : ' ' + u)); }; }
 function chartSummary(b) { const rows = chartRows(b), F = chUnitFmt(b), k = chNS(b); return 'Chart' + (b.ttl ? ': ' + b.ttl : '') + (rows.length ? ' (' + rows.map(r => (r[0] || '?') + ' ' + (b.ct === 'progress' ? F(r[1]) + (r[2] ? ' of ' + F(r[2]) : '') : r.slice(1, k + 1).map(v => F(v)).join(' / '))).join(', ') + ')' : ''); }
@@ -5545,6 +5545,7 @@ function chartSVG(b, light) {
   const rows = chartRows(b), W = 640, ink = light ? '#191919' : '#E6E6E6', sub = light ? '#666' : 'rgba(230,230,230,0.5)', grid = light ? '#E4E4E4' : 'rgba(230,230,230,0.09)', font = "font-family=\"IBM Plex Sans, Arial, sans-serif\"", F = chUnitFmt(b), bg = light ? '#fff' : '#1b1c1e', RED = '#FF6B6B', GREEN = light ? '#12a866' : '#48FFA2';
   const ct = b.ct || 'bar', ns = CH_MULTI.has(ct) ? chNS(b) : 1, svg = (h, body) => `<svg viewBox="0 0 ${W} ${Math.round(h)}" xmlns="http://www.w3.org/2000/svg" ${font}>${body}</svg>`;
   if (!rows.length) return svg(120, `<text x="${W / 2}" y="64" text-anchor="middle" font-size="14" fill="${sub}">Add a label and a number to draw the chart</text>`);
+  const E = (r, s) => r && r.oi != null ? ` data-e="${r.oi},${s}"` : '';   // marks a number or label that a click can edit
   const col = s => CH_COL[s % CH_COL.length], txt = (x, y, t, o) => `<text x="${(+x).toFixed(1)}" y="${(+y).toFixed(1)}"${o ? ' ' + o : ''}>${t}</text>`;
   // a row of coloured dots naming each series
   const legend = (y, x0) => { let x = x0 == null ? 4 : x0, out = ''; for (let s = 0; s < ns; s++) { const nm = chEsc(chCut(chSN(b, s), 18)); out += `<rect x="${x}" y="${y - 9}" width="10" height="10" rx="3" fill="${col(s)}"/>` + txt(x + 15, y, nm, `font-size="12" fill="${sub}"`); x += 30 + nm.length * 6.6; } return out; };
@@ -5565,9 +5566,9 @@ function chartSVG(b, light) {
       H = 290;
       const lg = pos.slice(0, 6).map((r, i) => [r, i]), per = W / Math.max(1, lg.length);
       body = arcs + txt(cx, cy - 22, total, `text-anchor="middle" font-size="34" font-weight="700" fill="${ink}"`) + txt(cx, cy + 2, 'TOTAL', `text-anchor="middle" font-size="12" letter-spacing="1" fill="${sub}"`)
-        + lg.map(([r, i]) => { const x = per * (i + 0.5); return `<circle cx="${x - 4 - chCut(r[0] || '—', 14).length * 3.4}" cy="${cy + 52}" r="5" fill="${col(i)}"/>` + txt(x + 6, cy + 57, chEsc(chCut(r[0] || '—', 14)), `text-anchor="middle" font-size="13" fill="${ink}"`) + txt(x, cy + 78, `${F(r[1])} · ${Math.round(r[1] * 100 / tot)}%`, `text-anchor="middle" font-size="12" fill="${sub}"`); }).join('');
+        + lg.map(([r, i]) => { const x = per * (i + 0.5); return `<circle cx="${x - 4 - chCut(r[0] || '—', 14).length * 3.4}" cy="${cy + 52}" r="5" fill="${col(i)}"/>` + txt(x + 6, cy + 57, chEsc(chCut(r[0] || '—', 14)), `text-anchor="middle" font-size="13" fill="${ink}"${E(rows[i], 0)}`) + txt(x, cy + 78, `${F(r[1])} · ${Math.round(r[1] * 100 / tot)}%`, `text-anchor="middle" font-size="12" fill="${sub}"${E(rows[i], 1)}`); }).join('');
     } else {
-      const lg = pos.slice(0, 8).map((r, i) => { const y = 44 + i * 30 + (8 - Math.min(8, pos.length)) * 15; return `<rect x="330" y="${y - 11}" width="12" height="12" rx="3" fill="${col(i)}"/>` + txt(352, y, chEsc(chCut(r[0] || '—', 22)), `font-size="14" fill="${ink}"`) + `<text x="612" y="${y}" font-size="14" fill="${ink}" text-anchor="end" font-weight="600">${F(r[1])}<tspan fill="${sub}" font-weight="400" dx="8">${Math.round(r[1] * 100 / tot)}%</tspan></text>`; }).join('');
+      const lg = pos.slice(0, 8).map((r, i) => { const y = 44 + i * 30 + (8 - Math.min(8, pos.length)) * 15; return `<rect x="330" y="${y - 11}" width="12" height="12" rx="3" fill="${col(i)}"/>` + txt(352, y, chEsc(chCut(r[0] || '—', 22)), `font-size="14" fill="${ink}"${E(rows[i], 0)}`) + `<text x="612" y="${y}" font-size="14" fill="${ink}" text-anchor="end" font-weight="600"${E(rows[i], 1)}>${F(r[1])}<tspan fill="${sub}" font-weight="400" dx="8">${Math.round(r[1] * 100 / tot)}%</tspan></text>`; }).join('');
       body = arcs + (pie ? '' : txt(cx, cy - 2, total, `text-anchor="middle" font-size="26" font-weight="700" fill="${ink}"`) + txt(cx, cy + 20, 'TOTAL', `text-anchor="middle" font-size="12" fill="${sub}" letter-spacing="1"`)) + lg + (pos.length > 8 ? txt(352, H - 8, `+${pos.length - 8} more`, `font-size="12" fill="${sub}"`) : '');
     }
     return svg(H, body);
@@ -5576,13 +5577,13 @@ function chartSVG(b, light) {
     const n = rows.length, rh = 36, LW = 150, VW = 110, bw = W - LW - VW - 8, mxv = Math.max(1, ...rows.map(r => Math.abs(r[1]))), tot = rows.reduce((a, r) => a + Math.max(0, r[1]), 0) || 1, srt = rows.slice().sort((a, b) => b[1] - a[1]);
     H = n * rh + 16;
     return svg(H, srt.map((r, i) => { const y = 8 + i * rh, w = Math.max(r[1] ? 2 : 0, Math.abs(r[1]) / mxv * bw);
-      return txt(LW - 12, y + rh / 2 + 5, chEsc(chCut(r[0] || '—', 20)), `text-anchor="end" font-size="13" fill="${ink}"`) + `<rect x="${LW}" y="${y + 7}" width="${bw}" height="${rh - 14}" rx="5" fill="${grid}"/><rect x="${LW}" y="${y + 7}" width="${w.toFixed(1)}" height="${rh - 14}" rx="5" fill="${col(0)}" fill-opacity="${i ? 0.75 : 1}"/>` + `<text x="${W - 4}" y="${y + rh / 2 + 5}" text-anchor="end" font-size="13" font-weight="600" fill="${ink}">${F(r[1])}<tspan fill="${sub}" font-weight="400" dx="8">${Math.round(Math.max(0, r[1]) * 100 / tot)}%</tspan></text>`; }).join(''));
+      return txt(LW - 12, y + rh / 2 + 5, chEsc(chCut(r[0] || '—', 20)), `text-anchor="end" font-size="13" fill="${ink}"${E(r, 0)}`) + `<rect x="${LW}" y="${y + 7}" width="${bw}" height="${rh - 14}" rx="5" fill="${grid}"/><rect x="${LW}" y="${y + 7}" width="${w.toFixed(1)}" height="${rh - 14}" rx="5" fill="${col(0)}" fill-opacity="${i ? 0.75 : 1}"/>` + `<text x="${W - 4}" y="${y + rh / 2 + 5}" text-anchor="end" font-size="13" font-weight="600" fill="${ink}"${E(r, 1)}>${F(r[1])}<tspan fill="${sub}" font-weight="400" dx="8">${Math.round(Math.max(0, r[1]) * 100 / tot)}%</tspan></text>`; }).join(''));
   }
   if (ct === 'funnel' && chStyle(b) === 'cards') {
     const n = rows.length, gap = 40, cw = (W - gap * (n - 1)) / n, top0 = rows[0][1] || 1; H = 176;
     rows.forEach((r, i) => { const x = i * (cw + gap), c = col(i), pct = Math.max(0, r[1]) / top0;
       body += `<rect x="${(x + 0.5).toFixed(1)}" y="10.5" width="${(cw - 1).toFixed(1)}" height="150" rx="12" fill="${light ? '#f6f7f8' : 'rgba(255,255,255,0.04)'}" stroke="${light ? '#e2e4e7' : 'rgba(255,255,255,0.09)'}"/><rect x="${(x + 14).toFixed(1)}" y="10" width="${(cw - 28).toFixed(1)}" height="3" rx="1.5" fill="${c}"/>`
-        + txt(x + 14, 42, `STEP ${i + 1}`, `font-size="11" font-weight="600" fill="${sub}" letter-spacing=".5"`) + txt(x + 14, 61, chEsc(chCut(r[0] || '—', 16)), `font-size="13" font-weight="600" fill="${ink}"`) + txt(x + 14, 98, F(r[1], n > 4), `font-size="${n > 4 ? 18 : 23}" font-weight="700" fill="${ink}"`)
+        + txt(x + 14, 42, `STEP ${i + 1}`, `font-size="11" font-weight="600" fill="${sub}" letter-spacing=".5"`) + txt(x + 14, 61, chEsc(chCut(r[0] || '—', 16)), `font-size="13" font-weight="600" fill="${ink}"${E(r, 0)}`) + txt(x + 14, 98, F(r[1], n > 4), `font-size="${n > 4 ? 18 : 23}" font-weight="700" fill="${ink}"${E(r, 1)}`)
         + `<rect x="${(x + 14).toFixed(1)}" y="116" width="${(cw - 28).toFixed(1)}" height="7" rx="3.5" fill="${grid}"/><rect x="${(x + 14).toFixed(1)}" y="116" width="${Math.max(4, (cw - 28) * pct).toFixed(1)}" height="7" rx="3.5" fill="${c}"/>` + txt(x + 14, 143, `${Math.round(pct * 100)}% of start`, `font-size="11.5" fill="${sub}"`);
       if (i) { const ax = x - gap / 2, k = rows[i - 1][1] ? Math.round(r[1] * 100 / rows[i - 1][1]) : 0; body += `<path d="M ${ax - 5} 66 L ${ax + 3} 72 L ${ax - 5} 78" fill="none" stroke="${sub}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="${ax - 19}" y="86" width="38" height="20" rx="10" fill="${RED}" fill-opacity="0.14" stroke="${RED}" stroke-opacity="0.45"/>` + txt(ax, 100, `−${100 - k}%`, `text-anchor="middle" font-size="10.5" font-weight="700" fill="${RED}"`); } });
     return svg(H, body);
@@ -5591,15 +5592,15 @@ function chartSVG(b, light) {
     const n = rows.length, rh = 58, L = 96, bw = W - L - 4, top0 = rows[0][1] || 1, pid = 'hz' + Math.random().toString(36).slice(2, 7); H = n * rh + 4;
     body = `<defs><pattern id="${pid}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="${RED}" fill-opacity="0.12"/><rect width="3" height="7" fill="${RED}" fill-opacity="0.4"/></pattern></defs>`;
     rows.forEach((r, i) => { const y = 4 + i * rh, c = col(i), w = Math.max(4, Math.max(0, r[1]) / top0 * bw), pw = i ? Math.max(0, rows[i - 1][1]) / top0 * bw : w;
-      body += txt(0, y + 24, Math.round(Math.max(0, r[1]) * 100 / top0) + '%', `font-size="22" font-weight="700" fill="${c}"`) + txt(0, y + 42, 'of start', `font-size="11" fill="${sub}"`) + txt(L, y + 13, chEsc(chCut(r[0] || '—', 30)), `font-size="13" font-weight="600" fill="${ink}"`)
-        + `<text x="${W - 4}" y="${y + 13}" text-anchor="end" font-size="13" font-weight="700" fill="${ink}">${F(r[1])}${i ? `<tspan fill="${RED}" font-weight="600" dx="10">−${F(rows[i - 1][1] - r[1])}</tspan>` : ''}</text><rect x="${L}" y="${y + 22}" width="${bw}" height="22" rx="6" fill="${grid}"/>`
+      body += txt(0, y + 24, Math.round(Math.max(0, r[1]) * 100 / top0) + '%', `font-size="22" font-weight="700" fill="${c}"`) + txt(0, y + 42, 'of start', `font-size="11" fill="${sub}"`) + txt(L, y + 13, chEsc(chCut(r[0] || '—', 30)), `font-size="13" font-weight="600" fill="${ink}"${E(r, 0)}`)
+        + `<text x="${W - 4}" y="${y + 13}" text-anchor="end" font-size="13" font-weight="700" fill="${ink}"${E(r, 1)}>${F(r[1])}${i ? `<tspan fill="${RED}" font-weight="600" dx="10">−${F(rows[i - 1][1] - r[1])}</tspan>` : ''}</text><rect x="${L}" y="${y + 22}" width="${bw}" height="22" rx="6" fill="${grid}"/>`
         + (i ? `<rect x="${L}" y="${y + 22}" width="${Math.min(bw, pw).toFixed(1)}" height="22" rx="6" fill="url(#${pid})"/>` : '') + `<rect x="${L}" y="${y + 22}" width="${Math.min(bw, w).toFixed(1)}" height="22" rx="6" fill="${c}"/>`; });
     return svg(H, body);
   }
   if (ct === 'funnel' && chStyle(b) === 'classic') {
     const n = rows.length, rh = 46, cx = 230, maxW = 420, big = Math.max(1, ...rows.map(r => r[1])), top0 = Math.max(1, rows[0][1] || big); H = n * rh + 10;
     return svg(H, rows.map((r, i) => { const y = 5 + i * rh, w0 = Math.max(76, Math.max(0, r[1]) / big * maxW), nx = rows[i + 1], w1 = nx ? Math.max(76, Math.max(0, nx[1]) / big * maxW) : w0 * 0.92, prev = i ? rows[i - 1][1] : 0, stp = i && prev ? Math.round(r[1] * 100 / prev) : null;
-      return `<path d="M ${(cx - w0 / 2).toFixed(1)} ${y} L ${(cx + w0 / 2).toFixed(1)} ${y} L ${(cx + w1 / 2).toFixed(1)} ${y + rh - 4} L ${(cx - w1 / 2).toFixed(1)} ${y + rh - 4} Z" fill="${col(i)}" fill-opacity="0.88"/>` + txt(cx, y + rh / 2 + 3, F(r[1]), `text-anchor="middle" font-size="14" font-weight="700" fill="#0d0f11"`) + txt(cx + maxW / 2 + 18, y + rh / 2 - 3, chEsc(chCut(r[0] || '—', 18)), `font-size="13" font-weight="600" fill="${ink}"`) + txt(cx + maxW / 2 + 18, y + rh / 2 + 14, i ? Math.round(Math.max(0, r[1]) * 100 / top0) + '% of start' + (stp != null ? ' · ' + stp + '% of last' : '') : 'Start', `font-size="12" fill="${sub}"`); }).join(''));
+      return `<path d="M ${(cx - w0 / 2).toFixed(1)} ${y} L ${(cx + w0 / 2).toFixed(1)} ${y} L ${(cx + w1 / 2).toFixed(1)} ${y + rh - 4} L ${(cx - w1 / 2).toFixed(1)} ${y + rh - 4} Z" fill="${col(i)}" fill-opacity="0.88"/>` + txt(cx, y + rh / 2 + 3, F(r[1]), `text-anchor="middle" font-size="14" font-weight="700" fill="#0d0f11"${E(r, 1)}`) + txt(cx + maxW / 2 + 18, y + rh / 2 - 3, chEsc(chCut(r[0] || '—', 18)), `font-size="13" font-weight="600" fill="${ink}"${E(r, 0)}`) + txt(cx + maxW / 2 + 18, y + rh / 2 + 14, i ? Math.round(Math.max(0, r[1]) * 100 / top0) + '% of start' + (stp != null ? ' · ' + stp + '% of last' : '') : 'Start', `font-size="12" fill="${sub}"`); }).join(''));
   }
   if (ct === 'funnel') {
     // like a sales funnel card: each step a column with its name, big number and the drop; one filled shape stepping down underneath
@@ -5612,7 +5613,7 @@ function chartSVG(b, light) {
     body = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col(0)}" stop-opacity="${light ? 0.55 : 0.6}"/><stop offset="1" stop-color="${col(0)}" stop-opacity="${light ? 0.12 : 0.08}"/></linearGradient></defs><path d="${d}" fill="url(#${gid})"/>`;
     rows.forEach((r, i) => { const x = i * cw + 10, prev = i ? rows[i - 1][1] : 0, drop = i && prev ? 100 - Math.round(r[1] * 100 / prev) : null;
       if (i) body += `<line x1="${i * cw}" x2="${i * cw}" y1="6" y2="${AB}" stroke="${grid}" stroke-width="1"/>`;
-      body += txt(x, 22, chEsc(chCut(r[0] || '—', n > 5 ? 12 : 18)), `font-size="12.5" fill="${sub}"`) + txt(x, 52, F(r[1], n > 5), `font-size="${n > 5 ? 20 : 24}" font-weight="700" fill="${ink}"`)
+      body += txt(x, 22, chEsc(chCut(r[0] || '—', n > 5 ? 12 : 18)), `font-size="12.5" fill="${sub}"${E(r, 0)}`) + txt(x, 52, F(r[1], n > 5), `font-size="${n > 5 ? 20 : 24}" font-weight="700" fill="${ink}"${E(r, 1)}`)
         + txt(x, 74, i ? `${Math.round(Math.max(0, r[1]) * 100 / top)}% of start` : 'Start', `font-size="12" fill="${sub}"`) + (drop != null ? txt(i * cw + cw - 10, 74, `−${drop}%`, `text-anchor="end" font-size="12" font-weight="700" fill="${RED}"`) : '');
     });
     return svg(H, body);
@@ -5620,13 +5621,13 @@ function chartSVG(b, light) {
   if (ct === 'progress') {
     const n = rows.length, rh = 50, bw = W - 8; H = n * rh + 8;
     return svg(H, rows.map((r, i) => { const y = 6 + i * rh, goal = r[2] > 0 ? r[2] : 0, fr = goal ? Math.max(0, Math.min(1, r[1] / goal)) : 0, done = goal && r[1] >= goal, c = done ? CH_COL[1] : col(i === 1 ? 0 : i);
-      return txt(4, y + 15, chEsc(chCut(r[0] || '—', 40)), `font-size="14" font-weight="600" fill="${ink}"`) + `<text x="${bw + 4}" y="${y + 15}" text-anchor="end" font-size="13" fill="${sub}"><tspan font-weight="700" fill="${ink}">${F(r[1])}</tspan>${goal ? ' / ' + F(goal) + '  ·  ' + Math.round(r[1] * 100 / goal) + '%' : '  ·  add a goal'}</text><rect x="4" y="${y + 24}" width="${bw}" height="14" rx="7" fill="${grid}"/><rect x="4" y="${y + 24}" width="${(fr * bw).toFixed(1)}" height="14" rx="7" fill="${c}"/>`; }).join(''));
+      return txt(4, y + 15, chEsc(chCut(r[0] || '—', 40)), `font-size="14" font-weight="600" fill="${ink}"${E(r, 0)}`) + `<text x="${bw + 4}" y="${y + 15}" text-anchor="end" font-size="13" fill="${sub}"><tspan font-weight="700" fill="${ink}"${E(r, 1)}>${F(r[1])}</tspan>${goal ? ' / ' + `<tspan${E(r, 2)}>${F(goal)}</tspan>` + '  ·  ' + Math.round(r[1] * 100 / goal) + '%' : '  ·  add a goal'}</text><rect x="4" y="${y + 24}" width="${bw}" height="14" rx="7" fill="${grid}"/><rect x="4" y="${y + 24}" width="${(fr * bw).toFixed(1)}" height="14" rx="7" fill="${c}"/>`; }).join(''));
   }
   if (ct === 'split') {
     // this versus that: each item's share in big type, VS between the first two, one bar split by share
     const pos = rows.slice(0, 6).map(r => [r[0], Math.max(0, r[1])]), tot = pos.reduce((a, r) => a + r[1], 0) || 1, n = pos.length, cw = W / n; H = 150;
     pos.forEach((r, i) => { const x = i * cw + (n === 2 && i === 1 ? cw - 4 : 4), an = n === 2 && i === 1 ? 'end' : 'start';
-      body += txt(x, 20, chEsc(chCut(r[0] || '—', 22)), `text-anchor="${an}" font-size="13" font-weight="600" fill="${ink}"`) + txt(x, 58, Math.round(r[1] * 100 / tot) + '%', `text-anchor="${an}" font-size="34" font-weight="700" fill="${col(i)}"`) + txt(x, 80, F(r[1]), `text-anchor="${an}" font-size="13" fill="${sub}"`); });
+      body += txt(x, 20, chEsc(chCut(r[0] || '—', 22)), `text-anchor="${an}" font-size="13" font-weight="600" fill="${ink}"${E(rows[i], 0)}`) + txt(x, 58, Math.round(r[1] * 100 / tot) + '%', `text-anchor="${an}" font-size="34" font-weight="700" fill="${col(i)}"${E(rows[i], 1)}`) + txt(x, 80, F(r[1]), `text-anchor="${an}" font-size="13" fill="${sub}"${E(rows[i], 1)}`); });
     if (n === 2) body += `<circle cx="${W / 2}" cy="46" r="20" fill="${grid}" stroke="${light ? '#ccc' : 'rgba(255,255,255,0.12)'}"/>` + txt(W / 2, 51, 'VS', `text-anchor="middle" font-size="13" font-weight="700" fill="${sub}"`);
     let x = 4; const bw = W - 8, g = n > 1 ? 4 : 0;
     pos.forEach((r, i) => { const w = Math.max(0, r[1] / tot * (bw - g * (n - 1))); if (w > 0) body += `<rect x="${x.toFixed(1)}" y="106" width="${w.toFixed(1)}" height="14" rx="7" fill="${col(i)}"/>`; x += w + g; });
@@ -5636,7 +5637,7 @@ function chartSVG(b, light) {
     const n = rows.length; if (n < 3) return svg(120, txt(W / 2, 64, 'A radar needs at least 3 labels', `text-anchor="middle" font-size="14" fill="${sub}"`));
     H = 330; const cx = W / 2, cy = 172, R = 122, mx = Math.max(1, ...rows.flatMap(r => r.slice(1, ns + 1))), top = chNice(mx), A = i => -Math.PI / 2 + i * 2 * Math.PI / n, pt = (i, f) => [cx + Math.cos(A(i)) * R * f, cy + Math.sin(A(i)) * R * f];
     for (let k = 1; k <= 4; k++) body += `<polygon points="${rows.map((_, i) => pt(i, k / 4).map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${grid}" stroke-width="1"/>`;
-    rows.forEach((r, i) => { const [x, y] = pt(i, 1), [lx, ly] = pt(i, 1.16), an = Math.abs(lx - cx) < 8 ? 'middle' : lx > cx ? 'start' : 'end'; body += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${grid}" stroke-width="1"/>` + txt(lx, ly + 4, chEsc(chCut(r[0] || '—', 16)), `text-anchor="${an}" font-size="12.5" fill="${ink}"`); });
+    rows.forEach((r, i) => { const [x, y] = pt(i, 1), [lx, ly] = pt(i, 1.16), an = Math.abs(lx - cx) < 8 ? 'middle' : lx > cx ? 'start' : 'end'; body += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${grid}" stroke-width="1"/>` + txt(lx, ly + 4, chEsc(chCut(r[0] || '—', 16)), `text-anchor="${an}" font-size="12.5" fill="${ink}"${E(r, 0)}`); });
     for (let s = 0; s < ns; s++) { const p = rows.map((r, i) => pt(i, Math.max(0, r[s + 1]) / top)); body += `<polygon points="${p.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="${col(s)}" fill-opacity="${ns > 1 ? 0.18 : 0.28}" stroke="${col(s)}" stroke-width="2" stroke-linejoin="round"/>` + p.map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.2" fill="${col(s)}"/>`).join(''); }
     if (ns > 1) body += legend(H - 6, W / 2 - ns * 45);
     return svg(H, body);
@@ -5646,15 +5647,15 @@ function chartSVG(b, light) {
     const n = rows.length, LW = 110, top = 30, cols = ns, cw = (W - LW - 60) / cols, chh = Math.max(22, Math.min(40, 260 / n)), mx = Math.max(1, ...rows.flatMap(r => r.slice(1, cols + 1))), mn = Math.min(0, ...rows.flatMap(r => r.slice(1, cols + 1)));
     H = top + n * chh + 10;
     for (let s = 0; s < cols; s++) body += txt(LW + s * cw + cw / 2, 18, chEsc(chCut(chSN(b, s), cols > 5 ? 6 : 12)), `text-anchor="middle" font-size="12" fill="${sub}"`);
-    rows.forEach((r, i) => { const y = top + i * chh; body += txt(LW - 10, y + chh / 2 + 4, chEsc(chCut(r[0] || '—', 14)), `text-anchor="end" font-size="12.5" fill="${ink}"`);
-      for (let s = 0; s < cols; s++) { const v = r[s + 1], f = (v - mn) / ((mx - mn) || 1), op = 0.08 + f * 0.92; body += `<rect x="${(LW + s * cw + 2).toFixed(1)}" y="${y + 2}" width="${(cw - 4).toFixed(1)}" height="${chh - 4}" rx="4" fill="${col(0)}" fill-opacity="${op.toFixed(2)}"/>` + (cw > 46 && chh > 21 ? txt(LW + s * cw + cw / 2, y + chh / 2 + 4, F(v, true), `text-anchor="middle" font-size="11.5" font-weight="600" fill="${f > 0.55 ? '#0d0f11' : ink}"`) : ''); } });
+    rows.forEach((r, i) => { const y = top + i * chh; body += txt(LW - 10, y + chh / 2 + 4, chEsc(chCut(r[0] || '—', 14)), `text-anchor="end" font-size="12.5" fill="${ink}"${E(r, 0)}`);
+      for (let s = 0; s < cols; s++) { const v = r[s + 1], f = (v - mn) / ((mx - mn) || 1), op = 0.08 + f * 0.92; body += `<rect x="${(LW + s * cw + 2).toFixed(1)}" y="${y + 2}" width="${(cw - 4).toFixed(1)}" height="${chh - 4}" rx="4" fill="${col(0)}" fill-opacity="${op.toFixed(2)}"/>` + (cw > 46 && chh > 21 ? txt(LW + s * cw + cw / 2, y + chh / 2 + 4, F(v, true), `text-anchor="middle" font-size="11.5" font-weight="600" fill="${f > 0.55 ? '#0d0f11' : ink}"${E(r, s + 1)}`) : ''); } });
     const sx = W - 34; body += `<defs><linearGradient id="hmk" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${col(0)}" stop-opacity="0.08"/><stop offset="1" stop-color="${col(0)}" stop-opacity="1"/></linearGradient></defs><rect x="${sx}" y="${top + 2}" width="10" height="${n * chh - 4}" rx="5" fill="url(#hmk)"/>` + txt(sx + 14, top + 12, F(mx, true), `font-size="10.5" fill="${sub}"`) + txt(sx + 14, top + n * chh - 4, F(mn, true), `font-size="10.5" fill="${sub}"`);
     return svg(H, body);
   }
   // bar, line and area: one or more series on the same labels
   const stack = ct === 'bar' && ns > 1 && chStyle(b) === 'stack', all = stack ? rows.map(r => r.slice(1, ns + 1).reduce((a, v) => a + Math.max(0, v), 0)).concat(rows.flatMap(r => r.slice(1, ns + 1).map(v => Math.min(0, v)))) : rows.flatMap(r => r.slice(1, ns + 1)), mx = Math.max(0, ...all), mn = Math.min(0, ...all), KH = b.kpi ? 70 : 0, LGH = ns > 1 ? 24 : 0, L = 56, Rr = 12, T = 26 + KH + LGH, B = 40, ph = 300 - 26 - B, pw = W - L - Rr;
   H = T + ph + B;
-  const step = chNice(Math.max(mx, -mn) / 4) || 1, top = Math.max(step, Math.ceil(mx / step) * step), bot = mn < 0 ? -Math.ceil(-mn / step) * step : 0, span = (top - bot) || 1, Y = v => T + ph - (v - bot) / span * ph, nt = Math.round(span / step);
+  const ymx = b.ymax != null && b.ymax > mx ? +b.ymax : mx, ymn = b.ymin != null && b.ymin < Math.max(mn, 0.0001) ? +b.ymin : mn, step = chNice(Math.max(ymx - Math.min(0, ymn), 0) / 4) || 1, top = Math.max(step, Math.ceil(ymx / step) * step), bot = ymn < 0 ? -Math.ceil(-ymn / step) * step : (ymn > 0 && b.ymin != null ? Math.floor(ymn / step) * step : 0), span = (top - bot) || 1, Y = v => T + ph - (v - bot) / span * ph, nt = Math.round(span / step);
   if (KH) {   // the big number on top: each series' total, and how the last point moved from the one before
     let x = 4; for (let s = 0; s < Math.min(ns, 3); s++) { const vs = rows.map(r => r[s + 1]), tot = vs.reduce((a, v) => a + v, 0), last = vs[vs.length - 1], prev = vs[vs.length - 2], ch = vs.length > 1 && prev ? (last - prev) / Math.abs(prev) * 100 : null, big = F(tot);
       body += txt(x, 16, (ns > 1 ? `<tspan fill="${col(s)}">●</tspan> ` : '') + chEsc(chCut(chSN(b, s) === 'Number' ? 'Total' : chSN(b, s), 20)), `font-size="12" fill="${sub}"`) + txt(x, 50, big, `font-size="${s ? 22 : 30}" font-weight="700" fill="${s ? sub : ink}"`);
@@ -5663,16 +5664,16 @@ function chartSVG(b, light) {
     body += txt(4, 66, rows.length > 1 ? 'last vs the one before' : '', `font-size="10.5" fill="${sub}"`);
   }
   if (LGH) body += legend(KH + 18);
-  for (let i = 0; i <= nt; i++) { const v = bot + step * i, y = Y(v).toFixed(1); body += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="${grid}" stroke-width="1"/>` + txt(L - 8, +y + 4, F(v, true), `text-anchor="end" font-size="11" fill="${sub}"`); }
-  const n = rows.length, slot = pw / n, lab = (x, t) => txt(x, H - B + 20, chEsc(chCut(t, n > 8 ? 6 : n > 5 ? 10 : 14)), `text-anchor="middle" font-size="12" fill="${sub}"`);
+  for (let i = 0; i <= nt; i++) { const v = bot + step * i, y = Y(v).toFixed(1); body += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="${grid}" stroke-width="1"/>` + txt(L - 8, +y + 4, /^[$€£¥₹]$/.test(String(b.unit || '').trim()) ? F(v, true) : chFmt(v, true), `text-anchor="end" font-size="11" fill="${sub}"${i === nt ? ' data-ax="max"' : i === 0 ? ' data-ax="min"' : ''}`); }
+  const n = rows.length, slot = pw / n, lab = (x, t, r) => txt(x, H - B + 20, chEsc(chCut(t, n > 8 ? 6 : n > 5 ? 10 : 14)), `text-anchor="middle" font-size="12" fill="${sub}"${E(r, 0)}`);
   if (ct === 'line' || ct === 'area') {
     const ar = ct === 'area', showVal = n <= 12 && ns === 1, base = Y(Math.max(bot, 0));
     for (let s = ns - 1; s >= 0; s--) {
       const c = col(s), pts = rows.map((r, i) => [L + slot * (i + 0.5), Y(r[s + 1])]), line = chStyle(b) === 'smooth' ? chSmooth(pts) : pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' '), gid = 'chg' + s + Math.random().toString(36).slice(2, 7);
       if (ar || s === 0) body += `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${ar ? (ns > 1 ? 0.35 : 0.55) : (light ? 0.22 : 0.28)}"/><stop offset="1" stop-color="${c}" stop-opacity="${ar ? 0.05 : 0}"/></linearGradient></defs><path d="${line} L ${pts[pts.length - 1][0].toFixed(1)} ${base.toFixed(1)} L ${pts[0][0].toFixed(1)} ${base.toFixed(1)} Z" fill="url(#${gid})"/>`;
-      body += `<path d="${line}" fill="none" stroke="${c}" stroke-width="${s ? 2 : 2.5}" stroke-linejoin="round" stroke-linecap="round"/>` + pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${s ? 3 : 4}" fill="${bg}" stroke="${c}" stroke-width="2.5"/>` + (showVal ? txt(p[0], p[1] - 11, F(rows[i][1]), `text-anchor="middle" font-size="12" font-weight="600" fill="${ink}"`) : '')).join('');
+      body += `<path d="${line}" fill="none" stroke="${c}" stroke-width="${s ? 2 : 2.5}" stroke-linejoin="round" stroke-linecap="round"/>` + pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${s ? 3 : 4}" fill="${bg}" stroke="${c}" stroke-width="2.5"/>` + (showVal ? txt(p[0], p[1] - 11, F(rows[i][1]), `text-anchor="middle" font-size="12" font-weight="600" fill="${ink}"${E(rows[i], 1)}`) : '')).join('');
     }
-    body += rows.map((r, i) => lab(L + slot * (i + 0.5), r[0])).join('');
+    body += rows.map((r, i) => lab(L + slot * (i + 0.5), r[0], r)).join('');
     return svg(H, body);
   }
   if (stack) {
@@ -5680,15 +5681,15 @@ function chartSVG(b, light) {
     rows.forEach((r, i) => { const cx = L + slot * (i + 0.5); let acc = 0;
       for (let s = 0; s < ns; s++) { const v = Math.max(0, r[s + 1]); if (!v) continue; const y1 = Y(acc + v), y0 = Y(acc); body += `<rect x="${(cx - sw / 2).toFixed(1)}" y="${y1.toFixed(1)}" width="${sw.toFixed(1)}" height="${Math.max(1, y0 - y1 - (s < ns - 1 ? 1.5 : 0)).toFixed(1)}" rx="${s === ns - 1 || r.slice(s + 2, ns + 1).every(x => !(x > 0)) ? 3 : 0}" fill="${col(s)}" fill-opacity="${light ? 1 : 0.9}"/>`; acc += v; }
       if (n <= 12) body += txt(cx, Y(acc) - 7, F(acc, true), `text-anchor="middle" font-size="12" font-weight="600" fill="${ink}"`);
-      body += lab(cx, r[0]); });
+      body += lab(cx, r[0], r); });
     body += `<line x1="${L}" x2="${W - Rr}" y1="${z0.toFixed(1)}" y2="${z0.toFixed(1)}" stroke="${light ? '#999' : 'rgba(230,230,230,0.3)'}" stroke-width="1"/>`;
     return svg(H, body);
   }
-  const gw = Math.min(64 * ns, slot * (ns > 1 ? 0.78 : 0.58)), bw = gw / ns, z = Y(0), showVal = n * ns <= 14;
+  const gw = Math.min(64 * ns, slot * (ns > 1 ? 0.78 : 0.58)), bw = gw / ns, z = Y(0), showVal = ns > 1 ? n * ns <= 8 : n <= 14;
   rows.forEach((r, i) => { const cx = L + slot * (i + 0.5);
     for (let s = 0; s < ns; s++) { const v = r[s + 1], x = cx - gw / 2 + s * bw, y = Y(v), h = Math.abs(z - y), yy = Math.min(y, z);
-      body += `<rect x="${(x + (ns > 1 ? 1.5 : 0)).toFixed(1)}" y="${yy.toFixed(1)}" width="${(bw - (ns > 1 ? 3 : 0)).toFixed(1)}" height="${Math.max(h, v ? 1 : 0).toFixed(1)}" rx="3" fill="${col(s)}" fill-opacity="${light ? 1 : 0.9}"/>` + (showVal ? txt(x + bw / 2, v >= 0 ? yy - 7 : yy + h + 15, F(v, ns > 1), `text-anchor="middle" font-size="${ns > 1 ? 11 : 12}" font-weight="600" fill="${ink}"`) : ''); }
-    body += lab(cx, r[0]); });
+      body += `<rect x="${(x + (ns > 1 ? 1.5 : 0)).toFixed(1)}" y="${yy.toFixed(1)}" width="${(bw - (ns > 1 ? 3 : 0)).toFixed(1)}" height="${Math.max(h, v ? 1 : 0).toFixed(1)}" rx="3" fill="${col(s)}" fill-opacity="${light ? 1 : 0.9}"/>` + (showVal ? txt(x + bw / 2, v >= 0 ? yy - 7 : yy + h + 15, F(v, ns > 1), `text-anchor="middle" font-size="${ns > 1 ? 11 : 12}" font-weight="600" fill="${ink}"${E(r, s + 1)}`) : ''); }
+    body += lab(cx, r[0], r); });
   body += `<line x1="${L}" x2="${W - Rr}" y1="${z.toFixed(1)}" y2="${z.toFixed(1)}" stroke="${light ? '#999' : 'rgba(230,230,230,0.3)'}" stroke-width="1"/>`;
   return svg(H, body);
 }
@@ -5766,6 +5767,45 @@ async function chartPNG(b) {
   } catch (e) { return ''; }
 }
 window.__obxChartSVG = (b, light) => chartSVG(b, light);   // test hook: draws a chart from data, saves nothing
+// ---- fast editing right on the chart: click any number, label or the axis top/bottom ----
+function chPopClose() { const p = document.getElementById('ch-pop'); if (p) p.remove(); document.querySelectorAll('#obx-doc .chartw [data-e].ch-on, #obx-doc .chartw [data-ax].ch-on').forEach(x => x.classList.remove('ch-on')); }
+function chPopOpen(w, b, el) {
+  chPopClose(); el.classList.add('ch-on');
+  const ax = el.getAttribute('data-ax'), [ri, si] = ax ? [-1, -1] : el.getAttribute('data-e').split(',').map(Number), isLab = !ax && si === 0;
+  const raw = ax ? (b[ax === 'max' ? 'ymax' : 'ymin'] != null ? String(b[ax === 'max' ? 'ymax' : 'ymin']) : '') : String(((b.rows || [])[ri] || [])[si] || '');
+  const what = ax ? (ax === 'max' ? 'Axis top' : 'Axis bottom') : isLab ? 'Label' : (chSN(b, si - 1) === 'Number' ? 'Value' : chSN(b, si - 1)) + ' · ' + chCut(((b.rows || [])[ri] || [])[0] || '', 18);
+  const p = document.createElement('div'); p.id = 'ch-pop';
+  p.innerHTML = `<div class="cp-h">${chEsc(what)}</div><input class="cp-in" value="${chEsc(raw)}" ${isLab ? 'maxlength="40" spellcheck="false"' : 'inputmode="decimal" maxlength="20"'} placeholder="${ax ? 'Auto' : isLab ? 'Label' : '0'}">`
+    + (isLab ? `<div class="cp-q"><button data-q="dup"><i class="ti ti-copy"></i>Duplicate row</button><button data-q="del" class="cp-del"><i class="ti ti-trash"></i>Remove row</button></div>`
+      : ax ? `<div class="cp-q"><button data-q="auto"><i class="ti ti-wand"></i>Auto</button></div>`
+      : `<div class="cp-q"><button data-q="-10">−10%</button><button data-q="+10">+10%</button><button data-q="x2">×2</button><button data-q="half">½</button><button data-q="0">0</button></div>`)
+    + `<div class="cp-f">Enter saves · Tab next · Esc cancels</div>`;
+  document.body.appendChild(p);
+  const r = el.getBoundingClientRect(), pw = 236; let x = r.left + r.width / 2 - pw / 2, y = r.bottom + 8; x = Math.max(8, Math.min(innerWidth - pw - 8, x)); if (y + 150 > innerHeight) y = r.top - 158;
+  p.style.left = x + 'px'; p.style.top = y + 'px';
+  const inp = p.querySelector('.cp-in'); inp.focus(); inp.select();
+  const save = v => {
+    if (ax) { const k = ax === 'max' ? 'ymax' : 'ymin'; if (String(v).trim() === '') delete b[k]; else b[k] = chNum(v); }
+    else { b.rows = b.rows || []; b.rows[ri] = b.rows[ri] || ['', '']; b.rows[ri][si] = isLab ? String(v).slice(0, 40) : String(v).trim(); }
+    chPopClose(); chartSave(w, b, true);
+  };
+  const next = back => {   // Tab: the same column on the next row (or the previous with Shift)
+    save(inp.value); if (ax) return; const nr = ri + (back ? -1 : 1), t = chQ(b, `.ch-svg [data-e="${nr},${si}"]`); const nw = chQ(b, ''); if (t && nw) chPopOpen(nw, DOC.data.b[b.id], t);
+  };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); save(inp.value); } else if (e.key === 'Escape') { e.preventDefault(); chPopClose(); } else if (e.key === 'Tab') { e.preventDefault(); next(e.shiftKey); } });
+  ['keyup', 'keypress', 'beforeinput', 'input', 'paste', 'cut', 'copy'].forEach(ev => inp.addEventListener(ev, e => e.stopPropagation()));
+  p.addEventListener('mousedown', e => e.stopPropagation());
+  p.querySelectorAll('[data-q]').forEach(btn => btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const q = btn.dataset.q, n = chNum(inp.value);
+    if (q === 'auto') return save('');
+    if (q === 'del') { b.rows.splice(ri, 1); if (!b.rows.length) b.rows.push(['', '']); chPopClose(); chartSave(w, b, true); return; }
+    if (q === 'dup') { b.rows.splice(ri + 1, 0, (b.rows[ri] || ['', '']).slice()); chPopClose(); chartSave(w, b, true); return; }
+    const out = q === '-10' ? n * 0.9 : q === '+10' ? n * 1.1 : q === 'x2' ? n * 2 : q === 'half' ? n / 2 : 0; save(String(Math.round(out * 100) / 100)); }));
+}
+document.addEventListener('mousedown', e => { const p = document.getElementById('ch-pop'); if (p && !p.contains(e.target)) chPopClose(); }, true);
+document.addEventListener('click', e => {
+  const el = e.target && e.target.closest && e.target.closest('#obx-doc .chartw .ch-svg [data-e], #obx-doc .chartw .ch-svg [data-ax]'); if (!el) return;
+  const [w, b] = chartBlock(el); if (!b) return; e.preventDefault(); e.stopPropagation(); chPopOpen(w, b, el);
+}, true);
 function taskChipHtml(id, name) { const t = find(id); return `<span class="tlink" data-tk="${esc(id)}" contenteditable="false"><i class="ti ti-file-text"></i>${esc(t ? t.name : name || 'Task')}</span>`; }
 // ---- link buttons: every link in a page shows as a short named button (Google files get their real product icon) ----
 const GIC = 'https://ssl.gstatic.com/images/branding/product/2x/';
