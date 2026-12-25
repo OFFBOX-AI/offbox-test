@@ -6711,3 +6711,12 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .dayw::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 5px); padding: 4px 8px; border-radius: 5px; transform: translate(-50%, 3px); opacity: 0; pointer-events: none; white-space: nowrap; direction: ltr; color: #E6E6E6;
   background: #1f2024; border: 1px solid rgba(230,230,230,0.16); box-shadow: 0 8px 20px rgba(0,0,0,0.5); font: 600 11px/1.45 'IBM Plex Sans', system-ui, sans-serif; transition: opacity .14s ease, transform .14s ease; z-index: 30; }
 .dayw:hover::after { opacity: 1; transform: translate(-50%, 0); }
+/* v757: our games */
+.cchip[data-cc="i-game"]:not([data-cc="i-date"]) { cursor: text; }
+/* v757: every upcoming date is blue and breathes softly (only the glow's opacity moves, so the page is never repainted) */
+:is(#obx-doc, #obx-iconlib) .dchip.s-far, :is(#obx-doc, #obx-iconlib) .dchip.s-soon { border-color: rgba(67,217,255,0.45); background: rgba(67,217,255,0.09); }
+:is(#obx-doc, #obx-iconlib) .dchip.s-far .dd, :is(#obx-doc, #obx-iconlib) .dchip.s-soon .dd, :is(#obx-doc, #obx-iconlib) .dchip.s-far .dl, :is(#obx-doc, #obx-iconlib) .dchip.s-soon .dl { color: #7FE5FF; }
+:is(#obx-doc, #obx-iconlib) .dchip.s-far:hover, :is(#obx-doc, #obx-iconlib) .dchip.s-soon:hover { border-color: rgba(67,217,255,0.8); background: rgba(67,217,255,0.16); }
+:is(#obx-doc, #obx-iconlib) .dchip.s-far::before, :is(#obx-doc, #obx-iconlib) .dchip.s-soon::before { content: ''; position: absolute; inset: -1px; border-radius: 4px; pointer-events: none; box-shadow: 0 0 9px 1px rgba(67,217,255,0.55), inset 0 0 6px rgba(67,217,255,0.25); opacity: 0.1; animation: obxBreathe 3.6s ease-in-out infinite alternate; }
+@keyframes obxBreathe { from { opacity: 0.08; } to { opacity: 0.85; } }
+@media (prefers-reduced-motion: reduce) { .dchip::before { animation: none !important; opacity: 0.3 !important; } }
