@@ -6706,3 +6706,8 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .obx-iconlib .il-s.wide .il-ww { grid-template-columns: 1fr; }   /* long examples get a full line */
 /* v754: the currency sign is always on the left, with one same gap */
 .cchip.money .sw { font-size: 0; } .cchip.money .ms::before { margin-right: .16em; }
+/* v755: day words in messages: a thin dotted line, hover says the exact day */
+.dayw { position: relative; text-decoration: underline dotted rgba(230,230,230,0.45); text-underline-offset: 3px; cursor: default; }
+.dayw::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 5px); padding: 4px 8px; border-radius: 5px; transform: translate(-50%, 3px); opacity: 0; pointer-events: none; white-space: nowrap; direction: ltr; color: #E6E6E6;
+  background: #1f2024; border: 1px solid rgba(230,230,230,0.16); box-shadow: 0 8px 20px rgba(0,0,0,0.5); font: 600 11px/1.45 'IBM Plex Sans', system-ui, sans-serif; transition: opacity .14s ease, transform .14s ease; z-index: 30; }
+.dayw:hover::after { opacity: 1; transform: translate(-50%, 0); }

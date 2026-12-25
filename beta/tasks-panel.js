@@ -2007,7 +2007,7 @@ function iconLibHTML() {
   const money = ways('Money', 'What you type, and what you get. The sign is always on the left. Hover a block to see it in the other currency. Double click to change it.', ['SAR 45,000', '45,000 SAR', '500SAR', 'SAR 1.2M', '2K SAR', '2000 riyals', '٥٠٠ ريال', '$5,000', 'USD 5,000', '5,000 USD', '$2K', '$2.5 million', '300 dollars', '€900', '1,500 EUR', 'GBP 780', '$5,000/month', 'Paid in SAR'])
     + ways('Dates', 'Your words stay as you wrote them. Hover a block to see the time left.', ['December 27', '27 Dec', '27/12', '27/12/2026', '2026-12-27', '27th of December', "Dec 27 '26", '27.12.2026', 'January 5, 2027', 'Friday, 25 December', 'Dec 28 at 5 PM', 'Dec 2026', 'Q2 2027', 'end of March', 'mid January', '٢٧ ديسمبر'])
     + ways('From one date to another', 'One box for the whole range. Hover it to see how long it is and where you are in it.', ['1 January–24 October 2026', '25 Oct - 22 Nov 2026', '25-27 Dec', 'Dec 28 to Jan 3', '01/12/2026 - 15/12/2026', 'Jan-Mar 2027'])
-    + ways('Time from today', 'Hover a block to see the exact day.', ['7 days ago', '2 days left', 'in 3 weeks', '2 months ago', '3 days late', 'a week ago', 'yesterday', 'tomorrow', 'next Sunday', 'last week', 'قبل ٧ أيام', 'بعد 3 أيام'])
+    + ways('Time from today', 'Hover today, tomorrow or yesterday to see how long ago that was. Hover the others to see the exact day. Works in messages too.', ['today', 'tomorrow', 'yesterday', '7 days ago', '2 days left', 'in 3 weeks', '2 months ago', '3 days late', 'a week ago', 'next Sunday', 'last week', 'قبل ٧ أيام', 'بعد 3 أيام'])
     + ways('Counts and words', 'A number with its word is one block, in any letters. Alone, the word needs a capital letter.', ['5,000 wishlists', '12K players', '2 million views', '340 followers', '75 reviews', '1,200 downloads', 'Wishlists', 'Revenue', 'Players', 'Budget', 'Launch', 'Demo'])
     + ways('Quotes', 'Text between quotes changes as soon as you close them.', ['He said "ship it now"', 'The “seed round” deck', 'اسم اللعبة «فلنق أب»', '"Ends in $2K"']);
   return `<div class="obx-iconlib" contenteditable="false"><div class="il-top">Every icon the site uses, and every way to write it.</div>`
@@ -5697,7 +5697,7 @@ const DX_MD = `(?:${DT_D}(?:\\s|-)?(?:of\\s)?${DT_M}\\.?|${DT_M}\\.?\\s(?:the\\s
 const DX_RANGE = `${DX_MD}(?:${DX_Y4})?${DX_SEP}${DX_MD}(?:${DX_Y4})?|${DT_D}${DX_SEP}${DT_D}\\s(?:of\\s)?${DT_M}\\.?(?:${DX_Y4})?|${DT_M}\\.?\\s${DT_D}${DX_SEP}${DT_D}(?:${DX_Y4})?(?!\\s?${DT_M})|${DX_NUM}(?:\\s[-–—→]\\s|[–—→]|\\s(?:to|until|till|إلى|الى|حتى)\\s)${DX_NUM}|${DT_M}\\.?(?:\\s20\\d\\d)?${DX_SEP}${DT_M}\\.?\\s20\\d\\d`;
 const DX_TIME = '(?:[,،]?\\s(?:at\\s|@\\s?)?\\d{1,2}(?::\\d\\d)?\\s?[ap]\\.?m\\b\\.?|[,،]?\\s(?:at\\s|@\\s?)\\d{1,2}:\\d\\d|[,،]?\\s\\d\\d:\\d\\d)';
 const DX_PART = `(?:the\\s)?(?:end|start|beginning|middle)\\sof\\s${DT_M}(?:\\s20\\d\\d)?|(?:early|mid|late)[-\\s]${DT_M}(?:\\s20\\d\\d)?`, DX_MONTH = `${DT_M}\\.?[,،]?\\s20\\d\\d|${DT_M}\\.?\\s[’']\\d\\d`, DX_Q = "(?:Q[1-4]|H[12])[\\s-]?(?:of\\s)?(?:20\\d\\d|[’']\\d\\d)";
-const DX_NEXT = `(?:next|last|this|coming)\\s(?:${DX_WD}|week|month)`, DX_DAYW = 'today|tomorrow|yesterday|tonight|أمس|غداً|غدًا';
+const DX_NEXT = `(?:next|last|this|coming)\\s(?:${DX_WD}|week|month)`, DX_DAYW = 'today|tomorrow|yesterday|tonight|اليوم|الليلة|أمس|امس|غداً|غدًا|غدا|بكرة';
 const DX_ALL = `(?:(?:${DX_WD}\\.?[,،]?|${DX_WDA}[,،]?)\\s)?(?:${DX_RANGE}|(?:${DT_ANY})(?:${DX_TIME})?)|${DX_PART}|${DX_Q}|${DX_NEXT}|(?:${DX_DAYW})|${DX_MONTH}|(?:1[3-9]|2\\d|3[01])/(?:0[1-9]|1[0-2])`;
 const dxF = r => new RegExp('^(?:' + r + ')$', 'i'), DXF = { range: dxF(DX_RANGE), part: dxF(DX_PART), q: dxF(DX_Q), next: dxF(DX_NEXT), day: dxF(DX_DAYW), month: dxF(DX_MONTH), time: new RegExp(DX_TIME + '$', 'i'), wd: new RegExp(`^(?:${DX_WD}\\.?[,،]?|${DX_WDA}[,،]?)\\s(?=.*\\d)`, 'i'), mon: new RegExp(DT_M, 'i') };
 const dxAdd = (dt, n) => new Date((dnum(dt) + n) * 864e5).toISOString().slice(0, 10), dxMEnd = ym => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
@@ -5706,7 +5706,7 @@ function dateSpan(tok) {
   let q = String(tok || '').replace(/\u00a0/g, ' ').trim(), tm = null; const one = d => d ? { a: d, z: d, tm } : null, yr = t => (/20\d\d|[’']\d\d/.exec(t.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))) || [''])[0].slice(-2);
   const r0 = relDate(q); if (r0) return { a: r0, z: r0, tm, rel: 1 };
   const t0 = DT_AT || calToday();
-  if (DXF.day.test(q)) { const d = dxAdd(t0, /tomorrow|غد/i.test(q) ? 1 : /yesterday|أمس/i.test(q) ? -1 : 0); return { a: d, z: d, tm, rel: 1 }; }
+  if (DXF.day.test(q)) { const d = dxAdd(t0, /tomorrow|غد|بكر/i.test(q) ? 1 : /yesterday|أمس|امس/i.test(q) ? -1 : 0); return { a: d, z: d, tm, rel: 1 }; }
   if (DXF.next.test(q)) {
     const [w, x] = q.toLowerCase().split(' '), wd = new Date(dnum(t0) * 864e5).getUTCDay(), k = w === 'last' ? -1 : w === 'this' ? 0 : 1;
     if (x === 'week') { const a = dxAdd(t0, -wd + 7 * k); return { a, z: dxAdd(a, 6), tm, rel: 1 }; }
@@ -5729,10 +5729,13 @@ function dateSpan(tok) {
   return one(parseDateText(q));
 }
 const dayShort = dt => new Date(dt + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(',', '');
+// a day word ("today", "yesterday", "next Sunday") says how far that day is from now; "7 days ago" already says that, so it gives the exact day
+const fromNow = dt => { const n = dnum(dt) - dnum(calToday()); return n === 0 ? 'Today' : n < 0 ? (-n) + (n === -1 ? ' day ago' : ' days ago') : n + (n === 1 ? ' day left' : ' days left'); };
+const relTip = (w, a, z) => a !== z ? dayShort(a) + ' to ' + dayShort(z) : DXF.day.test(w) || DXF.next.test(w) ? fromNow(z) : exactDay(z);
 function chipHover(dt, w) {
   if (!w) return dateLeft(dt); DT_REF = dt; let p = null; try { p = dateSpan(w); } catch (e) {} DT_REF = '';
   if (!p) return dateLeft(dt);
-  if (p.rel) { const n = dnum(p.z) - dnum(p.a); return n ? dayShort(dxAdd(dt, -n)) + ' to ' + dayShort(dt) : exactDay(dt); }
+  if (p.rel) { const n = dnum(p.z) - dnum(p.a); return relTip(w, dxAdd(dt, -n), dt); }
   if (p.a === p.z) return p.tm != null ? dateLeft(dt, p.tm) : dateLeft(dt);
   const t = calToday(), n = dnum(p.z) - dnum(p.a) + 1;
   return (t < p.a ? 'Starts in ' + dateLeft(dxAdd(p.a, -1)).replace(' left', '') : t > p.z ? 'Ended ' + dateLeft(p.z).replace('Yesterday', 'yesterday') : dateLeft(p.z)) + ' · ' + n + ' days long';
@@ -6675,6 +6678,19 @@ function mentionChip(nm) {
   const p = (st.people || []).find(q => String(q.name || '').split(' ')[0].toLowerCase() === n);
   if (!p) return '@' + esc(nm);
   return `<span class="mchip" title="${esc(p.name)}">${avatarHTML(p.email, 'sm')}${esc(String(p.name).split(' ')[0])}</span>`;
+}
+// in messages, "today", "tomorrow", "3 days ago" and "next Sunday" explain themselves when you hover them, counted from the day the message was sent
+const CM_DAY = new RegExp(DT_L + '(' + RL_ANY + '|' + DX_NEXT + '|' + DX_DAYW + ')(?![\\w٠-٩\\u0600-\\u06FF-])', 'gi');
+function cmDays(h, ms) {
+  if (!ms) return h; CM_DAY.lastIndex = 0; if (!CM_DAY.test(h)) return h;
+  let skip = 0; DT_AT = FMT_DAY.format(new Date(ms));
+  try {
+    return h.split(/(<[^>]+>)/).map(p => {
+      if (p[0] === '<') { if (/^<(a|code|pre|button)\b/.test(p)) skip++; else if (/^<\/(a|code|pre|button)>/.test(p)) skip = Math.max(0, skip - 1); return p; }
+      if (skip || !p) return p;
+      return p.replace(CM_DAY, (m, a, w) => { const x = dateSpan(w); return x ? `${a}<span class="dayw" data-tip="${esc(relTip(w, x.a, x.z))}">${w}</span>` : m; });
+    }).join('');
+  } finally { DT_AT = ''; }
 }
 function cmRich(text) {
   const L = String(text || '').replace(/\r/g, '').split('\n'), out = []; let i = 0;
@@ -9371,7 +9387,7 @@ function paintComments() {
     const when = new Date(ms), hm = when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }), full = when.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Riyadh' });
     const nm = !mine && !cont ? `<div class="nm" style="--nc:${cmNameColor(c.by)}">${esc(String(c.byName || nameOf(c.by) || 'Someone').split(/\s+/)[0])}</div>` : '';
     const meta = `<span class="meta" title="${esc(full)}">${c.edited ? '<em>edited</em>' : ''}${esc(hm)}${sync}${mine && !c._pending ? cmReadTick(c) : ''}</span>`;
-    const body = c.pollId ? pollHTML(c.pollId, c) : `<div class="x">${cmRich(cmEff(c))}${meta}</div>`;
+    const body = c.pollId ? pollHTML(c.pollId, c) : `<div class="x">${cmDays(cmRich(cmEff(c)), tsMs(c.at))}${meta}</div>`;
     return `${sep}<div class="obx-cm k-${esc(c.pollId ? 'poll' : (c.kind || 'comment'))}${mine ? ' me' : ''}${cont ? ' cont' : ''}${more ? ' more' : ''}" data-cid="${esc(c.id || '')}">${c.by && c.by !== 'notion' ? avatarHTML(c.by, 'sm') : '<span class="nav"><img src="notion-logo.png" alt=""></span>'}<div class="b">${nm}${k}${body}${c.pollId ? meta : ''}</div>${acts}</div>`;
   }).join('') : '<div class="obx-cmts-e">No comments yet.</div>';
   const l = box.querySelector('.obx-cmts-l');
@@ -11206,7 +11222,7 @@ function cmNotify(c, quiet) {
   const smart = ntfSmart(c, t, first), ar = /[\u0600-\u06FF]/.test(String(c.text || ''));
   const kTag = c.kind === 'unblock' ? '<span class="ntf-kt ok">Solved</span>' : c.kind === 'block' ? '<span class="ntf-kt bl">Blocker</span>' : '', stt = t ? bucket(t.status) : '';
   el.innerHTML = `<div class="ntf-top">${avatarHTML(c.by, 'sm')}<b class="ntf-who">${esc(first)}</b>${t ? `<button type="button" class="ntf-task s-${esc(stt)}" title="Open ${esc(t.name)}"><i class="ti ti-file-text"></i><span class="nm">${esc(t.name)}</span>${kTag}${cnt > 1 ? `<span class="ntf-n">${cnt}</span>` : ''}<i class="ti ti-arrow-up-right go"></i></button>` : `<span class="ntf-task none">${kTag}</span>`}<span class="ntf-t" title="${esc(exactAt(tsMs(c.at)))}">${ntfAgo(tsMs(c.at))}</span><button type="button" class="ntf-c" title="Dismiss"><i class="ti ti-x"></i></button></div>
-    <div class="ntf-x obx-cm"><div class="x">${msgs.slice(0, -1).map(m => `<div class="ntf-old" dir="auto"><span class="ow">${esc(String(nameOf(m.by) || m.byName || '').split(' ')[0])} · ${ntfAgo(tsMs(m.at))}</span>${cmRich(String(m.text || '').slice(0, 1500))}</div>`).join('')}<div class="ntf-last" dir="auto">${cmRich(String(c.text || '').slice(0, 3000))}</div></div></div>
+    <div class="ntf-x obx-cm"><div class="x">${msgs.slice(0, -1).map(m => `<div class="ntf-old" dir="auto"><span class="ow">${esc(String(nameOf(m.by) || m.byName || '').split(' ')[0])} · ${ntfAgo(tsMs(m.at))}</span>${cmDays(cmRich(String(m.text || '').slice(0, 1500)), tsMs(m.at))}</div>`).join('')}<div class="ntf-last" dir="auto">${cmDays(cmRich(String(c.text || '').slice(0, 3000)), tsMs(c.at))}</div></div></div>
     <div class="ntf-more-a"><div class="ntf-in">
       <div class="ntf-q">${smart.map(q => `<button type="button" class="ntf-qb${q.act ? ' act' : ''}" data-q="${esc(q.text || '')}"${q.act ? ` data-act="${esc(q.act)}"` : ''} title="${q.act ? '' : 'Click to send. Right-click to edit first'}">${q.act ? '<i class="ti ti-arrow-up-right"></i>' : ''}${esc(q.label)}</button>`).join('')}</div>
       <div class="ntf-r"><textarea rows="1" maxlength="4000" placeholder="Reply to ${esc(first)}…" dir="auto"></textarea><button type="button" class="ntf-send" title="Send (Enter)"><i class="ti ti-arrow-up"></i></button></div>
