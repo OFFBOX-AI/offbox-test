@@ -6699,3 +6699,8 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .cchip.money .mk { color: var(--mk); font-weight: 600; }
 .cchip .ms::before { font-size: 1.22em; line-height: 0; vertical-align: -0.06em; }
 .cchip.c-sar .ms::before { font-size: 1.42em; vertical-align: -0.1em; }
+/* v753: money is always green, whatever the currency; numbers are written out in full */
+.cchip.money, .cchip.cur, .cchip[class*=" c-"] { --mc: #48FFA2; --mt: #CFFFE6; } .cchip.money[class*=" c-"] { --mk: #1FC47C; }
+.cchip .mn .sw { font-size: 0; } .cchip .mn[data-n]::before { content: attr(data-n); }
+.cell .cchip .mn[data-c]::before { content: attr(data-c); }   /* table cells are tight: the short form there */
+.obx-iconlib .il-s.wide .il-ww { grid-template-columns: 1fr; }   /* long examples get a full line */
