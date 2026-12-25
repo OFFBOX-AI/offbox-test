@@ -6720,3 +6720,9 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 :is(#obx-doc, #obx-iconlib) .dchip.s-far::before, :is(#obx-doc, #obx-iconlib) .dchip.s-soon::before { content: ''; position: absolute; inset: -1px; border-radius: 4px; pointer-events: none; box-shadow: 0 0 9px 1px rgba(67,217,255,0.55), inset 0 0 6px rgba(67,217,255,0.25); opacity: 0.1; animation: obxBreathe 3.6s ease-in-out infinite alternate; }
 @keyframes obxBreathe { from { opacity: 0.08; } to { opacity: 0.85; } }
 @media (prefers-reduced-motion: reduce) { .dchip::before { animation: none !important; opacity: 0.3 !important; } }
+/* v758: hover says the day it means, then what it was counted from */
+:is(#obx-doc, #obx-iconlib) .dchip .dl { white-space: pre; text-align: center; line-height: 1.45; }
+.dayw::after { white-space: pre; text-align: center; }
+.cchip[data-cc="i-offbox"]:not([data-cc="i-date"]) { cursor: text; } .cchip[data-cc="i-offbox"] .cfl { width: auto; max-width: 20px; object-fit: contain; }
+:is(#obx-doc, #obx-iconlib) .dchip .dl { color: #E6E6E6 !important; }
+:is(#obx-doc, #obx-iconlib) .dchip .dl { line-height: 17px !important; padding: 5px 10px !important; }
