@@ -6726,3 +6726,18 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .cchip[data-cc="i-offbox"]:not([data-cc="i-date"]) { cursor: text; } .cchip[data-cc="i-offbox"] .cfl { width: auto; max-width: 20px; object-fit: contain; }
 :is(#obx-doc, #obx-iconlib) .dchip .dl { color: #E6E6E6 !important; }
 :is(#obx-doc, #obx-iconlib) .dchip .dl { line-height: 17px !important; padding: 5px 10px !important; }
+/* v759: our games, managed on the Icon library page */
+.gm-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px; }
+.gm-t { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 6px 0 10px; border: 1px solid rgba(255,221,67,0.2); background: linear-gradient(180deg,#1e2023,#18191c); min-width: 0; }
+.gm-t:hover, .gm-t:focus-within { border-color: rgba(255,221,67,0.6); }
+.gm-t img { flex: none; width: 16px; height: 16px; } .gm-t > i { color: #FFDD43; font-size: 15px; }
+.gm-n { flex: 1; min-width: 0; padding: 4px 0; border: 0; background: none; text-align: left; cursor: text; color: #E6E6E6; font: inherit; }
+.gm-n b { display: block; font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .gm-n small { display: block; font-size: 10.5px; color: rgba(230,230,230,0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-x { flex: none; width: 24px; height: 24px; border: 0; background: none; color: rgba(230,230,230,0.35); cursor: pointer; border-radius: 4px; } .gm-x:hover { color: #FF6B6B; background: rgba(255,107,107,0.12); }
+.gm-i { flex: 1; min-width: 0; height: 28px; border: 0; outline: 0; background: none; color: #fff; font: 500 12.5px 'IBM Plex Sans', system-ui, sans-serif; } .gm-i::placeholder { color: rgba(230,230,230,0.4); }
+.gm-t.add { border-style: dashed; cursor: text; }
+/* v759: the money hover is the same green block as the amount under it */
+.cchip.money::after { content: none !important; }
+#obx-mtip { position: fixed; left: 0; top: 0; z-index: 100000; pointer-events: none; opacity: 0; transform: translateY(3px); transition: opacity .12s ease, transform .12s ease; background: #121314; border-radius: 3px; box-shadow: 0 6px 18px rgba(0,0,0,0.55); white-space: nowrap; }
+#obx-mtip.on { opacity: 1; transform: none; }
+#obx-mtip .cchip { margin: 0; display: inline-block; color: var(--mt); } #obx-mtip .ap { color: var(--mk); margin-right: .25em; }
