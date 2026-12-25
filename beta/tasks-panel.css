@@ -6654,3 +6654,7 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 /* v745: rows out of view are not drawn (long lists stay light) */
 #obx-tree-body > .obx-tn.v2 { content-visibility: auto; contain-intrinsic-size: auto 27px; }
 #obx-sec-todo .obx-sec-rows > .obx-row, #obx-sec-backlog .obx-sec-rows > .obx-row { content-visibility: auto; contain-intrinsic-size: auto 48px; }
+/* v746: names with a logo and dates sit in the same box; the words stay on their line */
+.cchip, #obx-doc .dchip { display: inline; vertical-align: baseline; box-sizing: border-box; height: auto; margin: 0 1px; padding: 1.5px 6px 1.5px 5px; border: 1px solid rgba(230,230,230,0.16); border-radius: 4px; background: rgba(255,255,255,0.05); font: inherit; font-weight: 500; line-height: inherit; white-space: nowrap; }
+#obx-doc .dchip .dd { font: inherit; }
+#obx-doc .dchip i { display: inline-block; font-size: 1.05em; line-height: 1; vertical-align: -0.1em; margin-right: 5px; }
