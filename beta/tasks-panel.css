@@ -6694,3 +6694,8 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .qt .cchip, .qt .dchip { font-style: normal; }
 /* v751: dates have no icon, only their box */
 :is(#obx-doc, #obx-iconlib) .dchip { padding: 0 4px; }
+/* v752: bigger currency signs (the line keeps its height), and K / M / million in a second shade of the block's own colour */
+.cchip.money { --mk: #1FC47C; } .cchip.money.c-usd { --mk: #1E9FD0; } .cchip.money.c-eur { --mk: #8566F0; } .cchip.money.c-gbp { --mk: #DB4A8E; } .cchip.money.c-jpy, .cchip.money.c-inr, .cchip.money.c-krw { --mk: #D9771C; }
+.cchip.money .mk { color: var(--mk); font-weight: 600; }
+.cchip .ms::before { font-size: 1.22em; line-height: 0; vertical-align: -0.06em; }
+.cchip.c-sar .ms::before { font-size: 1.42em; vertical-align: -0.1em; }
