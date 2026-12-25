@@ -2094,7 +2094,7 @@ function kpiLine(k, W, H, big) {   // the history as a line, with the target as 
   return `<svg class="kpi-l${big ? ' big' : ''}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="ar" d="${path}L${pts[pts.length - 1][0].toFixed(1)} ${H - B}L${pts[0][0].toFixed(1)} ${H - B}Z"/>${tv != null ? `<line class="tg" x1="${L}" x2="${W - L}" y1="${Y(tv).toFixed(1)}" y2="${Y(tv).toFixed(1)}"/>` : ''}<path class="ln" d="${path}"/>${pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${big ? 3.2 : 2}"/>`).join('')}</svg>`;
 }
 function kpiTargetHTML(k) {
-  const x = k.target; if (!x) return '<div class="kpi-tg none">No target set</div>'; const hit = kpiHit(k, x), pc = k.last && x.v ? Math.max(0, Math.min(100, (x.max ? (k.last.v ? x.v / k.last.v : 1) : k.last.v / x.v) * 100)) : 0;
+  const x = k.target; if (!x) return ''; const hit = kpiHit(k, x), pc = k.last && x.v ? Math.max(0, Math.min(100, (x.max ? (k.last.v ? x.v / k.last.v : 1) : k.last.v / x.v) * 100)) : 0;
   return `<div class="kpi-tg${hit ? ' hit' : ''}"><div class="bar"><i style="width:${pc.toFixed(1)}%"></i></div><span>${hit ? '<i class="ti ti-check"></i>' : ''}Target ${x.max ? 'at most ' : ''}${kpiFmt(x.v, k.unit)}${x.by ? ` ${x.day ? 'by ' : ''}${esc(x.by)}` : ''}</span></div>`;
 }
 function kpiCard(k) {
