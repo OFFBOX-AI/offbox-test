@@ -2911,7 +2911,7 @@ function renderToday() {
       const rows = grpS.map(({ ts }, gi) => { const t = ts[0];
         const who = [...new Set(ts.map(x => first(blockedWho(x))).filter(Boolean))], lost = ts.filter(x => !shownIds.has(x.id)).map(x => x.name);
         const em = [who.length ? 'blocking ' + who.join(', ') : '', lost.length ? (lost.length > 1 ? lost.length + ' tasks' : lost[0]) : ''].filter(Boolean).join(' · ');
-        return `<li data-mg="${esc(ukey)}"${gi >= MORE_MIN ? ` data-mk="${esc(ukey)}"` : ''} class="k-unblock${bkCls(t)}${gi >= MORE_MIN ? ' obx-xtra' + (gi >= un ? ' obx-xh' : '') : ''}" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name + (first(blockedWho(x)) ? ' (' + first(blockedWho(x)) + ')' : '')).join('\n'))}"><i class="bar"></i><span class="tx">${esc((t.block || {}).why || t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}${em ? `<em> · ${esc(em)}</em>` : ''}</span><span class="kl">BLOCKER</span></li>`; }).join('');
+        return `<li data-mg="${esc(ukey)}"${gi >= MORE_MIN ? ` data-mk="${esc(ukey)}"` : ''} class="k-unblock${bkCls(t)}${gi >= MORE_MIN ? ' obx-xtra' + (gi >= un ? ' obx-xh' : '') : ''}" data-ub="${esc(t.id)}"${ts.length > 1 ? ` data-ubs="${esc(ts.map(x => x.id).join(' '))}"` : ''} title="${esc(ts.map(x => x.name + (first(blockedWho(x)) ? ' (' + first(blockedWho(x)) + ')' : '')).join('\n'))}"><i class="bar"></i><span class="tx">${(t.block || {}).why ? dayTx(t.block.why, t.block.day) : esc(t.name)}${ts.length > 1 ? `<b class="obx-x">×${ts.length}</b>` : ''}${em ? `<em> · ${esc(em)}</em>` : ''}</span><span class="kl">BLOCKER</span></li>`; }).join('');
       { const ubHTML = `<ul class="obx-dlist obx-ublist">${tuck(rows, grp.length > MORE_MIN ? moreRow(ukey, 'ub', grpH.flatMap(g => g.ts), un >= grp.length, grp.length - un, grp.length) : '', un)}</ul>`;
         if (/obx-dlist/.test(goal)) {   // active work stays on top: the "waiting on you" list goes right under the active rows
           const m = goal.match(/^<ul class="obx-dlist">([\s\S]*)<\/ul>$/), body = m ? m[1] : null, ak = esc(p.email + '|active');
@@ -2925,7 +2925,7 @@ function renderToday() {
       else goal = (goal && /obx-dlist/.test(goal) ? goal : '') + `<ul class="obx-dlist">${rows}</ul>`;
     }
     if (rsent.length) {   // they did their part and sent it back: it stays in their day, still, until the owner approves
-      const rows = rsent.map(t => `<li class="k-unblock k-rsent" data-ub="${esc(t.id)}" title="${esc(t.name)}: with ${esc(String(nameOf(ownerOf(t))).split(/\s+/)[0])} for review"><i class="bar"></i><span class="tx">${esc((t.block && (t.block || {}).why) || t.name)}<em> · ${esc(String(nameOf(ownerOf(t))).split(/\s+/)[0])} reviewing</em></span><span class="kl">IN REVIEW</span></li>`).join('');
+      const rows = rsent.map(t => `<li class="k-unblock k-rsent" data-ub="${esc(t.id)}" title="${esc(t.name)}: with ${esc(String(nameOf(ownerOf(t))).split(/\s+/)[0])} for review"><i class="bar"></i><span class="tx">${(t.block || {}).why ? dayTx(t.block.why, t.block.day) : esc(t.name)}<em> · ${esc(String(nameOf(ownerOf(t))).split(/\s+/)[0])} reviewing</em></span><span class="kl">IN REVIEW</span></li>`).join('');
       if (/obx-ublist/.test(goal || '')) goal = goal.replace('<ul class="obx-dlist obx-ublist">', '<ul class="obx-dlist obx-ublist">' + rows);
       else goal = `<ul class="obx-dlist obx-ublist">${rows}</ul>` + (/obx-dlist/.test(goal || '') ? goal : (/missing|muted/.test(goal || '') && !/Weekend/.test(goal || '') ? '' : (goal || '')));
     }
@@ -2936,7 +2936,7 @@ function renderToday() {
     if (folded) {   // folded: their first task, plus one small line for each OTHER task (the first one is already shown)
       const all = allP;
       const first = all[0];
-      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}${['blocked', 'unblock'].includes(first.k) ? bkCls(first.t) : ''}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${esc(first.k === 'unblock' ? ((first.t.block || {}).why || first.t.name) : first.t.name)}</span>${first.k === 'unblock' ? '' : blkNote(first.t, first.k)}<span class="kl">${first.k === 'unblock' ? 'BLOCKER' : first.k === 'blocked' ? (hasBlock(first.t) ? blkIcon(first.t) + esc(blkShort(first.t)) : '<span class="nob">NO BLOCKER</span>') : headLbl(first.t, first.k)}</span></li></ul><div class="obx-flines" data-ub="${esc(all.filter(i => i.k === 'unblock').map(i => i.t.id).join(' '))}" data-w="${esc(all.filter(i => i.k === 'blocked').map(i => i.t.id).join(' '))}" data-rv="${esc(all.filter(i => i.k === 'review').map(i => i.t.id).join(' '))}" title="${all.length - 1} more task${all.length === 2 ? '' : 's'} today">${all.slice(1).map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}${all.length > 2 ? `<b>+${all.length - 1}</b>` : ''}</div>` : goal;
+      goal = all.length ? `<ul class="obx-dlist obx-fold1"><li class="k-${first.k}${['blocked', 'unblock'].includes(first.k) ? bkCls(first.t) : ''}" data-id="${esc(first.t.id)}"><i class="bar"></i><span class="tx">${first.k === 'unblock' && (first.t.block || {}).why ? dayTx(first.t.block.why, first.t.block.day) : esc(first.t.name)}</span>${first.k === 'unblock' ? '' : blkNote(first.t, first.k)}<span class="kl">${first.k === 'unblock' ? 'BLOCKER' : first.k === 'blocked' ? (hasBlock(first.t) ? blkIcon(first.t) + esc(blkShort(first.t)) : '<span class="nob">NO BLOCKER</span>') : headLbl(first.t, first.k)}</span></li></ul><div class="obx-flines" data-ub="${esc(all.filter(i => i.k === 'unblock').map(i => i.t.id).join(' '))}" data-w="${esc(all.filter(i => i.k === 'blocked').map(i => i.t.id).join(' '))}" data-rv="${esc(all.filter(i => i.k === 'review').map(i => i.t.id).join(' '))}" title="${all.length - 1} more task${all.length === 2 ? '' : 's'} today">${all.slice(1).map(i => `<i class="k-${i.k}" title="${esc(i.t.name)}"></i>`).join('')}${all.length > 2 ? `<b>+${all.length - 1}</b>` : ''}</div>` : goal;
     }
     const act = activityOf(p), open = st.expanded.has(p.email) && st.justOpened !== p.email;
     const wgdN = act && act.day === tday ? (act.completed || []).length : 0;
@@ -4487,7 +4487,7 @@ const ALLC = { at: 0, list: [], busy: false };
 const plainMd = t => String(t || '').replace(/```[\s\S]*?```/g, ' [code] ').split('\n').map(l => l.replace(/^\s*(#{1,3}\s+|>\s?|[-*•]\s+\[( |x|X)\]\s+|[-*•]\s+|\d+[.)]\s+)/, '').replace(/^\s*\|?\s*:?-{2,}.*$/, '').replace(/\s*\|\s*/g, ' · ').replace(/^\s*·\s*|\s*·\s*$/g, '')).filter(l => l.trim()).join(' / ').replace(/\*\*|__|~~|`/g, '').replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '$1').slice(0, 220);
 function cmLogRow(c, un) {
   const t = find(c.taskId), k = c.kind === 'block' ? '<i class="k bl">BLOCKED</i>' : c.kind === 'unblock' ? '<i class="k ok">SOLVED</i>' : '';
-  return `<div class="r cmr${un ? ' un' : ''}" data-task="${esc(c.taskId || '')}" data-cid="${esc(c.id || '')}">${avatarHTML(c.by)}<div class="cb"><div class="ch"><b>${esc(t ? t.name : (c.taskName || 'A task'))}</b>${k}<small title="${esc(exactAt(tsMs(c.at)))}">${esc(agoShort(tsMs(c.at) / 1000))}</small></div><div class="cx"><em>${esc(String(nameOf(c.by) || c.byName || '').split(' ')[0])}:</em> ${esc(plainMd(c.text))}</div></div>${un ? '<i class="dot"></i>' : ''}</div>`;
+  return `<div class="r cmr${un ? ' un' : ''}" data-task="${esc(c.taskId || '')}" data-cid="${esc(c.id || '')}">${avatarHTML(c.by)}<div class="cb"><div class="ch"><b>${esc(t ? t.name : (c.taskName || 'A task'))}</b>${k}<small title="${esc(exactAt(tsMs(c.at)))}">${esc(agoShort(tsMs(c.at) / 1000))}</small></div><div class="cx"><em>${esc(String(nameOf(c.by) || c.byName || '').split(' ')[0])}:</em> ${dayTx(plainMd(c.text), c.at)}</div></div>${un ? '<i class="dot"></i>' : ''}</div>`;
 }
 function paintIslLog() {
   const m = byId('obx-isl-log'); if (!m || !m.classList.contains('on')) return;
@@ -4999,7 +4999,7 @@ function curItem(m, model) {
 }
 function decisionCard(dc) {
   const t = dc.taskId ? find(dc.taskId) : null;
-  return `<div class="rm-dec k-${esc(dc.kind)}"><span class="rm-dec-k">${dc.kind === 'wont' ? 'WE WON\'T' : 'WE WILL'}</span><span class="rm-dec-t">${esc(dc.text)}</span>
+  return `<div class="rm-dec k-${esc(dc.kind)}"><span class="rm-dec-k">${dc.kind === 'wont' ? 'WE WON\'T' : 'WE WILL'}</span><span class="rm-dec-t">${dayTx(dc.text, dc.at)}</span>
     <span class="rm-dec-m">${avatarHTML(dc.owner)}<b>${esc(nameOf(dc.owner).split(' ')[0])}</b> · ${dc.due ? esc(new Date(dc.due + 'T12:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short' })) : 'no deadline'}${dc.created ? ' · <em>new task</em>' : dc.status ? ' · task → ' + esc(LABEL[bucket(dc.status)] || dc.status) : ''}${t ? ' · ' + esc(t.name) : ''}</span></div>`;
 }
 function paintMain(m, model, host, state, full) {
@@ -5054,7 +5054,7 @@ function summaryHTML(m) {
   return `<div class="rm-sum"><div class="rm-sum-h"><i class="ti ti-flag-check"></i>Meeting summary</div>
     ${m.ended && m.ended.noDecision && !decs.length ? '<div class="rm-nodec">Ended with no decision needed.</div>' : ''}
     <div class="rm-sum-sec"><span>Decisions</span>${decs.length ? decs.map(decisionCard).join('') : '<div class="rm-nodec">None</div>'}</div>
-    <div class="rm-sum-sec two"><div><span>New tasks</span>${made.length ? made.map(d => `<div class="rm-li"><i class="ti ti-square-plus"></i>${esc(d.text)}</div>`).join('') : '<div class="rm-nodec">None</div>'}</div>
+    <div class="rm-sum-sec two"><div><span>New tasks</span>${made.length ? made.map(d => `<div class="rm-li"><i class="ti ti-square-plus"></i>${dayTx(d.text, d.at)}</div>`).join('') : '<div class="rm-nodec">None</div>'}</div>
       <div><span>Updated tasks</span>${upd.length ? upd.map(d => { const t = find(d.taskId); return `<div class="rm-li"><i class="ti ti-refresh"></i>${esc(t ? t.name : d.taskName || 'task')}${d.status ? ' → ' + esc(LABEL[bucket(d.status)] || d.status) : ''}</div>`; }).join('') : '<div class="rm-nodec">None</div>'}</div></div>
     <div class="rm-sum-sec"><span>Time</span><table class="rm-time"><tr><th>Point</th><th>Planned</th><th>Actual</th></tr>${rows}<tr class="tot"><td>Total</td><td>${pl}m</td><td class="${ac > pl ? 'over' : ''}">${fmtMin(ac)}</td></tr></table></div></div>`;
 }
@@ -5360,7 +5360,7 @@ function paintVoice(full) {
     const html = VO.lines.map(l => {
       let h = ''; if (l.item !== last) { last = l.item; h += `<div class="rm-fsec">${esc(title(l.item) || (l.item ? 'Topic' : 'Before the agenda'))}</div>`; }
       const ar = l.lang === 'ar' || isArabic(l.text);
-      return h + `<div class="rm-fl${l._pending ? ' pend' : ''}" dir="${ar ? 'rtl' : 'ltr'}"><span class="rm-fl-m" dir="ltr">${hm12(l.at)}</span> <b>${esc(String(l.name || nameOf(l.by)).split(/\s+/)[0])}:</b> <span class="rm-fl-t">${esc(l.text)}</span></div>`;
+      return h + `<div class="rm-fl${l._pending ? ' pend' : ''}" dir="${ar ? 'rtl' : 'ltr'}"><span class="rm-fl-m" dir="ltr">${hm12(l.at)}</span> <b>${esc(String(l.name || nameOf(l.by)).split(/\s+/)[0])}:</b> <span class="rm-fl-t">${dayTx(l.text, l.at)}</span></div>`;
     }).join('');
     const live = byId('rm-feed-live') || Object.assign(document.createElement('div'), { id: 'rm-feed-live' });
     feed.innerHTML = html || `<div class="rm-fempty">${m.ended ? 'Nothing was said with the mic on.' : 'Press <b>I\'m in</b> to turn your mic on. Every line shows here with who said it.'}</div>`;
@@ -6681,14 +6681,16 @@ function mentionChip(nm) {
 }
 // in messages, "today", "tomorrow", "3 days ago" and "next Sunday" explain themselves when you hover them, counted from the day the message was sent
 const CM_DAY = new RegExp(DT_L + '(' + RL_ANY + '|' + DX_NEXT + '|' + DX_DAYW + ')(?![\\w٠-٩\\u0600-\\u06FF-])', 'gi');
-function cmDays(h, ms) {
+// the same for short lines elsewhere (blockers, previews, meetings): there the row cuts what sticks out, so the hover is a plain tooltip. at = a time, or a day like 2026-12-25
+const dayTx = (t, at) => { const ms = typeof at === 'string' && /^\d{4}-\d\d-\d\d$/.test(at) ? Date.parse(at + 'T12:00:00+03:00') : tsMs(at) || Number(at) || 0; try { return cmDays(esc(t), ms, 1); } catch (e) { return esc(t); } };
+function cmDays(h, ms, flat) {
   if (!ms) return h; CM_DAY.lastIndex = 0; if (!CM_DAY.test(h)) return h;
   let skip = 0; DT_AT = FMT_DAY.format(new Date(ms));
   try {
     return h.split(/(<[^>]+>)/).map(p => {
       if (p[0] === '<') { if (/^<(a|code|pre|button)\b/.test(p)) skip++; else if (/^<\/(a|code|pre|button)>/.test(p)) skip = Math.max(0, skip - 1); return p; }
       if (skip || !p) return p;
-      return p.replace(CM_DAY, (m, a, w) => { const x = dateSpan(w); return x ? `${a}<span class="dayw" data-tip="${esc(relTip(w, x.a, x.z))}">${w}</span>` : m; });
+      return p.replace(CM_DAY, (m, a, w) => { const x = dateSpan(w); return x ? `${a}<span class="dayw${flat ? ' fl' : ''}" ${flat ? 'title' : 'data-tip'}="${esc(relTip(w, x.a, x.z))}">${w}</span>` : m; });
     }).join('');
   } finally { DT_AT = ''; }
 }
@@ -9172,7 +9174,7 @@ function _bfOutside(e) { if (!e.target.closest('#obx-bform')) { closeBlockForm()
 const SOLOPEN = new Set();
 function solNote(t, k) {
   if (!SOLOPEN.has(t.id) || k === 'unblock' || k === 'blocked' || !(t.solved && t.solved.text && t.solved.day === todayStr())) return '';
-  return `<li class="obx-solnote" data-sol="${esc(t.id)}"><span class="tx">${esc(t.solved.text)}</span><em>${esc(String(nameOf(t.solved.by)).split(/\s+/)[0])}</em></li>`;
+  return `<li class="obx-solnote" data-sol="${esc(t.id)}"><span class="tx">${dayTx(t.solved.text, t.solved.day)}</span><em>${esc(String(nameOf(t.solved.by)).split(/\s+/)[0])}</em></li>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('#obx-people .obx-solved'); if (!b) return;
@@ -9200,10 +9202,10 @@ function openSolveForm(t, status, anchor, also, opt) {
   const id = t.id, kindL = blockLabel(t), byN = nameOf((t.block || {}).by);
   const m = document.createElement('div'); m.id = 'obx-bform'; m.className = 'solve';
   m.innerHTML = rv ? `<div class="h"><i class="ti ti-eye-check"></i><span>Ready for review: ${esc(t.name)}</span></div>
-    <div class="was"><b>${esc(kindL)}</b> · ${esc(byN)}${(t.block || {}).why ? ' · ' + esc((t.block || {}).why) : ''}</div>
+    <div class="was"><b>${esc(kindL)}</b> · ${esc(byN)}${(t.block || {}).why ? ' · ' + dayTx(t.block.why, t.block.day) : ''}</div>
     <div class="l">What did you do? <em class="req">required</em> <em class="back">goes back to ${esc(nameOf(ownerOf(t)))} to review</em></div><textarea class="why" rows="3" maxlength="1500" placeholder="e.g. Forwarded all 6 Sony mails to the studio inbox"></textarea>
     <div class="f"><button type="button" class="x" data-a="cancel">Cancel</button><button type="button" class="go" data-a="save" disabled><i class="ti ti-eye-check"></i>Ready for review</button></div>` : `<div class="h"><i class="ti ti-circle-check"></i><span>Solve: ${esc(t.name)}${also.length ? ` <em>+${also.length} more with the same ask</em>` : ''}</span></div>
-    <div class="was"><b>${esc(kindL)}</b> · ${esc(byN)}${(t.block || {}).why ? ' · ' + esc((t.block || {}).why) : ''}</div>
+    <div class="was"><b>${esc(kindL)}</b> · ${esc(byN)}${(t.block || {}).why ? ' · ' + dayTx(t.block.why, t.block.day) : ''}</div>
     <div class="l">How was it solved? <em class="req">required</em> <em class="back">goes back to ${esc(LABEL[bucket(status)] || status)}</em></div><textarea class="why" rows="3" maxlength="1500" placeholder="e.g. Rakan sent the Q1 numbers, all checked"></textarea>
     <div class="f"><button type="button" class="x" data-a="cancel">Cancel</button><button type="button" class="go" data-a="save" disabled><i class="ti ti-check"></i>Solved</button></div>`;
   document.body.appendChild(m);
@@ -11329,7 +11331,7 @@ function paintInbox() {
   const perm = 'Notification' in window ? Notification.permission : 'denied';
   m.querySelector('.ib-l').innerHTML = (perm === 'default' ? '<button type="button" class="ib-perm"><i class="ti ti-bell-ringing"></i>Turn on desktop alerts</button>' : '') + (groups.length ? groups.slice(0, 30).map(g => {
     const t = find(g.id), c = g.list[0], un = g.list.filter(cmUnread).length;
-    return `<div class="ib-g${un ? ' un' : ''}" data-task="${esc(g.id)}">${avatarHTML(c.by, 'sm')}<div class="ib-b"><div class="ib-h"><b>${esc(t ? t.name : 'A task')}</b><span title="${esc(exactAt(tsMs(c.at)))}">${esc(agoShort(tsMs(c.at) / 1000))}</span></div><div class="ib-x"><em>${esc(String(nameOf(c.by) || c.byName || '').split(' ')[0])}:</em> ${esc(String(c.text || '').slice(0, 140))}</div></div>${un ? `<i class="ib-n">${un}</i>` : ''}</div>`;
+    return `<div class="ib-g${un ? ' un' : ''}" data-task="${esc(g.id)}">${avatarHTML(c.by, 'sm')}<div class="ib-b"><div class="ib-h"><b>${esc(t ? t.name : 'A task')}</b><span title="${esc(exactAt(tsMs(c.at)))}">${esc(agoShort(tsMs(c.at) / 1000))}</span></div><div class="ib-x"><em>${esc(String(nameOf(c.by) || c.byName || '').split(' ')[0])}:</em> ${dayTx(String(c.text || '').slice(0, 140), c.at)}</div></div>${un ? `<i class="ib-n">${un}</i>` : ''}</div>`;
   }).join('') : '<div class="ib-e">No messages in the last week.</div>');
 }
 function toggleInbox(force) {
@@ -11432,7 +11434,7 @@ function ringShow(r) {
   let el = RING.cards.get(r.task + '|' + r.from);
   if (el && el.isConnected) { el.dataset.n = String(Number(el.dataset.n || 1) + 1); el.querySelector('.rn').textContent = '×' + el.dataset.n; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return; }
   el = document.createElement('div'); el.className = 'ntf k-ring shake'; el.dataset.task = r.task; el.dataset.n = '1';
-  el.innerHTML = `<span class="ring-ic"><i class="ti ti-bell-ringing"></i></span><div class="ntf-b"><div class="ntf-h"><b>${esc(first)}</b> is ringing you<span class="rn"></span></div>${t ? `<div class="ntf-k">${esc(t.name)}</div>` : ''}${t && t.block && (t.block || {}).why ? `<div class="ntf-x">${esc((t.block || {}).why)}</div>` : ''}<div class="ring-a"><button type="button" class="go">Open</button><button type="button" class="no">Dismiss</button></div></div>`;
+  el.innerHTML = `<span class="ring-ic"><i class="ti ti-bell-ringing"></i></span><div class="ntf-b"><div class="ntf-h"><b>${esc(first)}</b> is ringing you<span class="rn"></span></div>${t ? `<div class="ntf-k">${esc(t.name)}</div>` : ''}${t && t.block && (t.block || {}).why ? `<div class="ntf-x">${dayTx(t.block.why, t.block.day)}</div>` : ''}<div class="ring-a"><button type="button" class="go">Open</button><button type="button" class="no">Dismiss</button></div></div>`;
   box.prepend(el); RING.cards.set(r.task + '|' + r.from, el); requestAnimationFrame(() => el.classList.add('in'));
   el.querySelector('.go').onclick = e => { e.stopPropagation(); openFromToday(r.task, { comments: true }); ntfClose(el); };
   el.querySelector('.no').onclick = e => { e.stopPropagation(); ntfClose(el); };
