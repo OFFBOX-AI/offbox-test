@@ -2002,15 +2002,21 @@ function iconLibHTML() {
     if (/^i-/.test(cc)) brands.push(tile(im, nm, alt)); else if (/^r-/.test(cc)) regions.push(tile(im, nm, alt)); else if (/^[a-z]{2}$/.test(cc)) flags.push(tile(im, nm, alt)); });
   const words = (typeof CH_MWORD !== 'undefined' ? CH_MWORD : []).map(([re, cc]) => { const w = String(re.source).split('|')[0].replace(/ \?/g, '').replace(/\\b|[?()\\]/g, '').replace(/ \?/g, ' '); return tile(`<img src="${esc(ccUrl(cc))}" alt="" loading="lazy" draggable="false">`, w, String(re.source).replace(/\\b/g, '').split('|').join(' · ')); });
   const kinds = [['Google Drive', 'https://drive.google.com/file/d/x'], ['Drive folder', 'https://drive.google.com/drive/folders/x'], ['Google Doc', 'https://docs.google.com/document/d/x'], ['Google Sheet', 'https://docs.google.com/spreadsheets/d/x'], ['Google Slides', 'https://docs.google.com/presentation/d/x'], ['Google Form', 'https://docs.google.com/forms/d/x'], ['Calendar', 'https://calendar.google.com/'], ['Meet', 'https://meet.google.com/']].map(([n, u]) => tile(`<img src="${esc(linkKind(u).icon)}" alt="" loading="lazy" draggable="false">`, n)).concat([tile(`<img src="${OBX_LOGO}" alt="" draggable="false">`, 'OFF BOX task'), tile('<i class="ti ti-message-circle"></i>', 'Message'), tile('<i class="ti ti-link"></i>', 'Any website')]);
-  return `<div class="obx-iconlib" contenteditable="false"><div class="il-top">Every icon the site uses. Type the word in a page and its icon appears in front of it.</div>`
-    + sec('Link kinds', kinds.length, kinds.join('')) + sec('Brands and partners', brands.length, brands.join('')) + sec('Numbers and words in charts', words.length, words.join('')) + sec('Regions', regions.length, regions.join('')) + sec('Countries', flags.length, flags.join('')) + '</div>';
+  const say = w => `<div class="il-w"><span>${esc(w)}</span><i class="ti ti-arrow-right"></i><p class="tx">${w === '27/12' ? dateChipHtml(parseDateText(w), w) : boxify(esc(w))}</p></div>`;
+  const ways = (title, note, ws) => `<div class="il-s"><div class="il-h">${esc(title)}<b>${ws.length}</b></div><div class="il-note">${esc(note)}</div><div class="il-ww">${ws.map(say).join('')}</div></div>`;
+  const money = ways('Money', 'What you type, and what you get. Hover a block to see it in the other currency.', ['SAR 45,000', '45,000 SAR', '500SAR', 'SAR 1.2M', '2K SAR', '2000 riyals', '٥٠٠ ريال', '$5,000', 'USD 5,000', '5,000 USD', '$2K', '$2.5 million', '300 dollars', '€900', '1,500 EUR', 'GBP 780', '$5,000/month', 'Paid in SAR'])
+    + ways('Dates', 'Your words stay as you wrote them. Hover a block to see the time left.', ['December 27', '27 Dec', '27/12', '27/12/2026', '2026-12-27', '27th of December', "Dec 27 '26", '27.12.2026', 'January 5, 2027', '٢٧ ديسمبر'])
+    + ways('Counts and words', 'A number with its word is one block, in any letters. Alone, the word needs a capital letter.', ['5,000 wishlists', '12K players', '2 million views', '340 followers', '75 reviews', '1,200 downloads', 'Wishlists', 'Revenue', 'Players', 'Budget', 'Launch', 'Demo'])
+    + ways('Quotes', 'Text between quotes changes as soon as you close them.', ['He said "ship it now"', 'The “seed round” deck', 'اسم اللعبة «فلنق أب»', '"Ends in $2K"']);
+  return `<div class="obx-iconlib" contenteditable="false"><div class="il-top">Every icon the site uses, and every way to write it.</div>`
+    + money + sec('Link kinds', kinds.length, kinds.join('')) + sec('Brands and partners', brands.length, brands.join('')) + sec('Numbers and words in charts', words.length, words.join('')) + sec('Regions', regions.length, regions.join('')) + sec('Countries', flags.length, flags.join('')) + '</div>';
 }
 function paintIconLib(t) {
   const sc = byId('obx-docscroll'); if (!sc) return; let box = byId('obx-iconlib');
   const want = t && /^icon library$/i.test(String(t.name || '').trim());
   if (!want) { if (box) box.remove(); return; }
   if (box && box.dataset.tid === t.id) return; if (box) box.remove();
-  box = document.createElement('div'); box.id = 'obx-iconlib'; box.dataset.tid = t.id; box.innerHTML = iconLibHTML(); sc.insertBefore(box, sc.firstChild);
+  box = document.createElement('div'); box.id = 'obx-iconlib'; box.dataset.tid = t.id; box.innerHTML = iconLibHTML(); sc.insertBefore(box, sc.firstChild); try { quotePaint(box); } catch (e) {}
 }
 function peopleBtnInner(t) {
   const em = (t.assigneeEmails || []).map(canonical), ow0 = ownerOf(t), owner = ow0 ? canonical(ow0) : em[0], helpers = em.filter(x => x && x !== owner);
@@ -5497,9 +5503,9 @@ function storeAll(bs) { return Object.fromEntries(bs.map(b => [b.id, storeB(b)])
 // Names (NEOM, Steam, Saudi Arabia...) and dates written anywhere on a page get their box, also in text from before, pasted text and text the AI wrote.
 // Links, code, mentions and boxes that are already there are left alone.
 function boxify(h) {
-  h = String(h || ''); if (!h || !/[A-Z\d\u0600-\u06FF]/.test(h)) return h;
+  h = monUnbox(String(h || '')); if (!h || !/[A-Z\d\u0600-\u06FF]/.test(h)) return h;
   // a year left right after a date box belongs to it: [25 Dec], 2026
-  h = h.replace(/(<span class="dchip[^>]*data-dt=")\d{4}(-\d\d-\d\d"[^>]*>(?:(?!<span class="dchip)[\s\S])*?<\/span><\/span>)[,،]?(?:\s|&nbsp;)+(20\d\d)(?![\d\w])/g, (m, x, y, yr) => x + yr + y);
+  h = h.replace(/<span class="dchip[^>]*data-dt="\d{4}(-\d\d-\d\d)"[^>]*>(?:(?!<span class="dchip)[\s\S])*?<\/span><\/span>([,،]?(?:\s|&nbsp;)+)(20\d\d)(?![\d\w])/g, (m, md, sep, yr) => { const t = document.createElement('div'); t.innerHTML = m; const c = t.querySelector('.dchip'); return c ? dateChipHtml(yr + md, dtWords(c) + sep.replace(/&nbsp;/g, ' ') + yr) : m; });
   let skip = 0;
   return h.split(/(<[^>]+>)/).map(p => {
     if (!p) return p;
@@ -5512,11 +5518,16 @@ function boxify(h) {
     }
     if (skip) return p;
     const out = []; let last = 0, m; p = p.replace(/&nbsp;/g, '\u00a0'); DT_SCAN.lastIndex = 0;
-    while ((m = DT_SCAN.exec(p))) { const a = m.index + m[1].length, bx = dateBoxHtml(m[2]); if (bx) { out.push(nameBoxes(p.slice(last, a)), bx); last = a + m[2].length; } DT_SCAN.lastIndex = a + m[2].length; }
+    while ((m = DT_SCAN.exec(p))) { const a = m.index + m[1].length, bx = dateBoxHtml(m[2].replace(/&#39;|&#x27;/g, "'")); if (bx) { out.push(nameBoxes(p.slice(last, a)), bx); last = a + m[2].length; } DT_SCAN.lastIndex = a + m[2].length; }
     out.push(nameBoxes(p.slice(last))); return out.join('');
   }).join('');
 }
 function nameBoxes(t) {
+  const o = []; let l = 0, m; MN_RX.lastIndex = 0;
+  while ((m = MN_RX.exec(t))) { const h = /:\/\//.test(m[0]) ? '' : monBox(m[0].replace(/\u00a0/g, ' ')); if (h) { o.push(nameBoxes0(t.slice(l, m.index)), h); l = m.index + m[0].length; } if (!m[0]) MN_RX.lastIndex++; }
+  if (!l) return nameBoxes0(t); o.push(nameBoxes0(t.slice(l))); return o.join('');
+}
+function nameBoxes0(t) {
   if (!/[A-Z\u0600-\u06FF]/.test(t) && !/itch\.io/.test(t)) return t;
   const w = t.split(/([\s\u00a0]+)/), out = [];   // words and the spaces between them
   for (let i = 0; i < w.length; i++) {
@@ -5559,7 +5570,7 @@ function trimBlocks(blocks) { const out = (blocks || []).slice(); const empty = 
 const sigRuns = html => mergeRuns(htmlToRich(html).map(x => { const o = Object.assign({}, x); delete o.tk; delete o.pg; return o; }));
 function mergeRuns(rs) { const out = []; rs.forEach(r => { const p = out[out.length - 1], k = o => JSON.stringify(Object.assign({}, o, { t: '' })); if (p && k(p) === k(r)) p.t += r.t; else out.push(Object.assign({}, r)); }); return out.map(r => Object.assign(r, { t: r.t.replace(/\u00a0/g, ' ') })); }
 function docSig(blocks) { return hashStr(JSON.stringify(trimBlocks(blocks).map(b => [b.k === 'pagebreak' ? 'divider' : b.k, b.k === 'raw' ? b.nid : JSON.stringify(b.k === 'code' ? b.t : sigRuns(b.t)), b.x ? 1 : 0, b.d || 0, b.rows ? JSON.stringify(b.rows.map(r => r.map(c => htmlToRich(c)))) : 0, b.hdr ? 1 : 0, b.em || '', b.lang || '', b.lv || 0].concat(b.k === 'image' || b.k === 'file' ? [b.img || b.fid || b.url || ''] : [])))); }
-function plainOf(html) { const d = document.createElement('div'); d.innerHTML = html || ''; d.querySelectorAll('.lchip').forEach(c => { const n = c.querySelector('.lnm'); c.replaceWith((n && n.dataset.n) || 'link'); }); d.querySelectorAll('.dchip').forEach(c => c.replaceWith(dateLabel(c.dataset.dt).date)); return d.textContent.replace(/ /g, ' ').trim(); }
+function plainOf(html) { const d = document.createElement('div'); d.innerHTML = html || ''; d.querySelectorAll('.lchip').forEach(c => { const n = c.querySelector('.lnm'); c.replaceWith((n && n.dataset.n) || 'link'); }); d.querySelectorAll('.dchip').forEach(c => c.replaceWith(dtWords(c))); return d.textContent.replace(/ /g, ' ').trim(); }
 
 // ---- rich text: what the editor shows (a small, clean HTML) <-> what Notion holds (annotated runs) --------
 // runs: [{t, b, i, u, s, c (code), h (link), col (Notion colour, e.g. 'blue' or 'blue_background')}]
@@ -5580,14 +5591,23 @@ function dateLabel(dt) {
   const left = n < -1 ? (-n < 14 ? (-n) + ' days ago' : -n < 60 ? Math.round(-n / 7) + ' weeks ago' : Math.round(-n / 30) + ' months ago') : n === -1 ? 'Yesterday' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 14 ? n + ' days left' : n < 60 ? Math.round(n / 7) + ' weeks left' : Math.round(n / 30) + ' months left';
   return { date, left, s: n < 0 ? 'past' : n === 0 ? 'today' : n <= 3 ? 'soon' : 'far' };
 }
-function dateChipHtml(dt) {
-  const L = dateLabel(dt);
-  return `<span class="dchip s-${L.s}" data-dt="${esc(dt)}" contenteditable="false"><i class="ti ti-calendar-event"></i><span class="dl">${esc(L.left)}</span><span class="dd">${esc(L.date)}</span></span>`;
+// what a date says when you hover it: the exact time left, until that day ends in Riyadh (the same moment a deadline turns late)
+function dateLeft(dt) {
+  const L = dateLabel(dt); if (!L.left || L.s === 'past') return L.left;
+  const ms = Date.parse(`${dstr(dnum(dt) + 1)}T00:00:00+03:00`) - Date.now(); if (!(ms > 0)) return L.left;
+  const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), u = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  return (d ? u(d, 'day') + (h ? ' ' + u(h, 'hour') : '') : h ? u(h, 'hour') : u(Math.max(1, Math.floor(ms / 6e4)), 'minute')) + ' left';
+}
+// w = the date exactly as it was written: the box shows those words, never a rewritten date
+const dtWords = c => c.dataset.w || dateLabel(c.dataset.dt).date;
+function dateChipHtml(dt, w) {
+  const L = dateLabel(dt); L.left = dateLeft(dt); if (w) L.date = w;
+  return `<span class="dchip s-${L.s}" data-dt="${esc(dt)}"${w ? ` data-w="${esc(w)}"` : ''} contenteditable="false"><span class="dl">${esc(L.left)}</span><span class="dd" dir="auto">${esc(L.date)}</span></span>`;
 }
 // keep every date chip on screen current (it's a countdown): after each redraw, and once a minute
 function dchipPaint(root) {
   (root || document).querySelectorAll('.dchip[data-dt]').forEach(c => {
-    const L = dateLabel(c.dataset.dt), cls = 'dchip s-' + L.s;
+    const L = dateLabel(c.dataset.dt), cls = 'dchip s-' + L.s; L.left = dateLeft(c.dataset.dt); if (c.dataset.w) L.date = c.dataset.w;
     if (c.className !== cls) c.className = cls;
     const a = c.querySelector('.dl'), b = c.querySelector('.dd');
     if (a && a.textContent !== L.left) a.textContent = L.left; if (b && b.textContent !== L.date) b.textContent = L.date;
@@ -5601,13 +5621,20 @@ const DMON_RX = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8
 const DWK_RX = { sun: 0, mon: 1, tue: 2, tues: 2, wed: 3, thu: 4, thur: 4, thurs: 4, fri: 5, sat: 6 };
 const AR_MON = { 'يناير': 'jan', 'فبراير': 'feb', 'مارس': 'mar', 'أبريل': 'apr', 'ابريل': 'apr', 'إبريل': 'apr', 'مايو': 'may', 'يونيو': 'jun', 'يوليو': 'jul', 'أغسطس': 'aug', 'اغسطس': 'aug', 'سبتمبر': 'sep', 'أكتوبر': 'oct', 'اكتوبر': 'oct', 'نوفمبر': 'nov', 'ديسمبر': 'dec' };
 const AR_MON_RX = new RegExp(Object.keys(AR_MON).join('|'), 'g');
+// a date without a year belongs to the year closest to the day its task was made (outside a task: closest to today)
+let DT_FOR = '';
+function dtRef() {
+  const t = find(DT_FOR || DOC.id); if (!t) return todayStr();
+  const ms = [t.createdAt, t.notionCreatedAt].map(c => !c ? NaN : c.seconds ? c.seconds * 1000 : c.toMillis ? c.toMillis() : typeof c === 'number' ? c : Date.parse(c)).filter(x => x > 0);
+  return ms.length ? FMT_DAY.format(new Date(Math.min(...ms))) : todayStr();
+}
 function parseDateText(txt) {
   const t0 = todayStr(), y0 = +t0.slice(0, 4), plus = n => new Date((dnum(t0) + n) * 864e5).toISOString().slice(0, 10);
   let q = String(txt || '').trim().toLowerCase().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[’'](?=\d\d$)/, ' ').replace(/\bthe\b/g, ' ').replace(AR_MON_RX, w => AR_MON[w] || w).replace(/-(?=[a-z])|(?<=[a-z])-/g, ' ').replace(/[،,]/g, ' ').replace(/\s+/g, ' ').replace(/(\d)(st|nd|rd|th)\b/g, '$1').replace(/\bof\b/g, ' ').replace(/\s+/g, ' ').trim();
   if (!q) return '';
   q = q.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
   const ok = (y, m, d) => { if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return ''; const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, back = new Date(iso + 'T00:00:00Z'); return back.getUTCDate() === d ? iso : ''; };
-  const noYear = (m, d) => { let best = ''; [y0 - 1, y0, y0 + 1].forEach(y => { const r = ok(y, m, d); if (r && (!best || Math.abs(dnum(r) - dnum(t0)) < Math.abs(dnum(best) - dnum(t0)))) best = r; }); return best; };   // no year typed: the closest one to today, past or coming
+  const noYear = (m, d) => { const r0 = dtRef(), yr0 = +r0.slice(0, 4); let best = ''; [yr0 - 1, yr0, yr0 + 1].forEach(y => { const r = ok(y, m, d); if (r && (!best || Math.abs(dnum(r) - dnum(r0)) < Math.abs(dnum(best) - dnum(r0)))) best = r; }); return best; };
   const yr = y => (y < 100 ? 2000 + y : y);
   if (/^(today|now|اليوم)$/.test(q)) return t0;
   if (/^(tomorrow|tmrw|tmr|غدا|غداً|بكرة|بكره)$/.test(q)) return plus(1);
@@ -5640,10 +5667,9 @@ const DT_L = "(^|[\\s\\u00a0(\\[\"'«،,:;])", DT_SCAN = new RegExp(DT_L + '(' +
 const DT_TYPED = new RegExp(DT_L + '(' + DT_ANY + '|\\d{1,2}\\.\\d{1,2}\\.\\d\\d|\\d{2}/\\d{1,2})([.,،;:!?)\\]"\'»]*)$', 'i');
 const dtBad = tok => /\bmay\b/.test(tok) || /^24\/7$/.test(tok);   // "we may 5" is not a date ("May 5" is), and neither is 24/7
 const dtHasYear = tok => /20\d\d|٢٠[٠-٩]{2}|[’']\d\d$|\d[-/.]\d{1,2}[-/.]\d\d$/.test(tok);
-// a date found in text. Without a year, only a day close to today is sure; a far one keeps its exact words inside the box, so no year is ever guessed
+// a date found in text, in the words it was written with
 function dateBoxHtml(tok) {
-  const d = dtBad(tok) ? '' : parseDateText(tok); if (!d) return '';
-  return dtHasYear(tok) || Math.abs(dnum(d) - dnum(todayStr())) <= 60 ? dateChipHtml(d) : countryChipHtml('i-date', tok);
+  const d = dtBad(tok) ? '' : parseDateText(tok); return d ? dateChipHtml(d, tok) : '';
 }
 function autoDateChip(ed) {
   const sel = window.getSelection(); if (!sel || !sel.rangeCount) return;
@@ -5652,25 +5678,25 @@ function autoDateChip(ed) {
   if (n.parentNode && n.parentNode.closest && n.parentNode.closest('a,code,.lchip,.dchip,.cchip,.tlink,.mention')) return;
   const before = n.data.slice(0, o - 1).replace(/\u00a0/g, ' ');
   // "December 25" is already a box and now its year is typed after it: the year goes into the box
-  const pv = n.previousSibling, ym = /^[\s,،]*(20\d\d)([.,،;:!?)]*)$/.exec(before);
+  const pv = n.previousSibling, ym = /^([\s,،]*)(20\d\d|[’']\d\d)([.,،;:!?)]*)$/.exec(before);
   if (ym && pv && pv.classList && pv.classList.contains('dchip')) {
-    const nd = ym[1] + String(pv.dataset.dt).slice(4); if (parseDateText(nd)) { pv.dataset.dt = nd; dchipPaint(pv.parentNode);
-      const keep = ym[2] + n.data.slice(o - 1); n.data = keep; const cr = document.createRange(); cr.setStart(n, Math.min(keep.length, ym[2].length + 1)); cr.collapse(true); sel.removeAllRanges(); sel.addRange(cr); return; }
+    const nd = '20' + ym[2].slice(-2) + String(pv.dataset.dt).slice(4); if (parseDateText(nd)) { pv.dataset.w = dtWords(pv) + ym[1] + ym[2]; pv.dataset.dt = nd; dchipPaint(pv.parentNode);
+      const keep = ym[3] + n.data.slice(o - 1); n.data = keep; const cr = document.createRange(); cr.setStart(n, Math.min(keep.length, ym[3].length + 1)); cr.collapse(true); sel.removeAllRanges(); sel.addRange(cr); return; }
   }
   const m = DT_TYPED.exec(before); if (!m) return;
   const tok = m[2], tail = m[3].length; if (dtBad(tok)) return;
   const d = parseDateText(tok); if (!d) return;
   const r = document.createRange(); r.setStart(n, o - 1 - tail - tok.length); r.setEnd(n, o - 1 - tail); r.deleteContents();
-  const tmp = document.createElement('span'); tmp.innerHTML = dateChipHtml(d); const chip = tmp.firstElementChild; r.insertNode(chip);
+  const tmp = document.createElement('span'); tmp.innerHTML = dateChipHtml(d, tok); const chip = tmp.firstElementChild; r.insertNode(chip);
   chip.classList.add('pop'); setTimeout(() => chip.classList.remove('pop'), 400);
   const after = chip.nextSibling, cr = document.createRange();
   if (after && after.nodeType === 3 && after.data.length) cr.setStart(after, Math.min(after.data.length, tail + 1)); else cr.setStartAfter(chip);
   cr.collapse(true); sel.removeAllRanges(); sel.addRange(cr);
 }
 window.__obxAutoDateTest = t => { const m = DT_TYPED.exec(String(t).replace(/\u00a0/g, ' ')); return m && !dtBad(m[2]) ? [m[2], parseDateText(m[2])] : null; };
-window.__obxParseDate = t => parseDateText(t);
+window.__obxParseDate = (t, id) => { DT_FOR = id || ''; try { return parseDateText(t); } finally { DT_FOR = ''; } };
 // ---- countries: every country name (English or Arabic) gets its flag, in text and in charts ----
-const CC_RAW = 'Email|i-email;E-mail|i-email;E mail|i-email;E–mail|i-email;E‑mail|i-email;Emails|i-email;E-mails|i-email;E mails|i-email;E–mails|i-email;E‑mails|i-email;إيميل|i-email;ايميل|i-email;الإيميل|i-email;الايميل|i-email;البريد الإلكتروني|i-email;بريد إلكتروني|i-email;NEOM|i-neom;Neom|i-neom;نيوم|i-neom;Discord|i-discord;ديسكورد|i-discord;دسكورد|i-discord;Steam|i-steam;ستيم|i-steam;YouTube|i-youtube;Youtube|i-youtube;يوتيوب|i-youtube;TikTok|i-tiktok;Tiktok|i-tiktok;تيك توك|i-tiktok;تيكتوك|i-tiktok;Twitter|i-x;X (Twitter)|i-x;X/Twitter|i-x;تويتر|i-x;إكس|i-x;Instagram|i-instagram;انستغرام|i-instagram;إنستغرام|i-instagram;انستقرام|i-instagram;Reddit|i-reddit;ريديت|i-reddit;Twitch|i-twitch;تويتش|i-twitch;Facebook|i-facebook;فيسبوك|i-facebook;فيس بوك|i-facebook;LinkedIn|i-linkedin;Linkedin|i-linkedin;لينكد إن|i-linkedin;لينكدإن|i-linkedin;PlayStation|i-playstation;Playstation|i-playstation;PS5|i-playstation;PS4|i-playstation;بلايستيشن|i-playstation;بلاي ستيشن|i-playstation;Xbox|i-xbox;XBOX|i-xbox;إكس بوكس|i-xbox;اكس بوكس|i-xbox;Epic Games|i-epic;Epic Games Store|i-epic;Epic Store|i-epic;EGS|i-epic;Telegram|i-telegram;تيليجرام|i-telegram;تلغرام|i-telegram;تليجرام|i-telegram;WhatsApp|i-whatsapp;Whatsapp|i-whatsapp;واتساب|i-whatsapp;واتس اب|i-whatsapp;Snapchat|i-snapchat;سناب شات|i-snapchat;سناب|i-snapchat;Bluesky|i-bluesky;Kickstarter|i-kickstarter;Patreon|i-patreon;Google Play|i-googleplay;Apple|i-apple;App Store|i-appstore;Android|i-android;أندرويد|i-android;itch.io|i-itch;Itch.io|i-itch;Itch|i-itch;Unity|i-unity;Unreal|i-unreal;Unreal Engine|i-unreal;GitHub|i-github;Github|i-github;Notion|i-notion;Figma|i-figma;Gmail|i-gmail;Google|i-google;جوجل|i-google;قوقل|i-google;Spotify|i-spotify;Pinterest|i-pinterest;Roblox|i-roblox;Humble Bundle|i-humble;Metacritic|i-metacritic;IGN|i-ign;Windows|i-windows;PC|i-windows;Nintendo|i-nintendo;Nintendo Switch|i-nintendo;Europe|r-eur;أوروبا|r-eur;European Union|r-eu;EU|r-eu;الاتحاد الأوروبي|r-eu;Middle East|r-me;الشرق الأوسط|r-me;MENA|r-mena;GCC|r-gcc;Gulf|r-gcc;Gulf countries|r-gcc;الخليج|r-gcc;دول الخليج|r-gcc;الخليج العربي|r-gcc;Arab World|r-arab;Arab world|r-arab;Arab countries|r-arab;العالم العربي|r-arab;الدول العربية|r-arab;Africa|r-af;أفريقيا|r-af;إفريقيا|r-af;North America|r-na;أمريكا الشمالية|r-na;South America|r-sa;أمريكا الجنوبية|r-sa;Latin America|r-latam;LATAM|r-latam;أمريكا اللاتينية|r-latam;Americas|r-am;the Americas|r-am;Asia|r-as;آسيا|r-as;East Asia|r-eas;شرق آسيا|r-eas;Southeast Asia|r-sea;South East Asia|r-sea;ASEAN|r-sea;جنوب شرق آسيا|r-sea;APAC|r-apac;Asia Pacific|r-apac;Asia-Pacific|r-apac;Oceania|r-oc;أوقيانوسيا|r-oc;Worldwide|r-world;Rest of World|r-world;Rest of the World|r-world;ROW|r-world;South Georgia and the South Sandwich Islands|gs;جورجيا الجنوبية وجزر ساندويتش الجنوبية|gs;سانت هيلينا وأسينشين وتريستان دا كونا|sh;United States Minor Outlying Islands|um;Heard Island and McDonald Islands|hm;Democratic Republic of the Congo|cd;Lao People\'s Democratic Republic|la;Saint Vincent and the Grenadines|vc;Bonaire, Sint Eustatius and Saba|bq;Micronesia, Federated States of|fm;The Republic of North Macedonia|mk;British Indian Ocean Territory|io;أراض فرنسية جنوبية وأنتارتيكية|tf;Holy See (Vatican City State)|va;إقليم المحيط الهندي البريطاني|io;Netherlands (Kingdom of the)|nl;Falkland Islands (Malvinas)|fk;French Southern Territories|tf;United Republic of Tanzania|tz;جمهورية الكونغو الديمقراطية|cd;سانت مارتن (الجزء الهولندي)|sx;People\'s Republic of China|cn;Saint Martin (French part)|mf;سانت مارتن (الجزء الفرنسي)|mf;Saint Pierre and Miquelon|pm;Taiwan, Province of China|tw;Sint Maarten (Dutch part)|sx;جزيرة هيرد وجزر ماكدونالد|hm;ولايات ميكرونيسيا المتحدة|fm;الجزر الكاريبية الهولندية|bq;Central African Republic|cf;Islamic Republic of Iran|ir;Northern Mariana Islands|mp;Turks and Caicos Islands|tc;United States of America|us;الإمارات العربية المتحدة|ae;المملكة العربية السعودية|sa;Cocos (Keeling) Islands|cc;Virgin Islands, British|vg;القارة القطبية الجنوبية|aq;سانت فينسنت والغرينادين|vc;Bosnia and Herzegovina|ba;Republic of The Gambia|gm;Svalbard and Jan Mayen|sj;جمهورية أفريقيا الوسطى|cf;جزر العذراء البريطانية|vg;Republic of the Congo|cg;Saint Kitts and Nevis|kn;Sao Tome and Principe|st;جزر العذراء الأمريكية|vi;Moldova, Republic of|md;Syrian Arab Republic|sy;United Arab Emirates|ae;Virgin Islands, U.S.|vi;جزر ماريانا الشمالية|mp;جزر الولايات المتحدة|um;Antigua and Barbuda|ag;Trinidad and Tobago|tt;جمهورية الدومينيكان|do;بابوا غينيا الجديدة|pg;Dominican Republic|do;Korea, Republic of|kr;State of Palestine|ps;Russian Federation|ru;سفالبارد ويان ماين|sj;Brunei Darussalam|bn;Equatorial Guinea|gq;Republic of Korea|kr;Wallis and Futuna|wf;جزيرة عيد الميلاد|cx;بولينزيا الفرنسية|pf;كاليدونيا الجديدة|nc;ساو تومي وبرينسيب|st;جزر توركس وكايكوس|tc;Christmas Island|cx;French Polynesia|pf;Marshall Islands|mh;Papua New Guinea|pg;Pitcairn Islands|pn;Saint Barthélemy|bl;أنتيغوا وباربودا|ag;غينيا الاستوائية|gq;مقدونيا الشمالية|mk;سانت كيتس ونيفيس|kn;سان بيير وميكلون|pm;ترينيداد وتوباغو|tt;الولايات المتحدة|us;The Netherlands|nl;North Macedonia|mk;Solomon Islands|sb;ساموا الأمريكية|as;البوسنة والهرسك|ba;جمهورية الكونغو|cg;غويانا الفرنسية|gf;المملكة المتحدة|gb;الصحراء الغربية|eh;American Samoa|as;Cayman Islands|ky;Czech Republic|cz;Norfolk Island|nf;United Kingdom|gb;Western Sahara|eh;جمهورية التشيك|cz;كوريا الشمالية|kp;كوريا الجنوبية|kr;Bouvet Island|bv;Cote d\'Ivoire|ci;Côte d\'Ivoire|ci;Faroe Islands|fo;French Guiana|gf;Guinea-Bissau|gw;Liechtenstein|li;New Caledonia|nc;Great Britain|gb;United States|us;Åland Islands|ax;Aland Islands|ax;روسيا البيضاء|by;جزيرة نورفولك|nf;تيمور الشرقية|tl;Burkina Faso|bf;Cook Islands|ck;Saint Helena|sh;Saudi Arabia|sa;Sierra Leone|sl;South Africa|za;Turkmenistan|tm;بوركينا فاسو|bf;الرأس الأخضر|cv;جزر المالديف|mv;جنوب أفريقيا|za;والس وفوتونا|wf;الجبل الأسود|me;سان بارتيلمي|bl;جنوب السودان|ss;Afghanistan|af;Ivory Coast|ci;El Salvador|sv;North Korea|kp;South Korea|kr;Netherlands|nl;New Zealand|nz;Philippines|ph;Puerto Rico|pr;Saint Lucia|lc;Switzerland|ch;Timor-Leste|tl;Isle of Man|im;South Sudan|ss;جزيرة بوفيه|bv;جزر فوكلاند|fk;غينيا بيساو|gw;جزر بيتكيرن|pn;Antarctica|aq;Azerbaijan|az;Bangladesh|bd;Cape Verde|cv;Costa Rica|cr;The Gambia|gm;Guadeloupe|gp;Kazakhstan|kz;Kyrgyzstan|kg;Luxembourg|lu;Madagascar|mg;Martinique|mq;Mauritania|mr;Montserrat|ms;Mozambique|mz;San Marino|sm;Seychelles|sc;Tajikistan|tj;Uzbekistan|uz;Montenegro|me;جزر كايمان|ky;ساحل العاج|ci;قيرغيزستان|kg;ليختنشتاين|li;جزر مارشال|mh;لا ريونيون|re;سانت لوسيا|lc;سان مارينو|sm;جزر سليمان|sb;تركمانستان|tm;الأوروغواي|uy;جزر أولاند|ax;Argentina|ar;Australia|au;Gibraltar|gi;Greenland|gl;Guatemala|gt;Hong Kong|hk;Indonesia|id;Lithuania|lt;Mauritius|mu;Nicaragua|ni;Palestine|ps;Singapore|sg;Sri Lanka|lk;Venezuela|ve;أفغانستان|af;الأرجنتين|ar;الكاميرون|cm;جزر كوكوس|cc;جزر القمر|km;كوستاريكا|cr;الإكوادور|ec;السلفادور|sv;غواتيمالا|gt;الفاتيكان|va;هونغ كونغ|hk;إندونيسيا|id;كازاخستان|kz;لوكسمبورغ|lu;موريتانيا|mr;نيوزيلندا|nz;نيكاراغوا|ni;بورتوريكو|pr;سوازيلاند|sz;طاجيكستان|tj;أوزبكستان|uz;جزيرة مان|im;اندونيسيا|id;Anguilla|ai;Barbados|bb;Botswana|bw;Bulgaria|bg;Cambodia|kh;Cameroon|cm;Colombia|co;Djibouti|dj;Dominica|dm;Ethiopia|et;Honduras|hn;Kiribati|ki;Malaysia|my;Maldives|mv;Mongolia|mn;Pakistan|pk;Paraguay|py;Pitcairn|pn;Portugal|pt;Slovakia|sk;Slovenia|si;Suriname|sr;Eswatini|sz;Tanzania|tz;Thailand|th;Zimbabwe|zw;Guernsey|gg;أستراليا|au;أذربيجان|az;بنغلاديش|bd;باربادوس|bb;بوتسوانا|bw;البرازيل|br;كولومبيا|co;الدنمارك|dk;دومينيكا|dm;جزر فارو|fo;جبل طارق|gi;جرينلاند|gl;كيريباتي|ki;ليتوانيا|lt;مارتينيك|mq;موريشيوس|mu;مونتسرات|ms;باراغواي|py;البرتغال|pt;السعودية|sa;سيراليون|sl;سنغافورة|sg;سلوفاكيا|sk;سلوفينيا|si;سريلانكا|lk;تانزانيا|tz;أوكرانيا|ua;زيمبابوي|zw;Emirates|ae;Scotland|gb-sct;الإمارات|ae;الامارات|ae;بريطانيا|gb;استراليا|au;Albania|al;Algeria|dz;Andorra|ad;Armenia|am;Austria|at;Bahamas|bs;Bahrain|bh;Belarus|by;Belgium|be;Bermuda|bm;Bolivia|bo;Burundi|bi;Comoros|km;Croatia|hr;Czechia|cz;Denmark|dk;Ecuador|ec;Eritrea|er;Estonia|ee;Finland|fi;Georgia|ge;Germany|de;Grenada|gd;Hungary|hu;Iceland|is;Ireland|ie;Jamaica|jm;Lebanon|lb;Lesotho|ls;Liberia|lr;Mayotte|yt;Morocco|ma;Myanmar|mm;Namibia|na;Nigeria|ng;Reunion|re;Romania|ro;Senegal|sn;Somalia|so;Tokelau|tk;Tunisia|tn;Türkiye|tr;Ukraine|ua;Uruguay|uy;Vanuatu|vu;Vietnam|vn;Curaçao|cw;ألبانيا|al;الجزائر|dz;أنغويلا|ai;أرمينيا|am;باهاماس|bs;البحرين|bh;بوليفيا|bo;بلغاريا|bg;بوروندي|bi;كمبوديا|kh;جزر كوك|ck;كرواتيا|hr;إريتريا|er;إستونيا|ee;إثيوبيا|et;الغابون|ga;ألمانيا|de;اليونان|gr;غرينادا|gd;غوادلوب|gp;هندوراس|hn;آيسلندا|is;أيرلندا|ie;إسرائيل|il;إيطاليا|it;جامايكا|jm;اليابان|jp;ليبيريا|lr;ماليزيا|my;المكسيك|mx;مولدوفا|md;منغوليا|mn;موزمبيق|mz;ناميبيا|na;نيجيريا|ng;النرويج|no;باكستان|pk;الفلبين|ph;رومانيا|ro;السنغال|sn;الصومال|so;إسبانيا|es;السودان|sd;سورينام|sr;تايلاند|th;توكيلاو|tk;فانواتو|vu;فنزويلا|ve;كوراساو|cw;Holland|nl;Britain|gb;England|gb-eng;Moldova|md;المانيا|de;ايطاليا|it;اسبانيا|es;Angola|ao;Belize|bz;Bhutan|bt;Brazil|br;Canada|ca;Cyprus|cy;France|fr;Gambia|gm;Greece|gr;Guinea|gn;Guyana|gy;Israel|il;Jordan|jo;Kuwait|kw;Latvia|lv;Malawi|mw;Mexico|mx;Monaco|mc;Norway|no;Panama|pa;Poland|pl;Russia|ru;Rwanda|rw;Sweden|se;Taiwan|tw;Turkey|tr;Tuvalu|tv;Uganda|ug;U.S.A.|us;Zambia|zm;Jersey|je;Serbia|rs;Kosovo|xk;أندورا|ad;أنغولا|ao;النمسا|at;بلجيكا|be;برمودا|bm;بروناي|bn;جيبوتي|dj;فنلندا|fi;غامبيا|gm;جورجيا|ge;العراق|iq;الأردن|jo;الكويت|kw;لاتفيا|lv;ليسوتو|ls;مدغشقر|mg;مالاوي|mw;موناكو|mc;المغرب|ma;هولندا|nl;النيجر|ne;فلسطين|ps;بولندا|pl;رواندا|rw;السويد|se;سويسرا|ch;تايوان|tw;توفالو|tv;أوغندا|ug;فيتنام|vn;زامبيا|zm;غيرنزي|gg;كوسوفو|xk;أمريكا|us;امريكا|us;الاردن|jo;Aruba|aw;Benin|bj;Chile|cl;China|cn;Congo|cg;Egypt|eg;Gabon|ga;Ghana|gh;Haiti|ht;India|in;Italy|it;Japan|jp;Kenya|ke;Libya|ly;Macao|mo;Malta|mt;Nauru|nr;Nepal|np;Niger|ne;Palau|pw;Qatar|qa;Samoa|ws;Spain|es;Sudan|sd;Tonga|to;Yemen|ye;أروبا|aw;بوتان|bt;تشيلي|cl;الصين|cn;فرنسا|fr;غينيا|gn;غيانا|gy;هايتي|ht;المجر|hu;الهند|in;إيران|ir;كينيا|ke;لبنان|lb;ليبيا|ly;ماكاو|mo;مالطا|mt;مايوت|yt;بورما|mm;ناورو|nr;نيبال|np;نييوي|nu;بالاو|pw;روسيا|ru;ساموا|ws;سوريا|sy;تونغا|to;تركيا|tr;اليمن|ye;جيرزي|je;صربيا|rs;Saudi|sa;Korea|kr;Syria|sy;Wales|gb-wls;Macau|mo;عُمان|om;ايران|ir;كوريا|kr;Chad|td;Cuba|cu;Fiji|fj;Guam|gu;Iran|ir;Iraq|iq;Mali|ml;Niue|nu;Oman|om;Peru|pe;Togo|tg;بليز|bz;بنين|bj;كندا|ca;تشاد|td;كوبا|cu;قبرص|cy;فيجي|fj;غانا|gh;غوام|gu;لاوس|la;مالي|ml;عمان|om;بنما|pa;بيرو|pe;سيشل|sc;توغو|tg;تونس|tn;Laos|la;UAE|ae;USA|us;مصر|eg;قطر|qa;KSA|sa;UK|gb';
+const CC_RAW = 'Revenue|m-cash;Income|m-cash;Sales|m-cash;Earnings|m-cash;Wishlists|m-star;Wishlist|m-star;Wish Lists|m-star;Wish lists|m-star;Reviews|m-star;Ratings|m-star;Players|m-gamepad;Player|m-gamepad;Gamers|m-gamepad;Followers|m-group;Subscribers|m-group;Members|m-group;Community|m-group;Users|m-users;Customers|m-users;Downloads|m-download;Installs|m-download;Views|m-eye;Impressions|m-eye;Likes|m-like;Orders|m-cart;Purchases|m-cart;Budget|m-wallet;Costs|m-receipt;Expenses|m-receipt;Profit|m-trend;Growth|m-trend;Clicks|m-click;Signups|m-userplus;Sign ups|m-userplus;Registrations|m-userplus;Hours|m-clock;Messages|m-msg;Comments|m-msg;Shares|m-share;Visits|m-world;Visitors|m-world;Traffic|m-world;Events|m-cal;Cash|m-coin;Runway|m-coin;Funding|m-coin;Goals|m-target;Targets|m-target;Tickets|m-ticket;Videos|m-video;Trailers|m-video;Trailer|m-video;Newsletter|m-mail;Launch|m-flag;Demo|m-flask;Playtest|m-flask;Playtests|m-flask;Beta|m-flask;Updates|m-update;Pitch|m-pres;Pitch Deck|m-pres;Pitch deck|m-pres;Presentation|m-pres;Meetings|m-pres;Email|i-email;E-mail|i-email;E mail|i-email;E–mail|i-email;E‑mail|i-email;Emails|i-email;E-mails|i-email;E mails|i-email;E–mails|i-email;E‑mails|i-email;إيميل|i-email;ايميل|i-email;الإيميل|i-email;الايميل|i-email;البريد الإلكتروني|i-email;بريد إلكتروني|i-email;NEOM|i-neom;Neom|i-neom;نيوم|i-neom;Discord|i-discord;ديسكورد|i-discord;دسكورد|i-discord;Steam|i-steam;ستيم|i-steam;YouTube|i-youtube;Youtube|i-youtube;يوتيوب|i-youtube;TikTok|i-tiktok;Tiktok|i-tiktok;تيك توك|i-tiktok;تيكتوك|i-tiktok;Twitter|i-x;X (Twitter)|i-x;X/Twitter|i-x;تويتر|i-x;إكس|i-x;Instagram|i-instagram;انستغرام|i-instagram;إنستغرام|i-instagram;انستقرام|i-instagram;Reddit|i-reddit;ريديت|i-reddit;Twitch|i-twitch;تويتش|i-twitch;Facebook|i-facebook;فيسبوك|i-facebook;فيس بوك|i-facebook;LinkedIn|i-linkedin;Linkedin|i-linkedin;لينكد إن|i-linkedin;لينكدإن|i-linkedin;PlayStation|i-playstation;Playstation|i-playstation;PS5|i-playstation;PS4|i-playstation;بلايستيشن|i-playstation;بلاي ستيشن|i-playstation;Xbox|i-xbox;XBOX|i-xbox;إكس بوكس|i-xbox;اكس بوكس|i-xbox;Epic Games|i-epic;Epic Games Store|i-epic;Epic Store|i-epic;EGS|i-epic;Telegram|i-telegram;تيليجرام|i-telegram;تلغرام|i-telegram;تليجرام|i-telegram;WhatsApp|i-whatsapp;Whatsapp|i-whatsapp;واتساب|i-whatsapp;واتس اب|i-whatsapp;Snapchat|i-snapchat;سناب شات|i-snapchat;سناب|i-snapchat;Bluesky|i-bluesky;Kickstarter|i-kickstarter;Patreon|i-patreon;Google Play|i-googleplay;Apple|i-apple;App Store|i-appstore;Android|i-android;أندرويد|i-android;itch.io|i-itch;Itch.io|i-itch;Itch|i-itch;Unity|i-unity;Unreal|i-unreal;Unreal Engine|i-unreal;GitHub|i-github;Github|i-github;Notion|i-notion;Figma|i-figma;Gmail|i-gmail;Google|i-google;جوجل|i-google;قوقل|i-google;Spotify|i-spotify;Pinterest|i-pinterest;Roblox|i-roblox;Humble Bundle|i-humble;Metacritic|i-metacritic;IGN|i-ign;Windows|i-windows;PC|i-windows;Nintendo|i-nintendo;Nintendo Switch|i-nintendo;Europe|r-eur;أوروبا|r-eur;European Union|r-eu;EU|r-eu;الاتحاد الأوروبي|r-eu;Middle East|r-me;الشرق الأوسط|r-me;MENA|r-mena;GCC|r-gcc;Gulf|r-gcc;Gulf countries|r-gcc;الخليج|r-gcc;دول الخليج|r-gcc;الخليج العربي|r-gcc;Arab World|r-arab;Arab world|r-arab;Arab countries|r-arab;العالم العربي|r-arab;الدول العربية|r-arab;Africa|r-af;أفريقيا|r-af;إفريقيا|r-af;North America|r-na;أمريكا الشمالية|r-na;South America|r-sa;أمريكا الجنوبية|r-sa;Latin America|r-latam;LATAM|r-latam;أمريكا اللاتينية|r-latam;Americas|r-am;the Americas|r-am;Asia|r-as;آسيا|r-as;East Asia|r-eas;شرق آسيا|r-eas;Southeast Asia|r-sea;South East Asia|r-sea;ASEAN|r-sea;جنوب شرق آسيا|r-sea;APAC|r-apac;Asia Pacific|r-apac;Asia-Pacific|r-apac;Oceania|r-oc;أوقيانوسيا|r-oc;Worldwide|r-world;Rest of World|r-world;Rest of the World|r-world;ROW|r-world;South Georgia and the South Sandwich Islands|gs;جورجيا الجنوبية وجزر ساندويتش الجنوبية|gs;سانت هيلينا وأسينشين وتريستان دا كونا|sh;United States Minor Outlying Islands|um;Heard Island and McDonald Islands|hm;Democratic Republic of the Congo|cd;Lao People\'s Democratic Republic|la;Saint Vincent and the Grenadines|vc;Bonaire, Sint Eustatius and Saba|bq;Micronesia, Federated States of|fm;The Republic of North Macedonia|mk;British Indian Ocean Territory|io;أراض فرنسية جنوبية وأنتارتيكية|tf;Holy See (Vatican City State)|va;إقليم المحيط الهندي البريطاني|io;Netherlands (Kingdom of the)|nl;Falkland Islands (Malvinas)|fk;French Southern Territories|tf;United Republic of Tanzania|tz;جمهورية الكونغو الديمقراطية|cd;سانت مارتن (الجزء الهولندي)|sx;People\'s Republic of China|cn;Saint Martin (French part)|mf;سانت مارتن (الجزء الفرنسي)|mf;Saint Pierre and Miquelon|pm;Taiwan, Province of China|tw;Sint Maarten (Dutch part)|sx;جزيرة هيرد وجزر ماكدونالد|hm;ولايات ميكرونيسيا المتحدة|fm;الجزر الكاريبية الهولندية|bq;Central African Republic|cf;Islamic Republic of Iran|ir;Northern Mariana Islands|mp;Turks and Caicos Islands|tc;United States of America|us;الإمارات العربية المتحدة|ae;المملكة العربية السعودية|sa;Cocos (Keeling) Islands|cc;Virgin Islands, British|vg;القارة القطبية الجنوبية|aq;سانت فينسنت والغرينادين|vc;Bosnia and Herzegovina|ba;Republic of The Gambia|gm;Svalbard and Jan Mayen|sj;جمهورية أفريقيا الوسطى|cf;جزر العذراء البريطانية|vg;Republic of the Congo|cg;Saint Kitts and Nevis|kn;Sao Tome and Principe|st;جزر العذراء الأمريكية|vi;Moldova, Republic of|md;Syrian Arab Republic|sy;United Arab Emirates|ae;Virgin Islands, U.S.|vi;جزر ماريانا الشمالية|mp;جزر الولايات المتحدة|um;Antigua and Barbuda|ag;Trinidad and Tobago|tt;جمهورية الدومينيكان|do;بابوا غينيا الجديدة|pg;Dominican Republic|do;Korea, Republic of|kr;State of Palestine|ps;Russian Federation|ru;سفالبارد ويان ماين|sj;Brunei Darussalam|bn;Equatorial Guinea|gq;Republic of Korea|kr;Wallis and Futuna|wf;جزيرة عيد الميلاد|cx;بولينزيا الفرنسية|pf;كاليدونيا الجديدة|nc;ساو تومي وبرينسيب|st;جزر توركس وكايكوس|tc;Christmas Island|cx;French Polynesia|pf;Marshall Islands|mh;Papua New Guinea|pg;Pitcairn Islands|pn;Saint Barthélemy|bl;أنتيغوا وباربودا|ag;غينيا الاستوائية|gq;مقدونيا الشمالية|mk;سانت كيتس ونيفيس|kn;سان بيير وميكلون|pm;ترينيداد وتوباغو|tt;الولايات المتحدة|us;The Netherlands|nl;North Macedonia|mk;Solomon Islands|sb;ساموا الأمريكية|as;البوسنة والهرسك|ba;جمهورية الكونغو|cg;غويانا الفرنسية|gf;المملكة المتحدة|gb;الصحراء الغربية|eh;American Samoa|as;Cayman Islands|ky;Czech Republic|cz;Norfolk Island|nf;United Kingdom|gb;Western Sahara|eh;جمهورية التشيك|cz;كوريا الشمالية|kp;كوريا الجنوبية|kr;Bouvet Island|bv;Cote d\'Ivoire|ci;Côte d\'Ivoire|ci;Faroe Islands|fo;French Guiana|gf;Guinea-Bissau|gw;Liechtenstein|li;New Caledonia|nc;Great Britain|gb;United States|us;Åland Islands|ax;Aland Islands|ax;روسيا البيضاء|by;جزيرة نورفولك|nf;تيمور الشرقية|tl;Burkina Faso|bf;Cook Islands|ck;Saint Helena|sh;Saudi Arabia|sa;Sierra Leone|sl;South Africa|za;Turkmenistan|tm;بوركينا فاسو|bf;الرأس الأخضر|cv;جزر المالديف|mv;جنوب أفريقيا|za;والس وفوتونا|wf;الجبل الأسود|me;سان بارتيلمي|bl;جنوب السودان|ss;Afghanistan|af;Ivory Coast|ci;El Salvador|sv;North Korea|kp;South Korea|kr;Netherlands|nl;New Zealand|nz;Philippines|ph;Puerto Rico|pr;Saint Lucia|lc;Switzerland|ch;Timor-Leste|tl;Isle of Man|im;South Sudan|ss;جزيرة بوفيه|bv;جزر فوكلاند|fk;غينيا بيساو|gw;جزر بيتكيرن|pn;Antarctica|aq;Azerbaijan|az;Bangladesh|bd;Cape Verde|cv;Costa Rica|cr;The Gambia|gm;Guadeloupe|gp;Kazakhstan|kz;Kyrgyzstan|kg;Luxembourg|lu;Madagascar|mg;Martinique|mq;Mauritania|mr;Montserrat|ms;Mozambique|mz;San Marino|sm;Seychelles|sc;Tajikistan|tj;Uzbekistan|uz;Montenegro|me;جزر كايمان|ky;ساحل العاج|ci;قيرغيزستان|kg;ليختنشتاين|li;جزر مارشال|mh;لا ريونيون|re;سانت لوسيا|lc;سان مارينو|sm;جزر سليمان|sb;تركمانستان|tm;الأوروغواي|uy;جزر أولاند|ax;Argentina|ar;Australia|au;Gibraltar|gi;Greenland|gl;Guatemala|gt;Hong Kong|hk;Indonesia|id;Lithuania|lt;Mauritius|mu;Nicaragua|ni;Palestine|ps;Singapore|sg;Sri Lanka|lk;Venezuela|ve;أفغانستان|af;الأرجنتين|ar;الكاميرون|cm;جزر كوكوس|cc;جزر القمر|km;كوستاريكا|cr;الإكوادور|ec;السلفادور|sv;غواتيمالا|gt;الفاتيكان|va;هونغ كونغ|hk;إندونيسيا|id;كازاخستان|kz;لوكسمبورغ|lu;موريتانيا|mr;نيوزيلندا|nz;نيكاراغوا|ni;بورتوريكو|pr;سوازيلاند|sz;طاجيكستان|tj;أوزبكستان|uz;جزيرة مان|im;اندونيسيا|id;Anguilla|ai;Barbados|bb;Botswana|bw;Bulgaria|bg;Cambodia|kh;Cameroon|cm;Colombia|co;Djibouti|dj;Dominica|dm;Ethiopia|et;Honduras|hn;Kiribati|ki;Malaysia|my;Maldives|mv;Mongolia|mn;Pakistan|pk;Paraguay|py;Pitcairn|pn;Portugal|pt;Slovakia|sk;Slovenia|si;Suriname|sr;Eswatini|sz;Tanzania|tz;Thailand|th;Zimbabwe|zw;Guernsey|gg;أستراليا|au;أذربيجان|az;بنغلاديش|bd;باربادوس|bb;بوتسوانا|bw;البرازيل|br;كولومبيا|co;الدنمارك|dk;دومينيكا|dm;جزر فارو|fo;جبل طارق|gi;جرينلاند|gl;كيريباتي|ki;ليتوانيا|lt;مارتينيك|mq;موريشيوس|mu;مونتسرات|ms;باراغواي|py;البرتغال|pt;السعودية|sa;سيراليون|sl;سنغافورة|sg;سلوفاكيا|sk;سلوفينيا|si;سريلانكا|lk;تانزانيا|tz;أوكرانيا|ua;زيمبابوي|zw;Emirates|ae;Scotland|gb-sct;الإمارات|ae;الامارات|ae;بريطانيا|gb;استراليا|au;Albania|al;Algeria|dz;Andorra|ad;Armenia|am;Austria|at;Bahamas|bs;Bahrain|bh;Belarus|by;Belgium|be;Bermuda|bm;Bolivia|bo;Burundi|bi;Comoros|km;Croatia|hr;Czechia|cz;Denmark|dk;Ecuador|ec;Eritrea|er;Estonia|ee;Finland|fi;Georgia|ge;Germany|de;Grenada|gd;Hungary|hu;Iceland|is;Ireland|ie;Jamaica|jm;Lebanon|lb;Lesotho|ls;Liberia|lr;Mayotte|yt;Morocco|ma;Myanmar|mm;Namibia|na;Nigeria|ng;Reunion|re;Romania|ro;Senegal|sn;Somalia|so;Tokelau|tk;Tunisia|tn;Türkiye|tr;Ukraine|ua;Uruguay|uy;Vanuatu|vu;Vietnam|vn;Curaçao|cw;ألبانيا|al;الجزائر|dz;أنغويلا|ai;أرمينيا|am;باهاماس|bs;البحرين|bh;بوليفيا|bo;بلغاريا|bg;بوروندي|bi;كمبوديا|kh;جزر كوك|ck;كرواتيا|hr;إريتريا|er;إستونيا|ee;إثيوبيا|et;الغابون|ga;ألمانيا|de;اليونان|gr;غرينادا|gd;غوادلوب|gp;هندوراس|hn;آيسلندا|is;أيرلندا|ie;إسرائيل|il;إيطاليا|it;جامايكا|jm;اليابان|jp;ليبيريا|lr;ماليزيا|my;المكسيك|mx;مولدوفا|md;منغوليا|mn;موزمبيق|mz;ناميبيا|na;نيجيريا|ng;النرويج|no;باكستان|pk;الفلبين|ph;رومانيا|ro;السنغال|sn;الصومال|so;إسبانيا|es;السودان|sd;سورينام|sr;تايلاند|th;توكيلاو|tk;فانواتو|vu;فنزويلا|ve;كوراساو|cw;Holland|nl;Britain|gb;England|gb-eng;Moldova|md;المانيا|de;ايطاليا|it;اسبانيا|es;Angola|ao;Belize|bz;Bhutan|bt;Brazil|br;Canada|ca;Cyprus|cy;France|fr;Gambia|gm;Greece|gr;Guinea|gn;Guyana|gy;Israel|il;Jordan|jo;Kuwait|kw;Latvia|lv;Malawi|mw;Mexico|mx;Monaco|mc;Norway|no;Panama|pa;Poland|pl;Russia|ru;Rwanda|rw;Sweden|se;Taiwan|tw;Turkey|tr;Tuvalu|tv;Uganda|ug;U.S.A.|us;Zambia|zm;Jersey|je;Serbia|rs;Kosovo|xk;أندورا|ad;أنغولا|ao;النمسا|at;بلجيكا|be;برمودا|bm;بروناي|bn;جيبوتي|dj;فنلندا|fi;غامبيا|gm;جورجيا|ge;العراق|iq;الأردن|jo;الكويت|kw;لاتفيا|lv;ليسوتو|ls;مدغشقر|mg;مالاوي|mw;موناكو|mc;المغرب|ma;هولندا|nl;النيجر|ne;فلسطين|ps;بولندا|pl;رواندا|rw;السويد|se;سويسرا|ch;تايوان|tw;توفالو|tv;أوغندا|ug;فيتنام|vn;زامبيا|zm;غيرنزي|gg;كوسوفو|xk;أمريكا|us;امريكا|us;الاردن|jo;Aruba|aw;Benin|bj;Chile|cl;China|cn;Congo|cg;Egypt|eg;Gabon|ga;Ghana|gh;Haiti|ht;India|in;Italy|it;Japan|jp;Kenya|ke;Libya|ly;Macao|mo;Malta|mt;Nauru|nr;Nepal|np;Niger|ne;Palau|pw;Qatar|qa;Samoa|ws;Spain|es;Sudan|sd;Tonga|to;Yemen|ye;أروبا|aw;بوتان|bt;تشيلي|cl;الصين|cn;فرنسا|fr;غينيا|gn;غيانا|gy;هايتي|ht;المجر|hu;الهند|in;إيران|ir;كينيا|ke;لبنان|lb;ليبيا|ly;ماكاو|mo;مالطا|mt;مايوت|yt;بورما|mm;ناورو|nr;نيبال|np;نييوي|nu;بالاو|pw;روسيا|ru;ساموا|ws;سوريا|sy;تونغا|to;تركيا|tr;اليمن|ye;جيرزي|je;صربيا|rs;Saudi|sa;Korea|kr;Syria|sy;Wales|gb-wls;Macau|mo;عُمان|om;ايران|ir;كوريا|kr;Chad|td;Cuba|cu;Fiji|fj;Guam|gu;Iran|ir;Iraq|iq;Mali|ml;Niue|nu;Oman|om;Peru|pe;Togo|tg;بليز|bz;بنين|bj;كندا|ca;تشاد|td;كوبا|cu;قبرص|cy;فيجي|fj;غانا|gh;غوام|gu;لاوس|la;مالي|ml;عمان|om;بنما|pa;بيرو|pe;سيشل|sc;توغو|tg;تونس|tn;Laos|la;UAE|ae;USA|us;مصر|eg;قطر|qa;KSA|sa;UK|gb';
 let CC_MAP = null;
 function ccMap() { if (CC_MAP) return CC_MAP; CC_MAP = new Map(); CC_RAW.split(';').forEach(p => { const i = p.lastIndexOf('|'); if (i > 0) { const n = p.slice(0, i); CC_MAP.set(n.toLowerCase(), [n, p.slice(i + 1)]); } }); return CC_MAP; }
 // the code for a country name, or '' (English names need a capital first letter, short ones like UAE all capitals, so "turkey" or "us" stay plain words)
@@ -5690,7 +5716,65 @@ const CC_ICO = {"i-date":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 
 const ccIcoUrl = cc => CC_REGU[cc] || (cc === 'i-neom' ? (CC_REGU[cc] = neomUrl()) : 0) || (CC_REGU[cc] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(CC_ICO[cc] || ''));
 const ccUrl = cc => /^[im]-/.test(cc) ? ccIcoUrl(cc) : /^r-/.test(cc) ? ccRegUrl(cc) : `https://cdn.jsdelivr.net/npm/flag-icons@7.9.0/flags/4x3/${cc}.svg`;
 const ccEmoji = cc => /^[im]-/.test(cc) ? '' : cc === 'r-eu' ? '🇪🇺' : /^r-(na|sa|latam|am)$/.test(cc) ? '🌎' : /^r-(as|eas|sea|apac|oc)$/.test(cc) ? '🌏' : /^r-/.test(cc) ? '🌍' : /^[a-z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc.toUpperCase()].map(c => 0x1F1E6 + c.charCodeAt(0) - 65)) : '🏳️';
-function countryChipHtml(cc, name) { return `<span class="cchip" data-cc="${esc(cc)}" contenteditable="false"><img class="cfl" src="${ccUrl(cc)}" alt="" draggable="false">${esc(name)}</span>`; }
+// ---- money: an amount with its currency is one block (coloured sign, number, grey K), and hovering it shows the other currency.
+// The words you typed stay underneath the sign, so search, copy, export and Notion still read "SAR 45,000". A code alone (SAR) shows just its sign.
+const MON = { SAR: ['\u20C1', 'Saudi riyal'], USD: ['$', 'US dollar'], EUR: ['€', 'Euro'], GBP: ['£', 'British pound'], JPY: ['¥', 'Japanese yen'], INR: ['₹', 'Indian rupee'], KRW: ['₩', 'Korean won'] };
+const SAR_USD = 3.75;   // the riyal is fixed to the dollar, so no live rate is needed
+const monKey = w => { const x = String(w || '').trim(), u = x.toUpperCase(); if (MON[u]) return u; if (u === 'US$') return 'USD'; const by = Object.keys(MON).find(k => MON[k][0] === x); return by || (/^(sr|riyals?|rials?|ريال|ر\.?س\.?)$/i.test(x) ? 'SAR' : /^(dollars?|دولار)$/i.test(x) ? 'USD' : /^(euros?|يورو)$/i.test(x) ? 'EUR' : ''); };
+const MN_N = '[\\d٠-٩]+(?:[,٬][\\d٠-٩]+)*(?:[.٫][\\d٠-٩]+)?', MN_K = '(?:\\s?(?:[KkMmBb]|[Bb]n|[Tt]housand|[Mm]illion|[Bb]illion|ألف|الف|مليون|مليار)(?![A-Za-z\\u0600-\\u06FF]))?';
+const MN_C = 'US\\$|SAR|SR|USD|EUR|GBP|JPY|INR|KRW|[$€£¥₹₩\\u20C1]', MN_W = '[Rr]iyals?|[Rr]ials?|[Dd]ollars?|[Ee]uros?|ريال|دولار|يورو|ر\\.س\\.?', MN_END = '(?![A-Za-z\\u0600-\\u06FF\\d٠-٩]|[.,]\\d)';
+const MN_A = `(?<![A-Za-z_&\\u0600-\\u06FF])(${MN_C})(\\s?)(${MN_N})(${MN_K})${MN_END}`, MN_B = `(?<![A-Za-z_&#\\d٠-٩.,/])(${MN_N})(${MN_K})(\\s?)(${MN_C}|${MN_W})(?![A-Za-z\\u0600-\\u06FF\\d$_-])`;
+// a count with its word (5,000 wishlists, 12K players) is one block too: icon, number, grey K, word
+const MT_W = [['wish ?lists?', 'm-star'], ['players?|gamers?', 'm-gamepad'], ['followers?|subscribers?|members?', 'm-group'], ['users?|customers?', 'm-users'], ['downloads?|installs?', 'm-download'], ['views?|impressions?', 'm-eye'], ['likes?', 'm-like'], ['orders?|purchases?|sales', 'm-cart'], ['reviews?|ratings?', 'm-star'], ['clicks?', 'm-click'], ['sign ?ups?|registrations?', 'm-userplus'], ['hours?', 'm-clock'], ['messages?|comments?', 'm-msg'], ['shares?', 'm-share'], ['visits?|visitors?', 'm-world'], ['events?', 'm-cal'], ['goals?|targets?', 'm-target'], ['tickets?', 'm-ticket'], ['videos?|trailers?', 'm-video'], ['e-?mails?', 'i-email'], ['demos?|playtests?', 'm-flask'], ['updates?', 'm-update'], ['meetings?', 'm-pres']];
+const MT_ANY = MT_W.map(x => x[0]).join('|').replace(/(^|\|)([a-z])/g, (m, a, c) => `${a}[${c}${c.toUpperCase()}]`);
+const MT_A = `(?<![A-Za-z_&#\\d٠-٩.,/$€£¥₹₩\\u20C1-])(?!20[12]\\d\\s)(${MN_N})(${MN_K})\\s(${MT_ANY})(?![A-Za-z\\d_-])`, MT_FULL = new RegExp(`^${MT_A}$`);
+function metricHtml(tok) {
+  const m = MT_FULL.exec(tok); if (!m) return ''; const hit = MT_W.find(x => new RegExp('^(?:' + x[0] + ')$', 'i').test(m[3])); if (!hit) return '';
+  return `<span class="cchip metric" data-cc="m-metric" contenteditable="false"><img class="cfl" src="${ccUrl(hit[1])}" alt="" draggable="false"><span class="mn">${esc(m[1])}</span>${m[2] ? `<span class="mk">${esc(m[2])}</span>` : ''} ${esc(m[3])}</span>`;
+}
+const monBox = t => MON[t] ? curHtml(t) : moneyHtml(t) || metricHtml(t);
+const MN_RX = new RegExp(`\\S*:\\/\\/\\S*|${MN_A}|${MN_B}|${MT_A}|(?<![A-Za-z_&-])(?:SAR|USD|EUR|GBP|JPY|INR|KRW)(?![A-Za-z_-])`, 'g'), MN_FULL = new RegExp(`^(?:${MN_A}|${MN_B})$`);
+function monNum(n, k) {
+  const v = parseFloat(String(n).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,٬]/g, '').replace('٫', '.')), q = String(k || '').trim().toLowerCase();
+  return v * (/^(k|thousand|ألف|الف)$/.test(q) ? 1e3 : /^(m|million|مليون)$/.test(q) ? 1e6 : /^(b|bn|billion|مليار)$/.test(q) ? 1e9 : 1);
+}
+function monTip(key, v) {   // what hovering shows
+  if (key !== 'SAR' && key !== 'USD') return MON[key][1];
+  const x = key === 'SAR' ? v / SAR_USD : v * SAR_USD, r = x < 1000 ? Math.round(x * 100) / 100 : Math.round(x), sg = key === 'SAR' ? '$' : '\u20C1 ';
+  return (Math.abs(r - x) > 1e-6 ? '≈ ' : '') + sg + r.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(r) ? 0 : 2 });
+}
+function moneyHtml(tok) {
+  const m = MN_FULL.exec(tok); if (!m) return '';
+  const pre = !!m[1], cur = pre ? m[1] : m[8], key = monKey(cur); if (!key) return '';
+  const num = pre ? m[3] : m[5], k = (pre ? m[4] : m[6]) || '', gap = (pre ? m[2] : m[7]) || '';
+  const sg = `<span class="ms" data-s="${MON[key][0]}"><span class="sw">${esc(cur)}</span></span>`, nb = `<span class="mn">${esc(num)}</span>${k ? `<span class="mk">${esc(k)}</span>` : ''}`, gp = gap ? `<span class="mg"> </span>` : '';
+  return `<span class="cchip money c-${key.toLowerCase()}" data-cc="m-money" data-tip="${esc(monTip(key, monNum(num, k)))}" contenteditable="false" dir="auto">${pre ? sg + gp + nb : nb + gp + sg}</span>`;
+}
+const curOf = cc => { const k = String(cc || '').slice(2).toUpperCase(); return /^m-/.test(cc) && MON[k] ? k : ''; };
+const curHtml = k => `<span class="cchip cur c-${k.toLowerCase()}" data-cc="m-${k.toLowerCase()}" contenteditable="false" title="${MON[k][1]}"><span class="ms" data-s="${MON[k][0]}"><span class="sw">${k}</span></span></span>`;
+const monUnbox = h => { if (!/class="cchip (?:money|cur|metric)[ "]/.test(h)) return h; const d = document.createElement('div'); d.innerHTML = h; d.querySelectorAll('.cchip.money,.cchip.cur,.cchip.metric').forEach(c => c.replaceWith(c.textContent)); return d.innerHTML; };
+// typed and followed by a space: the amount becomes its block. It also joins what came just before it: [SAR] 45,000 and [$2] million
+function autoMoney(ed) {
+  const sel = window.getSelection(); if (!sel || !sel.rangeCount) return false;
+  const n = sel.focusNode, o = sel.focusOffset; if (!n || n.nodeType !== 3 || !ed.contains(n) || o < 2) return false;
+  if (n.parentNode && n.parentNode.closest && n.parentNode.closest('a,code,.lchip,.dchip,.cchip,.tlink,.mention')) return false;
+  const before = n.data.slice(0, o - 1).replace(/[\u200b\u2060]/g, ' ').replace(/\u00a0/g, ' '), pv = n.previousSibling, P = pv && pv.classList && (pv.classList.contains('money') || pv.classList.contains('cur')) ? pv.textContent : '';
+  const full = P + before, tail = /[.,،;:!?)\]"'»]*$/.exec(full)[0].length, end = full.length - tail; let hit = null, m; MN_RX.lastIndex = 0;
+  while ((m = MN_RX.exec(full))) if (m.index + m[0].length === end && !/:\/\//.test(m[0])) hit = m;
+  if (!hit || end <= P.length || (hit.index < P.length && hit.index > 0)) return false;
+  const html = monBox(hit[0]); if (!html) return false;
+  const r = document.createRange(); r.setStart(n, Math.max(0, hit.index - P.length)); r.setEnd(n, end - P.length); r.deleteContents(); if (P && hit.index === 0) pv.remove();
+  const tmp = document.createElement('span'); tmp.innerHTML = html; const chip = tmp.firstElementChild; r.insertNode(chip); chip.classList.add('pop'); setTimeout(() => chip.classList.remove('pop'), 400);
+  const af = chip.nextSibling, cr = document.createRange(); if (af && af.nodeType === 3 && af.data.length) cr.setStart(af, Math.min(af.data.length, tail + 1)); else cr.setStartAfter(chip);
+  cr.collapse(true); sel.removeAllRanges(); sel.addRange(cr); return true;
+}
+// click an amount to change it: it opens as plain text and closes into its block again
+document.addEventListener('click', e => {
+  const c = e.target.closest && e.target.closest('#obx-doc .cchip.money, #obx-doc .cchip.cur, #obx-doc .cchip.metric'); if (!c || !byId('obx-doc').isContentEditable) return;
+  e.preventDefault(); const t = document.createTextNode(c.textContent); c.replaceWith(t);
+  const r = document.createRange(), sel = window.getSelection(); r.setStart(t, t.data.length); r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
+}, true);
+function countryChipHtml(cc, name) { if (cc === 'm-money') return moneyHtml(name) || esc(name); if (cc === 'm-metric') return metricHtml(name) || esc(name); if (curOf(cc)) return curHtml(curOf(cc)); return `<span class="cchip" data-cc="${esc(cc)}" contenteditable="false"><img class="cfl" src="${ccUrl(cc)}" alt="" draggable="false">${esc(name)}</span>`; }
 // typing a country name and a space turns it into the name with its flag in front
 function autoCountryChip(ed) {
   const sel = window.getSelection(); if (!sel || !sel.rangeCount) return;
@@ -5711,7 +5795,7 @@ function autoCountryChip(ed) {
     cr.collapse(true); sel.removeAllRanges(); sel.addRange(cr); return;
   }
 }
-window.__obxCountry = t => ccOf(t);
+window.__obxCountry = t => ccOf(t); window.__obxBoxify = t => boxify(t);
 
 function datePicker(b, range, chip) {
   closeDatePicker(); DOC.hold = Date.now();
@@ -5733,13 +5817,14 @@ function datePicker(b, range, chip) {
   requestAnimationFrame(() => m.classList.add('in'));
   const ed = () => document.querySelector(`#obx-doc .obx-pb[data-b="${CSS.escape(b.id)}"] .tx`);
   const save = el => { const blk = DOC.data && DOC.data.b[b.id]; if (!blk || !el) return; if (el.classList.contains('cell')) blk.rows[+el.dataset.r][+el.dataset.c] = cleanHtml(el.innerHTML); else blk.t = cleanHtml(el.innerHTML); touch(blk.id); };
-  const put = d => {
+  const put = (d, typed) => {
+    const w = typed && new RegExp('^(?:' + DT_ANY + ')$', 'i').test(typed.trim()) ? typed.trim() : '';
     closeDatePicker(); if (!DOC.data || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
-    if (chip && chip.isConnected) { const tmp = document.createElement('div'); tmp.innerHTML = dateChipHtml(d); const nc = tmp.firstChild; chip.replaceWith(nc); save(edOf ? edOf(nc) : ed()); nc.classList.add('pop'); setTimeout(() => nc.classList.remove('pop'), 400); return; }
+    if (chip && chip.isConnected) { const tmp = document.createElement('div'); tmp.innerHTML = dateChipHtml(d, w); const nc = tmp.firstChild; chip.replaceWith(nc); save(edOf ? edOf(nc) : ed()); nc.classList.add('pop'); setTimeout(() => nc.classList.remove('pop'), 400); return; }
     const e = ed(); if (!e) return;
     let rr = range && e.contains(range.startContainer) ? range : null;
     if (!rr) { rr = document.createRange(); rr.selectNodeContents(e); rr.collapse(false); }
-    const tmp = document.createElement('div'); tmp.innerHTML = dateChipHtml(d);
+    const tmp = document.createElement('div'); tmp.innerHTML = dateChipHtml(d, w);
     const nc = tmp.firstChild, sp = document.createTextNode('\u00a0');
     rr.deleteContents(); rr.insertNode(sp); rr.insertNode(nc);
     save(e); nc.classList.add('pop'); setTimeout(() => nc.classList.remove('pop'), 400);
@@ -5752,8 +5837,8 @@ function datePicker(b, range, chip) {
     if (!d) { out.className = 'dpr bad'; out.innerHTML = '<i class="ti ti-help-circle"></i>Not sure which day that is'; return d; }
     const L = dateLabel(d); out.className = 'dpr s-' + L.s; out.innerHTML = `<i class="ti ti-calendar-event"></i><b>${esc(L.left)}</b><span>${esc(L.date)}</span><em>Enter to add</em>`; return d; };
   tx.addEventListener('input', show);
-  tx.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); const d = show(); if (d) put(d); } if (e.key === 'Escape') { e.preventDefault(); closeDatePicker(); } });
-  out.addEventListener('click', e => { e.stopPropagation(); const d = parseDateText(tx.value); if (d) put(d); });
+  tx.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); const d = show(); if (d) put(d, tx.value); } if (e.key === 'Escape') { e.preventDefault(); closeDatePicker(); } });
+  out.addEventListener('click', e => { e.stopPropagation(); const d = parseDateText(tx.value); if (d) put(d, tx.value); });
   setTimeout(() => { try { tx.focus({ preventScroll: true }); } catch (x) {} }, 30);
   const inp = m.querySelector('input[type=date]');
   inp.addEventListener('change', () => { if (inp.value) put(inp.value); });
@@ -7128,7 +7213,8 @@ function richToHtml(r) {
     if (x.g) return gapHtml(x.g);
     if (x.m) return mentionHtml(x.m, String(x.t || '').replace(/^@/, ''));
     if (x.tk) return taskChipHtml(x.tk, x.t);
-    if (x.dt) return dateChipHtml(x.dt);
+    if (x.dt) return dateChipHtml(x.dt, x.w);
+    if (x.cc === 'i-date') { const db = dateBoxHtml(x.t || ''); if (db) return db; }
     if (x.cc) return countryChipHtml(x.cc, x.t || '');
     if (x.pg) { const tk = taskByNotion(x.pg); if (tk) return taskChipHtml(tk.id, x.t); }
     if (x.h && /^https?:/.test(x.h) && !/\n/.test(x.t || '')) return linkChipHtml(x.h, x.t);
@@ -7150,7 +7236,7 @@ function htmlToRich(html) {
     if (tg === 'BR') { out.push(Object.assign({ t: '\n' }, f)); return; }
     if (n.classList && n.classList.contains('mention')) { out.push(Object.assign({ t: n.textContent || '@', m: n.dataset.m || '' }, f)); return; }
     if (n.classList && n.classList.contains('lchip')) { const nm = n.querySelector('.lnm'); out.push(Object.assign({}, f, { t: (nm && (nm.dataset.n || nm.textContent)) || n.dataset.h || 'Link', h: n.dataset.h || '' })); return; }
-    if (n.classList && n.classList.contains('dchip')) { out.push(Object.assign({}, f, { t: dateLabel(n.dataset.dt).date, dt: n.dataset.dt || '' })); return; }
+    if (n.classList && n.classList.contains('dchip')) { out.push(Object.assign({}, f, { t: dtWords(n), dt: n.dataset.dt || '' }, n.dataset.w ? { w: n.dataset.w } : {})); return; }
     if (n.classList && n.classList.contains('cchip')) { out.push(Object.assign({}, f, { t: n.textContent || '', cc: n.dataset.cc || '' })); return; }
     if (n.classList && n.classList.contains('tlink')) { out.push(Object.assign({ t: n.textContent || 'Task', tk: n.dataset.tk || '' }, f)); return; }
     if (n.classList && n.classList.contains('gap')) { out.push(Object.assign({ t: '  ', g: Math.max(1, Math.min(60, +n.dataset.col || 1)) }, f)); return; }
@@ -7327,7 +7413,7 @@ async function pushNotion(id) {
   DOC.pushing = true;
   try {
     const idToken = auth.currentUser && auth.currentUser.getIdToken ? await auth.currentUser.getIdToken() : '';
-    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(taskAsLine).map(b => ({ k: b.k === 'pagebreak' ? 'divider' : b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; delete o.m; delete o.dt; if (o.cc) { o.t = ccEmoji(o.cc) + ' ' + (o.t || ''); delete o.cc; } if (o.tk) { const tk = find(o.tk); if (tk && tk.notionId) o.pg = String(tk.notionId).replace(/-/g, ''); delete o.tk; } return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '', img: b.img || undefined, url: b.k === 'file' ? b.url || '' : undefined, name: b.k === 'file' ? b.name || '' : undefined })), doc: id }) });
+    const r = await fetch(AGENT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'setDoc', id: nid, idToken, blocks: trimBlocks(blocks).map(taskAsLine).map(b => ({ k: b.k === 'pagebreak' ? 'divider' : b.k, r: b.k === 'code' ? undefined : htmlToRich(b.t).map(x => { const o = Object.assign({}, x); if (!o.col && o.bg) o.col = o.bg; delete o.bg; delete o.g; delete o.m; delete o.dt; delete o.w; if (o.cc) { o.t = curOf(o.cc) || ((ccEmoji(o.cc) ? ccEmoji(o.cc) + ' ' : '') + (o.t || '')); delete o.cc; } if (o.tk) { const tk = find(o.tk); if (tk && tk.notionId) o.pg = String(tk.notionId).replace(/-/g, ''); delete o.tk; } return o; }), t: b.k === 'code' ? b.t : plainOf(b.t), x: b.x ? 1 : 0, d: b.d || 0, rows: b.rows ? b.rows.map(row => row.map(c => htmlToRich(c))) : undefined, hdr: b.hdr ? 1 : 0, em: b.em || '', lang: b.lang || '', lv: b.lv || 0, nid: b.k === 'raw' ? b.nid : '', img: b.img || undefined, url: b.k === 'file' ? b.url || '' : undefined, name: b.k === 'file' ? b.name || '' : undefined })), doc: id }) });
     const j = await r.json();
     if (j.ok) { await updateDoc(docRef(id), { notionSig: sig, notionAt: j.at || '', updatedAt: serverTimestamp(), updatedBy: st.me }).catch(() => {}); _content.delete(nid); pendingPush(id, false); if (DOC.id === id) docState('Synced to Notion', 'ok'); }
     else { pendingPush(id, true); console.warn('[OBX] notion push', j.error); }
@@ -7778,7 +7864,7 @@ function onDocInput(e) {
     for (const [re, k] of SHORT) if (re.test(txt)) { b.t = ''; if (k === 'to_do' && /x/i.test(txt)) b.x = true; setKind(b, k); focusBlock(b.id, 'start'); return; }
     if (/^---$/.test(txt)) { b.t = ''; setKind(b, 'divider'); const nx = DOC.data.b[DOC.data.order[idx(b.id) + 1]]; let to = nx && nx.k === 'paragraph' && !plainOf(nx.t) ? nx : null; if (!to) { to = newBlock('paragraph'); insertAfter(b.id, to); renderDoc(); } focusBlock(to.id, 'start'); return; }
   }
-  if (e.inputType === 'insertText' && /^[\s\u00a0]$/.test(e.data || '')) { autoDateChip(ed); autoCountryChip(ed); }   // a date typed in the text becomes a date button by itself, like a link; a country gets its flag
+  if (e.inputType === 'insertText' && /^[\s\u00a0]$/.test(e.data || '')) { autoDateChip(ed); if (!autoMoney(ed)) autoCountryChip(ed); }   // a date typed in the text becomes a date button by itself, like a link; a country gets its flag
   b.t = cleanHtml(ed.innerHTML);
   if (!ed.textContent && ed.innerHTML) ed.innerHTML = '';   // keep the "empty line" hint working
   touch(b.id);
@@ -9357,7 +9443,7 @@ const BAR5D = ['#D63A72', '#13B877', '#D89A12', '#1FA7CC', '#7E45C4'];   // the 
 const CO = { legal: 'OFF BOX Studios', legalAr: 'شركة أوف بوكس لتطوير الألعاب الإلكترونية', cr: '7051517493', vat: '314200648200003', address: '2962 Abi Muhammad Al Khazraji St, Tuwaiq Dist, Riyadh 14927, Saudi Arabia', email: 'offbox.team@gmail.com' };
 function expEsc(s) { return esc(String(s == null ? '' : s)); }
 // in exported files a date box is just its date (bold), no icon, no "days left": that only means something on the live page
-function expDates(html) { if (!html || html.indexOf('dchip') < 0) return html; const d = document.createElement('div'); d.innerHTML = html; d.querySelectorAll('.dchip').forEach(c => { const b = document.createElement('b'); b.className = 'dchip'; b.textContent = dateLabel(c.dataset.dt).date; c.replaceWith(b); }); return d.innerHTML; }
+function expDates(html) { if (!html || html.indexOf('dchip') < 0) return html; const d = document.createElement('div'); d.innerHTML = html; d.querySelectorAll('.dchip').forEach(c => { const b = document.createElement('b'); b.className = 'dchip'; b.textContent = dtWords(c); c.replaceWith(b); }); return d.innerHTML; }
 async function expBlocksHTML(list) {
   const nums = numbers(list); let out = '', open = '';
   const close = () => { if (open) { out += `</${open}>`; open = ''; } };
@@ -11680,4 +11766,28 @@ document.addEventListener('click', e => {   // crumbs outside the task rows too 
 }, true);
 
 
-{ const _rdc = renderDoc; renderDoc = function (...a) { const r = _rdc.apply(this, a); try { dchipPaint(byId('obx-doc')); } catch (e) {} return r; }; }
+// ---- quotes: words between "double quotes", “curly” or «Arabic» ones are shown in their own colour, in italics. Only how it looks: the text itself is not changed ----
+const QT_RX = /(^|[\s\u200b([{،,:;.\/-])(["“”„«])(?=[^\s"“”«»])([^"“”„«»\n]{0,400}[^\s"“”„«»])(["”“»])(?![A-Za-z\d\u0600-\u06FF"])/g;
+function quoteEl(ed) {
+  const sel = window.getSelection(), fn = sel && sel.focusNode, fo = sel && sel.focusOffset, had = fn && fn.nodeType === 3 && ed.contains(fn); let ch = false;
+  ed.querySelectorAll('.qt').forEach(q => { if (/^["“”„«][^\s"“”„«»][^"“”„«»]*["”“»]$/.test(q.textContent)) return; while (q.firstChild) q.parentNode.insertBefore(q.firstChild, q); q.remove(); ch = true; });
+  if (/["“”„«]/.test(ed.textContent)) {
+    const ns = []; let tx = ''; const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const n = w.currentNode; ns.push([n, tx.length]); tx += n.parentNode.closest('.qt,code') ? '\n'.repeat(n.data.length) : n.data; }
+    const at = (p, end) => { for (const [n, i] of ns) if (end ? p > i && p <= i + n.data.length : p >= i && p < i + n.data.length) return [n, p - i]; return null; };
+    const hits = []; let m; QT_RX.lastIndex = 0; while ((m = QT_RX.exec(tx))) hits.push([m.index + m[1].length, m.index + m[0].length]);
+    const cp = had ? (ns.find(x => x[0] === fn) || [0, -1])[1] + fo : -1;
+    hits.reverse().forEach(([a, z]) => { const A = at(a), Z = at(z, true); if (!A || !Z) return; const r = document.createRange(); r.setStart(A[0], A[1]); r.setEnd(Z[0], Z[1]); const q = document.createElement('span'); q.className = 'qt' + (/[\u0600-\u06FF]/.test(r.toString()) ? ' ar' : ''); q.appendChild(r.extractContents()); r.insertNode(q); ch = true;
+      if (cp === z && !(q.nextSibling && q.nextSibling.nodeType === 3 && q.nextSibling.data)) q.after(document.createTextNode('\u200b')); });
+    if (hits.length && cp >= 0) {   // put the caret back where it was, and outside the quote when it was just closed
+      let left = cp, node = null, off = 0; const w2 = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+      while (w2.nextNode()) { const n = w2.currentNode; if (left < n.data.length || (left === n.data.length && !n.parentNode.closest('.qt'))) { node = n; off = left; break; } left -= n.data.length; }
+      if (node) { if (node.data[0] === '\u200b' && off === 0) off = 1; const r = document.createRange(); r.setStart(node, off); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); }
+      return;
+    }
+  }
+  if (ch && had && fn.isConnected && sel.focusNode !== fn) { const r = document.createRange(); r.setStart(fn, Math.min(fo, fn.data.length)); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); }
+}
+function quotePaint(root) { if (root) root.querySelectorAll('.tx,.cell').forEach(e => { if (/["“”„«]/.test(e.textContent) && !e.closest('.k-code')) quoteEl(e); }); }
+document.addEventListener('input', e => { try { const ed = curEd(); if (ed && !ed.closest('.k-code') && (/["“”„«»]/.test(e.data || '') || ed.querySelector('.qt'))) quoteEl(ed); } catch (x) {} });
+{ const _rb = renderBlockAt; renderBlockAt = function (id) { const r = _rb.apply(this, arguments); try { quotePaint(byId('obx-doc').querySelector(`.obx-pb[data-b="${CSS.escape(id)}"]`)); } catch (e) {} return r; }; }
+{ const _rdc = renderDoc; renderDoc = function (...a) { const r = _rdc.apply(this, a); try { dchipPaint(byId('obx-doc')); quotePaint(byId('obx-doc')); } catch (e) {} return r; }; }

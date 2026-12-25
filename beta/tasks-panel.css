@@ -6323,19 +6323,19 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-ntf .ntf.k-unblock, #obx-ntf .ntf.k-unblock:hover, #obx-ntf .ntf.k-unblock:focus-within { background: linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 50%), rgba(20,56,43,0.88) !important; border-color: #23664a !important; }
 #obx-ntf .ntf.k-block .ntf-r, #obx-ntf .ntf.k-unblock .ntf-r { background: rgba(0,0,0,0.28); }
 /* v687: date chips in pages. Same block style as task and link buttons; the colour tells how close it is (motion only when it's today or late = your move) */
-#obx-doc .dchip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px; margin: 0 1px; vertical-align: 1px; border-radius: 4px; cursor: pointer; user-select: none;
+:is(#obx-doc, #obx-iconlib) .dchip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px; margin: 0 1px; vertical-align: 1px; border-radius: 4px; cursor: pointer; user-select: none;
   border: 1px solid rgba(230,230,230,0.16); background: rgba(255,255,255,0.05); color: #E6E6E6; font: 600 12px/1 'IBM Plex Sans', system-ui, sans-serif; white-space: nowrap; transition: background .12s, border-color .12s, transform .12s; }
-#obx-doc .dchip:hover { background: rgba(255,255,255,0.1); border-color: rgba(230,230,230,0.3); }
-#obx-doc .dchip i { font-size: 13px; }
-#obx-doc .dchip .dd { font: 500 10.5px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.5); }
-#obx-doc .dchip.s-far i { color: #43D9FF; }
-#obx-doc .dchip.s-soon { border-color: rgba(255,184,0,0.45); background: rgba(255,184,0,0.08); } #obx-doc .dchip.s-soon i, #obx-doc .dchip.s-soon .dl { color: #FFB800; }
-#obx-doc .dchip.s-today { border-color: rgba(255,159,26,0.7); background: rgba(255,159,26,0.14); } #obx-doc .dchip.s-today i, #obx-doc .dchip.s-today .dl { color: #FF9F1A; }
-#obx-doc .dchip.s-late { border-color: rgba(255,77,106,0.7); background: rgba(255,77,106,0.13); } #obx-doc .dchip.s-late i, #obx-doc .dchip.s-late .dl { color: #FF4D6A; }
-#obx-doc .dchip.s-today i, #obx-doc .dchip.s-late i { animation: obxDchipTick 1.6s ease-in-out infinite; }
+:is(#obx-doc, #obx-iconlib) .dchip:hover { background: rgba(255,255,255,0.1); border-color: rgba(230,230,230,0.3); }
+:is(#obx-doc, #obx-iconlib) .dchip i { font-size: 13px; }
+:is(#obx-doc, #obx-iconlib) .dchip .dd { font: 500 10.5px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.5); }
+:is(#obx-doc, #obx-iconlib) .dchip.s-far i { color: #43D9FF; }
+:is(#obx-doc, #obx-iconlib) .dchip.s-soon { border-color: rgba(255,184,0,0.45); background: rgba(255,184,0,0.08); } :is(#obx-doc, #obx-iconlib) .dchip.s-soon i, :is(#obx-doc, #obx-iconlib) .dchip.s-soon .dl { color: #FFB800; }
+:is(#obx-doc, #obx-iconlib) .dchip.s-today { border-color: rgba(255,159,26,0.7); background: rgba(255,159,26,0.14); } :is(#obx-doc, #obx-iconlib) .dchip.s-today i, :is(#obx-doc, #obx-iconlib) .dchip.s-today .dl { color: #FF9F1A; }
+:is(#obx-doc, #obx-iconlib) .dchip.s-late { border-color: rgba(255,77,106,0.7); background: rgba(255,77,106,0.13); } :is(#obx-doc, #obx-iconlib) .dchip.s-late i, :is(#obx-doc, #obx-iconlib) .dchip.s-late .dl { color: #FF4D6A; }
+:is(#obx-doc, #obx-iconlib) .dchip.s-today i, :is(#obx-doc, #obx-iconlib) .dchip.s-late i { animation: obxDchipTick 1.6s ease-in-out infinite; }
 @keyframes obxDchipTick { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-#obx-doc .dchip.pop { transform: scale(1.08); }
-@media (prefers-reduced-motion: reduce) { #obx-doc .dchip i { animation: none !important; } }
+:is(#obx-doc, #obx-iconlib) .dchip.pop { transform: scale(1.08); }
+@media (prefers-reduced-motion: reduce) { :is(#obx-doc, #obx-iconlib) .dchip i { animation: none !important; } }
 /* the picker */
 #obx-dpick { position: fixed; z-index: 99999; width: 300px; padding: 10px; border-radius: 10px; color: #E6E6E6; opacity: 0; transform: translateY(-4px); transition: opacity .14s, transform .14s;
   background: rgba(22,23,26,0.96); border: 1px solid rgba(230,230,230,0.14); box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
@@ -6369,20 +6369,20 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-dpick { background: #17181b; }
 #obx-dpick .dpt { margin-top: 8px; }
 /* v692: a past date is not "late": it just says how long ago, in calm grey, no motion */
-#obx-doc .dchip.s-past { border-color: rgba(230,230,230,0.12); background: rgba(255,255,255,0.03); color: rgba(230,230,230,0.6); }
-#obx-doc .dchip.s-past i, #obx-doc .dchip.s-past .dl { color: rgba(230,230,230,0.55); animation: none; }
+:is(#obx-doc, #obx-iconlib) .dchip.s-past { border-color: rgba(230,230,230,0.12); background: rgba(255,255,255,0.03); color: rgba(230,230,230,0.6); }
+:is(#obx-doc, #obx-iconlib) .dchip.s-past i, :is(#obx-doc, #obx-iconlib) .dchip.s-past .dl { color: rgba(230,230,230,0.55); animation: none; }
 #obx-dpick .dpr.s-past { background: rgba(255,255,255,0.04); border-color: rgba(230,230,230,0.14); color: rgba(230,230,230,0.7); }
 #obx-dpick .dpo.s-past small { color: rgba(230,230,230,0.4); }
 /* v694: the date box shows just the date; how long ago / how many days left slides out when you point at it */
-#obx-doc .dchip .dd { order: 1; font: 600 12px 'IBM Plex Sans', system-ui, sans-serif; color: inherit; }
-#obx-doc .dchip .dl { order: 2; display: inline-block; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; margin-left: -5px; font: 500 10.5px 'IBM Plex Mono', monospace; transition: max-width .2s ease, opacity .15s ease, margin-left .2s ease; }
-#obx-doc .dchip:hover .dl { max-width: 120px; opacity: 1; margin-left: 0; }
-#obx-doc .dchip.s-soon .dd { color: #FFB800; } #obx-doc .dchip.s-today .dd { color: #FF9F1A; } #obx-doc .dchip.s-past .dd { color: rgba(230,230,230,0.6); }
+:is(#obx-doc, #obx-iconlib) .dchip .dd { order: 1; font: 600 12px 'IBM Plex Sans', system-ui, sans-serif; color: inherit; }
+:is(#obx-doc, #obx-iconlib) .dchip .dl { order: 2; display: inline-block; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; margin-left: -5px; font: 500 10.5px 'IBM Plex Mono', monospace; transition: max-width .2s ease, opacity .15s ease, margin-left .2s ease; }
+:is(#obx-doc, #obx-iconlib) .dchip:hover .dl { max-width: 120px; opacity: 1; margin-left: 0; }
+:is(#obx-doc, #obx-iconlib) .dchip.s-soon .dd { color: #FFB800; } :is(#obx-doc, #obx-iconlib) .dchip.s-today .dd { color: #FF9F1A; } :is(#obx-doc, #obx-iconlib) .dchip.s-past .dd { color: rgba(230,230,230,0.6); }
 /* v695: the "days left / ago" note floats above the box on hover, so the line never moves */
-#obx-doc .dchip { position: relative; }
-#obx-doc .dchip .dl { position: absolute; left: 50%; bottom: calc(100% + 6px); max-width: none; margin: 0; padding: 4px 8px; border-radius: 5px; transform: translate(-50%, 3px); opacity: 0; pointer-events: none;
+:is(#obx-doc, #obx-iconlib) .dchip { position: relative; }
+:is(#obx-doc, #obx-iconlib) .dchip .dl { position: absolute; left: 50%; bottom: calc(100% + 6px); max-width: none; margin: 0; padding: 4px 8px; border-radius: 5px; transform: translate(-50%, 3px); opacity: 0; pointer-events: none;
   background: #1f2024; border: 1px solid rgba(230,230,230,0.16); box-shadow: 0 8px 20px rgba(0,0,0,0.5); font: 600 11px 'IBM Plex Sans', system-ui, sans-serif; transition: opacity .14s ease, transform .14s ease; z-index: 5; }
-#obx-doc .dchip:hover .dl { max-width: none; margin: 0; opacity: 1; transform: translate(-50%, 0); }
+:is(#obx-doc, #obx-iconlib) .dchip:hover .dl { max-width: none; margin: 0; opacity: 1; transform: translate(-50%, 0); }
 
 /* v700: chart block in pages (bar, line, donut) */
 .obx-pb.k-chart::before { display: none; }
@@ -6655,16 +6655,42 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 #obx-tree-body > .obx-tn.v2 { content-visibility: auto; contain-intrinsic-size: auto 27px; }
 #obx-sec-todo .obx-sec-rows > .obx-row, #obx-sec-backlog .obx-sec-rows > .obx-row { content-visibility: auto; contain-intrinsic-size: auto 48px; }
 /* v746: names with a logo and dates sit in the same box; the words stay on their line */
-.cchip, #obx-doc .dchip { display: inline; vertical-align: baseline; box-sizing: border-box; height: auto; margin: 0 1px; padding: 1.5px 6px 1.5px 5px; border: 1px solid rgba(230,230,230,0.16); border-radius: 4px; background: rgba(255,255,255,0.05); font: inherit; font-weight: 500; line-height: inherit; white-space: nowrap; }
-#obx-doc .dchip .dd { font: inherit; }
-#obx-doc .dchip i { display: inline-block; font-size: 1.05em; line-height: 1; vertical-align: -0.1em; margin-right: 5px; }
+.cchip, :is(#obx-doc, #obx-iconlib) .dchip { display: inline; vertical-align: baseline; box-sizing: border-box; height: auto; margin: 0 1px; padding: 1.5px 6px 1.5px 5px; border: 1px solid rgba(230,230,230,0.16); border-radius: 4px; background: rgba(255,255,255,0.05); font: inherit; font-weight: 500; line-height: inherit; white-space: nowrap; }
+:is(#obx-doc, #obx-iconlib) .dchip .dd { font: inherit; }
+:is(#obx-doc, #obx-iconlib) .dchip i { display: inline-block; font-size: 1.05em; line-height: 1; vertical-align: -0.1em; margin-right: 5px; }
 /* v747: name boxes are buttons */
 .cchip:not([data-cc="i-date"]) { cursor: pointer; }
 .cchip:not([data-cc="i-date"]):hover { background: rgba(255,255,255,0.1); border-color: rgba(67,217,255,0.55); }
 /* v748: compact boxes: they take almost no more room than the plain word */
-.cchip, #obx-doc .dchip { padding: 0 2px; margin: 0 0 0 -1px; border-radius: 3px; }
+.cchip, :is(#obx-doc, #obx-iconlib) .dchip { padding: 0 2px; margin: 0 0 0 -1px; border-radius: 3px; }
 .cchip .cfl, .cchip[data-cc^="i-"] .cfl, .cchip[data-cc^="m-"] .cfl { margin-right: 3px; }
 .cchip[data-cc^="i-"] .cfl, .cchip[data-cc^="m-"] .cfl { width: 13px; height: 13px; vertical-align: -2px; }
 .cchip .cfl { width: 15px; height: 11px; vertical-align: -1px; }
 .cchip[data-cc^="r-"] .cfl { width: 15px; height: 13px; vertical-align: -2px; }
-#obx-doc .dchip i { font-size: 13px; vertical-align: -1.5px; margin-right: 3px; }
+:is(#obx-doc, #obx-iconlib) .dchip i { font-size: 13px; vertical-align: -1.5px; margin-right: 3px; }
+/* v751: money blocks: coloured sign, number, grey K; hover shows the other currency */
+.cchip.money, .cchip.cur { --mc: #48FFA2; --mt: #CFFFE6; position: relative; cursor: text; }
+.cchip.c-usd { --mc: #43D9FF; --mt: #CDF5FF; } .cchip.c-eur { --mc: #A78BFA; --mt: #E3DAFF; } .cchip.c-gbp { --mc: #FF6FB0; --mt: #FFD9EA; } .cchip.c-jpy, .cchip.c-inr, .cchip.c-krw { --mc: #FF9A3C; --mt: #FFE3CB; }
+.cchip.money { padding: 0 4px; border-color: color-mix(in srgb, var(--mc) 32%, transparent); background: color-mix(in srgb, var(--mc) 8%, transparent); }
+.cchip.money:hover, .cchip.money:not([data-cc="i-date"]):hover { border-color: color-mix(in srgb, var(--mc) 70%, transparent); background: color-mix(in srgb, var(--mc) 14%, transparent); cursor: text; }
+.cchip.cur, .cchip.cur:not([data-cc="i-date"]):hover { border: 0; background: none; padding: 0; margin: 0; cursor: text; }
+.cchip .ms { color: var(--mc); } .cchip .ms::before { content: attr(data-s); font-weight: 600; }
+.cchip .ms .sw { font-size: 0; }
+.cchip.c-sar .ms::before { font-family: 'Saudi Riyal', sans-serif; font-weight: 400; }
+.cchip .mn { color: var(--mt); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cchip .mk { color: rgba(230,230,230,0.5); font-weight: 500; }
+.cchip .mg { font-size: .7em; }
+.cchip.money::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); padding: 4px 8px; border-radius: 5px; transform: translate(-50%, 3px); opacity: 0; pointer-events: none; white-space: nowrap; direction: ltr; color: #E6E6E6;
+  background: #1f2024; border: 1px solid rgba(230,230,230,0.16); box-shadow: 0 8px 20px rgba(0,0,0,0.5); font: 600 11px/1.45 'IBM Plex Sans', 'Saudi Riyal', system-ui, sans-serif; transition: opacity .14s ease, transform .14s ease; z-index: 5; }
+.cchip.money:hover::after { opacity: 1; transform: translate(-50%, 0); }
+.obx-iconlib .il-note { color: rgba(230,230,230,0.55); font-size: 12px; margin: 0 0 6px; }
+.obx-iconlib .il-ww { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 4px; }
+.obx-iconlib .il-w { display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border: 1px solid rgba(255,255,255,0.08); background: linear-gradient(180deg,#1e2023,#18191c); }
+.obx-iconlib .il-w > span { font: 500 12px 'IBM Plex Mono', monospace; color: rgba(230,230,230,0.6); } .obx-iconlib .il-w > i { font-size: 13px; color: rgba(230,230,230,0.3); } .obx-iconlib .il-w > p { margin: 0; font-size: 13px; color: #E6E6E6; white-space: nowrap; }
+/* v751: counts with their word, everyday words, quotes */
+.cchip.metric { padding: 0 4px 0 3px; } .cchip.metric .mn { color: #fff; }
+.cchip[data-cc^="m-"]:not([data-cc="i-date"]) { cursor: text; }
+#obx-doc .qt, #obx-iconlib .qt { font-style: italic; color: #C4B5FD; } #obx-doc .qt.ar, #obx-iconlib .qt.ar { font-style: normal; }
+.qt .cchip, .qt .dchip { font-style: normal; }
+/* v751: dates have no icon, only their box */
+:is(#obx-doc, #obx-iconlib) .dchip { padding: 0 4px; }
