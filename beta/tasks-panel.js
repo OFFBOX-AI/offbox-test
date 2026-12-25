@@ -2152,8 +2152,9 @@ function paintKpi(t) {
 }
 // ---- hovering a KPI word: the latest confirmed number of the game this page is about, or of the studio
 async function kpiLoad() {
+  if (!st.user) { KP.p = null; KP.at = 0; return { list: [], cuts: [] }; }   // never ask before the sign-in is in, and keep nothing after a sign-out
   if (DOC.id && DOC.id === kpiTaskId() && DOC.data) return KP.p || (KP.p = kpiParse(DOC.data)); if (KP.p && Date.now() - KP.at < 6e5) return KP.p;   // one read, kept for ten minutes
-  if (!KP.d) KP.d = getDoc(docRef(kpiTaskId())).then(s => { KP.p = kpiParse(s.exists() ? loadDocData(s.data(), true) : null); KP.at = Date.now(); return KP.p; }).catch(() => KP.p || { list: [], cuts: [] }).finally(() => { KP.d = null; });
+  if (!KP.d) KP.d = getDoc(docRef(kpiTaskId())).then(s => { KP.p = kpiParse(s.exists() ? loadDocData(s.data(), true) : null); KP.at = Date.now(); return KP.p; }).catch(() => { KP.miss = Date.now(); return null; }).then(x => x || KP.p || { list: [], cuts: [] }).finally(() => { KP.d = null; });
   return KP.d;
 }
 const kpiGameIn = s => { const x = ' ' + String(s || '').toLowerCase().replace(/\s+/g, ' ') + ' '; for (const [n, g] of games().map) if (x.includes(n)) return g.name; return ''; };
@@ -2196,7 +2197,7 @@ function dashOpen(on, silent) {
 }
 function dashPaint() {
   const h = document.querySelector('#obx-dash .ds-b'); if (!h || !DASH.on) return; if (h.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName) && KP.form) return;
-  const w = h.querySelector('.ds-main').clientWidth, X = dashHTML(KP.p, w); [['.ds-side', X.side], ['.ds-main', X.main]].forEach(([q, html]) => { const el = h.querySelector(q), sg = hashStr(html) + ''; if (el.dataset.sig === sg) return; el.innerHTML = html; el.dataset.sig = sg; });
+  const w = h.querySelector('.ds-main').clientWidth, X = dashHTML(st.user ? KP.p : null, w); [['.ds-side', X.side], ['.ds-main', X.main]].forEach(([q, html]) => { const el = h.querySelector(q), sg = hashStr(html) + ''; if (el.dataset.sig === sg) return; el.innerHTML = html; el.dataset.sig = sg; });
 }
 new ResizeObserver(() => { clearTimeout(DASH.rz); DASH.rz = setTimeout(() => { if (DASH.on) dashPaint(); }, 120); }).observe(document.documentElement);
 const dsIc = t => { const T = String(t || ''), W = [T, ...T.split(' ').filter(x => !/^demo$/i.test(x)), ...(/\bdemo\b/i.test(T) ? ['Demo'] : [])]; for (const x of W) { const c = ccOf(x) || ccOf(x.replace(/^./, y => y.toUpperCase())); if (c) return c; } return /burn|spen|baseline/i.test(T) ? 'm-cash' : ''; };   // the same icons as in the text: a star for wishlists, a flag for a country
@@ -2242,7 +2243,7 @@ function dashHTML(P, W) {
     C.push(card('Tasks finished per week', dashCols(wk.map((n, i) => [i === 7 ? 'This week' : wd(i), n]), true), { ic: false, wide: 1 }));
     if (pp.size) C.push(card('Finished in 8 weeks, by person', dashRows([...pp].sort((a, b) => b[1] - a[1]).slice(0, 7).map(([e, n]) => [first(e), n, '', e]), { who: 1 }), { ic: false }));
     if (who.size) C.push(card('Tasks waiting on each person', dashRows([...who].sort((a, b) => b[1].n - a[1].n).map(([e, w]) => [first(e), w.n, '#FFB800', e]), { who: 1 }), { ic: false }), card('Longest wait', dashRows([...who].sort((a, b) => b[1].d - a[1].d).map(([e, w]) => [first(e), w.d, '#FF6B6B', e]), { who: 1, unit: 'd' }), { ic: false }));
-  } else if (!P) C.push('<p class="ds-ld">Loading…</p>');
+  } else if (!P) C.push(`<p class="ds-ld">${st.user ? 'Loading…' : 'Sign in to see the numbers'}</p>`);
   else {
     const A = G.get(at) || [], rank = k => { const i = ['cash', 'wishlists', 'discord members', 'runway', 'monthly burn', 'monthly participation'].indexOf(k.name.toLowerCase()); return i < 0 ? 99 : i; }, pts = k => k.hist.filter(x => x.by).length, ln = A.filter(k => pts(k) > 1).sort((a, b) => rank(a) - rank(b)), one = A.filter(k => !ln.includes(k)), cuts = (P.cuts || []).filter(c => dashGroup(c) === at);
     const kc = (k, wide) => card(k.name, dashLine(k, Math.max(240, wide ? full : half), wide ? 210 : 160), { k, wide, age: dashAge(k), big: kpiFmt(k.last.v, k.unit) });
@@ -2260,7 +2261,7 @@ function dashTab() {
 }
 const dashFit = () => { const a = byId('obx-tab'), b = byId('obx-dashtab'); if (!a || !b || innerWidth < 1220) return; const r = a.getBoundingClientRect(); if (r.height) { b.style.top = Math.round(r.bottom + 8) + 'px'; b.style.height = Math.round(r.height) + 'px'; } };   // exactly the size and shape of TASKS
 window.addEventListener('resize', dashFit);
-setInterval(() => { dashTab(); dashFit(); if (DASH.on && !document.hidden && blockOpen()) { if (!byId('obx-dash')) dashOpen(true, true); dashPaint(); } }, 2500); setTimeout(() => { dashTab(); dashFit(); }, 600);
+setInterval(() => { dashTab(); dashFit(); if (DASH.on && !document.hidden && blockOpen()) { if (!byId('obx-dash')) dashOpen(true, true); if (st.user && !KP.p && !KP.d && Date.now() - (KP.miss || 0) > 30000) kpiLoad().then(dashPaint); dashPaint(); } }, 2500); setTimeout(() => { dashTab(); dashFit(); }, 600);
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#obx-dash [data-task]'); if (!b) return; e.preventDefault(); e.stopPropagation(); openFromToday(b.dataset.task); }, true);
 window.__obxKpi = { dash: dashOpen, parse: () => KP.p, pick: (w, g) => { const k = kpiPick(KP.p, w, g || ''); return k && [k.name, k.on, k.last && k.last.v]; } };
 // ==== KPI end
@@ -3882,7 +3883,18 @@ function hardRefresh() {
 }
 function toastOut(el, now) { if (!el || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), now ? 0 : 260); }
 try { window.showFormToast = m => obxToast(m); window.obxToast = obxToast; } catch (e) {}
-window.addEventListener('error', e => { if (e && e.message && !/ResizeObserver|Script error/.test(e.message)) obxToast('Something went wrong: ' + String(e.message).slice(0, 120), { kind: 'err' }); });
+// The database code can crash for good inside a tab (the browser refused its local storage for a moment, or the PC woke from sleep). From then on every read and save in that tab
+// hangs until a reload. So reload by itself when nothing was just typed, at most once every 10 minutes; otherwise say it plainly and leave the reload to the person.
+const DB_DEAD = /INTERNAL ASSERTION FAILED|AsyncQueue is already failed|client has already been terminated/i;
+let dbHand = 0; ['keydown', 'paste', 'drop', 'pointerdown'].forEach(n => document.addEventListener(n, e => { if (e.target && e.target.closest && e.target.closest('#obx-info')) dbHand = Date.now(); }, { capture: true, passive: true }));   // a person's own edit, not the page tidying itself while it opens
+function dbCrashed() {
+  if (window.__obxDead) return; window.__obxDead = true; let last = 0; try { last = Number(sessionStorage.getItem('obx_dbfix')) || 0; } catch (e) {}
+  const el = document.activeElement, typing = !!el && (/^(INPUT|TEXTAREA)$/.test(el.tagName) ? !!el.value : el.isContentEditable && !!el.textContent.trim()), busy = typing || DOC.dirty.size || DOC.del.size || DOC.orderDirty || (Date.now() - (DOC.lastLocal || 0) < 60000 && Date.now() - dbHand < 60000);
+  if (!busy && Date.now() - last > 600000) { try { sessionStorage.setItem('obx_dbfix', Date.now()); if (Number(sessionStorage.getItem('obx_dbfix'))) { obxToast('Lost the database. Reloading…', { kind: 'update' }); setTimeout(hardRefresh, 1200); return; } } catch (e) {} }
+  obxToast('This tab lost the database, so new changes are not saved. Copy what you just typed, then refresh.', { kind: 'warn', sticky: true, action: { label: 'Refresh', fn: hardRefresh } });
+}
+window.addEventListener('unhandledrejection', e => { if (DB_DEAD.test(String((e.reason && e.reason.message) || e.reason || ''))) dbCrashed(); });
+window.addEventListener('error', e => { if (e && DB_DEAD.test(e.message || '')) { dbCrashed(); return; } if (e && e.message && !/ResizeObserver|Script error/.test(e.message)) obxToast('Something went wrong: ' + String(e.message).slice(0, 120), { kind: 'err' }); });
 
 
 // ---- name filter: opens on my own name every time; chips switch to any founder or All -------------
