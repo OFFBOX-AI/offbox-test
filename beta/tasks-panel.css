@@ -6658,3 +6658,6 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .cchip, #obx-doc .dchip { display: inline; vertical-align: baseline; box-sizing: border-box; height: auto; margin: 0 1px; padding: 1.5px 6px 1.5px 5px; border: 1px solid rgba(230,230,230,0.16); border-radius: 4px; background: rgba(255,255,255,0.05); font: inherit; font-weight: 500; line-height: inherit; white-space: nowrap; }
 #obx-doc .dchip .dd { font: inherit; }
 #obx-doc .dchip i { display: inline-block; font-size: 1.05em; line-height: 1; vertical-align: -0.1em; margin-right: 5px; }
+/* v747: the Steam box is a button that opens Steam */
+.cchip[data-cc="i-steam"] { cursor: pointer; }
+.cchip[data-cc="i-steam"]:hover { background: rgba(255,255,255,0.1); border-color: rgba(67,217,255,0.55); }

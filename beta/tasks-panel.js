@@ -5762,6 +5762,11 @@ function datePicker(b, range, chip) {
 function dpOutside(e) { const m = byId('obx-dpick'); if (m && !m.contains(e.target)) closeDatePicker(); }
 function dpEsc(e) { if (e.key === 'Escape' && byId('obx-dpick')) { e.preventDefault(); e.stopPropagation(); closeDatePicker(); } }
 function closeDatePicker() { const m = byId('obx-dpick'); if (m) m.remove(); document.removeEventListener('pointerdown', dpOutside, true); document.removeEventListener('keydown', dpEsc, true); setTimeout(() => { DOC.hold = 0; }, 300); }
+// the Steam box is a button: it opens Steam
+document.addEventListener('click', e => {
+  const c = e.target.closest && e.target.closest('.cchip[data-cc="i-steam"]'); if (!c || e.button) return;
+  e.preventDefault(); e.stopPropagation(); window.open('https://store.steampowered.com/', '_blank', 'noopener');
+}, true);
 // click a date chip in the page: change it or remove it
 document.addEventListener('click', e => {
   const c = e.target.closest && e.target.closest('#obx-doc .dchip'); if (!c) return;
