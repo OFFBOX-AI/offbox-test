@@ -6661,3 +6661,10 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 /* v747: the Steam box is a button that opens Steam */
 .cchip[data-cc="i-steam"] { cursor: pointer; }
 .cchip[data-cc="i-steam"]:hover { background: rgba(255,255,255,0.1); border-color: rgba(67,217,255,0.55); }
+/* v748: compact boxes: they take almost no more room than the plain word */
+.cchip, #obx-doc .dchip { padding: 0 2px; margin: 0 0 0 -1px; border-radius: 3px; }
+.cchip .cfl, .cchip[data-cc^="i-"] .cfl, .cchip[data-cc^="m-"] .cfl { margin-right: 3px; }
+.cchip[data-cc^="i-"] .cfl, .cchip[data-cc^="m-"] .cfl { width: 13px; height: 13px; vertical-align: -2px; }
+.cchip .cfl { width: 15px; height: 11px; vertical-align: -1px; }
+.cchip[data-cc^="r-"] .cfl { width: 15px; height: 13px; vertical-align: -2px; }
+#obx-doc .dchip i { font-size: 13px; vertical-align: -1.5px; margin-right: 3px; }
