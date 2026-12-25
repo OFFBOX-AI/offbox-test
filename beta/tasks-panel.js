@@ -2052,6 +2052,173 @@ function paintIconLib(t) {
   if (box && box.dataset.tid === t.id) return; if (box) box.remove();
   box = document.createElement('div'); box.id = 'obx-iconlib'; box.dataset.tid = t.id; box.innerHTML = iconLibHTML(); sc.insertBefore(box, sc.firstChild); try { quotePaint(box); } catch (e) {}
 }
+// ==== KPI start
+// ---- KPI page: the task named "KPI page" holds two kinds of tables, Targets and History. The site draws the dashboard from them, and KPI words anywhere
+// (Cash, Wishlists...) show the latest confirmed number on hover. The tables are the only copy, so people and AI edit and read the same thing.
+const KPI_ID = 'local_1yigwg94x0q3', KP = { d: null, at: 0, p: null, open: '', form: '', sig: '' };
+const kpiTaskId = () => { const t = allTasks().find(x => /^kpi page$/i.test(String(x.name || '').trim())); return t ? t.id : KPI_ID; };
+const kpiCell = c => plainOf(c || '').replace(/\u00a0/g, ' ').trim(), kpiNum = s => { const m = new RegExp(`-?(${MN_N})(${MN_K})`).exec(String(s || '')); return m ? monNum(m[1], m[2]) * (m[0][0] === '-' ? -1 : 1) : null; };
+function kpiParse(data) {
+  const out = new Map(), key = (n, f) => (n + '|' + f).toLowerCase(), get = (n, f) => { const k = key(n, f); if (!out.has(k)) out.set(k, { key: k, name: n, on: f, unit: '', owner: '', targets: [], hist: [] }); return out.get(k); };
+  const tb = { target: '', hist: '' };
+  ((data && data.order) || []).forEach(id => {
+    const b = data.b[id]; if (!b || b.k !== 'table' || !b.rows || b.rows.length < 1) return;
+    const h = b.rows[0].map(c => kpiCell(c).toLowerCase()), ix = re => h.findIndex(x => re.test(x)), iN = ix(/^kpi/), iF = ix(/^(for|game)/), iT = ix(/^target/), iV = ix(/^(value|number)/), iD = ix(/^(date|when)/); if (iN < 0) return;
+    const isH = iV >= 0 && iD >= 0, isT = !isH && iT >= 0; if (!isH && !isT) return; if (isH) tb.hist = id; else if (!tb.target) tb.target = id;   // new numbers go to the last history table
+    const iU = ix(/^unit/), iB = ix(/^by/), iO = ix(/^owner/), iE = ix(/^(how often|every|cadence)/), iS = ix(/^source/), iC = ix(/^confirmed/);
+    b.rows.slice(1).forEach(r => {
+      const c = i => (i < 0 ? '' : kpiCell(r[i])), n = c(iN); if (!n) return; const k = get(n, c(iF) || 'Studio');
+      if (isT) { if (c(iU)) k.unit = c(iU); if (c(iO)) k.owner = c(iO); if (c(iE)) k.every = c(iE).toLowerCase(); const v = kpiNum(c(iT)); if (v != null) { const p = c(iB) ? dateSpan(c(iB)) : null; k.targets.push({ v, by: c(iB), day: (p && p.z) || '', max: /most|max|under|below|≤|</i.test(c(iT)) }); } }
+      else { const v = kpiNum(c(iV)), p = c(iD) ? dateSpan(c(iD)) : null; if (v != null && p && p.z) k.hist.push({ v, day: p.z, src: c(iS), by: c(iC) }); if (!k.unit) k.unit = /sar|riyal|\u20c1/i.test(c(iV)) ? 'SAR' : /\$|usd/i.test(c(iV)) ? 'USD' : /%/.test(c(iV)) ? '%' : ''; }
+    });
+  });
+  const list = [...out.values()]; list.forEach(k => { k.hist.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0); const ok = k.hist.filter(x => x.by); k.last = ok[ok.length - 1] || null; k.prev = ok[ok.length - 2] || null; k.wait = !k.last && k.hist.length ? k.hist[k.hist.length - 1] : null;
+    const t = calToday(); k.targets.sort((a, b) => (a.day || '9') < (b.day || '9') ? -1 : 1); k.target = k.targets.find(x => !x.day || x.day >= t) || k.targets[k.targets.length - 1] || null; });
+  return { list, tb };
+}
+function kpiFmt(v, unit) {
+  const u = String(unit || '').trim(), n = Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }), key = monKey(u);
+  return key ? `<span class="kv m"><span class="ms c-${key.toLowerCase()}" data-s="${MON[key][0]}"></span>${n}</span>` : `<span class="kv">${n}${u === '%' ? '%' : u ? `<small>${esc(u)}</small>` : ''}</span>`;
+}
+// how old a number may get. Weekly: 7 days. Monthly: the month plus 5 working days to close it. Quarterly: the quarter plus two weeks. One full round missed turns it red.
+const KPI_EVERY = { daily: [1, 3], weekly: [7, 14], monthly: [38, 69], quarterly: [106, 198] };
+const kpiEvery = k => KPI_EVERY[k.every] ? k.every : /cash|burn|runway|revenue|budget|finance/i.test(k.name) ? 'monthly' : 'weekly';
+function kpiOld(k) { if (!k.last) return null; const n = dnum(calToday()) - dnum(k.last.day), [a, b] = KPI_EVERY[kpiEvery(k)]; return n > b ? { c: 'old', n } : n > a ? { c: 'due', n } : null; }
+const kpiAgo = d => { const x = fromNow(d); return x === 'today' ? 'today' : x; };
+const kpiHit = (k, x) => x && k.last && (x.max ? k.last.v <= x.v : k.last.v >= x.v);
+function kpiLine(k, W, H, big) {   // the history as a line, with the target as a dashed line when it is near enough to read
+  const P = k.hist.filter(x => x.by); if (P.length < 2) return ''; const xs = P.map(p => dnum(p.day)), x0 = xs[0], x1 = xs[xs.length - 1], tv = big && k.target ? k.target.v : null;
+  let lo = Math.min(...P.map(p => p.v)), hi = Math.max(...P.map(p => p.v)); if (tv != null) { lo = Math.min(lo, tv); hi = Math.max(hi, tv); } const pd = (hi - lo) * 0.12 || Math.abs(hi) * 0.05 || 1; lo -= pd; hi += pd;
+  const L = big ? 6 : 3, B = big ? 22 : 3, X = d => L + (W - L * 2) * (x1 === x0 ? .5 : (d - x0) / (x1 - x0)), Y = v => 6 + (H - 6 - B) * (1 - (v - lo) / (hi - lo)), pts = P.map((p, i) => [X(xs[i]), Y(p.v)]);
+  const path = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+  return `<svg class="kpi-l${big ? ' big' : ''}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="ar" d="${path}L${pts[pts.length - 1][0].toFixed(1)} ${H - B}L${pts[0][0].toFixed(1)} ${H - B}Z"/>${tv != null ? `<line class="tg" x1="${L}" x2="${W - L}" y1="${Y(tv).toFixed(1)}" y2="${Y(tv).toFixed(1)}"/>` : ''}<path class="ln" d="${path}"/>${pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${big ? 3.2 : 2}"/>`).join('')}</svg>`;
+}
+function kpiTargetHTML(k) {
+  const x = k.target; if (!x) return '<div class="kpi-tg none">No target set</div>'; const hit = kpiHit(k, x), pc = k.last && x.v ? Math.max(0, Math.min(100, (x.max ? (k.last.v ? x.v / k.last.v : 1) : k.last.v / x.v) * 100)) : 0;
+  return `<div class="kpi-tg${hit ? ' hit' : ''}"><div class="bar"><i style="width:${pc.toFixed(1)}%"></i></div><span>${hit ? '<i class="ti ti-check"></i>' : ''}Target ${x.max ? 'at most ' : ''}${kpiFmt(x.v, k.unit)}${x.by ? ` ${x.day ? 'by ' : ''}${esc(x.by)}` : ''}</span></div>`;
+}
+function kpiCard(k) {
+  const op = KP.open === k.key, fm = KP.form === k.key, d = k.last && k.prev ? k.last.v - k.prev.v : 0, cc = (ccOf(k.name) || ccOf(String(k.name).split(' ').pop().replace(/^./, c => c.toUpperCase())) || ''), ic = /^m-/.test(cc) ? `<img src="${esc(ccUrl(cc))}" alt="">` : '<i class="ti ti-chart-dots"></i>';
+  return `<div class="kpi-c${k.last ? '' : ' no'}${(o => o ? ' ' + o.c : '')(kpiOld(k))}${op ? ' op' : ''}" data-k="${esc(k.key)}"><div class="kpi-h">${ic}<b>${esc(k.name)}</b><button type="button" data-a="form" title="Add a new number"><i class="ti ti-plus"></i>Update</button></div>
+    <button type="button" class="kpi-m" data-a="open" title="See its history"><span class="big">${k.last ? kpiFmt(k.last.v, k.unit) : k.wait ? kpiFmt(k.wait.v, k.unit) : '<span class="kv na">No number yet</span>'}${d ? `<em class="${d > 0 ? 'up' : 'dn'}"><i class="ti ti-arrow-${d > 0 ? 'up' : 'down'}-right"></i>${Math.abs(d).toLocaleString('en-US', { maximumFractionDigits: 2 })}</em>` : ''}</span>${kpiLine(k, 90, 30)}</button>
+    <div class="kpi-s">${k.last ? (o => `${o ? `<b class="fl ${o.c}"><i class="ti ti-alert-triangle"></i>${o.c === 'old' ? 'Old number' : 'Update due'}</b> · ` : ''}${esc(kpiAgo(k.last.day))} · confirmed by ${esc(k.last.by)}${o && k.owner ? ` · ${esc(k.owner)} updates it ${kpiEvery(k)}` : ''}`)(kpiOld(k)) : k.wait ? '<b class="w">Not confirmed yet</b>' : k.owner ? 'Waiting for ' + esc(k.owner) : 'Waiting for a number'}</div>${kpiTargetHTML(k)}
+    ${op ? `<div class="kpi-x">${kpiLine(k, 520, 130, true)}${k.targets.length > 1 ? `<div class="ks">${k.targets.map(x => `<span class="${kpiHit(k, x) ? 'hit' : ''}">${kpiFmt(x.v, k.unit)} ${esc(x.by)}</span>`).join('')}</div>` : ''}<table>${k.hist.slice().reverse().map(h => `<tr class="${h.by ? '' : 'w'}"><td>${kpiFmt(h.v, k.unit)}</td><td>${esc(dayShort(h.day))}</td><td>${esc(h.src)}</td><td>${h.by ? esc(h.by) : 'Not confirmed'}</td></tr>`).join('') || '<tr><td>No history yet</td></tr>'}</table></div>` : ''}
+    ${fm ? `<div class="kpi-f"><input data-f="v" placeholder="New value${k.unit ? ' in ' + esc(k.unit) : ''}" autocomplete="off"><input data-f="d" value="${esc(kpiDay(calToday()))}" title="The day this number is from"><input data-f="s" class="wd" placeholder="Where is it from? e.g. Steamworks" autocomplete="off"><button type="button" data-a="save">Save</button><button type="button" class="x" data-a="cancel">Cancel</button></div>` : ''}</div>`;
+}
+const kpiDay = d => (+d.slice(8)) + ' ' + DMON[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4);
+function kpiHTML(P) {
+  const G = new Map(); P.list.forEach(k => { if (!G.has(k.on)) G.set(k.on, []); G.get(k.on).push(k); }); const ok = P.list.filter(k => k.last).length, tg = P.list.filter(k => k.last && k.target), hit = tg.filter(k => kpiHit(k, k.target)).length;
+  return `<div class="kpi-top"><b>${ok}</b> of ${P.list.length} KPIs have a confirmed number<span>·</span><b>${hit}</b> of ${tg.length} on target</div>`
+    + [...G].map(([on, L]) => `<div class="kpi-g"><div class="il-h">${games().map.has(on.toLowerCase()) ? `<img src="${GAME_ICO}" alt="">` : /^(studio|off ?box)/i.test(on) ? `<img src="${OBX_LOGO}" alt="">` : ''}${esc(on)}<b>${L.length}</b></div><div class="kpi-r">${L.map(kpiCard).join('')}</div></div>`).join('')
+    + (KP.form === '+' ? `<div class="kpi-c kpi-f new"><input data-f="n" placeholder="KPI name"><input data-f="o" placeholder="For: Studio or a game" value="Studio"><input data-f="u" placeholder="Unit: SAR, %, months"><input data-f="t" placeholder="Target"><input data-f="b" placeholder="By: 30 Sep 2027"><input data-f="w" placeholder="Owner"><button type="button" data-a="add">Add</button><button type="button" class="x" data-a="cancel">Cancel</button></div>` : '<button type="button" class="kpi-new" data-a="new"><i class="ti ti-plus"></i>Add a KPI</button>')
+    + '<div class="kpi-note">Everything above is drawn from the tables below. The newest confirmed row in History is the live number.</div>';
+}
+function paintKpi(t) {
+  const sc = byId('obx-docscroll'); if (!sc) return; let box = byId('obx-kpi'); t = t || find(DOC.id);
+  if (!t || !/^kpi page$/i.test(String(t.name || '').trim()) || (DOC.id && DOC.id !== t.id)) { if (box) box.remove(); return; }
+  if (!DOC.data) return; const P = kpiParse(DOC.data); KP.p = P; KP.at = Date.now(); if (!P.list.length) { if (box) box.remove(); return; }
+  const h = kpiHTML(P); if (box && box.dataset.sig === hashStr(h) + '') return; if (box && box.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName) && KP.form) return;
+  if (!box) { box = document.createElement('div'); box.id = 'obx-kpi'; box.className = 'kpi-host'; box.setAttribute('contenteditable', 'false'); sc.insertBefore(box, sc.firstChild); } box.innerHTML = h; box.dataset.sig = hashStr(h);
+}
+{
+  const redo = () => { document.querySelectorAll('.kpi-host').forEach(b => { b.dataset.sig = ''; if (b.contains(document.activeElement)) document.activeElement.blur(); }); paintKpi(); dashPaint(); const i = document.querySelector('#obx-dash .kpi-f input, #obx-kpi .kpi-f input'); if (i) i.focus({ preventScroll: true }); };
+  const addRow = async (kind, vals) => {   // a row goes into the page's own table, in that table's column order
+    const id = KP.p.tb[kind], heads = kind === 'hist' ? ['KPI', 'For', 'Value', 'Date', 'Source', 'Confirmed by'] : ['KPI', 'For', 'Unit', 'Target', 'By', 'Owner', 'How often'], line = h => h.map(x => { const y = Object.keys(vals).find(z => x.startsWith(z)); return esc(y ? vals[y] : ''); }), kid = kpiTaskId();
+    if (DOC.id !== kid || !DOC.data) {   // written from the dashboard: straight into the page's table
+      const s = await getDoc(docRef(kid)), raw = s.exists() ? s.data() : null, tb = raw && raw.b && raw.b[id]; if (!tb) { toast('Open the KPI page once first: its table is missing'); return; }
+      const rows = JSON.parse(tb.rj || '[]'); rows.push(line(rows[0].map(c => kpiCell(c).toLowerCase()))); tb.rj = JSON.stringify(rows);
+      await updateDoc(docRef(kid), { ['b.' + id]: tb, updatedAt: serverTimestamp(), updatedBy: st.me }); KP.p = kpiParse(loadDocData(raw, true)); KP.at = Date.now(); try { pendingPush(kid, true); } catch (e) {} return;
+    }
+    let b = DOC.data.b[id];
+    if (!b) { b = newBlock('table', '', { rows: [heads], hdr: true }); insertAfter('', b); }
+    const h = b.rows[0].map(c => kpiCell(c).toLowerCase()); b.rows.push(line(h)); touch(b.id); if (byId('obx-doc').querySelector(`.obx-pb[data-b="${CSS.escape(b.id)}"]`)) renderBlockAt(b.id); else renderDoc();
+  };
+  const act = async (a, card, box) => { try { await act0(a, card, box); } catch (e) { toast('Not saved: ' + (e.code || e.message)); } redo(); };
+  const act0 = async (a, card, box) => {
+    const k = card && KP.p.list.find(x => x.key === card.dataset.k), f = n => { const i = (card || box).querySelector(`[data-f="${n}"]`); return i ? i.value.trim() : ''; };
+    if (a === 'open') KP.open = KP.open === k.key ? '' : k.key; else if (a === 'form') KP.form = KP.form === k.key ? '' : k.key; else if (a === 'new') KP.form = '+'; else if (a === 'cancel') KP.form = '';
+    else if (a === 'save') {
+      const v = kpiNum(f('v')), p = dateSpan(f('d')); if (v == null) { toast('Type the new number first'); return; } if (!p || !p.z) { toast('That date is not clear. Try 25 Dec 2026'); return; } if (p.z > calToday()) { toast('That day is still in the future'); return; } if (!f('s')) { toast('Say where the number is from'); return; }
+      KP.form = ''; await addRow('hist', { kpi: k.name, for: k.on, value: v.toLocaleString('en-US', { maximumFractionDigits: 2 }), date: kpiDay(p.z), source: f('s'), confirmed: String(nameOf(st.me)).split(/\s+/)[0] });
+    } else if (a === 'add') { if (!f('n')) { toast('Give the KPI a name'); return; } const on = f('o') || 'Studio'; if (KP.p.list.some(x => x.key === (f('n') + '|' + on).toLowerCase())) { toast('That KPI is already here'); return; } KP.form = ''; await addRow('target', { kpi: f('n'), for: on, unit: f('u'), target: f('t'), by: f('b'), owner: f('w'), how: 'Weekly' }); }
+  };
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.kpi-host [data-a]'); if (!b) return; e.preventDefault(); e.stopPropagation(); act(b.dataset.a, b.closest('.kpi-c[data-k]'), b.closest('.kpi-host')); }, true);
+  document.addEventListener('keydown', e => { const i = e.target.closest && e.target.closest('.kpi-host input'); if (!i) return; e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); act(KP.form === '+' ? 'add' : 'save', i.closest('.kpi-c[data-k]'), i.closest('.kpi-host')); } else if (e.key === 'Escape') { e.preventDefault(); act('cancel', i.closest('.kpi-c[data-k]'), i.closest('.kpi-host')); } }, true);
+  let tm = 0; document.addEventListener('input', e => { if (!byId('obx-kpi') || !(e.target.closest && e.target.closest('#obx-doc'))) return; clearTimeout(tm); tm = setTimeout(() => { try { paintKpi(); } catch (x) {} }, 700); });
+}
+// ---- hovering a KPI word: the latest confirmed number of the game this page is about, or of the studio
+async function kpiLoad() {
+  if (DOC.id && DOC.id === kpiTaskId() && DOC.data) return KP.p || (KP.p = kpiParse(DOC.data)); if (KP.p && Date.now() - KP.at < 6e5) return KP.p;   // one read, kept for ten minutes
+  if (!KP.d) KP.d = getDoc(docRef(kpiTaskId())).then(s => { KP.p = kpiParse(s.exists() ? loadDocData(s.data(), true) : null); KP.at = Date.now(); return KP.p; }).catch(() => KP.p || { list: [] }).finally(() => { KP.d = null; });
+  return KP.d;
+}
+const kpiGameIn = s => { const x = ' ' + String(s || '').toLowerCase().replace(/\s+/g, ' ') + ' '; for (const [n, g] of games().map) if (x.includes(n)) return g.name; return ''; };
+function kpiScope(el) {
+  const ln = el.closest('.tx,.cell'), g = ln && kpiGameIn(ln.textContent); if (g) return { game: g };
+  let t = find(DOC.id), n = 0; while (t && n++ < 12) { const y = kpiGameIn(t.name); if (y) return { game: y }; t = t.parentId ? find(t.parentId) : null; } return { game: '' };
+}
+const KPI_AS = { income: 'revenue', sales: 'revenue', earnings: 'revenue', expenses: 'burn', costs: 'burn', 'wish lists': 'wishlists', wishlist: 'wishlists', gamers: 'players', player: 'players', ratings: 'reviews', community: 'members', subscribers: 'members', funding: 'funding' };
+function kpiPick(P, word, game) {
+  let w = String(word || '').trim().toLowerCase().replace(/\s+/g, ' '); w = KPI_AS[w] || w; const nm = k => k.name.toLowerCase(), C = P.list.filter(k => nm(k) === w), D = C.length ? C : P.list.filter(k => nm(k).split(' ').includes(w)); if (!D.length) return null;
+  const at = f => D.find(k => k.on.toLowerCase() === f.toLowerCase()); if (game) return at(game) || at('Studio') || { none: 1, name: word, on: game };
+  return at('Studio') || D.find(k => k.last) || D[0];
+}
+function kpiTipHTML(k) {
+  if (k.none) return `<div class="t">${esc(k.on)} ${esc(k.name.toLowerCase())}</div><div class="s">No confirmed number yet</div>`; const st0 = /^studio$/i.test(k.on);
+  return `<div class="t">${st0 ? '' : esc(k.on) + ' '}${esc(st0 ? k.name : k.name.toLowerCase())}</div>` + (k.last ? `<div class="n">${kpiFmt(k.last.v, k.unit)}</div><div class="s">${esc(dayShort(k.last.day))} · ${esc(kpiAgo(k.last.day))}</div>${(o => o ? `<div class="s fl ${o.c}">${o.c === 'old' ? 'Old number, needs an update' : 'Update due'}</div>` : '')(kpiOld(k))}<div class="s">Confirmed by ${esc(k.last.by)}${k.last.src ? ', ' + esc(k.last.src) : ''}</div>` : '<div class="s">No confirmed number yet</div>')
+    + (k.target ? `<div class="s tg${kpiHit(k, k.target) ? ' hit' : ''}">Target ${k.target.max ? 'at most ' : ''}${kpiFmt(k.target.v, k.unit)}${k.target.by ? ' ' + (k.target.day ? 'by ' : '') + esc(k.target.by) : ''}</div>` : '');
+}
+{
+  let tip = null, on = null, tm = 0; const hide = () => { on = null; clearTimeout(tm); if (tip) tip.classList.remove('on'); };
+  document.addEventListener('mouseover', e => {
+    const c = e.target.closest && e.target.closest('#obx-doc .cchip[data-cc^="m-"]:not(.money):not(.cur):not(.metric)'); if (c === on) return; if (!c) { if (on) hide(); return; } hide(); on = c;
+    tm = setTimeout(async () => {
+      const P = await kpiLoad(); if (on !== c || !c.isConnected) return; const k = kpiPick(P, c.textContent, kpiScope(c).game); if (!k) return;
+      if (!tip) { tip = document.createElement('div'); tip.id = 'obx-ktip'; document.body.appendChild(tip); } tip.innerHTML = kpiTipHTML(k);
+      const r = c.getBoundingClientRect(), t = tip.getBoundingClientRect(), up = r.top - t.height - 6; tip.style.left = Math.max(6, Math.min(innerWidth - t.width - 6, r.left + r.width / 2 - t.width / 2)) + 'px'; tip.style.top = (up < 6 ? r.bottom + 6 : up) + 'px'; tip.classList.add('on');
+    }, 120);
+  });
+  document.addEventListener('scroll', hide, { capture: true, passive: true }); document.addEventListener('mousedown', hide, true); document.addEventListener('keydown', hide, true);
+}
+// ==== the studio dashboard: its own place on the screen edge, under TASKS. KPIs on top, then how they moved, then the lists that need eyes. The lists use tasks already loaded.
+const DASH = { on: false };
+function dashOpen(on) {
+  DASH.on = on; let d = byId('obx-dash'); if (!on) { if (d) { d.classList.remove('in'); setTimeout(() => { if (!DASH.on) d.remove(); }, 180); } KP.form = ''; const t = byId('obx-dashtab'); if (t) t.classList.remove('on'); return; }
+  if (!d) { d = document.createElement('div'); d.id = 'obx-dash'; d.innerHTML = '<div class="ds-in"><div class="ds-h"><h1>Studio dashboard</h1><button type="button" class="ds-x" title="Close (Esc)"><i class="ti ti-x"></i></button></div><div class="ds-b kpi-host"></div></div>'; document.body.appendChild(d); d.querySelector('.ds-x').onclick = () => dashOpen(false); void d.offsetWidth; }
+  d.classList.add('in'); byId('obx-dashtab').classList.add('on'); dashPaint(); if (Date.now() - KP.at > 6e4 && DOC.id !== kpiTaskId()) KP.at = 0; kpiLoad().then(dashPaint);
+}
+function dashPaint() {
+  const h = document.querySelector('#obx-dash .ds-b'); if (!h || !DASH.on) return; const P = KP.p; if (h.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName) && KP.form) return;
+  const html = dashHTML(P); if (h.dataset.sig === hashStr(html) + '') return; h.innerHTML = html; h.dataset.sig = hashStr(html);
+}
+function dashHTML(P) {
+  const row = (t, right, cls) => `<button type="button" class="ds-t ${cls || ''}" data-task="${esc(t.id)}"><span class="n">${esc(t.name)}</span>${right}</button>`, live = allTasks().filter(t => !t.archived && !['done', 'cancelled'].includes(bucket(t.status)) && !(typeof isParent === 'function' && isParent(t))), first = e => esc(String(nameOf(e) || '').split(/\s+/)[0]);
+  const box = (title, n, body, none) => `<div class="ds-l"><div class="il-h">${title}<b>${n}</b></div>${body || `<div class="ds-0">${none}</div>`}</div>`, td = calToday(), more = (L, n) => L.length > n ? `<div class="ds-0">and ${L.length - n} more</div>` : '';
+  const crit = live.filter(t => t.priority === 'P4').sort((a, b) => String(a.deadline || '9').localeCompare(String(b.deadline || '9'))), late = live.filter(t => isLate(t) && bucket(t.status) !== 'backlog').sort((a, b) => a.deadline < b.deadline ? -1 : 1);
+  const soon = live.filter(t => t.deadline && t.deadline >= td && dnum(t.deadline) - dnum(td) <= 14).sort((a, b) => a.deadline < b.deadline ? -1 : 1), day = t => t.deadline ? `<em class="${isLate(t) ? 'late' : ''}">${isLate(t) ? Math.max(1, dnum(td) - dnum(t.deadline)) + 'd late' : t.deadline === td ? 'today' : (dnum(t.deadline) - dnum(td)) + 'd left'}</em>` : '';
+  const who = new Map(); live.filter(t => bucket(t.status) === 'blocked' && hasBlock(t)).forEach(t => { const e = canonical(t.block.by); if (!who.has(e)) who.set(e, []); who.get(e).push(t); }); const W = [...who].sort((a, b) => b[1].length - a[1].length), nb = W.reduce((n, x) => n + x[1].length, 0), top = Math.max(1, ...W.map(x => x[1].length));
+  const stale = P ? P.list.map(k => ({ k, o: kpiOld(k), d: k.last ? dnum(td) - dnum(k.last.day) : 1e6 })).filter(x => x.o || !x.k.last).sort((a, b) => b.d - a.d) : [], rev = live.filter(t => t.review && bucket(t.status) === 'todo');
+  const lists = (stale.length ? box('Numbers to update', stale.length, stale.slice(0, 8).map(x => `<div class="ds-t st"><span class="n">${esc(x.k.name)}${/^studio$/i.test(x.k.on) ? '' : ` <small>${esc(x.k.on)}</small>`}</span><em class="${x.o ? x.o.c : 'mis'}">${x.o ? x.o.n + ' days old' : 'missing'}</em><span class="w">${esc(x.k.owner || '')}</span></div>`).join('') + more(stale, 8)) : '') + box('Critical now', crit.length, crit.slice(0, 6).map(t => row(t, day(t))).join('') + more(crit, 6), 'Nothing critical') + box('Waiting on', nb, W.map(([e, L]) => `<div class="ds-w">${avatarHTML(e, 'sm')}<span>${first(e)}</span><i><u style="width:${(L.length / top * 100).toFixed(0)}%"></u></i><b>${L.length}</b></div>`).join(''), 'Nobody is blocking')
+    + (rev.length ? box('Ready for review', rev.length, rev.slice(0, 6).map(t => row(t, `<em>${first(ownerOf(t))}</em>`)).join('') + more(rev, 6)) : '') + box('Late', late.length, late.slice(0, 5).map(t => row(t, day(t))).join('') + more(late, 5), 'Nothing is late') + box('Next 2 weeks', soon.length, soon.slice(0, 7).map(t => row(t, day(t))).join('') + more(soon, 7), 'Nothing is due');
+  if (!P) return `<div class="ds-c"><div><div class="ds-0">Loading the KPIs…</div></div><div>${lists}</div></div>`;
+  if (!P.list.length) return `<div class="ds-c"><div><div class="ds-0">No KPIs yet. They live in the tables on the KPI page.</div></div><div>${lists}</div></div>`;
+  const tops = [['cash', 'Studio'], ['runway', 'Studio'], ['wishlists', ''], ['revenue', 'Studio']].map(([w, g]) => kpiPick(P, w, g)).filter(k => k && !k.none), rest = P.list.filter(k => !tops.includes(k)), G = new Map(); rest.forEach(k => { if (!G.has(k.on)) G.set(k.on, []); G.get(k.on).push(k); });
+  const ok = P.list.filter(k => k.last).length, tr = P.list.filter(k => k.hist.filter(x => x.by).length > 1), sub = k => /^studio$/i.test(k.on) ? '' : `<small>${esc(k.on)}</small>`;
+  const trend = k => { const H = k.hist.filter(x => x.by), a = H[0], z = H[H.length - 1]; return `<div class="ds-g"><div class="gh"><b>${esc(k.name)}</b>${sub(k)}<span>${kpiFmt(z.v, k.unit)}</span></div>${kpiLine(k, 520, 130, true)}<div class="gx"><span>${kpiFmt(a.v, k.unit)} on ${esc(kpiDay(a.day))}</span><span>${esc(kpiDay(z.day))}</span></div></div>`; };
+  // the team, in the same charts used on task pages: finished tasks week by week, and how long people have been held up
+  const w0 = dnum(td) - new Date(td + 'T00:00:00Z').getUTCDay(), wk = Array(8).fill(0), seen = new Map([...(st.doneOld || new Map()), ...st.closedToday]); seen.forEach(t => { if (bucket(t.status) !== 'done' || !t.closedDay || t.archived) return; const i = 7 - Math.floor((w0 + 6 - dnum(t.closedDay)) / 7); if (i >= 0 && i < 8) wk[i]++; });
+  const wl = i => { const d = new Date((w0 - (7 - i) * 7) * 864e5); return i === 7 ? 'This week' : d.getUTCDate() + ' ' + DMON[d.getUTCMonth()]; }, bd = t => String((t.block || {}).day || (t.block || {}).at || '').slice(0, 10), held = live.filter(t => bucket(t.status) === 'blocked' && hasBlock(t) && /^\d{4}-/.test(bd(t))), hw = new Map(); held.forEach(t => { const e = canonical(t.block.by); hw.set(e, Math.max(hw.get(e) || 0, dnum(td) - dnum(bd(t)))); });
+  const ch = (id, ct, name, rows, unit) => chartSVG({ id, k: 'chart', t: '', h: 1, ct, ns: 1, sn: [name], rows, unit: unit || '' }).replace(/>\s*\d+%\s*</g, '><'), team = (wk.some(Boolean) ? `<div class="ds-g"><div class="gh"><b>Tasks finished per week</b></div>${ch('dsh1', 'bar', 'Finished', wk.map((n, i) => [wl(i), String(n)]))}</div>` : '') + (hw.size ? `<div class="ds-g"><div class="gh"><b>Longest wait on each person, in days</b></div>${ch('dsh2', 'hbar', 'Days', [...hw].sort((a, b) => b[1] - a[1]).map(([e, n]) => [String(nameOf(e)).split(/\s+/)[0], String(n)]))}</div>` : '');
+  return `<div class="kpi-r top">${tops.map(kpiCard).join('')}</div><div class="ds-c"><div>${tr.length ? `<div class="kpi-g"><div class="il-h">How they moved<b>${tr.length}</b></div><div class="ds-tr">${tr.map(trend).join('')}</div></div>` : ''}`
+    + '<div class="ds-gs">' + [...G].map(([on, L]) => `<div class="kpi-g" style="flex:${L.length} 1 ${Math.min(L.length, 4) * 232}px"><div class="il-h">${games().map.has(on.toLowerCase()) ? `<img src="${GAME_ICO}" alt="">` : /^studio$/i.test(on) ? `<img src="${OBX_LOGO}" alt="">` : ''}${esc(on)}<b>${L.length}</b></div><div class="kpi-r">${L.map(kpiCard).join('')}</div></div>`).join('') + '</div>'
+    + (team ? `<div class="kpi-g"><div class="il-h">The team<b>${wk[7]}</b></div><div class="ds-tr tm">${team}</div></div>` : '') + `<div class="kpi-note">${ok} of ${P.list.length} KPIs have a confirmed number. <button type="button" class="ds-go" data-task="${esc(kpiTaskId())}">Open the KPI page</button> to add a KPI or change a target.</div></div><div>${lists}</div></div>`;
+}
+function dashTab() { if (byId('obx-dashtab') || !byId('obx-tab')) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'obx-dashtab'; b.title = 'Studio dashboard'; b.innerHTML = '<i class="ti ti-chart-bar"></i><span>DASHBOARD</span>'; b.onclick = () => dashOpen(!DASH.on); document.body.appendChild(b); }
+setInterval(() => { dashTab(); if (DASH.on && !document.hidden) dashPaint(); }, 2500); setTimeout(dashTab, 600);
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#obx-dash [data-task]'); if (!b) return; e.preventDefault(); e.stopPropagation(); dashOpen(false); openFromToday(b.dataset.task); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && DASH.on && !(e.target.closest && e.target.closest('#obx-dash input'))) { e.preventDefault(); e.stopPropagation(); dashOpen(false); } }, true);
+window.__obxKpi = { dash: dashOpen, parse: () => KP.p, pick: (w, g) => { const k = kpiPick(KP.p, w, g || ''); return k && [k.name, k.on, k.last && k.last.v]; } };
+// ==== KPI end
 function peopleBtnInner(t) {
   const em = (t.assigneeEmails || []).map(canonical), ow0 = ownerOf(t), owner = ow0 ? canonical(ow0) : em[0], helpers = em.filter(x => x && x !== owner);
   return (owner ? `${avatarHTML(owner, 'sm')}<span>${esc(String(nameOf(owner) || '').split(/\s+-\s+|\s+/)[0] || 'Owner')}</span>` : '<i class="ti ti-users"></i><span class="ph">People</span>')
@@ -2095,7 +2262,7 @@ async function paintInfo(fresh) {
     } else body.innerHTML = html;
     if (!keepHTML && !sameTask) { body.classList.remove('in'); void body.offsetWidth; body.classList.add('in'); const sc = byId('obx-docscroll'); if (sc) sc.scrollTop = 0; }
   }
-  initDocEditor(); initTaskLinks(); paintIconLib(t);
+  initDocEditor(); initTaskLinks(); paintIconLib(t); paintKpi(t);
   if (!byId('obx-doc').children.length || DOC.id !== t.id) docOpen(t);
   setTimeout(paintTaskLinks, 50);
   watchComments(t); paintComments();
@@ -11995,4 +12162,4 @@ function quoteEl(ed) {
 function quotePaint(root) { if (root) root.querySelectorAll('.tx,.cell').forEach(e => { if (/["“”„«]/.test(e.textContent) && !e.closest('.k-code')) quoteEl(e); }); }
 document.addEventListener('input', e => { try { const ed = curEd(); if (ed && !ed.closest('.k-code') && (/["“”„«»]/.test(e.data || '') || ed.querySelector('.qt'))) quoteEl(ed); } catch (x) {} });
 { const _rb = renderBlockAt; renderBlockAt = function (id) { const r = _rb.apply(this, arguments); try { quotePaint(byId('obx-doc').querySelector(`.obx-pb[data-b="${CSS.escape(id)}"]`)); } catch (e) {} return r; }; }
-{ const _rdc = renderDoc; renderDoc = function (...a) { const r = _rdc.apply(this, a); try { dchipPaint(byId('obx-doc')); quotePaint(byId('obx-doc')); } catch (e) {} return r; }; }
+{ const _rdc = renderDoc; renderDoc = function (...a) { const r = _rdc.apply(this, a); try { dchipPaint(byId('obx-doc')); quotePaint(byId('obx-doc')); paintKpi(); } catch (e) {} return r; }; }
