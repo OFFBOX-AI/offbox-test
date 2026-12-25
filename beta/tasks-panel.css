@@ -6704,3 +6704,5 @@ html body #obx-people .obx-dlist > li.obx-lead .tx { font-size: 1.04em; }
 .cchip .mn .sw { font-size: 0; } .cchip .mn[data-n]::before { content: attr(data-n); }
 .cell .cchip .mn[data-c]::before { content: attr(data-c); }   /* table cells are tight: the short form there */
 .obx-iconlib .il-s.wide .il-ww { grid-template-columns: 1fr; }   /* long examples get a full line */
+/* v754: the currency sign is always on the left, with one same gap */
+.cchip.money .sw { font-size: 0; } .cchip.money .ms::before { margin-right: .16em; }
