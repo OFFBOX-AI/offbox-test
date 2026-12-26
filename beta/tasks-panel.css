@@ -7005,3 +7005,28 @@ html.obx-calm .tk, html.obx-calm #clock-seconds, html.obx-calm #clock-minutes { 
 @container dash (max-width: 700px) { .mf-o { display: flex; } .mf-o button { padding: 5px 7px 6px; } .mf-o button > small { font-size: 11px; } .mf-o b { margin: 0; font-size: 11.5px; } .mf-g { height: 236px; padding-left: 42px; } .mf-t .r > b { font-size: 29px; } }
 #rk-tip.mfx { min-width: 150px; } #rk-tip.mfx .s { grid-template-columns: 12px 1fr auto; gap: 9px; } #rk-tip.mfx .s i { width: 12px !important; } #rk-tip.mfx .s span { font-weight: 400 !important; } #rk-tip.mfx .t { margin-bottom: 5px; } @container dash (max-width: 700px) { .mf-p .ed b { font-size: 10.5px; } }
 .mf-o.x7 { gap: 1px; } .mf-o.x7 button { padding: 5px 4px 6px; gap: 5px; } .mf-o.x7 button > small { gap: 5px; font-size: 11.5px; } .mf-o.x7 b { font-size: 11.5px; }
+.obx-hdr .obx-isl-bg i, .obx-isl-bg i, .obx-isl-bg i::before, .obx-isl-bg i::after { will-change: auto !important; }
+#weekend-banner, #welcome-block, #name-strip, #card-completion, #card-actual-diff, #card-energy-out, #notes-section, #obx-card, #obx-col, .wg-tk.wg-in, .obx-isl-ev.in { opacity: 1; animation-fill-mode: backwards !important; }
+/* SPEED: the same eight movements, driven by plain numbers, so none of them needs a graphics layer of its own */
+@property --twS { syntax: "<number>"; inherits: false; initial-value: 0.3; } @property --twR { syntax: "<angle>"; inherits: false; initial-value: 0deg; } @property --twO { syntax: "<number>"; inherits: false; initial-value: 0; } @keyframes obxTwinkle { 0%, 100% { --twO: 0; --twS: 0.3; --twR: 0deg; } 5% { --twO: 1; --twS: 1; --twR: 45deg; } 12% { --twO: 0; --twS: 0.4; --twR: 90deg; } }
+.obx-chip[style*="39D98A"]::before, .obx-chip[style*="39D98A"]::after, .obx-row[style*="39D98A"] .obx-chip::before, .obx-row[style*="39D98A"] .obx-chip::after, .obx-ix-pill[style*="39D98A"]::before, .obx-ix-pill[style*="39D98A"]::after, .obx-status-menu .obx-mchip[style*="39D98A"]::before, .obx-status-menu .obx-mchip[style*="39D98A"]::after { transform: scale(var(--twS)) rotate(var(--twR)); opacity: var(--twO); }
+@property --bgY { syntax: "<percentage>"; inherits: false; initial-value: 0%; } @keyframes obxBarGlide { from { --bgY: 0%; } to { --bgY: 50%; } }
+.obx-dlist li.k-active .bar::before { transform: translateY(var(--bgY)); will-change: auto; }
+@property --tsR { syntax: "<angle>"; inherits: false; initial-value: 0deg; } @keyframes obxTimerSpin { to { --tsR: 360deg; } }
+.obx-act .sp, .obx-ptm .sp { transform: rotate(var(--tsR)); will-change: auto; }
+.obx-ixc .sp { transform: rotate(var(--tsR)); will-change: auto; }
+.obx-kt .sp { transform: rotate(var(--tsR)); will-change: auto; }
+@property --btO { syntax: "<number>"; inherits: false; initial-value: 1; } @keyframes obxBreatheText { 0%, 100% { --btO: 0.75; } 50% { --btO: 1; } }
+.obx-dlist li.k-active .kl { opacity: var(--btO); }
+@property --bdO { syntax: "<number>"; inherits: false; initial-value: 1; } @property --bdS { syntax: "<number>"; inherits: false; initial-value: 1; } @keyframes obxBreatheDot { 0%, 100% { --bdO: 0.7; --bdS: 1; } 50% { --bdO: 1; --bdS: 1.2; } }
+.obx-tn.task[style*="--sc:#43D9FF"] .obx-tn-b, .obx-tn.task[style*="--sc:#43D9FF"] .obx-tn-dot { opacity: var(--bdO); transform: scale(var(--bdS)); }
+#obx-sec-active .obx-sec-h::before { opacity: var(--bdO); transform: scale(var(--bdS)); }
+.obx-tn.task[style*="--sc:#43D9FF"] .obx-tn-b, .obx-tn.task[style*="--sc:#43D9FF"] .obx-tn-dot { opacity: var(--bdO); transform: scale(var(--bdS)); }
+#obx-sec-active:has(.obx-sec-rows > .obx-row) .obx-sec-h::before { opacity: var(--bdO); transform: scale(var(--bdS)); }
+.obx-cm .t .sy { opacity: var(--bdO); transform: scale(var(--bdS)); }
+@property --wfY { syntax: "<length>"; inherits: false; initial-value: 0px; } @keyframes obxWkFloat { 0%, 100% { --wfY: 0px; } 50% { --wfY: -4px; } }
+#weekend-banner .weekend-banner-emoji { translate: 0 var(--wfY); }
+@property --wbO { syntax: "<number>"; inherits: false; initial-value: 1; } @keyframes obxWkBlink { 0%, 70%, 100% { --wbO: 1; } 80% { --wbO: .35; } }
+#weekend-banner .weekend-banner-emoji::after { opacity: var(--wbO); }
+@property --wgO { syntax: "<number>"; inherits: false; initial-value: 1; } @keyframes obxWkGlow { from { --wgO: .55; } to { --wgO: 1; } }
+#weekend-banner.weekend-banner::before { opacity: var(--wgO); }
