@@ -388,6 +388,7 @@ async function startTimer(env, email, t) {
 
 // ---------- tools ----------
 const TOOLS = [
+  { name: 'dashboard', description: 'The studio Dashboard: every number, KPI, target, OKR, risk, expected money, graph and person. READ (one fast call): what = one thing ("runway", "revenue", "cash", "wishlists") or a page: all, funding, experiences, brand, infrastructure, kpis, okrs, risks (or "risks funding", "risks Rakan"), money, graphs, team, people (or "people <name>"), log, rules. Answers are ready to say: value, date, age, health, target, owner. WRITE like a person: action=add|change|remove, table = history (a new KPI number: values {kpi, value}, date defaults to today), kpis (a KPI or its target, owner, limits, agreed by), okrs, risks, money (expected money), breakdowns (graph values), notes (a note on a graph), people, connections. values = {column: value}. For change/remove give row = the row\'s name. risks: values {risk, pillar, likelihood 1-5 or Rare..Certain, impact 1-5 or Negligible..Fatal, plan, owner, due, kpi, fix tasks}; the risk\'s task is made, assigned and linked by itself; fix tasks take task names or ids, start with + to add to the ones there. action=undo takes back your last dashboard change. Every change is logged under the founder\'s name.', inputSchema: { type: 'object', properties: { what: { type: 'string', description: 'What to read. Default all.' }, action: { type: 'string', enum: ['read', 'add', 'change', 'remove', 'undo'] }, table: { type: 'string', enum: ['history', 'kpis', 'okrs', 'risks', 'money', 'breakdowns', 'notes', 'people', 'connections'] }, row: { type: 'string', description: 'change/remove: the name of the row, e.g. "Cash runs out" or "Runway 30 Sep 2027"' }, values: { type: 'object', description: 'Column: value', additionalProperties: true }, founder: { type: 'string', description: 'Who is working right now (name). Needed when one AI account is shared by several founders.' } } } },
   { name: 'ops', description: 'FAST one-call tool for quick asks, voice especially. action: add | done | active | paused | todo | backlog | block | solve | tick | show | search | status | brief | now | comment | undo | redo. undo: takes back the last task change made through the AI by this founder (no id needed; repeat to go further back). redo: puts it back. search: opens the site search, text = words to type in. close_search: closes it. add: text = the new task name, under = parent id or a few words of the parent (left out: the Quick tasks folder), start = todo (default) | active | backlog, context optional. Give id, or task = a few words of its name (the most likely open task is used; if several fit equally it lists them). text: comment text; block: why / how to unblock (with who = the teammate it waits on, kind optional); solve: how it was solved; tick: the checkbox (number or words); or what to point at for show (text:<phrase>, line:<n>, section:<heading>, page, or any element: table, link, emoji, image, code, callout, checkbox, toggle, quote, heading, divider, mention, file (add :<words or number>, e.g. table:2)). Replies in one line.', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['add', 'done', 'active', 'paused', 'todo', 'backlog', 'block', 'solve', 'tick', 'show', 'search', 'close_search', 'status', 'brief', 'now', 'comment', 'undo', 'redo'] }, under: { type: 'string', description: 'add: parent id or words of the parent' }, start: { type: 'string', enum: ['todo', 'active', 'backlog'], description: 'add: starting status' }, context: { type: 'string', description: 'add: short page text (optional)' }, who: { type: 'string', description: 'block: teammate it waits on' }, kind: { type: 'string', enum: ['review', 'changes', 'decision', 'dependency', 'waiting'] }, id: { type: 'string' }, task: { type: 'string', description: 'Words of the task name, when you have no id' }, text: { type: 'string' }, founder: { type: 'string', description: 'Who is talking, if the account is shared' } }, required: ['action'] } },
   { name: 'brief', description: 'Short picture of one founder: Active (today), Blocked, what they must unblock for others, To do this week, overdue. At the start of a chat call now instead (it includes this). Use brief alone to look at another person (person=name) or to re-check before changing tasks.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, person: { type: 'string', description: 'Optional: another founder (name or email). Default: you.' } } } },
   { name: 'map', description: 'Where tasks live: pillars > objectives > parent tasks, with ids. Use it to pick the right parent before add_task. Give under=<id> to open one branch.', inputSchema: { type: 'object', properties: { founder: { type: 'string', description: 'Who is working right now (name). Needed when one Claude account is shared by several founders.' }, under: { type: 'string' }, depth: { type: 'number', description: 'Levels to show (default 2, max 4)' } } } },
@@ -434,6 +435,7 @@ const TOOLS = [
 const INSTRUCTIONS = `This is the OFF BOX Studios live task system (the founders' own ops system). You already know how to use it; never ask the founder which tool to use.
 Quick asks (done, active, pause, block, solve, tick, show, comment, status): use ops, one call, id or a few words of the task name.
 BLOCKERS FIRST (top priority, every chat): before any other work, clear what holds people up. Order: 1) YOU MUST UNBLOCK (someone waits on this founder), 2) TO REVIEW (a teammate sent work back; the founder approves it by marking the task Done, or sends it back by blocking it again on that person with a short reason), 3) BLOCKED (this founder waits on someone: chase them). Only then Active work. When the founder starts a chat, opens the day or asks what to do, name these first, in that order, in plain words.
+Dashboard (numbers, KPIs, OKRs, risks, money, people): any question about one, e.g. "what is our runway", "revenue", "the risks", is ONE call to dashboard with what=<it>; answer at once with the number first. Never read the KPI page or People page with get_task, and never edit them with update_task: use dashboard. Only write a number the person told you or that a source shows; never guess one. When something is missing, ask for that one thing.
 Undo / redo: when the founder says undo (or "take that back", "the last one"), call ops action=undo at once, no questions; redo the same way. It reverses the last task change made through the AI by this founder; say what was undone.
 Priority: new tasks have no priority. P0 = Optional, P1 Low, P2 Medium, P3 High, P4 = CRITICAL: a red flag that needs everyone's attention; name critical tasks first whenever they exist. Milestone is a task type, never a priority.
 Review rule: the person named as a task's blocker can never mark that task Done. When they finish their part they use solve_blocker with a note on what they did: the task goes back to the owner as Ready for review (a review clock starts on the owner). Only the owner closes it: marking it Done = approved, and the blocker gets it as solved. On someone else's blocked task the blocker has ONE action: solve_blocker (Ready for review); no other status, priority, rename or trash (the site's status menu shows them only that one button; double clicking the status opens it straight away). Comments are fine. Tell people this plainly when they hit it (e.g. "Sent back to Abdullah for review. He approves it when he marks it Done.").
@@ -734,8 +736,231 @@ async function aiTool(env, me, list, name, a) {
   return undefined;
 }
 
+// ---------- the Dashboard: every number, KPI, OKR, risk and person, read in one call and filled in like a person would ----------
+const DB_KPI = 'local_1yigwg94x0q3', DB_PPL = 'local_ibnhk5hdgus0', DB_PIL = ['Funding', 'Experiences', 'Brand', 'Infrastructure'];
+const DB_LIK = ['', 'Rare', 'Unlikely', 'Possible', 'Likely', 'Certain'], DB_IMP = ['', 'Negligible', 'Minor', 'Moderate', 'Major', 'Fatal'];
+const DB_T = {   // the tables: how each is found, what names a row, what a new row must have, what each column holds
+  kpis: { log: 'targets', p: DB_KPI, first: 'kpi', need: 'target', name: ['kpi', 'for', 'by'], must: ['kpi'], say: 'KPI target' },
+  history: { log: 'hist', p: DB_KPI, first: 'kpi', need: 'value', name: ['kpi', 'for', 'date'], must: ['kpi', 'value'], say: 'KPI number' },
+  okrs: { log: 'okrs', p: DB_KPI, first: 'objective', need: 'key result', name: ['key result', 'objective'], must: ['objective', 'key result', 'pillar', 'owner'], say: 'key result' },
+  risks: { log: 'risks', p: DB_KPI, first: 'risk', need: 'likelihood', name: ['risk'], must: ['risk', 'pillar', 'likelihood', 'impact'], say: 'risk' },
+  money: { log: 'money', p: DB_KPI, first: 'money', need: 'amount', name: ['money', 'date'], must: ['money', 'amount'], say: 'expected money' },
+  breakdowns: { log: 'cuts', p: DB_KPI, first: 'graph', need: 'label', name: ['label', 'graph', 'for'], must: ['graph', 'label', 'value'], say: 'graph value' },
+  notes: { log: 'marks', p: DB_KPI, first: 'graph', need: 'kind', name: ['note', 'from', 'graph'], must: ['graph', 'from'], say: 'graph note' },
+  people: { log: 'people', p: DB_PPL, first: 'name', need: 'company', name: ['name', 'company'], must: ['name'], say: 'person' },
+  connections: { log: 'links', p: DB_PPL, first: 'from', need: 'how', name: ['from', 'to'], must: ['from', 'to', 'how'], say: 'connection' }
+};
+const DB_DATE = ['by', 'date', 'agreed on', 'since', 'last contact', 'next date', 'from', 'to'], DB_TEAM = ['owner', 'agreed by', 'confirmed by'], DB_TASK = ['task', 'fix tasks', 'tasks'];
+const DB_COL = { number: 'value', deadline: 'by', due: 'by', plan: 'what we do about it', mitigation: 'what we do about it', 'fix': 'fix tasks', 'key_result': 'key result', result: 'key result', rhythm: 'how often', red: 'red under', watch: 'watch under', title: 'name' };
+const DB_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function dbText(h) {   // the words of a cell: date and money boxes keep what was typed in data-w, a task button is the task's id
+  h = String(h == null ? '' : h);
+  for (let i = 0; i < 40; i++) {
+    const m = /<span\b[^>]*\bdata-w="([^"]*)"[^>]*>/.exec(h); if (!m) break;
+    const p = m.index + m[0].length, re = /<(\/?)span\b[^>]*>/g; let d = 1, x; re.lastIndex = p;
+    while (d && (x = re.exec(h))) d += x[1] ? -1 : 1;
+    h = h.slice(0, m.index) + m[1] + h.slice(d ? p : re.lastIndex);
+  }
+  return htmlText(h.replace(/<br\s*\/?>/gi, ' ')).replace(/[\u00a0\s]+/g, ' ').trim().replace(/^@(?=\S)/, '');
+}
+const dbTasks = h => [...String(h || '').matchAll(/data-tk="([^"]+)"/g)].map(m => m[1]);
+function dbDay(s) {   // any usual way of writing a full date -> 2026-12-26
+  s = String(s || '').trim(); const z = n => ('0' + n).slice(-2); let m;
+  if (/^today$/i.test(s)) return riyadhDay(); if (/^yesterday$/i.test(s)) return riyadhDay(new Date(Date.now() - 864e5)); if (/^tomorrow$/i.test(s)) return riyadhDay(new Date(Date.now() + 864e5));
+  let y, mo, d; if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = /^(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ ,-]*(\d{4})$/.exec(s)) || (m = /^([A-Za-z]{3})[a-z]*[ -](\d{1,2})[ ,-]+(\d{4})$/.exec(s))) { const w = isNaN(m[1]) ? [m[2], m[1]] : [m[1], m[2]]; d = +w[0]; mo = DB_MON.findIndex(q => q.toLowerCase() === w[1].toLowerCase()) + 1; y = +m[3]; }
+  if (!y || !mo || !d) return ''; const t = new Date(Date.UTC(y, mo - 1, d)); return t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? y + '-' + z(mo) + '-' + z(d) : '';
+}
+const dbSay = iso => { const a = String(iso).split('-'); return +a[2] + ' ' + DB_MON[a[1] - 1] + ' ' + a[0]; };
+const dbDiff = iso => Math.round((Date.parse(iso) - Date.parse(riyadhDay())) / 864e5);
+const dbAgo = n => n === 0 ? 'today' : n === -1 ? 'yesterday' : n === 1 ? 'tomorrow' : n < 0 ? -n + ' days ago' : 'in ' + n + ' days';
+const dbNum = s => { const m = /-?[\d,]*\.?\d+/.exec(String(s == null ? '' : s)); return m ? Number(m[0].replace(/,/g, '')) : NaN; };
+const dbFmt = n => { const a = String(Math.round(n * 100) / 100).split('.'); return a[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (a[1] ? '.' + a[1] : ''); };
+const dbLow = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}%]+/gu, ' ').trim();
+const dbLv = (l, i) => l * i >= 15 ? 'High' : l * i >= 8 || i === 5 ? 'Medium' : 'Low';
+async function dbPage(env, id) { const raw = await fs(env, '/docs/' + id), d = docObj(raw); d.ut = raw.updateTime; return d; }
+function dbTable(d, T) {
+  for (const id of d.order || Object.keys(d.b || {})) {
+    const b = (d.b || {})[id]; if (!b || b.k !== 'table') continue; let R; try { R = b.rows || JSON.parse(b.rj || '[]'); } catch (e) { continue; }
+    const h = (R[0] || []).map(x => dbText(x).toLowerCase()); if (h[0] !== T.first || !h.includes(T.need) || (T === DB_T.kpis && h.includes('value'))) continue;
+    return { id, h, heads: (R[0] || []).map(dbText), R, rj: b.rj || JSON.stringify(R), rows: R.slice(1).map((r, i) => { const c = {}; h.forEach((k, j) => { c[k] = dbText(r[j]); }); return { c, r, i: i + 1 }; }).filter(x => x.c[h[0]]) };
+  }
+  return null;
+}
+const dbRows = (d, k) => { const t = dbTable(d, DB_T[k]); return t ? t.rows : []; };
+const dbIds = (row, t, col) => dbTasks(row.r[t.h.indexOf(col)]);
+
+function dbKpis(d) {   // one entry per KPI: newest confirmed number, how old it is, its targets and how healthy it is
+  const G = new Map(), key = c => dbLow(c.kpi) + '|' + dbLow(c.for), get = c => { let g = G.get(key(c)); if (!g) G.set(key(c), g = { kpi: c.kpi, for: c.for, unit: '', owner: '', often: '', t: [], h: [] }); return g; };
+  dbRows(d, 'kpis').forEach(({ c }) => { const g = get(c); g.unit = g.unit || c.unit || ''; g.owner = g.owner || c.owner || ''; g.often = g.often || c['how often'] || ''; g.t.push(c); });
+  dbRows(d, 'history').forEach(({ c }) => { get(c).h.push({ v: c.value, n: dbNum(c.value), day: dbDay(c.date), date: c.date, src: c.source, ok: c['confirmed by'] }); });
+  return [...G.values()].map(g => {
+    g.h.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0); const good = g.h.filter(x => x.ok); g.now = good[good.length - 1] || null; g.wait = g.h.filter(x => !x.ok);
+    if (g.now && g.now.day) { g.age = -dbDiff(g.now.day); const L = /week/i.test(g.often) ? [7, 14] : /month/i.test(g.often) ? [38, 69] : [1e9, 1e9]; g.old = g.age > L[1] ? 'RED: too old, do not quote outside the studio' : g.age > L[0] ? 'ORANGE: due for an update' : ''; }
+    const lim = k => { const x = g.t.find(q => q[k]); return x ? dbNum(x[k]) : NaN; }, r = lim('red under'), w = lim('watch under');
+    g.health = g.now ? g.now.n < r ? 'RED (under ' + dbFmt(r) + ')' : g.now.n < w ? 'WATCH (under ' + dbFmt(w) + ')' : !isNaN(r) || !isNaN(w) ? 'healthy' : '' : '';
+    return g;
+  });
+}
+const dbVal = (g, v) => { const n = typeof v === 'number' ? v : dbNum(v); return (isNaN(n) ? v : dbFmt(n)) + (g.unit ? (g.unit === '%' ? '%' : ' ' + g.unit) : ''); };
+function dbTarget(g, t) {
+  if (!t.target) return ''; const n = dbNum(t.target), most = /most|under|below|max/i.test(t.target), day = dbDay(t.by); let s = 'target ' + t.target + (g.unit === '%' ? '%' : g.unit ? ' ' + g.unit : '') + (t.by ? ' by ' + t.by + (day ? ' (' + dbAgo(dbDiff(day)) + ')' : '') : '');
+  if (g.now && n) s += most ? (g.now.n <= n ? ': met' : ': over by ' + dbFmt(g.now.n - n)) : g.now.n >= n ? ': met' : ': ' + Math.floor(g.now.n / n * 100) + '% there, ' + dbFmt(n - g.now.n) + ' to go';
+  return s + (t['agreed by'] ? ', agreed by ' + t['agreed by'] : ', nobody agreed to it yet');
+}
+function dbKpiLine(g, full) {
+  const pv = g.now ? g.h.filter(x => x.ok && x.day < g.now.day).pop() : null, L = ['- **' + g.kpi + '**' + (g.for ? ' (' + g.for + ')' : '') + ': ' + (g.now ? dbVal(g, g.now.v) + ', ' + g.now.date + ' (' + dbAgo(-g.age) + ')' + (g.health ? ', ' + g.health : '') + (g.old ? ', ' + g.old : '') + (pv && !isNaN(pv.n) && !isNaN(g.now.n) ? ', ' + (g.now.n >= pv.n ? '+' : '') + dbFmt(g.now.n - pv.n) + ' since ' + pv.date : '') : 'NO NUMBER YET, ' + (g.owner || 'nobody') + ' fills it in') + (g.owner && g.now ? ', owner ' + g.owner : '')];
+  g.t.map(t => dbTarget(g, t)).filter(Boolean).forEach(s => L.push('  ' + s));
+  if (g.wait.length) L.push('  not confirmed, do not use: ' + g.wait.map(x => dbVal(g, x.v) + ' on ' + x.date).join('; '));
+  if (full) { L.push('  updated ' + (g.often || 'no rhythm set') + (g.now ? ', source: ' + (g.now.src || '-') + ', confirmed by ' + g.now.ok : '')); if (g.h.length) L.push('  history: ' + g.h.map(x => (x.day ? dbSay(x.day) : x.date) + ' = ' + (isNaN(x.n) ? x.v : dbFmt(x.n)) + (x.ok ? '' : ' (not confirmed)')).join('; ')); }
+  return L.join('\n');
+}
+function dbCash(K, d) {   // plain arithmetic on the confirmed numbers
+  const f = n => K.find(g => dbLow(g.kpi) === n && g.now), c = f('cash'), b = f('monthly burn'), s = f('baseline burn'), L = []; if (!c || !b || !(b.now.n > 0)) return '';
+  const end = m => { const x = new Date(Date.parse(c.now.day) + m * 30.44 * 864e5).toISOString().slice(0, 10); return x < riyadhDay() ? 'already passed' : dbSay(x); }, row = (n, cash, burn) => L.push('- ' + n + ': ' + dbFmt(Math.round(cash / burn * 10) / 10) + ' months, cash lasts until about ' + end(cash / burn));
+  row('No new money, spending as now (' + dbFmt(b.now.n) + ' a month)', c.now.n, b.now.n); if (s && s.now.n > 0) row('No new money, fixed costs only (' + dbFmt(s.now.n) + ' a month)', c.now.n, s.now.n);
+  const ex = dbRows(d, 'money').filter(x => /expect|confirm|sign|late/i.test(x.c.status || 'expected')), sum = ex.reduce((a, x) => a + (dbNum(x.c.amount) || 0), 0);
+  if (sum) { row('If all expected money lands (+' + dbFmt(sum) + '), spending as now', c.now.n + sum, b.now.n); if (s && s.now.n > 0) row('If all expected money lands, fixed costs only', c.now.n + sum, s.now.n); }
+  return '## How long the cash lasts\nCounted from ' + dbFmt(c.now.n) + ' SAR on ' + c.now.date + '. Straight division; the range drawn on the site also mixes past months, so its worst case can be earlier. Expected money is never counted as cash.\n' + L.join('\n');
+}
+async function dbRisks(env, d, list) {
+  const t = dbTable(d, DB_T.risks); if (!t) return { L: [], score: 100 };
+  const R = t.rows.map(x => ({ c: x.c, i: x.i, task: dbIds(x, t, 'task')[0] || '', fix: dbIds(x, t, 'fix tasks') })), N = await dbNames(env, R.flatMap(r => [r.task, ...r.fix]));
+  R.forEach(r => { r.l = dbNum(r.c.likelihood) || 0; r.im = dbNum(r.c.impact) || 0; r.s = r.l * r.im; r.lv = dbLv(r.l, r.im); r.t = N.get(r.task); r.closed = !!(r.t && /^(done|cancelled)$/i.test(r.t.status || '')); r.owner = r.t ? nameOfEmail(list, ownerOf(r.t)) : ''; r.f = r.fix.map(id => N.get(id)).filter(Boolean); });
+  const O = R.filter(r => !r.closed), sum = O.reduce((a, r) => a + r.s, 0); O.sort((a, b) => b.s - a.s);
+  return { L: O, closed: R.filter(r => r.closed), score: sum ? Math.round(100 - O.reduce((a, r) => a + r.s * r.s, 0) / sum * 4) : 100 };
+}
+async function dbNames(env, ids) {   // names and states of linked tasks: from the open list first, single reads only for closed ones
+  const M = new Map(); ids = [...new Set(ids.filter(Boolean))]; if (!ids.length) return M; const T = await openTasks(env); ids.forEach(id => { const t = T.find(x => x.id === id || x.notionId === id); if (t) M.set(id, t); });
+  await Promise.all(ids.filter(id => !M.has(id)).slice(0, 20).map(id => getDoc(env, 'tasks/' + id).then(t => { if (t) M.set(id, t); }).catch(() => {}))); return M;
+}
+const dbRiskLine = (r, list) => '- **' + r.c.risk + '**: ' + r.lv.toUpperCase() + ' ' + r.s + '/25, likelihood ' + (DB_LIK[r.l] || '?') + ' (' + r.l + '), impact ' + (DB_IMP[r.im] || '?') + ' (' + r.im + '), ' + (r.c.pillar || 'no pillar') + ', owner ' + (r.owner || 'NOBODY') + (r.c.kpi ? ', watched by ' + r.c.kpi : '') + (r.c.since ? ', since ' + r.c.since : '')
+  + '\n  Plan: ' + (r.c['what we do about it'] || 'NONE') + '\n  Task: ' + (r.t ? r.t.name + ' [' + statusSay(r.t) + (r.t.deadline ? ', due ' + r.t.deadline : '') + '] id:' + r.task : 'none') + '\n  Fix tasks: ' + (r.f.length ? r.f.map(t => t.name + ' [' + statusSay(t) + ', ' + nameOfEmail(list, ownerOf(t)) + '] id:' + t.id).join('; ') : 'NONE');
+const statusSay = t => t.trashed || t.deleted ? 'trashed' : t.review && bucket(t.status) === 'todo' ? 'Ready for review' : t.parked && bucket(t.status) === 'todo' ? 'Paused' : t.status || '-';
+const dbRiskHead = X => '## Risks\nOverall score ' + X.score + ' out of 100 (100 = no risk). ' + ['High', 'Medium', 'Low'].map(l => X.L.filter(r => r.lv === l).length + ' ' + l.toLowerCase()).join(', ') + (X.closed && X.closed.length ? ', ' + X.closed.length + ' closed' : '') + '.';
+function dbOkrs(d, K, pil) {
+  const G = new Map(); dbRows(d, 'okrs').forEach(({ c }) => { if (pil && dbLow(c.pillar) !== dbLow(pil)) return; const k = c.objective; if (!G.has(k)) G.set(k, []); G.get(k).push(c); }); if (!G.size) return '';
+  const pct = c => { if (/^(yes|done|true|x|100%?)$/i.test(c.done || '')) return 100; const m = dbNum(c.done); if (!isNaN(m) && /%/.test(c.done)) return m; const g = c.kpi && K.find(q => dbLow(q.kpi) === dbLow(c.kpi)), n = dbNum(c.target); return g && g.now && n ? Math.min(100, Math.floor(g.now.n / n * 100)) : null; };
+  return '## OKRs\n' + [...G].map(([o, L]) => '**' + o + '** (' + (L[0].pillar || '-') + ')\n' + L.map(c => { const p = pct(c), day = dbDay(c.by), g = c.kpi && K.find(q => dbLow(q.kpi) === dbLow(c.kpi)); return '- ' + c['key result'] + ': ' + (p === null ? 'no progress number' : p + '%') + (g && g.now && c.target ? ' (' + dbFmt(g.now.n) + ' of ' + c.target + ')' : '') + (c.by ? ', by ' + c.by + (day ? ' (' + dbAgo(dbDiff(day)) + ')' : '') : '') + ', owner ' + (c.owner || 'NOBODY'); }).join('\n')).join('\n');
+}
+function dbMoney(d) { const R = dbRows(d, 'money'); return R.length ? '## Money expected (not cash yet)\n' + R.map(({ c }) => { const day = dbDay(c.date); return '- ' + c.money + ': +' + c.amount + ' SAR, ' + (c.date || 'no date') + (day ? ' (' + dbAgo(dbDiff(day)) + ')' : '') + ', ' + (c.status || '-') + (c.source ? '. ' + c.source : ''); }).join('\n') : ''; }
+function dbCuts(d, ok) { const G = new Map(); dbRows(d, 'breakdowns').forEach(({ c }) => { if (ok && !ok(c)) return; const k = c.graph + (c.for ? ' (' + c.for + ')' : ''); if (!G.has(k)) G.set(k, []); G.get(k).push(c.label + ' ' + c.value + (c.unit === '%' ? '%' : c.unit ? ' ' + c.unit : '')); }); return G.size ? '## Graphs\n' + [...G].map(([k, L]) => '- ' + k + ': ' + L.join(', ')).join('\n') : ''; }
+function dbNotes(d) { const R = dbRows(d, 'notes'); return R.length ? '## Notes drawn on graphs\n' + R.map(({ c }) => '- ' + c.graph + ', ' + c.from + (c.to ? ' to ' + c.to : '') + ': ' + (c.note || c.kind) + (c.by ? ' (' + c.by + ')' : '')).join('\n') : ''; }
+function dbTodo(K, X) {   // what is missing, worst first, so the AI knows what to do next
+  const L = []; K.filter(g => /^RED/.test(g.health)).forEach(g => L.push(g.kpi + ' is red: ' + dbVal(g, g.now.v))); X.L.filter(r => r.lv === 'High').forEach(r => L.push('High risk: ' + r.c.risk + (r.owner ? ' (' + r.owner + ')' : ''))); K.filter(g => g.old).forEach(g => L.push(g.kpi + ' is ' + g.age + ' days old (' + (g.owner || 'no owner') + ')'));
+  X.L.filter(r => !r.owner || !r.c['what we do about it'] || !r.f.length).forEach(r => L.push('Risk "' + r.c.risk + '" has no ' + [!r.owner && 'owner', !r.c['what we do about it'] && 'plan', !r.f.length && 'fix task'].filter(Boolean).join(' and no ')));
+  const by = {}; K.filter(g => !g.now).forEach(g => { (by[g.owner || 'nobody'] = by[g.owner || 'nobody'] || []).push(g.kpi); }); Object.entries(by).forEach(([o, n]) => L.push('No number yet, ' + o + ' fills in: ' + n.join(', ')));
+  const ag = K.reduce((a, g) => a + g.t.filter(t => t.target && !t['agreed by']).length, 0); if (ag) L.push(ag + ' targets have not been agreed to by their owners'); return L.length ? '## Needs attention, worst first\n' + L.map((x, i) => (i + 1) + '. ' + x).join('\n') : '';
+}
+async function dbTeam(env, list, pil) {   // the Infrastructure page's team and tasks; for another pillar, that pillar's tasks
+  const today = riyadhDay(), A = (await openTasks(env)).filter(t => !t.deleted && !t.trashed && (!pil || t.pillarName === pil)), par = new Set(A.map(t => t.parentId)), T = A.filter(t => !par.has(t.id) && !par.has(t.notionId) && !/^OBJ:/i.test(t.name || '') && !DB_PIL.includes(t.name)), cnt = L => { const f = q => L.filter(q).length; return L.length + ' open, ' + f(t => /^active$/i.test(t.status)) + ' active, ' + f(t => !!t.block || /block|review|testing|changes|decision|dependency|waiting/i.test(t.status || '')) + ' blocked, ' + f(t => t.deadline && t.deadline < today) + ' late'; };
+  const L = pil ? [] : DB_PIL.map(p => '- ' + p + ': ' + cnt(T.filter(t => t.pillarName === p))), W = list.map(p => { const M = T.filter(t => personOf(list, ownerOf(t)) === p); return M.length ? '- ' + String(p.name).split(' ')[0] + ': ' + cnt(M) : ''; }).filter(Boolean);
+  return '## Tasks' + (pil ? ' in ' + pil : '') + '\nTotal: ' + cnt(T) + '\n' + (L.length ? L.join('\n') + '\n' : '') + '## Team\n' + W.join('\n');
+}
+const DB_FOR = { Funding: g => dbLow(g.for) === 'studio' && !/marketing/i.test(g.kpi), Brand: g => dbLow(g.for) === 'community' || /marketing|wishlist/i.test(g.kpi), Experiences: g => !['studio', 'community', 'team', ''].includes(dbLow(g.for)), Infrastructure: g => dbLow(g.for) === 'team' };
+async function dbPeople(env, q) {
+  const d = await dbPage(env, DB_PPL), t = dbTable(d, DB_T.people), C = dbRows(d, 'connections'), w = dbLow(q); if (!t) return 'The People page has no table.';
+  const R = t.rows.filter(x => !w || w.split(' ').every(k => dbLow(Object.values(x.c).join(' ')).includes(k))); if (!R.length) return 'Nobody on the People page matches "' + q + '".';
+  const full = R.length <= 8; return '# People' + (w ? ' matching "' + q + '"' : '') + ' (' + R.length + ')\n' + R.map(({ c }) => full ? '- **' + c.name + '**\n' + t.h.filter(k => k !== 'name' && k !== 'photo' && c[k]).map(k => '  ' + k + ': ' + c[k]).join('\n') + C.filter(x => [x.c.from, x.c.to].includes(c.name)).map(x => '\n  ' + (x.c.from === c.name ? x.c.how + ' ' + x.c.to : x.c.from + ' ' + x.c.how + ' ' + c.name)).join('') : '- ' + [c.name, c.role, c.company, c.type, c.stage].filter(Boolean).join(' · ') + (c['next step'] ? ' · next: ' + c['next step'] + (c['next date'] ? ' ' + c['next date'] : '') : '')).join('\n');
+}
+async function dbLog(env, list, q) {
+  const d = await getDoc(env, 'docs/log-' + riyadhDay().slice(0, 7)); let L = ((d && d.L) || []).slice().sort((a, b) => b.at - a.at); const w = dbLow(q); if (w) L = L.filter(x => dbLow(JSON.stringify(x)).includes(w)); if (!L.length) return 'No dashboard changes logged this month' + (q ? ' for "' + q + '"' : '') + '.';
+  return '# Dashboard changes this month, newest first (' + L.length + ')\n' + L.slice(0, 40).map(x => '- ' + new Date(x.at + 3 * 3600e3).toISOString().slice(5, 16).replace('T', ' ') + ' ' + (x.by === 'sheet' ? 'the sheet' : nameOfEmail(list, x.by)) + ': ' + x.n + ', ' + (x.o === 'add' ? 'added ' + (x.b || '') : x.o === 'del' ? 'removed ' + (x.a || '') : (x.f || '') + ' ' + (x.a || 'empty') + ' → ' + (x.b || 'empty'))).join('\n');
+}
+async function dbRead(env, me, a) {
+  const list = await people(env), q0 = String(a.what || 'all').trim(), q = dbLow(q0), J = L => L.filter(Boolean).join('\n\n');
+  if (/^(people|crm|contacts?)\b/.test(q)) return dbPeople(env, q0.replace(/^\s*(people|crm|contacts?)\b[:\s]*/i, ''));
+  if (/^(log|changes)\b/.test(q)) return dbLog(env, list, q0.replace(/^\s*(log|changes)\b[:\s]*/i, ''));
+  const all = /^(all|everything|dashboard|overview|summary)$/.test(q), pil = DB_PIL.find(p => dbLow(p) === q.replace(/ (page|dashboard)$/, '')), rk = /^risks?\b/.test(q), tasksP = all || pil || rk ? openTasks(env).catch(() => []) : null, d = await dbPage(env, DB_KPI), K = dbKpis(d); if (tasksP) await tasksP;
+  if (all) { const [X, T] = await Promise.all([dbRisks(env, d, list), dbTeam(env, list)]); return J(['# Dashboard, ' + dbSay(riyadhDay()), dbTodo(K, X), '## KPIs\n' + K.map(g => dbKpiLine(g)).join('\n'), dbCash(K, d), dbMoney(d), dbOkrs(d, K), dbRiskHead(X) + '\n' + X.L.map(r => dbRiskLine(r, list)).join('\n'), dbCuts(d), dbNotes(d), T]); }
+  if (pil) { const X = await dbRisks(env, d, list), F = DB_FOR[pil], mine = K.filter(F), P = { ...X, L: X.L.filter(r => dbLow(r.c.pillar) === dbLow(pil)) }; return J(['# ' + pil + ', ' + dbSay(riyadhDay()), dbTodo(mine, P), mine.length ? '## KPIs\n' + mine.map(g => dbKpiLine(g, true)).join('\n') : '', pil === 'Funding' ? dbCash(K, d) : '', pil === 'Funding' ? dbMoney(d) : '', dbOkrs(d, K, pil), P.L.length ? '## Risks\n' + P.L.map(r => dbRiskLine(r, list)).join('\n') : '', dbCuts(d, c => F({ kpi: c.graph, for: c.for })), await dbTeam(env, list, pil === 'Infrastructure' ? '' : pil)]); }
+  if (rk) { const X = await dbRisks(env, d, list), w = q.replace(/^risks?\s*/, ''), L = w ? X.L.filter(r => dbLow(Object.values(r.c).join(' ') + ' ' + r.owner + ' ' + r.lv).includes(w)) : X.L; return dbRiskHead(X) + '\n' + (L.length ? L.map(r => dbRiskLine(r, list)).join('\n') : 'No open risk matches "' + w + '".') + (X.closed && X.closed.length && !w ? '\nClosed: ' + X.closed.map(r => r.c.risk).join(', ') : ''); }
+  if (/^kpis?$/.test(q)) return '# KPIs\n' + K.map(g => dbKpiLine(g)).join('\n'); if (/^(okrs?|goals|objectives)$/.test(q)) return dbOkrs(d, K) || 'No OKRs yet.'; if (/^(money|money expected|expected money|cash ?flow|forecast)$/.test(q)) return J([K.filter(DB_FOR.Funding).map(g => dbKpiLine(g)).join('\n'), dbCash(K, d), dbMoney(d)]); if (/^(graphs?|breakdowns?|charts?)$/.test(q)) return J([dbCuts(d), dbNotes(d)]) || 'No graphs yet.'; if (/^(rules|team|tasks|load)$/.test(q)) return q === 'rules' ? (await readContext(env, DB_KPI)).split(/^## Rules$/m)[1] || 'No rules written.' : dbTeam(env, list);
+  const al = { burn: 'monthly burn', spending: 'monthly burn', expenses: 'monthly burn', money: 'cash', balance: 'cash', discord: 'discord members', players: 'demo players', income: 'revenue', sales: 'revenue', investment: 'investor money received' }[q] || q;   // a KPI by name: the quick question
+  let H = K.filter(g => dbLow(g.kpi) === al); if (!H.length) H = K.filter(g => al.split(' ').every(w => dbLow(g.kpi + ' ' + g.for).includes(w)));
+  if (H.length) return H.map(g => dbKpiLine(g, true)).join('\n') + (H.some(g => /^(cash|runway|monthly burn)$/i.test(g.kpi)) ? '\n\n' + dbCash(K, d) : '');
+  const F = []; Object.entries(DB_T).filter(([, T]) => T.p === DB_KPI).forEach(([k]) => dbRows(d, k).forEach(({ c }) => { if (q.split(' ').every(w => dbLow(Object.values(c).join(' ')).includes(w))) F.push('- ' + k + ': ' + Object.entries(c).filter(([x, v]) => v && !DB_TASK.includes(x)).map(([x, v]) => x + ' ' + v).join(', ')); }));
+  return F.length ? 'Found "' + q0 + '" in:\n' + F.slice(0, 30).join('\n') : 'Nothing on the dashboard is called "' + q0 + '". KPIs: ' + K.map(g => g.kpi).join(', ') + '. Pages: all, funding, experiences, brand, infrastructure, kpis, okrs, risks, money, graphs, people, log.';
+}
+
+async function dbCell(env, k, col, v, cx) {   // one value, checked and written the way the page writes it. Throws a plain sentence when it is wrong
+  const bad = s => { throw new Error('DB:' + s); }; let s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  if (DB_TASK.includes(col)) {
+    let add = false; const W = Array.isArray(v) ? v.map(String) : s.split(/\s*[,;]\s*/); if (/^\+/.test(W[0] || '')) { add = true; W[0] = W[0].slice(1); }
+    const T = await openTasks(env), out = add ? dbTasks(cx.old) : []; for (const w0 of W.map(x => x.trim()).filter(Boolean)) { let t = T.find(x => x.id === w0) || (/^[\w-]{12,}$/.test(w0) ? await getDoc(env, 'tasks/' + w0) : null); if (!t) { const M = T.filter(x => dbLow(x.name) === dbLow(w0)), N = M.length ? M : T.filter(x => dbLow(x.name).includes(dbLow(w0))); if (N.length !== 1) bad(N.length ? N.length + ' tasks match "' + w0 + '": ' + N.slice(0, 6).map(x => x.name + ' id:' + x.id).join('; ') + '. Give the id.' : 'No open task is called "' + w0 + '".'); t = N[0]; } if (!out.includes(t.id)) out.push(t.id); cx.nm[t.id] = t.name; }
+    if (col === 'task' && out.length > 1) bad('A risk has one task.'); const NM = await dbNames(env, out.filter(id => !cx.nm[id])); return out.map(id => '<span class="tlink" data-tk="' + id + '" contenteditable="false"><i class="ti ti-file-text"></i>' + escH(cx.nm[id] || (NM.get(id) || {}).name || 'Task') + '</span>').join(' ');
+  }
+  if (/salar(y|ies)|payroll|رواتب|راتب/i.test(s)) bad('Salaries never go on this page.'); if (!s) return '';
+  if (col === 'likelihood' || col === 'impact') { const W = col === 'impact' ? DB_IMP : DB_LIK, i = W.findIndex(x => x && x.toLowerCase() === s.toLowerCase()), n = i > 0 ? i : /^[1-5]$/.test(s) ? +s : 0; if (!n) bad(col + ' is 1 to 5 or one of: ' + W.slice(1).join(', ') + '.'); return String(n); }
+  if (DB_DATE.includes(col) && !(k === 'connections') && !(k === 'notes' && col === 'by')) { const d = dbDay(s); if (!d) bad('"' + s + '" is not a full date for ' + col + '. Use YYYY-MM-DD.'); if (k === 'history' && dbDiff(d) > 0) bad('A number cannot be from the future (' + s + ').'); return dbSay(d); }
+  if (['value', 'amount', 'red under', 'watch under', 'value 2'].includes(col) || (col === 'target' && k === 'okrs')) { if (!/^[^\d-]*-?[\d,]*\.?\d+\s*(%|SAR|sar|months?|min|waves?|ريال)?$/.test(s)) bad(col + ' must be a number, not "' + s + '".'); return k === 'notes' ? String(dbNum(s)) : dbFmt(dbNum(s)); }
+  if (col === 'target') { const n = dbNum(s); if (isNaN(n)) bad('A target needs a number.'); return (/most|under|below|max/i.test(s) ? 'at most ' : 'at least ') + dbFmt(n); }
+  if (DB_TEAM.includes(col) || (k === 'notes' && col === 'by')) { const p = personOf(cx.list, s); if (!p) bad('"' + s + '" is not on the team. Team: ' + cx.list.map(x => String(x.name).split(' ')[0]).join(', ') + '.'); return escH(String(p.name).split(' ')[0]); }
+  if (col === 'pillar') { const p = DB_PIL.find(x => x.toLowerCase() === s.toLowerCase()); if (!p) bad('Pillar is one of: ' + DB_PIL.join(', ') + '.'); return p; }
+  if (col === 'how often') { if (!/^(daily|weekly|monthly|quarterly|yearly)$/i.test(s)) bad('How often is Daily, Weekly, Monthly, Quarterly or Yearly.'); return s[0].toUpperCase() + s.slice(1).toLowerCase(); }
+  if (col === 'kpi' && k !== 'kpis') { const M = dbRows(cx.d, 'kpis').map(x => x.c), n = M.find(c => dbLow(c.kpi) === dbLow(s)); if (!n) bad('No KPI is called "' + s + '". KPIs: ' + [...new Set(M.map(c => c.kpi))].join(', ') + '. To make a new one, add it to kpis first.'); return escH(n.kpi); }
+  return escH(s.slice(0, 600));
+}
+function dbFind(t, T, m) {   // the one row the words point at
+  const w = dbLow(m), nm = x => T.name.map(c => x.c[c]).filter(Boolean).join(' '); if (!w) return []; let H = t.rows.filter(x => dbLow(x.c[T.name[0]]) === w); if (H.length !== 1) { const A = t.rows.filter(x => dbLow(nm(x)) === w); if (A.length === 1) H = A; } if (!H.length) H = t.rows.filter(x => w.split(' ').every(k => dbLow(nm(x)).includes(k))); return H;
+}
+const dbShow = (T, c) => T.name.map(k => c[k]).filter(Boolean).join(', ');
+async function dbSave(env, me, T, d, t, R, entries, label) {   // the table and its log line go together, and only if nobody saved the page in between
+  const rj = JSON.stringify(R), mon = 'log-' + riyadhDay().slice(0, 7), at = Date.now(), by = me.email, E = entries.map((e, i) => { const o = { at: at + i, by, w: T.log, n: String(e.n || '').slice(0, 90) }; if (e.o) o.o = e.o; else o.f = e.f ? e.f[0].toUpperCase() + e.f.slice(1) : ''; if (e.a) o.a = String(e.a).slice(0, 160); if (e.b) o.b = String(e.b).slice(0, 160); return o; });
+  await commit(env, [{ update: { name: docName(env, 'docs/' + T.p), fields: { b: toV({ [t.id]: { rj } }), updatedBy: toV(by) } }, updateMask: { fieldPaths: ['b.`' + t.id + '`.rj', 'updatedBy'] }, updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }], currentDocument: { updateTime: d.ut } },
+    { update: { name: docName(env, 'docs/' + mon), fields: {} }, updateMask: { fieldPaths: [] }, updateTransforms: [{ fieldPath: 'L', appendMissingElements: { values: E.map(toV) } }] }]);
+  if (label) { const U = await kvJ(env, 'dash-undo:' + me.email, []); U.push({ p: T.p, id: t.id, a: t.rj, b: rj, w: T.log, label, at }); await kvP(env, 'dash-undo:' + me.email, U.slice(-10)); }
+}
+async function dbWrite(env, me, a, act) {
+  const list = await people(env), key = { kpi: 'kpis', target: 'kpis', targets: 'kpis', number: 'history', numbers: 'history', okr: 'okrs', risk: 'risks', 'expected money': 'money', graphs: 'breakdowns', breakdown: 'breakdowns', note: 'notes', person: 'people', crm: 'people', connection: 'connections' }[dbLow(a.table)] || dbLow(a.table), T = DB_T[key];
+  if (!T) return 'table must be one of: ' + Object.keys(DB_T).join(', ') + '. Nothing changed.';
+  const V = {}; Object.entries(a.values || {}).forEach(([k, v]) => { const c = String(k).toLowerCase().replace(/_/g, ' ').trim(); V[(c === 'due' || c === 'deadline') && key === 'risks' ? 'due' : (key === 'money' || key === 'history') && (c === 'due' || c === 'by') ? 'date' : key === 'okrs' && c === 'title' ? 'key result' : DB_COL[c] || c] = v; });
+  const d = await dbPage(env, T.p), t = dbTable(d, T); if (!t) return 'The ' + key + ' table is not on the page. Nothing changed.';
+  const cx = { list, d: T.p === DB_KPI ? d : d, nm: {}, old: '' }, own = key === 'risks' ? { owner: V.owner, due: V.due, priority: V.priority } : null; if (own) { delete V.owner; delete V.due; delete V.priority; }
+  if (own && own.owner && !personOf(list, own.owner)) return '"' + own.owner + '" is not on the team. Nothing changed.'; if (own && own.due) { const x = dbDay(own.due); if (!x) return '"' + own.due + '" is not a full date. Nothing changed.'; own.due = x; }
+  const no = Object.keys(V).filter(k => !t.h.includes(k)); if (no.length) return key + ' has no column "' + no.join('", "') + '". Columns: ' + t.heads.join(', ') + (own ? ', plus Owner and Due (they go on the risk\'s task)' : '') + '. Nothing changed.';
+  const R = t.R.map(r => r.slice()), entries = []; let row, said = '';
+  if (act === 'add') {
+    if (key === 'history') { const w = V.kpi, S = dbRows(d, 'kpis').map(x => x.c).filter(c => dbLow(c.kpi) === dbLow(w)), fs0 = [...new Set(S.map(c => c.for))]; if (!V.for) { if (fs0.length > 1) return '"' + w + '" is kept for ' + fs0.join(' and ') + '. Say which one (for). Nothing changed.'; V.for = fs0[0] || ''; } else if (S.length && !S.some(c => dbLow(c.for) === dbLow(V.for))) return '"' + w + '" is kept for ' + fs0.join(' and ') + ', not ' + V.for + '. Nothing changed.'; if (!V.date) V.date = riyadhDay(); if (V['confirmed by'] === undefined) V['confirmed by'] = me.name; if (!V.source) V.source = 'Told by ' + String(me.name).split(' ')[0]; }
+    if (key === 'risks' && !V.since) V.since = riyadhDay(); if (key === 'money' && !V.status) V.status = 'Expected'; if (key === 'notes') { V.kind = V.kind || 'mark'; V.by = V.by || me.name; V.id = 'n' + Date.now().toString(36); }
+    const miss = T.must.filter(c => !String(V[c] == null ? '' : V[c]).trim()); if (own && !own.owner && !V.task) miss.push('owner'); if (miss.length) return 'A new ' + T.say + ' still needs: ' + miss.join(', ') + '. Ask for these. Nothing changed.';
+    row = t.h.map(() => ''); const C = {}; for (const c of Object.keys(V)) { const h = await dbCell(env, key, c, V[c], cx); row[t.h.indexOf(c)] = h; C[c] = dbText(h); }
+    const same = t.rows.find(x => T.name.every(c => dbLow(x.c[c]) === dbLow(C[c]))); if (same) return 'Already there: ' + dbShow(T, same.c) + (same.c.value ? ' = ' + same.c.value : '') + '. Use action=change to edit it. Nothing changed.';
+    if (own && !V.task) {   // every risk is a task with an owner: make it in the Risks folder, then link it
+      const O = await openTasks(env), IDS = t.rows.map(x => dbIds(x, t, 'task')[0]).filter(Boolean), pt = O.find(x => IDS.includes(x.id)), par = (pt && pt.parentId) || (O.find(x => /^risks$/i.test(String(x.name || '').trim())) || {}).id; if (!par) return 'The Risks folder was not found among the tasks. Nothing changed.';
+      const twin = O.find(x => x.parentId === par && dbLow(x.name) === dbLow(C.risk)); let id = twin && twin.id;
+      if (!id) { const out = await callTool(env, me, 'add_task', { name: C.risk, parent_id: par, owner: own.owner, status: 'backlog', ...(own.due ? { deadline: own.due } : {}), ...(own.priority ? { priority: own.priority } : { priority: { High: 'P3', Medium: 'P2', Low: 'P1' }[dbLv(+C.likelihood, +C.impact)] }), context: 'A risk on the Risks page of the dashboard.\n## What we do about it\n- ' + (C['what we do about it'] || 'Plan to be written') }), m = String(out).match(/id:(\S+?)\./); if (!m) return 'The risk\'s task could not be made: ' + out + ' Nothing was added to the dashboard.'; id = m[1]; }
+      cx.nm[id] = C.risk; row[t.h.indexOf('task')] = await dbCell(env, key, 'task', id, cx); said = ' Its task is in the Risks folder under ' + String(own.owner).split(' ')[0] + ' (id:' + id + ').'; const d2 = await dbPage(env, T.p); d.ut = d2.ut; const t2 = dbTable(d2, T); if (t2.rj !== t.rj) { t.rj = t2.rj; R.length = 0; t2.R.forEach(r => R.push(r.slice())); }
+    }
+    R.push(row); entries.push({ n: C[T.first === 'objective' ? 'key result' : T.first], o: 'add', b: C.value || C.target || C.amount || '' }); said = 'Added ' + T.say + ': ' + t.h.filter((c, i) => row[i]).map(c => c + ' ' + (DB_TASK.includes(c) ? 'linked' : dbText(row[t.h.indexOf(c)]))).join(', ') + '.' + said;
+  } else {
+    const M = dbFind(t, T, a.row); if (!M.length) return 'No ' + T.say + ' matches "' + (a.row || '') + '". There are: ' + t.rows.slice(0, 40).map(x => dbShow(T, x.c)).join('; ') + '. Nothing changed.'; if (M.length > 1) return M.length + ' rows match "' + a.row + '": ' + M.slice(0, 12).map(x => dbShow(T, x.c)).join('; ') + '. Say more of it. Nothing changed.';
+    const x = M[0], n = x.c[key === 'okrs' ? 'key result' : T.first];
+    if (key === 'history' && dbDay(x.c.date) !== riyadhDay()) return 'Old numbers are never changed or removed. Add the right number with action=add, table=history. Nothing changed.';
+    if (act === 'remove') { R.splice(x.i, 1); entries.push({ n, o: 'del', a: t.h.map(c => x.c[c]).filter(Boolean).join(' | ') }); said = 'Removed ' + T.say + ': ' + dbShow(T, x.c) + '.' + (key === 'risks' ? ' Its task was left as it is.' : '') + ' action=undo brings it back.'; }
+    else {
+      row = R[x.i]; const S = []; for (const c of Object.keys(V)) { const j = t.h.indexOf(c); while (row.length <= j) row.push(''); cx.old = row[j]; const h = await dbCell(env, key, c, V[c], cx), was = x.c[c] || ''; if (DB_TASK.includes(c) ? dbTasks(h).join() === dbTasks(row[j]).join() : dbText(h) === was) continue; row[j] = h; const L = q => DB_TASK.includes(c) ? dbTasks(q).length + ' linked' : dbText(q); entries.push({ n, f: c, a: L(cx.old), b: L(h) }); S.push(c + ' ' + (L(cx.old) || 'empty') + ' → ' + (L(h) || 'empty')); }
+      if (own && (own.owner || own.due || own.priority)) { const id = dbIds(x, t, 'task')[0]; if (!id) return 'This risk has no task yet, so nobody can own it. Link one first (values: task). Nothing changed.'; const out = await callTool(env, me, 'update_task', { id, ...(own.owner ? { owner: own.owner } : {}), ...(own.due ? { deadline: own.due } : {}), ...(own.priority ? { priority: own.priority } : {}) }); if (!/^Updated/i.test(String(out))) return String(out) + ' Nothing changed on the dashboard.'; S.push('its task: ' + String(out).slice(0, 200)); }
+      if (!S.length) return 'Already like that. Nothing changed.'; said = 'Changed ' + dbShow(T, x.c) + ': ' + S.join('; ') + '.'; if (!entries.length) return said;
+    }
+  }
+  if (key === 'risks' && act !== 'remove') { const i = t.h.indexOf('likelihood'), j = t.h.indexOf('impact'), l = +dbText(row[i]), m = +dbText(row[j]); said += ' Level: ' + dbLv(l, m) + ' (' + l * m + '/25).'; }
+  await dbSave(env, me, T, d, t, R, entries, said.slice(0, 120)); return said;
+}
+async function dbUndo(env, me) {
+  const U = await kvJ(env, 'dash-undo:' + me.email, []), u = U.pop(); if (!u) return 'There is no dashboard change of yours to undo.';
+  const T = Object.values(DB_T).find(x => x.log === u.w), d = await dbPage(env, u.p), t = dbTable(d, T); if (!t || t.id !== u.id || t.rj !== u.b) return 'That table was changed again after "' + u.label + '", so undoing would lose newer work. Change it by hand with action=change. Nothing changed.';
+  await dbSave(env, me, T, d, t, JSON.parse(u.a), [{ n: 'Undo', f: 'table', a: u.label, b: 'put back' }], ''); await kvP(env, 'dash-undo:' + me.email, U); return 'Undone: ' + u.label;
+}
+async function dashTool(env, me, a) {
+  if (a.founder) { const f = personOf(await people(env), a.founder); if (!f) return 'Unknown founder "' + a.founder + '".'; me = { email: f.email, emails: [f.email, ...(f.alt || [])], name: f.name }; }
+  const act = dbLow(a.action || (a.values ? (a.row ? 'change' : 'add') : 'read')); if (act === 'read') return dbRead(env, me, a); if (act === 'undo') return dbUndo(env, me); if (!['add', 'change', 'remove'].includes(act)) return 'action is read, add, change, remove or undo.'; if (act !== 'remove' && !(a.values && Object.keys(a.values).length)) return 'Nothing to write: give values, e.g. {"kpi":"Cash","value":250000}.';
+  for (let n = 0; ; n++) try { return await dbWrite(env, me, a, act); } catch (e) { const m = String(e.message || e); if (/^DB:/.test(m)) return m.slice(3) + ' Nothing changed.'; if (n < 2 && /error (400|409|412).*(precondition|version|match|base)|contention|FAILED_PRECONDITION/i.test(m)) continue; throw e; }   // somebody saved at the same moment: read again and put this change on top
+}
+
 async function callTool(env, me, name, a = {}) {
   if (name === 'ops') return opsTool(env, me, a);
+  if (name === 'dashboard') return dashTool(env, me, a);
   if (name === 'undo' || name === 'redo') return histApply(env, me, name);
   const tracked = H_MUT.includes(name) && !(name === 'update_task' && a.context && Object.keys(a).filter(k => !['id', 'context', 'context_mode', 'find', 'founder'].includes(k)).length === 0);
   if (tracked) prefetch(env, me, name, a);   // start every read now, together (the snapshot below shares them)
