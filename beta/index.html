@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="tasks-panel.css?v=784">
+<link rel="stylesheet" href="tasks-panel.css?v=785">
 <style>
   .auth-gate { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
     background: rgba(10,10,10,0.96); padding: 24px; }
@@ -10491,11 +10491,12 @@
     updateClock();
     updateDayDisplay();
     updateBanners();
+    var obxTk = 0;
     setInterval(function() {
+      if (document.hidden) return;
       updateClock();
-      updateDayDisplay();
-      updateBanners();
-    }, 50);
+      if (!(obxTk++ % 4)) { updateDayDisplay(); updateBanners(); }
+    }, 250);
     // Independent slower tick to walk the "now" cell across the shift bar as minutes pass.
     // 15s is plenty since the smallest unit is a 15-minute cell. paintNowIndicator no-ops if
     // the bar isn't rendered (i.e. when mode !== 'off'), so this is safe to run globally.
@@ -10631,6 +10632,6 @@
   }
 </script>
 
-<script type="module" src="tasks-panel.js?v=784"></script>
+<script type="module" src="tasks-panel.js?v=785"></script>
 </body>
 </html>

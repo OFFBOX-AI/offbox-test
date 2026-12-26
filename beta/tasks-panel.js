@@ -2665,7 +2665,7 @@ function cashCard(html, P) {
 let rkNdA = null, rkNdB = -90;
 const rkNd = a => { rkNdB = rkNdA === null ? a : rkNdA; rkNdA = a; return Math.abs(a - rkNdB) > .4 ? ' mv' : ''; };
 setInterval(() => {   // a real needle is never quite still: one short tremble at a time, nothing runs in between
-  if (document.hidden || !document.hasFocus() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (CALM.on() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const n = document.querySelector('#obx-dash .rr-m .nd'); if (!n || n.getAnimations().length || !n.getClientRects().length) return;
   const k = (Math.random() < .5 ? -1 : 1) * (1.4 + Math.random() * 1.8);
   const a0 = parseFloat(n.style.getPropertyValue('--a')); n.animate({ transform: [0, 1, -.6, .35, -.15, 0].map(q => `rotate(${a0 + k * q}deg)`) }, { duration: 1500, easing: 'ease-in-out' });
@@ -9508,11 +9508,11 @@ const SYNC_ANIMS = new Set(['obxBlFlow5', 'obxFlicker2', 'obxBlFlow4', 'obxBlFlo
 let _syncT = 0;
 function syncAnims() {
   _syncT = 0;
-  try { const amb = [], D = byId('obx-dash'), dr = D && D.offsetParent !== null ? D.getBoundingClientRect() : null; document.getAnimations().forEach(a => {
+  try { const amb = [], D = byId('obx-dash'), dr = D && D.offsetParent !== null ? D.getBoundingClientRect() : null; document.getAnimations().forEach(a => { try {
     if (!animSeen(a, D, dr)) return;
     if (a.animationName && AMB.ok && ambient(a)) { amb.push(a); return; }
     if (a.animationName && SYNC_ANIMS.has(a.animationName) && a.startTime !== 0) a.startTime = 0;
-  }); AMB.list = amb; } catch (e) {}
+  } catch (e) { window.__ambErr = String(e); } }); AMB.list = amb; } catch (e) {}
 }
 // Glows, breathing dots and moving stripes repaint the page, and the browser does that at the screen's full rate (60 to 165 a second).
 // One shared tick moves them all together instead: 12 a second while you use the page, 4 a second while another app is in front.
@@ -9529,22 +9529,27 @@ function animSeen(a, D, dr) {
   return true;
 }
 const AMB = { list: [], known: new WeakMap(), ok: true, last: 0 };
+// CALM: when was the page last touched? 8 seconds later all decoration stands still, so the screen (and the graphics chip) can rest.
+const CALM = { t: performance.now(), on: () => document.hidden || !document.hasFocus() || performance.now() - CALM.t > 8000 };
+['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchstart'].forEach(n => window.addEventListener(n, () => { CALM.t = performance.now(); }, { passive: true, capture: true }));
+setInterval(() => { const c = CALM.on(), h = document.documentElement; if (h.classList.contains('obx-calm') !== c) { h.classList.toggle('obx-calm', c); if (c) AMB.list.forEach(a => { if (!/^hdr|March|Stripe|Flow|Spin/.test(a.animationName)) try { a.currentTime = /^obx(Breathe$|BreatheText|BreatheBar|Dots?$|FindDot|NoLog|Prio|WkGlow)/.test(a.animationName) ? a.effect.getTiming().duration / (/^obx(WkGlow|Breathe)$/.test(a.animationName) ? 1.001 : 2) : 0; } catch (e) {} }); } }, 1000);   // the little hop of the seconds rests too
+const AMB_ALERT = new Set(['obxCritPulse']);   // something urgent still blinks, twice a second
 const AMB_FREE = new Set(['transform', 'opacity', 'translate', 'scale', 'rotate', 'offset', 'computedOffset', 'easing', 'composite']);
 const AMB_ALSO = new Set(['obxTwinkle', 'obxQHead', 'obxBreatheDot']);   // fades inside clipped shapes: the graphics card can't do these alone
 function ambient(a) {
-  const k = AMB.known.get(a); if (k) return k.on;
+  const k = AMB.known.get(a); if (k) { if (k.on && a.playState === 'running') a.pause(); return k.on; }
   const e = a.effect, g = e && e.getTiming(); let on = false;
-  if (g && g.iterations === Infinity && a.playState === 'running') { const ks = [...new Set(e.getKeyframes().flatMap(f => Object.keys(f)))].filter(x => !['offset', 'computedOffset', 'easing', 'composite'].includes(x)); on = AMB_ALSO.has(a.animationName) || e.target instanceof SVGElement || !ks.length || ks.some(x => !AMB_FREE.has(x)); }
+  if (g && g.iterations === Infinity && a.playState === 'running') { const ks = [...new Set(e.getKeyframes().flatMap(f => Object.keys(f)))].filter(x => !['offset', 'computedOffset', 'easing', 'composite'].includes(x)); on = true; }
   const base = SYNC_ANIMS.has(a.animationName) ? 0 : (a.startTime || document.timeline.currentTime);
   AMB.known.set(a, { on, base }); if (on) { a.pause(); a.currentTime = document.timeline.currentTime - base; }
   return on;
 }
 function ambTick() {
   if (document.hidden || !AMB.list.length || document.body.classList.contains('obx-away')) return;
-  const now = document.timeline.currentTime; if (!document.hasFocus() && now - AMB.last < 240) return; AMB.last = now;
-  AMB.list.filter(a => a.playState !== 'idle').forEach(a => { const k = AMB.known.get(a); if (k) a.currentTime = now - k.base; });   // read all first, then move all: one style pass, not one per effect
+  const now = document.timeline.currentTime, calm = CALM.on(); if (calm && now - AMB.last < 480) return; const L = calm ? AMB.list.filter(a => AMB_ALERT.has(a.animationName)) : AMB.list; AMB.last = now; if (!L.length) return;
+  L.filter(a => a.playState !== 'idle').forEach(a => { const k = AMB.known.get(a); if (k) a.currentTime = now - k.base; });   // read all first, then move all: one style pass, not one per effect
 }
-setInterval(() => requestAnimationFrame(ambTick), 83);
+setInterval(() => { if (!document.hidden && AMB.list.length && (!CALM.on() || AMB.list.some(a => AMB_ALERT.has(a.animationName)))) requestAnimationFrame(ambTick); }, 110);
 setInterval(() => { if (!document.hidden && !_syncT) syncAnims(); }, 1500);   // effects that start from a colour or state change
 // only when new elements appear (not on every class/style change: the clock, cursor and island change those many times a second)
 new MutationObserver(recs => {
@@ -12154,7 +12159,7 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
     const t = document.elementFromPoint(mx, my), pb = t && t.closest && t.closest('#obx-doc .obx-pb');
     if (pb && !t.closest('#obx-gripbox')) show(pb); else hide();
   }
-  document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; typing = false; if (!raf) raf = requestAnimationFrame(track); }, { passive: true, capture: true });
+  document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; typing = false; if (!raf && (cur || held || (e.target.closest && e.target.closest('#obx-doc')))) raf = requestAnimationFrame(track); }, { passive: true, capture: true });
   document.addEventListener('keydown', e => { if (e.target.closest && e.target.closest('#obx-doc')) { typing = true; hide(); } }, true);   // writing: the box steps aside until the mouse moves
   document.addEventListener('pointerdown', e => { const g = e.target.closest && e.target.closest('#obx-doc .obx-bgrip'); if (g) { held = true; el().classList.add('held'); const pb = g.closest('.obx-pb'); if (pb) show(pb); } }, true);
   const release = () => { if (!held) return; held = false; if (box) box.classList.remove('held'); if (!raf) raf = requestAnimationFrame(track); };
@@ -12549,6 +12554,7 @@ function ringAll(btn) {
   }, { passive: true });
 })();
 // speed: pause animations and the busy timers while the site is not visible (background tab / minimised)
+(() => { const tl = () => document.documentElement.classList.toggle('obx-tl-h', document.body.classList.contains('obx-tl-on')); new MutationObserver(tl).observe(document.body, { attributes: true, attributeFilter: ['class'] }); tl(); })();
 (() => { const away = () => document.body && document.body.classList.toggle('obx-away', document.hidden); document.addEventListener('visibilitychange', away); away(); })();
 // read receipts: after the messages are drawn, watch which ones come onto your screen
 // and keep your place: ticking a box or voting redraws the messages, which used to jump the list to the top
