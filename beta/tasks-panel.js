@@ -2596,16 +2596,50 @@ const rkScore = O => { const t = O.reduce((a, r) => a + r.s, 0); return t ? Math
 function rkMeter(v) {
   const pt = (p, r) => { const a = Math.PI * (1 - p / 100); return (120 + r * Math.cos(a)).toFixed(1) + ' ' + (116 - r * Math.sin(a)).toFixed(1); }, arc = (p, q, r) => `M${pt(p, r)}A${r} ${r} 0 0 1 ${pt(q, r)}`;
   let t = ''; for (let p = 0; p <= 100; p += 5) t += `<path d="M${pt(p, 90)}L${pt(p, p % 25 ? 94 : 98)}" class="tk${p % 25 ? '' : ' b'}"/>`;
-  return `<svg class="rr-m" viewBox="0 0 240 126" role="img" aria-label="Overall score ${v}%"><path d="${arc(0, 100, 90)}" class="tk"/>${t}${[0, 25, 50, 75, 100].map(p => { const q = pt(p, p % 100 ? 109 : 114).split(' '); return `<text x="${q[0]}" y="${+q[1] + 3.5}">${p}</text>`; }).join('')}<path d="${arc(0, 33.3, 70)}" class="a bad"/><path d="${arc(33.3, 66.6, 70)}" class="a warn"/><path d="${arc(66.6, 100, 70)}" class="a good"/><g class="nd" style="--a:${(v * 1.8 - 90).toFixed(1)}deg"><path d="M116.5 116L120 44L123.5 116Z"/><circle cx="120" cy="116" r="6"/></g></svg>`;
+  return `<span class="rr-m"><svg viewBox="0 0 240 126" role="img" aria-label="Overall score ${v}%"><path d="${arc(0, 100, 90)}" class="tk"/>${t}${[0, 25, 50, 75, 100].map(p => { const q = pt(p, p % 100 ? 109 : 114).split(' '); return `<text x="${q[0]}" y="${+q[1] + 3.5}">${p}</text>`; }).join('')}<path d="${arc(0, 33.3, 70)}" class="a bad"/><path d="${arc(33.3, 66.6, 70)}" class="a warn"/><path d="${arc(66.6, 100, 70)}" class="a good"/></svg><svg viewBox="0 0 240 126" aria-hidden="true" class="nd${rkNd(+((v * 1.8 - 90).toFixed(1)))}" style="--a:${(v * 1.8 - 90).toFixed(1)}deg;--b:${rkNdB}deg"><path d="M116.5 116L120 44L123.5 116Z"/><circle cx="120" cy="116" r="6"/></svg></span>`;
 }
 const rkHead = '<div class="rr-h"><span>Risk</span><span><i class="ti ti-dice-5"></i>Likelihood</span><span><i class="ti ti-bomb"></i>Impact</span><span>Score</span><span>Tasks</span><span></span></div>';
 // graphs, not words: five blocks for a 1 to 5 value with the word tiny on top, a ring for the score, one block per task
 const RK_IL = '<i class="ti ti-dice-5"></i>', RK_II = '<i class="ti ti-bomb"></i>';   // a roll of the dice, and what blows up
 const RK5 = ['#2FC98F', '#2FC98F', '#A6D13F', '#FFD02E', '#FF8F33', '#FF4646'], rkHeat = s => { const A = [[1, 0], [4, .7], [8, 2], [12, 3], [15, 3.7], [25, 4]], j = Math.max(1, A.findIndex(x => s <= x[0])), p = A[j - 1][1] + (s - A[j - 1][0]) / (A[j][0] - A[j - 1][0]) * (A[j][1] - A[j - 1][1]), i = Math.min(3, Math.floor(p)); return `color-mix(in srgb, ${RK5[i + 2]} ${Math.round((p - i) * 100)}%, ${RK5[i + 1]})`; };
 const rkCol = (l, i) => rkHeat(i === 5 ? Math.max(8, l * i) : l * i);   // the one colour of a risk: ring, map square and strip all use it
-const rkMt = (v, W, x = '') => `<span class="mt" style="--c:${RK5[v]}" title="${W[v]}, ${v} of 5"><small>${W[v]}${x}</small><i>${[1, 2, 3, 4, 5].map(n => `<s${n <= v ? ' class="on"' : ''}></s>`).join('')}</i></span>`;
+const rkMt = (v, W, x = '') => `<span class="mt" style="--c:${RK5[v]}" data-rh="${W === RISK_L ? 'L' : 'I'}${v}"><small>${W[v]}${x}</small><i>${[1, 2, 3, 4, 5].map(n => `<s${n <= v ? ' class="on"' : ''}></s>`).join('')}</i></span>`;
 const rkTk = r => r.fix.length ? `<span class="tk" title="${r.done} of ${r.fix.length} tasks done">${r.fix.map(t => `<s${bucket(t.status) === 'done' ? ' class="on"' : ''}></s>`).join('')}</span>` : '<span class="tk no" title="No task protects us yet"><i class="ti ti-shield-off"></i></span>';
-const rkRow = r => `<button type="button" class="rr${DASH.rk === rkKey(r) ? ' on' : ''}" data-a="rk-open" data-rk="${r.i}"><b title="${esc(r.name)}">${esc(r.name)}</b>${rkMt(r.el, RISK_L, r.up ? '<i class="ti ti-arrow-up up"></i>' : r.dn ? '<i class="ti ti-arrow-down dn"></i>' : '')}${rkMt(r.im, RISK_I)}<span><em style="--p:${r.s * 4}%;--c:${rkCol(r.el, r.im)}" title="${r.s} of 25">${r.s}</em></span>${rkTk(r)}<span>${r.owner ? avatarHTML(r.owner, 'sm') : ''}</span></button>`;
+let rkNdA = null, rkNdB = -90;
+const rkNd = a => { rkNdB = rkNdA === null ? a : rkNdA; rkNdA = a; return Math.abs(a - rkNdB) > .4 ? ' mv' : ''; };
+setInterval(() => {   // a real needle is never quite still: one short tremble at a time, nothing runs in between
+  if (document.hidden || !document.hasFocus() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const n = document.querySelector('#obx-dash .rr-m .nd'); if (!n || n.getAnimations().length || !n.getClientRects().length) return;
+  const k = (Math.random() < .5 ? -1 : 1) * (1.4 + Math.random() * 1.8);
+  const a0 = parseFloat(n.style.getPropertyValue('--a')); n.animate({ transform: [0, 1, -.6, .35, -.15, 0].map(q => `rotate(${a0 + k * q}deg)`) }, { duration: 1500, easing: 'ease-in-out' });
+}, 2200);
+// Hover cards on the Risks page: one shared card, filled only when the pointer lands on something. Nothing is redrawn.
+let rkTipEl = null, rkTipOn = null;
+const rkTipSq = (l, i, L, name) => { const v = RISK_LV.find(h => h[0] === rkLv(l, i)); return `<div class="t"><em style="--p:${l * i * 4}%;--c:${rkCol(l, i)}">${l * i}</em><b>${name || v[1] + ' risk'}</b></div><div class="m">${RK_IL}${rkMt(l, RISK_L)}</div><div class="m">${RK_II}${rkMt(i, RISK_I)}</div>${name ? '' : L.length ? `<ul>${L.map(r => `<li>${rkIco(r)}<span>${esc(r.name)}</span></li>`).join('')}</ul>` : '<p>No risk here</p>'}`; };
+const rkTipHtml = k => {
+  const A = riskAll(), O = rkOrd(A);
+  if (k[0] === 'r') { const r = A[+k.slice(1)]; return r ? rkTipSq(r.el, r.im, [], esc(r.name)) : ''; }
+  if (k[0] === 'L' || k[0] === 'I') { const W = k[0] === 'L' ? RISK_L : RISK_I, v = +k[1]; return `<div class="t">${k[0] === 'L' ? RK_IL : RK_II}<b>${k[0] === 'L' ? 'Likelihood' : 'Impact'}</b></div>${[5, 4, 3, 2, 1].map(n => `<div class="s${n === v ? ' on' : ''}" style="--c:${RK5[n]}"><i style="width:${n * 11}px"></i><span>${W[n]}</span><b>${n}</b></div>`).join('')}`; }
+  if (k[0] === 'h') { const h = RISK_LV.find(x => x[0] === k.slice(1)), L = O.filter(r => r.lv === h[0]).sort((x, y) => y.s - x.s); return `<div class="t"><b>${L.length} ${h[1].toLowerCase()}</b></div>${L.length ? `<ul>${L.map(r => `<li><em style="--p:${r.s * 4}%;--c:${rkCol(r.el, r.im)}">${r.s}</em><span>${esc(r.name)}</span></li>`).join('')}</ul>` : '<p>No risk here</p>'}`; }
+  if (k === 'g') return `<div class="t"><b>100% is safest</b></div>${RISK_LV.map(h => { const n = O.filter(r => r.lv === h[0]).length; return `<div class="s on" style="--c:${h[2]}"><i style="width:${n ? Math.max(8, n / Math.max(1, O.length) * 56) : 3}px"></i><span>${h[1]}</span><b>${n}</b></div>`; }).join('')}`;
+  const [l, i] = k.split('-').map(Number); return rkTipSq(l, i, O.filter(r => r.el === l && r.im === i));
+};
+const rkTipHide = () => { if (!rkTipOn) return; rkTipOn = null; if (rkTipEl) rkTipEl.classList.remove('on'); document.querySelectorAll('.rk-hl').forEach(e => e.classList.remove('rk-hl')); };
+const rkTipShow = e => {
+  if (e === rkTipOn) return; rkTipHide(); const k = e.dataset.rh || 'g', html = rkTipHtml(k); if (!html) return;
+  if (!rkTipEl) { rkTipEl = document.createElement('div'); rkTipEl.id = 'rk-tip'; document.body.appendChild(rkTipEl); }
+  rkTipOn = e; rkTipEl.innerHTML = html;
+  const b = e.getBoundingClientRect(), w = rkTipEl.offsetWidth, h = rkTipEl.offsetHeight, y = b.top - h - 9;
+  rkTipEl.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - w - 8, b.left + b.width / 2 - w / 2)))}px,${Math.round(y >= 8 ? y : Math.min(innerHeight - h - 8, b.bottom + 9))}px)`; rkTipEl.classList.add('on');
+  const box = e.closest('#obx-dash'); if (!box || !/^\d-\d$/.test(k)) return;
+  const [l, i] = k.split('-').map(Number); let q = `.rr-map .y.v${l}, .rr-map .x.v${i}`;
+  riskAll().forEach(r => { if (r.el === l && r.im === i) q += `, .rk-bar [data-rh="r${r.i}"], .rk-rg .rr[data-rk="${r.i}"]`; });
+  box.querySelectorAll(q).forEach(x => x.classList.add('rk-hl'));
+};
+document.addEventListener('pointerover', ev => { const e = ev.target.closest && ev.target.closest('[data-rh], .rr-top .rr-m, .rr-top .rr-v'); if (e) rkTipShow(e); else if (ev.pointerType !== 'touch') rkTipHide(); }, { passive: true });
+document.addEventListener('pointerdown', ev => { if (ev.pointerType !== 'touch' || !ev.target.closest('span[data-rh], b[data-rh]')) rkTipHide(); }, { passive: true });
+document.addEventListener('scroll', rkTipHide, { passive: true, capture: true }); document.addEventListener('keydown', rkTipHide, { passive: true });
+const rkRow = r => `<button type="button" class="rr${DASH.rk === rkKey(r) ? ' on' : ''}" data-a="rk-open" data-rk="${r.i}"><b title="${esc(r.name)}">${esc(r.name)}</b>${rkMt(r.el, RISK_L, r.up ? '<i class="ti ti-arrow-up up"></i>' : r.dn ? '<i class="ti ti-arrow-down dn"></i>' : '')}${rkMt(r.im, RISK_I)}<span><em style="--p:${r.s * 4}%;--c:${rkCol(r.el, r.im)}" data-rh="r${r.i}">${r.s}</em></span>${rkTk(r)}<span>${r.owner ? avatarHTML(r.owner, 'sm') : ''}</span></button>`;
 function rkCard(R) {
   if (KP.form === 'risk+') return `<div class="pp-top"><span class="rk-tt">New risk</span><button type="button" data-a="cancel" title="Close"><i class="ti ti-x"></i></button></div><div class="nw-c rk-c"><div class="kpi-f rf"><input data-f="n" placeholder="What could go wrong?"></div><div class="kpi-f rf">${bdPils('')}${bdPeople(canonical(st.me))}</div><h5>${RK_IL}Likelihood</h5><div class="rk-set">${rkBtns('nl', KP.nl || 3, RISK_L)}</div><h5>${RK_II}Impact</h5><div class="rk-set">${rkBtns('ni', KP.ni || 3, RISK_I)}</div><h5>What we do about it</h5><div class="kpi-f rf tx"><textarea data-f="d" rows="2" placeholder="Our plan"></textarea><label>KPI</label>${bdKpis('')}<button type="button" data-a="rk-add">Add</button></div></div>`;
   const r = DASH.rk && R.find(x => rkKey(x) === DASH.rk); if (!r) return ''; const g = rkGuard(r), O = rkOrd(R), at = O.findIndex(x => x.i === r.i);
@@ -2619,8 +2653,8 @@ function rkCard(R) {
 function riskBoard(R) {
   const O = rkOrd(R), C = R.filter(r => r.closed), v = rkScore(O), hit = r => r.lv === DASH.rf || r.el + '-' + r.im === DASH.rf, F = DASH.rf && O.some(hit) ? O.filter(hit) : null, w = v < 33.3 ? ['bad', 'In danger'] : v < 66.6 ? ['warn', 'Needs work'] : ['good', 'Safe'];
   return `<div class="rr-top"><section class="rr-c"><h4>Overall score</h4>${rkMeter(v)}<div class="rr-v"><b class="${w[0]}" title="${w[1]}">${v}%</b></div></section>
-    <section class="rr-c"><h4>Risk map</h4><div class="rr-map"><i class="ax">${RK_II}Impact</i><i class="ay">${RK_IL}Likelihood</i><b></b>${[1, 2, 3, 4, 5].map(i => `<b class="x v${i}" title="${RISK_I[i]}, ${i} of 5"><s></s></b>`).join('')}${[5, 4, 3, 2, 1].map(l => `<b class="y v${l}" title="${RISK_L[l]}, ${l} of 5"><s></s></b>` + [1, 2, 3, 4, 5].map(i => { const L = O.filter(r => r.el === l && r.im === i), k = l + '-' + i; return L.length ? `<button type="button" style="--c:${rkCol(l, i)}" class="${F && DASH.rf === k ? ' on' : ''}" data-a="rk-f-${k}" title="${esc(L.map(r => r.name).join('\n'))}">${L.length}</button>` : `<span style="--c:${rkCol(l, i)}"></span>`; }).join('')).join('')}</div></section></div>
-    <div class="rk-bar">${RISK_LV.map(h => { const L = O.filter(r => r.lv === h[0]).sort((x, y) => y.s - x.s), n = L.length; return `<div class="${F && DASH.rf !== h[0] ? 'dim' : ''}" style="flex-grow:${Math.max(n, .8)}"><button type="button" class="hb" data-a="rk-f-${n ? h[0] : ''}"${n ? ' title="Show only these"' : ' disabled'}><b>${n}</b>${h[1]}</button><p>${L.map(r => `<button type="button" data-a="rk-open" data-rk="${r.i}" style="--c:${rkCol(r.el, r.im)}" title="${esc(r.name)}, ${r.s} of 25"${DASH.rk === rkKey(r) ? ' class="on"' : ''}></button>`).join('') || '<i></i>'}</p></div>`; }).join('')}</div>
+    <section class="rr-c"><h4>Risk map</h4><div class="rr-map"><i class="ax">${RK_II}Impact</i><i class="ay">${RK_IL}Likelihood</i><b></b>${[1, 2, 3, 4, 5].map(i => `<b class="x v${i}" data-rh="I${i}"><s></s></b>`).join('')}${[5, 4, 3, 2, 1].map(l => `<b class="y v${l}" data-rh="L${l}"><s></s></b>` + [1, 2, 3, 4, 5].map(i => { const L = O.filter(r => r.el === l && r.im === i), k = l + '-' + i; return L.length ? `<button type="button" style="--c:${rkCol(l, i)}" class="${F && DASH.rf === k ? ' on' : ''}" data-a="rk-f-${k}" data-rh="${k}">${L.length}</button>` : `<span style="--c:${rkCol(l, i)}" data-rh="${k}"></span>`; }).join('')).join('')}</div></section></div>
+    <div class="rk-bar">${RISK_LV.map(h => { const L = O.filter(r => r.lv === h[0]).sort((x, y) => y.s - x.s), n = L.length; return `<div class="${F && DASH.rf !== h[0] ? 'dim' : ''}" data-rh="h${h[0]}" style="flex-grow:${Math.max(n, .8)}"><button type="button" class="hb" data-a="rk-f-${n ? h[0] : ''}"${n ? '' : ' disabled'}><b>${n}</b>${h[1]}</button><p>${L.map(r => `<button type="button" data-a="rk-open" data-rk="${r.i}" style="--c:${rkCol(r.el, r.im)}" data-rh="r${r.i}" aria-label="${esc(r.name)}"${DASH.rk === rkKey(r) ? ' class="on"' : ''}></button>`).join('') || '<i></i>'}</p></div>`; }).join('')}</div>
     <div class="rk-rg">${rkHead}${RK_PIL.map(k => { const L = (F || O).filter(r => bdPil(r.pil)[0] === k), p = PILLARS.find(q => q[0] === k); return L.length ? `<div class="rr-g" style="--c:${p[2]}"><img src="pillars/${k}.png" alt="">${p[1]}<span>${L.length}</span></div>${L.map(rkRow).join('')}` : ''; }).join('')}${F ? `<button type="button" class="rr-all" data-a="rk-f-">Show all ${O.length} risks</button>` : ''}</div>${C.length ? `<div class="rk-old"><span>Gone</span>${C.map(r => `<button type="button" data-a="rk-open" data-rk="${r.i}">${esc(r.name)}</button>`).join('')}</div>` : ''}`;
 }
 // ---- OKRs: an objective and its key results. A key result reads its number from a KPI, from its tasks, or from what its owner typed
@@ -9416,7 +9450,8 @@ const SYNC_ANIMS = new Set(['obxBlFlow5', 'obxFlicker2', 'obxBlFlow4', 'obxBlFlo
 let _syncT = 0;
 function syncAnims() {
   _syncT = 0;
-  try { const amb = []; document.getAnimations().forEach(a => {
+  try { const amb = [], D = byId('obx-dash'), dr = D && D.offsetParent !== null ? D.getBoundingClientRect() : null; document.getAnimations().forEach(a => {
+    if (!animSeen(a, D, dr)) return;
     if (a.animationName && AMB.ok && ambient(a)) { amb.push(a); return; }
     if (a.animationName && SYNC_ANIMS.has(a.animationName) && a.startTime !== 0) a.startTime = 0;
   }); AMB.list = amb; } catch (e) {}
@@ -9424,6 +9459,17 @@ function syncAnims() {
 // Glows, breathing dots and moving stripes repaint the page, and the browser does that at the screen's full rate (60 to 165 a second).
 // One shared tick moves them all together instead: 12 a second while you use the page, 4 a second while another app is in front.
 // Movement and fades that the graphics card can do alone are left as they are.
+// Loops that are scrolled away, or covered by the dashboard, stand still until they can be seen again.
+const SEEN = new WeakMap(), SEEN_OFF = new WeakSet(), SEEN_IO = new IntersectionObserver(L => { let ch = false; L.forEach(x => { if (SEEN.get(x.target) !== x.isIntersecting) { SEEN.set(x.target, x.isIntersecting); ch = true; } }); if (ch && !_syncT) _syncT = setTimeout(() => requestAnimationFrame(syncAnims), 120); }, { rootMargin: '60px' });
+function animSeen(a, D, dr) {
+  const f = a.effect, e = f && f.target; if (!e || !a.animationName || f.getTiming().iterations !== Infinity) return true;
+  if (!SEEN.has(e)) { SEEN.set(e, true); SEEN_IO.observe(e); }
+  let on = SEEN.get(e);
+  if (on && dr && !D.contains(e)) { const r = e.getBoundingClientRect(); on = !(r.left >= dr.left - 4 && r.right <= dr.right + 4 && r.top >= dr.top - 4 && r.bottom <= dr.bottom + 4); }
+  if (!on) { if (a.playState === 'running') { a.pause(); SEEN_OFF.add(a); } return false; }
+  if (SEEN_OFF.has(a)) { SEEN_OFF.delete(a); a.play(); }
+  return true;
+}
 const AMB = { list: [], known: new WeakMap(), ok: true, last: 0 };
 const AMB_FREE = new Set(['transform', 'opacity', 'translate', 'scale', 'rotate', 'offset', 'computedOffset', 'easing', 'composite']);
 const AMB_ALSO = new Set(['obxTwinkle', 'obxQHead', 'obxBreatheDot']);   // fades inside clipped shapes: the graphics card can't do these alone
