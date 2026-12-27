@@ -63,7 +63,7 @@ async function accessToken(env) {
 }
 async function accessToken0(env) {
   /* speed: a fresh server copy reuses the Google token kept in Cloudflare KV (a few ms) instead of signing in again (~0.4s) */
-  try { if (env.OPS_KV) { const c = await env.OPS_KV.get('gtoken', 'json'); if (c && c.v && Date.now() < c.exp - 120000) { TOKEN = c; return c.v; } } } catch (e) {}
+  try { if (env.OPS_KV) { const c = await env.OPS_KV.get('gtoken', { type: 'json', cacheTtl: 1800 }); if (c && c.v && Date.now() < c.exp - 120000) { TOKEN = c; return c.v; } } } catch (e) {}
   const sa = await saKey(env), now = Math.floor(Date.now() / 1000);
   const head = b64uStr(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
   const body = b64uStr(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
@@ -102,10 +102,11 @@ function toV(x) {
   return { stringValue: String(x) };
 }
 const docObj = d => { const o = { id: d.name.split('/').pop() }; Object.entries(d.fields || {}).forEach(([k, v]) => { o[k] = fromV(v); }); return o; };
+let TRC = [];   // how long each trip took, written in the usage line
 async function fs(env, path, opt = {}) {
-  const tok = await accessToken(env);
+  const t0 = Date.now(), tok = await accessToken(env), t1 = Date.now(), my = TRC;
   const r = await fetch(base(env) + path, { ...opt, headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' } });
-  const j = await r.json().catch(() => ({}));
+  const j = await r.json().catch(() => ({})); my.push((/:commit/.test(path) ? 'w' : /:runQuery/.test(path) ? 'q' : 'r') + (Date.now() - t1) + (t1 - t0 > 5 ? '(key' + (t1 - t0) + ')' : '') + (r.ok ? '' : '!' + r.status));
   try { const m = String(opt.method || 'GET').toUpperCase(); if (r.ok && (m === 'GET' || /:runQuery|:batchGet/.test(path))) RDC.n += Array.isArray(j) ? Math.max(1, j.filter(x => x && (x.document || x.found)).length) : j.documents ? Math.max(1, j.documents.length) : 1; } catch (e) {}   // count our own database reads for the daily read alert
   if (!r.ok) throw new Error('Live layer error ' + r.status + ': ' + ((j.error && j.error.message) || '').slice(0, 200));
   return j;
@@ -161,7 +162,7 @@ const PK = 'https://offbox-ops.cache/people-v1';
 const QUICK_OBJ = '39f7e65326ef81fc82bbfeeae0d71f3d';   // Infrastructure > Operations: home of the Quick tasks folder
 async function people(env) {   /* the team list lives in Cloudflare's shared cache too: every request used to start with a ~1s read of it */
   if (CACHE.people && Date.now() - (CACHE.pAt || 0) < 600000) return CACHE.people;
-  try { if (env && env.OPS_KV) { const c = await env.OPS_KV.get('people-v1', 'json'); if (c && c.list && Date.now() - c.at < 3600000) { CACHE.people = c.list; CACHE.pAt = Date.now(); return c.list; } } } catch (e) {}
+  try { if (env && env.OPS_KV) { const c = await env.OPS_KV.get('people-v1', { type: 'json', cacheTtl: 1800 }); if (c && c.list && Date.now() - c.at < 3600000) { CACHE.people = c.list; CACHE.pAt = Date.now(); return c.list; } } } catch (e) {}
   try { const r = await caches.default.match(PK); if (r) { const c = await r.json(); if (c && c.list && Date.now() - c.at < 600000) { CACHE.people = c.list; CACHE.pAt = c.at; return c.list; } } } catch (e) {}
   let d; try { d = await getDoc(env, 'meta/people'); } catch (e) {   // the live layer is down or out of quota: use the last saved team list, however old
     let old = CACHE.people; try { if (!old && env && env.OPS_KV) { const c = await env.OPS_KV.get('people-v1', 'json'); old = c && c.list; } } catch (x) {}
@@ -541,7 +542,7 @@ async function opsTool(env, me, a) {
   if (act === 'status') { const r = String(await callTool(env, me, 'get_task', { ...base, id })); return took(r.split('\n').slice(0, 6).join('\n')); }
   return 'Unknown action. Use add, done, active, paused, todo, backlog, block, solve, tick, show, status, brief, now, comment, undo or redo.';
 }
-let CUR_CTX = null;
+let CUR_CTX = null, COLO = '';
 /* ---- undo / redo for changes made through the AI: per founder, last 20, kept in Cloudflare KV (free, not Google) ---- */
 const H_KEYS = ['status', 'open', 'closedDay', 'parked', 'block', 'review', 'solved', 'name', 'deadline', 'start', 'startTime', 'dueTime', 'priority', 'assigneeEmails', 'assigneeNames', 'parentId', 'parentName', 'objectiveId', 'pillarName', 'level', 'archived', 'type', 'rep', 'occ', 'estimate', 'icon'];
 const H_MUT = ['update_task', 'add_task', 'trash_task', 'restore_task', 'solve_blocker'];
@@ -984,7 +985,7 @@ async function dbWrite(env, me, a, act) {
   const cx = { list, d: T.p === DB_KPI ? d : d, nm: {}, old: '' }, own = key === 'risks' ? { owner: V.owner, due: V.due, priority: V.priority, status: dbLow(V.status) } : null; if (own) { delete V.owner; delete V.due; delete V.priority; delete V.status; if (own.status) { own.status = /^(closed?|done|solved|gone)$/.test(own.status) ? 'done' : /^(open|reopen|back)$/.test(own.status) ? 'backlog' : own.status; if (!['done', 'backlog', 'todo', 'active', 'paused', 'cancelled'].includes(own.status)) return 'A risk\'s status is closed or open. Nothing changed.'; } }
   if (own && own.owner && !personOf(list, own.owner)) return '"' + own.owner + '" is not on the team. Nothing changed.'; if (own && own.due) { const x = dbDay(own.due); if (!x) return '"' + own.due + '" is not a full date. Nothing changed.'; own.due = x; }
   const no = Object.keys(V).filter(k => !t.h.includes(k)); if (no.length) return key + ' has no column "' + no.join('", "') + '". Columns: ' + t.heads.join(', ') + (own ? ', plus Owner, Due and Status (they go on the risk\'s task)' : '') + '. Nothing changed.';
-  const R = t.R.map(r => r.slice()), entries = [], extra = [], more = [], tk = []; let row, said = '', madeTask = '';
+  const R = t.R.map(r => r.slice()), entries = [], extra = [], more = [], tk = [], jobs = []; let taskOnly = false, row, said = '', madeTask = '';
   if (act === 'add') {
     if (key === 'history') { const w = V.kpi, S = dbRows(d, 'kpis').map(x => x.c).filter(c => dbLow(c.kpi) === dbLow(w)), fs0 = [...new Set(S.map(c => c.for))]; if (!V.for) { if (fs0.length > 1) return '"' + w + '" is kept for ' + fs0.join(' and ') + '. Say which one (for). Nothing changed.'; V.for = fs0[0] || ''; } else if (S.length && !S.some(c => dbLow(c.for) === dbLow(V.for))) return '"' + w + '" is kept for ' + fs0.join(' and ') + ', not ' + V.for + '. Nothing changed.'; if (!V.date) V.date = riyadhDay(); if (V['confirmed by'] === undefined) V['confirmed by'] = me.name; if (!V.source) V.source = 'Told by ' + String(me.name).split(' ')[0]; }
     if (key === 'risks' && !V.since) V.since = riyadhDay(); if (key === 'money' && !V.status) V.status = 'Expected'; if (key === 'notes') { V.kind = V.kind || 'mark'; V.by = V.by || me.name; V.id = 'n' + Date.now().toString(36); }
@@ -1006,7 +1007,7 @@ async function dbWrite(env, me, a, act) {
         if (S.length) { const nk = q => T.name.map(c => dbLow(dbText(q[t.h.indexOf(c)]))).join('|'), me1 = nk(row); if (R.some((q, i) => i && i !== x.i && nk(q) === me1)) return 'There is already a row called ' + T.name.map(c => dbText(row[t.h.indexOf(c)])).filter(Boolean).join(', ') + '. Nothing changed.'; }
         if (own && (own.owner || own.due || own.priority || own.status || V.risk)) { let id = dbTasks(row[t.h.indexOf('task')])[0], made = '';
           if (!id) { if (!own.owner) return 'This risk has no task yet. Say who owns it (values: owner) and its task is made. Nothing changed.'; const C = {}; t.h.forEach((c, j) => { C[c] = dbText(row[j]); }); const m = await dbRiskTask(env, me, list, t, C, own, extra); if (m.no) return m.no; id = m.id; madeTask = m.made; made = m.made; cx.nm[id] = C.risk; row[t.h.indexOf('task')] = await dbCell(env, key, 'task', id, cx); entries.push({ n, f: 'task', a: '', b: 'made for ' + own.owner }); S.push('its task was made for ' + own.owner); }
-          if (!made) { const nm = V.risk && stripObj(dbText(row[0])).split(/\s+/).length <= 5 ? dbText(row[0]) : '', arg = { ...(own.owner ? { owner: own.owner } : {}), ...(own.due ? { deadline: own.due } : {}), ...(own.priority ? { priority: own.priority } : {}), ...(own.status ? { status: own.status } : {}), ...(nm ? { name: nm } : {}) }; if (Object.keys(arg).length) { const o0 = (await dbNames(env, [id])).get(id) || {}, pv = { id }; if (arg.owner) pv.owner = String(((personOf(list, ownerOf(o0)) || {}).name) || ''); if (arg.deadline) pv.deadline = o0.deadline || ''; if (arg.priority) pv.priority = o0.priority || ''; if (arg.name) pv.name = o0.name; if (arg.status) pv.status = /^backlog$/i.test(o0.status || '') ? 'backlog' : bucket(o0.status); tk.push(pv); const out = String(await callTool(env, me, 'update_task', { id, ...arg })); if (!/^(Updated|Done|Moved|Paused|Active)/i.test(out)) return out + ' Nothing changed on the dashboard.'; S.push('its task: ' + out.replace(/\s+/g, ' ').slice(0, 160)); if (own.status) entries.push({ n, f: 'status', a: '', b: own.status === 'done' ? 'closed' : own.status === 'backlog' ? 'open' : own.status }); if (own.owner) entries.push({ n, f: 'owner', a: '', b: own.owner }); if (own.due) entries.push({ n, f: 'due', a: '', b: dbSay(own.due) }); } } }
+          if (!made) { const nm = V.risk && stripObj(dbText(row[0])).split(/\s+/).length <= 5 ? dbText(row[0]) : '', arg = { ...(own.owner ? { owner: own.owner } : {}), ...(own.due ? { deadline: own.due } : {}), ...(own.priority ? { priority: own.priority } : {}), ...(own.status ? { status: own.status } : {}), ...(nm ? { name: nm } : {}) }; if (Object.keys(arg).length) { const o0 = (await dbNames(env, [id])).get(id) || {}, pv = { id }; if (arg.owner) pv.owner = String(((personOf(list, ownerOf(o0)) || {}).name) || ''); if (arg.deadline) pv.deadline = o0.deadline || ''; if (arg.priority) pv.priority = o0.priority || ''; if (arg.name) pv.name = o0.name; if (arg.status) pv.status = /^backlog$/i.test(o0.status || '') ? 'backlog' : bucket(o0.status); tk.push(pv); if (o0.id && !MEMO.has('tasks/' + o0.id)) MEMO.set('tasks/' + o0.id, Promise.resolve(o0)); const job = callTool(env, me, 'update_task', { id, ...arg }).then(String); job.catch(() => {}); if (entries.length) { jobs.push(job); S.push('its task: ' + Object.entries(arg).map(([k, v]) => k + ' ' + v).join(', ')); } else { const out = await job; if (!/^(Updated|Done|Moved|Paused|Active)/i.test(out)) return out + ' Nothing changed on the dashboard.'; S.push('its task: ' + out.replace(/\s+/g, ' ').slice(0, 160)); taskOnly = true; } if (own.status) entries.push({ n, f: 'status', a: '', b: own.status === 'done' ? 'closed' : own.status === 'backlog' ? 'open' : own.status }); if (own.owner) entries.push({ n, f: 'owner', a: '', b: own.owner }); if (own.due) entries.push({ n, f: 'due', a: '', b: dbSay(own.due) }); } } }
         if (S.length) all.push(dbShow(T, x.c) + ': ' + S.join('; ')); }
       for (const [c, was, h] of ren) { const old = dbLow(M[0].c.kpi), oldF = dbLow(M[0].c.for); let n = 0;   // a renamed KPI is renamed everywhere it is used
         R.forEach((q, i) => { if (i && i !== M[0].i && dbLow(dbText(q[t.h.indexOf('kpi')])) === old && dbLow(dbText(q[t.h.indexOf('for')])) === oldF) { q[t.h.indexOf(c)] = h; n++; } });
@@ -1016,14 +1017,18 @@ async function dbWrite(env, me, a, act) {
     }
   }
   if (key === 'risks' && act !== 'remove' && row) { const i = t.h.indexOf('likelihood'), j = t.h.indexOf('impact'), l = +dbText(row[i]), m = +dbText(row[j]); said += ' Level: ' + dbLv(l, m) + ' (' + l * m + '/25).'; }
-  await dbSave(env, me, T, d, [{ t, R }, ...more], entries, said.slice(0, 120), { extra, task: madeTask, tk }); return said;
+  if (taskOnly && !more.length && !extra.length && !entries.some(e => !['status', 'owner', 'due'].includes(e.f))) {   // only the risk's task changed: it is saved already, the log and undo follow after the answer
+    await dbLater((async () => { const at = Date.now(); await commit(env, [dbLogWrite(env, me, entries, T.log, at)]); await dbRemember(env, me, { p: T.p, sets: [], w: T.log, label: said.slice(0, 120), at, tk }); })()); return said; }
+  await dbSave(env, me, T, d, [{ t, R }, ...more], entries, said.slice(0, 120), { extra, task: madeTask, tk });
+  for (const j of jobs) { const out = await j; if (!/^(Updated|Done|Moved|Paused|Active)/i.test(out)) said += ' BUT its task did not change: ' + out.slice(0, 200); }
+  return said;
 }
 async function dbUndo(env, me) {
   const U = (await kvJ(env, 'dash-undo:' + me.email, [])).slice(), M = DASH_U.get(me.email); if (M && M.length && (!U.length || M[M.length - 1].at > U[U.length - 1].at)) { U.length = 0; U.push(...M); } const u = U.pop(); if (!u) return 'There is no dashboard change of yours to undo.';
   const d = await dbPage(env, u.p), late = 'That part was changed again after "' + u.label + '", so undoing would lose newer work. Change it by hand with action=change. Nothing changed.', done = async () => { DASH_U.set(me.email, U.slice()); await dbLater(kvP(env, 'dash-undo:' + me.email, U)); };
   if (u.lines) { const same = Object.entries(u.now).every(([id, b]) => b ? d.b[id] && htmlText(d.b[id].t) === htmlText(b.t) && !!d.b[id].x === !!b.x : !d.b[id]); if (!same) return late; await dbCommit(env, me, u.p, d, Object.fromEntries(Object.entries(u.lines).map(([id, b]) => [id, { b }])), [{ n: 'Undo', f: 'text', a: u.label, b: 'put back' }], 'targets', { order: [...u.orderWas, ...(d.order || []).filter(id => !u.orderWas.includes(id) && !(id in u.now))] }); await done(); return 'Undone: ' + u.label; }
   const T = Object.values(DB_T).find(x => x.log === u.w), S = (u.sets || [{ id: u.id, a: u.a, b: u.b }]).map(s => { const t = Object.values(DB_T).filter(x => x.p === u.p).map(x => dbTable(d, x)).find(x => x && x.id === s.id); return t && t.rj === s.b ? { t, R: JSON.parse(s.a) } : null; }); if (S.some(x => !x)) return late;
-  await dbSave(env, me, T, d, S, [{ n: 'Undo', f: 'table', a: u.label, b: 'put back' }], ''); await done(); let more = ''; for (const v of u.tk || []) { const x = { ...v }; Object.keys(x).forEach(k => { if (k !== 'priority' && !x[k]) delete x[k]; }); if (!['todo', 'active', 'paused', 'done', 'backlog', 'cancelled'].includes(x.status)) delete x.status; if (Object.keys(x).length > 1) more += '\nIts task: ' + String(await callTool(env, me, 'update_task', x)).replace(/\s+/g, ' ').slice(0, 140); } if (u.task) more = '\nThe task made with it: ' + String(await callTool(env, me, 'trash_task', { id: u.task })).slice(0, 160); return 'Undone: ' + u.label + more;
+  if (S.length) await dbSave(env, me, T, d, S, [{ n: 'Undo', f: 'table', a: u.label, b: 'put back' }], ''); await done(); let more = ''; for (const v of u.tk || []) { const x = { ...v }; Object.keys(x).forEach(k => { if (k !== 'priority' && !x[k]) delete x[k]; }); if (!['todo', 'active', 'paused', 'done', 'backlog', 'cancelled'].includes(x.status)) delete x.status; if (Object.keys(x).length > 1) more += '\nIts task: ' + String(await callTool(env, me, 'update_task', x)).replace(/\s+/g, ' ').slice(0, 140); } if (u.task) more = '\nThe task made with it: ' + String(await callTool(env, me, 'trash_task', { id: u.task })).slice(0, 160); return 'Undone: ' + u.label + more;
 }
 async function dashTool(env, me, a) {
   DB_OPEN = null;
@@ -1868,9 +1873,9 @@ async function rpc(env, me, m, origin) {
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call': {
-      try { const _t0 = Date.now(), _a = m.params.arguments || {}; const text = await callTool(env, me, m.params.name, _a);
+      try { TRC = []; const _t0 = Date.now(), _tr = TRC, _a = m.params.arguments || {}; const text = await callTool(env, me, m.params.name, _a);
         /* usage record: one log line per call in Cloudflare's own logs (no database reads or writes), so the most used operations can be counted */
-        try { console.log(JSON.stringify({ obxUse: 1, tool: m.params.name, action: _a.action || _a.status || '', who: String(me.name || '').split(' ')[0], ms: Date.now() - _t0, ok: !/^(Error|Not |Unknown|Task not found)/.test(String(text)) })); } catch (e) {}
+        try { console.log(JSON.stringify({ obxUse: 1, tool: m.params.name, action: _a.action || _a.status || '', who: String(me.name || '').split(' ')[0], ms: Date.now() - _t0, trips: _tr.join(' '), colo: COLO, ok: !/^(Error|Not |Unknown|Task not found)/.test(String(text)) })); } catch (e) {}
         return ok({ content: [{ type: 'text', text: String(text == null || text === '' ? '(no result: the call finished but returned nothing; try again)' : text) }] }); }
       catch (e) { return ok({ content: [{ type: 'text', text: 'Error in ' + ((m.params && m.params.name) || 'tool') + ': ' + ((e && (e.message || e.name)) || String(e) || 'unknown error') + '. Try the call again; if it repeats, report it.' }], isError: true }); }
     }
@@ -1931,7 +1936,7 @@ function cfCount(env, ctx) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), parts = url.pathname.split('/').filter(Boolean);
-    CUR_CTX = ctx; ENVG = env; MEMO = new Map(); OT_PRE = null;
+    COLO = (req.cf && req.cf.colo) || ''; CUR_CTX = ctx; ENVG = env; MEMO = new Map(); OT_PRE = null; if (parts[0] === 'mcp' && req.method === 'POST' && env.SA_KEY) { accessToken(env).catch(() => {}); people(env).catch(() => {}); }   // fetched while the sign-in is checked
     try { if (env.SA_KEY) { cfCount(env, ctx); rdcFlush(env, ctx); } } catch (e) {}
     if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'www-authenticate' } });
     if (parts[0] === 'icon.png' || parts[0] === 'favicon.ico') return new Response(Uint8Array.from(atob(ICON_B64), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
