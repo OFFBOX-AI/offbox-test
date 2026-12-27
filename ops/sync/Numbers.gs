@@ -116,6 +116,7 @@ function nbMerge(T, S, W, base) {
       if (b && !okW && !T.keep) note.push('kept ' + s.c[T.first]); var n = { c: {}, add: 1, set: {} }; cols.forEach(function (c) { if (s.c[c]) setW(n, c, s.c[c]); }); W.rows.push(n); return;
     }
     if (T.key.some(function (c) { return nbBad(w.c[c]); })) return;
+    if (T.gone && T.gone[k]) { if (w.r) w.del = 1; return; }   // a number someone removed on purpose stays removed
     var sameW = b && cols.every(function (c) { return ro.indexOf(c) >= 0 || nbBad(w.c[c]) || nbSame(w.c[c], b[c]); });
     if (b && sameW && okS) { w.del = 1; return; }
     var m = { c: {}, add: 1, set: {} }; cols.forEach(function (c) { if (w.c[c] && !nbBad(w.c[c]) && ro.indexOf(c) < 0) setS(m, c, w.c[c]); }); S.rows.push(m); log.push({ n: w.c[T.first], o: 'add', b: w.c.value || w.c.target || '' });
@@ -182,6 +183,7 @@ function numbersTick(dry) {
   L.forEach(function (T, i) {
     var S = nbSite(D[T.p], T), W = nbTab(V[i], T); if (!S || !W) { notes.push(T.tab + ' not found'); return; } if (T.k === 'targets') tgt = W.rows;
     nbTaskNames(D[T.p], S, T, names);
+    T.gone = null; if (T.k === 'hist') { T.gone = {}; (D.KPI.gone || []).forEach(function (k) { T.gone[k] = 1; }); }
     if (T.k === 'hist' && tabs.length > L.length) { var K = nbTab(V[tabs.length - 1], { k: 'linked', first: 'kpi' }); if (K && base.hist) nbLinked(K, W, tgt || [], today); }
     var linked = W.rows.some(function (r) { return r.set; }), M = nbMerge(T, S, W, base[T.k]); notes = notes.concat(M.note); nb[T.k] = M.base;
     if (M.site) up[T.p][S.id] = nbSiteRows(S);
