@@ -1169,7 +1169,7 @@ async function pdfDraw(env, list, blocks, what) {   // puts the graphs where the
 function pdfBody(blocks, names, miss) {
   const num = {}, AR = /[\u0600-\u06FF]/; let out = '';
   const dir = h => { const c = (/[A-Za-z\u0600-\u06FF]/.exec(pdfPlain(h)) || [''])[0]; return AR.test(c) ? ' dir="rtl"' : ' dir="ltr"'; };
-  blocks.forEach(b => {
+  blocks.forEach((b, bi) => {
     const d = Math.min(8, b.d || 0), t = b.k === 'code' ? '' : pdfInline(b.t, names), D = dir(b.t), pad = d ? ' style="margin-inline-start:' + d * 6 + 'mm"' : '', A = D + pad;
     if (b.k === 'numbered_list_item') num[d] = (num[d] || 0) + 1; else Object.keys(num).forEach(k => { if (+k >= d) delete num[k]; });
     Object.keys(num).forEach(k => { if (+k > d) delete num[k]; });
@@ -1188,7 +1188,7 @@ function pdfBody(blocks, names, miss) {
     else if (b.k === 'image') { const u = pdfUrl(b.url || b.src || b.href), dt = /^data:image\/(png|jpe?g|webp|gif);base64,[\w+/=]+$/.test(b.url || b.src || '') ? (b.url || b.src) : ''; if (u || dt) out += `<figure${pad}><img src="${escH(dt || u)}">${b.name || b.cap ? '<figcaption>' + escH(b.name || b.cap) + '</figcaption>' : ''}</figure>`; else miss.push('a picture'); }
     else if (b.k === 'file' || b.k === 'pdf') { const u = pdfUrl(b.url || b.href); out += `<div class="at"${pad}>Attachment: ${u ? '<a href="' + escH(u) + '">' + escH(b.name || 'File') + '</a>' : escH(b.name || 'File')}</div>`; }
     else if (b.k === 'raw') miss.push('an embedded block');
-    else if (t) out += `<p${/^<b>/.test(t) && !b.d && pdfPlain(t).length < 90 ? ' class="kp"' : ''}${A}>${t}</p>`;
+    else if (t) out += `<p${/^(graph|table)$/.test((blocks[bi + 1] || {}).k || '') || /^<b>/.test(t) && !b.d && pdfPlain(t).length < 90 ? ' class="kp"' : ''}${A}>${t}</p>`;
   });
   return out;
 }
@@ -1210,7 +1210,7 @@ function pdfDash(txt, what, wi) {   // the Dashboard's answer as a reader outsid
     tab(['KPI', 'Value', 'As of', 'Target', 'Owner'], kp); mark('kpi', kn); tab(['No.', 'Risk', 'Level', 'Likelihood', 'Impact', 'Owner', 'What we do about it'], rk); tab(['Scenario', 'Cash lasts', 'Runs out', 'Spending a month'], sc); tab(['Key result', 'Progress', 'By', 'Owner'], ok); kp = []; rk = []; sc = []; ok = []; kn = []; };
   for (let i = 0; i < lines.length; i++) { const l = lines[i].replace(/\s*\(?\bid:[\w-]+\)?/g, ''); let m, s;
     if ((m = l.match(/^# (.*)/))) { title = m[1].replace(/, \d+ \w{3} \d{4}$/, ''); continue; }
-    if ((m = l.match(/^##+ (.*)/))) { flush(); sec = m[1]; skip = /^(is the data old|needs attention|tasks in|team$)/i.test(sec); if (!skip) L.push('# ' + sec.replace(/ \(same scenarios.*\)/, '')); continue; }
+    if ((m = l.match(/^##+ (.*)/))) { flush(); sec = m[1]; skip = /^(is the data old|needs attention|tasks in|tasks$|team$)/i.test(sec); if (!skip) L.push('# ' + sec.replace(/ \(same scenarios.*\)/, '')); continue; }
     if (/^is the data old/i.test(sec) && (m = l.match(/(\d+) of (\d+) numbers/))) note = m[1] + ' of ' + m[2] + ' numbers in this document were up to date on the day it was made.';
     if (skip && /^is the data old/i.test(sec) && /^- \*\*/.test(l)) skip = false;   // a page with no heading before its numbers
     if (skip) continue;
