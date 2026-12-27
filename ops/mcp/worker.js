@@ -693,7 +693,7 @@ async function aiTool(env, me, list, name, a) {
     const out = [], more = [];   // more: files that come with an answer
     for (let i = 0; i < acts.length; i++) { const x = acts[i] || {}, tn = x.tool || x.name, ar = { ...(x.args || x.input || {}), ...(a.founder ? { founder: a.founder } : {}) };
       if (!tn || tn === 'batch') { out.push(`${i + 1}. error: bad tool`); continue; }
-      try { const r0 = await callTool(env, me, tn, ar), r = String(r0); if (r0 && r0.more) more.push(...r0.more); out.push(`${i + 1}. ${/not found|error|unknown|needs|must|can't|cannot|not blocked|not ready/i.test(tn === 'dashboard' ? (/Nothing changed\.$/.test(r) ? 'error' : '') : r.slice(0, 80)) ? 'error' : 'ok'} (${tn}): ${r.replace(/\s+/g, ' ').slice(0, tn === 'export_pdf' ? 700 : 300)}`); }
+      try { const r0 = await callTool(env, me, tn, ar), r = String(r0); if (r0 && r0.more) more.push(...r0.more); out.push(`${i + 1}. ${/not found|error|unknown|needs|must|can't|cannot|not blocked|not ready/i.test(tn === 'export_pdf' ? (/^PDF ready/.test(r) ? '' : 'error') : tn === 'dashboard' ? (/Nothing changed\.$/.test(r) ? 'error' : '') : r.slice(0, 80)) ? 'error' : 'ok'} (${tn}): ${r.replace(/\s+/g, ' ').slice(0, tn === 'export_pdf' ? 700 : 300)}`); }
       catch (e) { out.push(`${i + 1}. error (${tn}): ${e.message}`); } }
     const all = out.join('\n'); return more.length ? { more, toString() { return all; } } : all;
   }
