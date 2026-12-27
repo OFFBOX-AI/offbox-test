@@ -212,6 +212,15 @@ function updateWrite(env, id, fields, dirtyFields, who) {
   return w;
 }
 
+// ---------- a person sees three blockers at most; the rest wait in line and move up when one is solved ----------
+const BLK_MAX = 3, blkAt = t => Number(t.block.at) || Date.parse(t.block.day || '') || 0;
+function blkLine(tasks, by, sel) {   // everything waiting on this person, in turn: critical first, then whoever was blocked first
+  const E = [].concat(by).map(e => String(e || '').toLowerCase()), par = new Set(tasks.map(t => t.parentId));
+  return tasks.filter(t => bucket(t.status) === 'blocked' && t.block && t.block.by && E.includes(String(t.block.by).toLowerCase()) && !par.has(t.id) && !(t.notionId && par.has(t.notionId)) && (!sel || sel(t)))
+    .sort((x, y) => (y.priority === 'P4') - (x.priority === 'P4') || blkAt(x) - blkAt(y) || String(x.deadline || '9').localeCompare(String(y.deadline || '9')) || String(x.id).localeCompare(String(y.id)));
+}
+const blkTurn = (tasks, t) => { const i = t && t.block ? blkLine(tasks, t.block.by).findIndex(x => x.id === t.id) : -1; return i >= BLK_MAX ? i + 1 : 0; };   // 0 = they see it now, 4 = fourth in line
+
 // ---------- people ----------
 function personOf(list, s) {
   s = String(s || '').trim().toLowerCase(); if (!s) return null;
@@ -457,6 +466,7 @@ Rules:
 - Live tracking: whenever the conversation moves to different work, set that task Active (create it first if missing, with context); that starts its timer and stops the previous one, booking the time. End each such reply with one line: "Switched: <task> is now Active." When work finishes, set it done. Pause the timer for breaks when told.
 - Log In, Log Out and time off can be sent by voice, but the personal answers are always the founder's own: today's goal text, energy / how ready they feel, and difficulty. Ask for them; never fill, guess or suggest them. Time off: time_off; back early: back. Today list: today. Comments: comment. Who is doing what: team.
 - When you talk about a task the founder should look at, call show so it opens on their site.
+- Three at a time: a founder can set as many blockers as they want, on as many people as they want, but each person sees only their first three (critical first, then oldest). The rest wait in line and move up when one is solved. Never tell a person about blockers still in line unless they ask.
 - Blockers: block with update_task (status=blocked, blocked_by, why, kind). blocked_by is always a team member other than the task's owner, and why says how to unblock it; if you don't know who, ask. Never block a task on its own owner. Solve only with solve_blocker and a note on how it was solved, in the founder's words; ask if you don't know.
 - Trash: trash_task / restore_task. Tasks are never deleted in this system (studio rule): the trash keeps them restorable.
 - Comments (comment / edit_comment / delete_comment) take the page syntax too: tables, code, callouts, links, - [ ] checklists, and @Name / @everyone tags (tagged people get it in their "For me").
@@ -652,7 +662,7 @@ async function aiTool(env, me, list, name, a) {
     const open = tasks.filter(t => bucket(t.status) === 'blocked' && t.block && t.block.by && (isMe(me, t.block.from) || (!t.block.from && isMe(me, t.block.owner))));
     const back = tasks.filter(t => isMe(me, ownerOf(t)) && ((t.review && bucket(t.status) === 'todo') || (t.solved && t.solved.day && Date.now() - Date.parse(t.solved.day) < 7 * 864e5)));
     const out = [];
-    if (st0 !== 'solved') out.push(`OPEN (${open.length})`, ...(open.length ? open.sort((x, y) => String(x.block.day).localeCompare(String(y.block.day))).map(t => `- ${t.name} · waiting on ${nm(t.block.by)} since ${t.block.day ? daysAgo(t.block.day) : '?'} · ${t.block.kind || 'waiting'}: ${String(t.block.why || '').replace(/\s*\n\s*/g, ' / ')} (id:${t.id})`) : ['- none']));
+    if (st0 !== 'solved') out.push(`OPEN (${open.length})`, ...(open.length ? open.sort((x, y) => String(x.block.day).localeCompare(String(y.block.day))).map(t => `- ${t.name} · waiting on ${nm(t.block.by)} since ${t.block.day ? daysAgo(t.block.day) : '?'}${blkTurn(tasks, t) ? ' · IN LINE, number ' + blkTurn(tasks, t) + ' (not shown to them yet)' : ''} · ${t.block.kind || 'waiting'}: ${String(t.block.why || '').replace(/\s*\n\s*/g, ' / ')} (id:${t.id})`) : ['- none']));
     if (st0 !== 'open') out.push(`SOLVED / CAME BACK, last 7 days (${back.length})`, ...(back.length ? back.map(t => t.review && bucket(t.status) === 'todo' ? `- ${t.name} · Ready for review from ${nm(t.review.by)} (id:${t.id})` : `- ${t.name} · solved by ${nm(t.solved.by)} ${daysAgo(t.solved.day)}: ${String(t.solved.text || '').replace(/\s*\n\s*/g, ' / ')} (id:${t.id})`) : ['- none']));
     return out.join('\n');
   }
@@ -1085,7 +1095,7 @@ async function callTool0(env, me, name, a = {}) {
     const by = b => own.filter(t => bucket(t.status) === b && (b !== 'blocked' || realBlock(t))).sort((x, y) => String(x.deadline).localeCompare(String(y.deadline)));
     // a blocker needs a person and a reason; one without them (set straight in Notion) is a broken entry, never shown as a real blocker
     const broken = own.filter(t => bucket(t.status) === 'blocked' && !realBlock(t));
-    const unblock = leaf.filter(t => realBlock(t) && tgt.emails.includes(t.block.by));
+    const unblockAll = blkLine(tasks, tgt.emails), unblock = unblockAll.slice(0, BLK_MAX), inLine = unblockAll.length - unblock.length;
     const late = own.filter(t => t.deadline && t.deadline < today && ['active', 'todo'].includes(bucket(t.status)));
     // review: the owner's move (TO REVIEW) and what this person sent back and waits on (IN REVIEW)
     const inRv = t => t.review && bucket(t.status) === 'todo';
@@ -1094,7 +1104,7 @@ async function callTool0(env, me, name, a = {}) {
     const sec = (title, arr, opt) => arr.length ? `${title} (${arr.length})\n` + arr.slice(0, 12).map(t => line(ix, list, t, opt)).join('\n') + (arr.length > 12 ? `\n…${arr.length - 12} more` : '') : `${title}: none`;
     // blockers come first: unblocking people (and reviewing what they sent back) beats your own work
     return [`${tgt.name || tgt.email} · ${today} (Riyadh)`, 'FIRST, BLOCKERS: other people are waiting on these. Clear them before any other work.',
-      sec('YOU MUST UNBLOCK', unblock, { who: true }), sec('TO REVIEW (your move: approve by marking Done, or send it back)', toReview),
+      sec('YOU MUST UNBLOCK', unblock, { who: true }) + (inLine ? `\n${inLine} more wait${inLine === 1 ? 's' : ''} in line; the next one shows when one of these is solved. Do not list them unless asked.` : ''), sec('TO REVIEW (your move: approve by marking Done, or send it back)', toReview),
       sec('BLOCKED (you wait on someone: chase them)', by('blocked')), sec('IN REVIEW (you sent it back, waiting on the owner)', sentRv),
       'THEN, YOUR WORK:', sec('ACTIVE (today)', by('active')), sec('OVERDUE', late), sec('PAUSED', own.filter(t => t.parked && bucket(t.status) === 'todo')), sec('TO DO (this week)', by('todo').filter(t => !late.includes(t) && !t.parked && !inRv(t))),
       ...(() => { const par = tasks.filter(t => Number(t.level) >= 2 && hasKids(ix, t) && isOwn(t) && bucket(t.status) === 'active'); return par.length ? ['IN PROGRESS through subtasks (parent tasks; their status follows the subtasks): ' + par.map(t => t.name + ' id:' + t.id).join('; ')] : []; })(),
@@ -1321,6 +1331,8 @@ async function callTool0(env, me, name, a = {}) {
     if (a.mark_seen && nAll) await commit(env, [setWrite(env, 'fm/' + me.email, { seenAt: Date.now() })]);
     if (!items.length) return a.new_only ? `Nothing new for you${nAll ? ` (${nAll} older item${nAll === 1 ? '' : 's'} already seen; for_me lists them)` : ''}.` : `Nothing for you in the last ${days} days.`;
     const all = await openTasks(env), names = new Map(all.map(t => [t.id, t.name]));
+    const lineUp = new Set(blkLine(all, [...mine]).slice(BLK_MAX).map(t => t.id)); if (lineUp.size) items = items.filter(c => !(c.kind === 'block' && lineUp.has(c.taskId)));   // blockers still in line stay quiet until it is their turn
+    if (!items.length) return 'Nothing new for you.';
     for (const id of [...new Set(items.map(c => c.taskId))].filter(id => id && !names.has(id)).slice(0, 15)) { const t = await getDoc(env, 'tasks/' + id).catch(() => null); names.set(id, t && !t.deleted ? t.name : '(deleted task)'); }   // closed tasks are not in the open list
     const nameOf = id => names.get(id) || id;
     return `For you (last ${days} days, newest first):\n` + items.map(c => `- ${nameOf(c.taskId)} · ${c.byName || nameOfEmail(list, c.by)} · ${ago(c.at)}${c.kind === 'block' ? ' · BLOCKER' : c.kind === 'unblock' ? ' · SOLVED' : ''}${/@/.test(c.text || '') ? '' : ''}: ${cmEff(c).replace(/\s+/g, ' ').slice(0, 160)} (task id:${c.taskId} cid:${c.id})`).join('\n');
@@ -1589,7 +1601,7 @@ async function callTool0(env, me, name, a = {}) {
         if (why.length < 5) return 'Not blocked. A blocker needs why: how to unblock it, in a few words (e.g. "Rakan sends the Q1 numbers").';
         const kd = BLOCK_KINDS.find(x => x.k === String(a.kind || 'waiting').toLowerCase()) || BLOCK_KINDS[4];
         const prev = bucket(t.status) !== 'blocked' ? t.status : ((t.block && t.block.prev) || 'ACTIVE');
-        f.status = kd.status; f.block = { by: by.email, why: why.slice(0, 1500), owner: ownerOf(t) || me.email, from: me.email, day: riyadhDay(), added: !(t.assigneeEmails || []).includes(by.email), kind: kd.k, prev }; f.solved = null;
+        f.status = kd.status; f.block = { by: by.email, why: why.slice(0, 1500), owner: ownerOf(t) || me.email, from: me.email, day: riyadhDay(), at: (t.block && t.block.by === by.email && t.block.at) || Date.now(), added: !(t.assigneeEmails || []).includes(by.email), kind: kd.k, prev }; f.solved = null;
         if (!(t.assigneeEmails || []).includes(by.email)) { f.assigneeEmails = [...(t.assigneeEmails || []), by.email]; f.assigneeNames = f.assigneeEmails.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee'); }
         pendingComments.push({ text: f.block.why, kind: 'block', blocker: kd.k === 'waiting' ? 'WAITING' : 'NEEDS ' + kd.label.toUpperCase(), on: String(by.name || '').split(' ')[0] });
       } else {
@@ -1642,7 +1654,8 @@ async function callTool0(env, me, name, a = {}) {
     await statusP;
     let tnote = await timerP;
     const after = { ...t, ...f };
-    return 'Updated: ' + line(index([...tasks.filter(x => x.id !== t.id), after]), list, after) + (a.context ? ' · context written' : '') + (paused.length ? '\nPaused (max ' + ACT_MAX + ' Active at a time): ' + paused.map(x => x.name).join(', ') : '') + (tnote ? '\n' + tnote : '');
+    const turnN = f.block ? blkTurn([...tasks.filter(x => x.id !== t.id), after], after) : 0, turnS = turnN ? `\n${nameOfEmail(list, f.block.by)} already has ${BLK_MAX} blockers on them, the most anyone sees at once. This one is saved and waits in line as number ${turnN}; it shows to them when one is solved.` : '';
+    return 'Updated: ' + line(index([...tasks.filter(x => x.id !== t.id), after]), list, after) + turnS + (a.context ? ' · context written' : '') + (paused.length ? '\nPaused (max ' + ACT_MAX + ' Active at a time): ' + paused.map(x => x.name).join(', ') : '') + (tnote ? '\n' + tnote : '');
   }
   if (name === 'logout') return doLogout(env, me, list, a);
   throw new Error('Unknown tool ' + name);
