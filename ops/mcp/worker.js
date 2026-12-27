@@ -563,17 +563,22 @@ let CUR_CTX = null, COLO = '';
 const H_KEYS = ['status', 'open', 'closedDay', 'parked', 'block', 'review', 'solved', 'name', 'deadline', 'start', 'startTime', 'dueTime', 'priority', 'assigneeEmails', 'assigneeNames', 'parentId', 'parentName', 'objectiveId', 'pillarName', 'level', 'archived', 'type', 'rep', 'occ', 'estimate', 'icon'];
 const H_MUT = ['update_task', 'add_task', 'trash_task', 'restore_task', 'solve_blocker'];
 const hKey = em => 'hist:' + String(em || '').toLowerCase();
-async function histGet(env, em) { try { return (env.OPS_KV && await env.OPS_KV.get(hKey(em), 'json')) || { u: [], r: [] }; } catch (e) { return { u: [], r: [] }; } }
-async function histPut(env, em, h) { try { if (env.OPS_KV) await env.OPS_KV.put(hKey(em), JSON.stringify({ u: h.u.slice(-20), r: h.r.slice(-20) })); } catch (e) {} }
+// One change at a time per person: the history is read, changed and written in the order the changes were made, and an undo waits for the change before it.
+const HQ = {}, HMEM = {};
+async function histTurn(em, fn) { const q = HQ[em] || (HQ[em] = { next: 0, now: 0 }), my = q.next++; for (let n = 0; q.now < my && n < 200; n++) await new Promise(r => setTimeout(r, 15)); try { return await fn(); } finally { q.now = Math.max(q.now, my + 1); } }
+async function histGet(env, em) { let h = null; try { h = env.OPS_KV && await env.OPS_KV.get(hKey(em), 'json'); } catch (e) {} const m = HMEM[em]; return m && m.v > ((h && h.v) || 0) ? JSON.parse(JSON.stringify(m)) : h || { u: [], r: [] }; }
+async function histPut(env, em, h) { const s = { u: h.u.slice(-20), r: h.r.slice(-20), v: Date.now() }; HMEM[em] = s; try { if (env.OPS_KV) await env.OPS_KV.put(hKey(em), JSON.stringify(s)); } catch (e) {} }
 const hPick = d => { const o = {}; H_KEYS.forEach(k => { o[k] = d && d[k] !== undefined ? d[k] : null; }); return o; };
-async function histRecord(env, me, id, before, label) {
+const histRecord = (env, me, id, before, label) => histTurn(me.email, () => histRecord1(env, me, id, before, label));
+const histApply = (env, me, dir) => histTurn(me.email, () => histApply1(env, me, dir));
+async function histRecord1(env, me, id, before, label) {
   const after = await getDoc(env, 'tasks/' + id).catch(() => null); if (!after) return;
   const b = hPick(before), aa = hPick(after), prev = {}, next = {};
   H_KEYS.forEach(k => { if (JSON.stringify(b[k]) !== JSON.stringify(aa[k])) { prev[k] = b[k]; next[k] = aa[k]; } });
   if (!Object.keys(prev).length) return;
   const h = await histGet(env, me.email); h.u.push({ id, name: after.name || '', label, prev, next, created: !before, at: Date.now() }); h.r = []; await histPut(env, me.email, h);
 }
-async function histApply(env, me, dir) {
+async function histApply1(env, me, dir) {
   const h = await histGet(env, me.email), from = dir === 'undo' ? h.u : h.r, to = dir === 'undo' ? h.r : h.u;
   const e = from.pop(); if (!e) return dir === 'undo' ? 'Nothing to undo: no task change made through the AI yet.' : 'Nothing to redo.';
   if (e.group) {   // many tasks changed in one step: all of them go back together
@@ -581,9 +586,12 @@ async function histApply(env, me, dir) {
     try { CACHE.tasks = null; CACHE.full = 0; } catch (x) {}
     to.push(e); await histPut(env, me.email, h); return `${dir === 'undo' ? 'Undone' : 'Redone'}: ${e.label} (${e.name}), all in one step.${dir === 'undo' && from.length ? ' ' + from.length + ' more to undo.' : ''}`;
   }
-  const fields = dir === 'undo' ? e.prev : e.next, dirty = ['status', 'name', 'deadline'].filter(k => k in fields);
+  const fields = dir === 'undo' ? e.prev : e.next, dirty = [...['status', 'name', 'deadline'].filter(k => k in fields), ...('parentId' in fields && !e.created ? ['parent'] : [])], extra = [];
+  if ('parentId' in fields && !e.created) {   // moved back: everything inside it follows
+    const L = await openTasks(env, true), ix = index(L), t0 = ix.by.get(e.id), down = p => orgKids(ix, p).forEach(k => { const f = { level: Number(p.level) + 1, pillarName: p.pillarName || '', objectiveId: Number(p.level) === 1 ? p.id : p.objectiveId || '' }, w = updateWrite(env, k.id, f, [], me.email); delete w.update.fields.dirty; w.updateMask.fieldPaths = w.updateMask.fieldPaths.filter(x => x !== 'dirty'); extra.push(w); down({ ...k, ...f }); }); if (t0) down({ ...t0, ...fields });
+  }
   if (e.created && dir === 'undo') { fields.open = false; fields.archived = true; fields.status = 'Archived'; }
-  await commit(env, [updateWrite(env, e.id, fields, dirty, me.email)]);
+  await commit(env, [updateWrite(env, e.id, fields, dirty, me.email), ...extra]);
   try { CACHE.tasks = null; CACHE.full = 0; } catch (x) {}
   to.push(e); await histPut(env, me.email, h);
   const what = e.created ? (dir === 'undo' ? 'removed the new task' : 'brought the new task back') : Object.keys(fields).filter(k => !['assigneeNames', 'parentName', 'objectiveId', 'pillarName', 'level', 'closedDay', 'open', 'parked'].includes(k)).join(', ');
@@ -701,7 +709,7 @@ async function aiTool(env, me, list, name, a) {
     const out = [], more = [];   // more: files that come with an answer
     for (let i = 0; i < acts.length; i++) { const x = acts[i] || {}, tn = x.tool || x.name, ar = { ...(x.args || x.input || {}), ...(a.founder ? { founder: a.founder } : {}) };
       if (!tn || tn === 'batch') { out.push(`${i + 1}. error: bad tool`); continue; }
-      try { const r0 = await callTool(env, me, tn, ar), r = String(r0); if (r0 && r0.more) more.push(...r0.more); out.push(`${i + 1}. ${/not found|error|unknown|needs|must|can't|cannot|not blocked|not ready/i.test(tn === 'export_pdf' ? (/^(PDF ready|Company details saved)/.test(r) ? '' : 'error') : tn === 'dashboard' ? (/Nothing changed\.$/.test(r) ? 'error' : '') : r.slice(0, 80)) ? 'error' : 'ok'} (${tn}): ${r.replace(/\s+/g, ' ').slice(0, tn === 'export_pdf' ? 700 : 300)}`); }
+      try { const r0 = await callTool(env, me, tn, ar), r = String(r0); if (r0 && r0.more) more.push(...r0.more); out.push(`${i + 1}. ${/not found|error|unknown|needs|must|can't|cannot|not blocked|not ready/i.test(tn === 'export_pdf' ? (/^(PDF ready|Company details saved)/.test(r) ? '' : 'error') : tn === 'organize' ? (/^(Nothing was|No |Nothing open|At most|Unknown|Give |A rule needs|That touches)/.test(r) ? 'error' : '') : tn === 'dashboard' ? (/Nothing changed\.$/.test(r) ? 'error' : '') : r.slice(0, 80)) ? 'error' : 'ok'} (${tn}): ${tn === 'organize' ? r.slice(0, 9000) : r.replace(/\s+/g, ' ').slice(0, tn === 'export_pdf' ? 700 : 300)}`); }
       catch (e) { out.push(`${i + 1}. error (${tn}): ${e.message}`); } }
     const all = out.join('\n'); return more.length ? { more, toString() { return all; } } : all;
   }
@@ -1199,7 +1207,7 @@ async function orgTool(env, me, a) {
   dirty.forEach((d, id) => { const o = orig.get(id), n = S.get(id); if (!o) return; const f = {}, prev = {}; Object.keys(n).forEach(k => { if (JSON.stringify(n[k]) !== JSON.stringify(o[k])) { f[k] = n[k]; prev[k] = o[k] === undefined ? null : o[k]; } }); if (!Object.keys(f).length) return; const w = updateWrite(env, id, f, [...d], me.email); if (!d.size) { delete w.update.fields.dirty; w.updateMask.fieldPaths = w.updateMask.fieldPaths.filter(k => k !== 'dirty'); } writes.push(w); hist.push({ id, name: n.name, prev, next: f }); });   // a subtask that only follows its parent is not sent to Notion again
   if (!writes.length) return took('Nothing to change: ' + say.join('; ')); if (writes.length > 450) return `That touches ${writes.length} tasks, too many for one step. Do it in smaller parts. Nothing changed.`;
   await commit(env, writes); if (a._ctx && a._ctx.length) await Promise.all(a._ctx.map(c => writeContext(env, c[0], c[1], 'replace', me.email)));
-  const hp = histGet(env, me.email).then(h => { h.u.push({ group: hist, name: act === 'build' ? made.length + ' new tasks' : say.length + ' changes', label, at: Date.now() }); h.r = []; return histPut(env, me.email, h); }); try { if (CUR_CTX && CUR_CTX.waitUntil) CUR_CTX.waitUntil(hp); else await hp; } catch (e) { await hp; }
+  const hp = histTurn(me.email, () => histGet(env, me.email).then(h => { h.u.push({ group: hist, name: act === 'build' ? made.length + ' new tasks' : say.length + ' changes', label, at: Date.now() }); h.r = []; return histPut(env, me.email, h); })); try { if (CUR_CTX && CUR_CTX.waitUntil) CUR_CTX.waitUntil(hp); else await hp; } catch (e) { await hp; }
   if (act === 'build') { const tree = []; const w = (t, d) => { tree.push('  '.repeat(d) + stripObj(t.name) + (kidsS(t.id).length ? '' : ` [${orgLab(t)} · ${String(t.assigneeNames[0] || '').split(' ')[0]} · due ${t.deadline.slice(5)}]`) + ' id:' + t.id); kidsS(t.id).filter(k => made.includes(k)).forEach(k => w(k, d + 1)); }; made.filter(t => !made.some(p => p.id === t.parentId)).forEach(t => w(t, 0)); return took(`Made ${made.length} in ${orgPath(ix, orgFind(ix, tasks, a.under).t)}:\n` + tree.join('\n') + (say.length ? '\n' + say.join('\n') : '') + '\nUndo takes it all back.'); }
   return took(`Done, ${say.length} change${say.length === 1 ? '' : 's'}:\n- ` + say.join('\n- ') + '\nUndo takes it all back.');
 }
