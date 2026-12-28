@@ -1479,7 +1479,7 @@ async function pdfTool(env, me, a) {
   if (!r.ok) return 'The PDF could not be made (' + r.status + ': ' + (await r.text()).slice(0, 160) + '). Nothing was saved; try again in a minute.';
   const buf = await r.arrayBuffer(), u8 = new Uint8Array(buf); if (String.fromCharCode(...u8.slice(0, 5)) !== '%PDF-') return 'The printer did not answer with a PDF. Nothing was saved; try again.';
   const ms = Number(r.headers.get('x-browser-ms-used')) || Date.now() - t0, tok = [...crypto.getRandomValues(new Uint8Array(20))].map(x => x.toString(16).padStart(2, '0')).join(''), name = pdfName(title + (conf ? ' - Confidential' : ''));
-  await Promise.all([env.OPS_KV.put('pdf:' + tok, buf, { expirationTtl: PDF_KEEP, metadata: { n: name } }), env.OPS_KV.put(uk, String(used + ms), { expirationTtl: 172800 }), env.OPS_KV.put(hk, JSON.stringify({ t: tok, n: name }), { expirationTtl: PDF_KEEP - 3600 })]);
+  try { await Promise.all([env.OPS_KV.put('pdf:' + tok, buf, { expirationTtl: PDF_KEEP, metadata: { n: name } }), env.OPS_KV.put(uk, String(used + ms), { expirationTtl: 172800 }), env.OPS_KV.put(hk, JSON.stringify({ t: tok, n: name }), { expirationTtl: PDF_KEEP - 3600 })]); } catch (e) { kvFail(e); return 'The PDF could not be saved: Cloudflare refused it (most likely the free daily limit, which opens again at 3:00 at night Riyadh time). Nothing was made; ask again after that.'; }
   const link = ORIGIN + '/file/' + tok + '/' + encodeURIComponent(name);
   return pack(name, u8, link, '');
 }
