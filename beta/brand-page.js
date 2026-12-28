@@ -34,6 +34,8 @@ function mount() {
   const d = dash(); if (!d) return; if (watch.on !== d) { watch.on = d; watch.ob.disconnect(); watch.ob.observe(d, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); }
   let at = ''; Object.keys(PAGE).forEach(k => { const b = d.querySelector(`.ds-side .s[data-a="g-${k}"]`); if (!b) return; if (b.classList.contains('on')) at = k; if (!b.querySelector('.ti')) b.insertAdjacentHTML('afterbegin', ti(PAGE[k])); });
   if (at && at !== 'Community') d.querySelectorAll('.ds-main .ds-grid > .ds-card').forEach(c => { const h = c.querySelector('header h4'); if (h && h.textContent === 'Risks here') c.remove(); });   // the pillar's risks show once, on Community
+  const so = d.querySelector('.ds-side .s[data-a="g-Social"]'), vi = d.querySelector('.ds-side .s[data-a="g-Videos"]'); if (so && vi && so.parentNode === vi.parentNode) { if (so.nextElementSibling !== vi) so.after(vi); if (!vi.classList.contains('bp-sub')) vi.classList.add('bp-sub'); }   // Videos lives inside Social
+  if (at === 'Videos') { const t = d.querySelector('.ds-main > .ds-hd .obx-label'); if (t && t.textContent === 'Videos') t.textContent = 'Social / Videos'; }
   const m = d.querySelector('.ds-main'), g = m && m.querySelector('.ds-grid'), my = !!g && !!at && at !== 'Community', gr = my && !g.classList.contains('k'); d.classList.toggle('bp-no', my && S.p > 0);
   if (my) { if (sw.parentNode !== m || sw.nextElementSibling !== g) { drawSw(); m.insertBefore(sw, g); } } else sw.remove();
   if (gr && at === 'Videos') { if (!S.sub) listen(); if (list.parentNode !== g || g.lastElementChild !== list) { drawList(); g.appendChild(list); } } else { list.remove(); if (S.v !== null) { S.v = null; showPop(); } }
