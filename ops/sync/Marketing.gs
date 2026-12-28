@@ -47,6 +47,7 @@ function mkBuild(T, today) {
     var aw = mkNum(q.Average_View_Duration_Seconds); if (aw !== null && o.len) x.aw = Math.round(aw / o.len * 1000) / 10;
     var step = Math.max(1, Math.ceil(L.length / 40)), h = []; for (var i = L.length - 1; i >= 0; i -= step) h.unshift([L[i][0], L[i][1]]); if (h.length > 1) x.h = h;
   });
+  out.wk = []; if (last) { for (var wd = Date.parse(first); wd <= Date.parse(last); wd += 864e5) { var ds = new Date(wd); if (ds.getUTCDay() !== 6) continue; var iso = ds.toISOString().slice(0, 10), wt = 0; used.forEach(function (u) { wt += grow(u[1], iso) || 0; }); out.wk.push([iso, wt]); } if (!out.wk.length) out.wk.push([last, used.reduce(function (a, u) { return a + (grow(u[1], last) || 0); }, 0)]); }
   // new views per month: what the month added. A video that came out later starts from 0; an older one starts from its first reading
   if (first) for (var m = first.slice(0, 7); m <= last.slice(0, 7); m = mkNext(m)) {
     if (m === first.slice(0, 7) && first.slice(8) > '05') continue; var n = 0; used.forEach(function (u) { var L = u[1], b = grow(L, mkPrev(m) + '-31'), e = grow(L, m + '-31'); if (e === null) return; n += e - (b !== null ? b : u[0] >= m ? 0 : L[0][1]); }); out.mon[m] = { youtube: Math.max(0, n) };
@@ -82,6 +83,7 @@ function mkBuild(T, today) {
   out.ads = Object.keys(A).map(function (k) { return A[k]; }).sort(function (a, b) { return a.b < b.b ? 1 : -1; }).slice(0, 40);
   // followers, and other people talking about us
   (T.aud || []).forEach(function (r) { var a = String(r.Platform || '').toLowerCase(), d = mkDay(r.Observed_At), v = mkNum(r.Value); if (MK.APPS.indexOf(a) < 0 || !/follow|subscri/i.test(r.Metric) || v === null) return; (out.fol[a] = out.fol[a] || []).push([d, v]); }); Object.keys(out.fol).forEach(function (a) { out.fol[a].sort(function (x, y) { return x[0] < y[0] ? -1 : 1; }); });
+  out.talkDay = (T.evs || []).map(function (r) { return mkDay(r.Snapshot_Date); }).sort().pop() || '';
   var E = {}; (T.evs || []).forEach(function (r) { var d = mkDay(r.Snapshot_Date), v = mkNum(r.Views); if (v === null) return; if (!E[r.External_Video_ID] || E[r.External_Video_ID][0] <= d) E[r.External_Video_ID] = [d, v]; });
   (T.ev || []).forEach(function (r) { if (own[r.Platform_Video_ID] || /^off ?box/i.test(r.Channel_Name) || /reject|not (us|relevant)|irrelevant/i.test(r.Review_Status)) return; var e = E[r.External_Video_ID]; out.talk.push({ k: 'video', t: String(r.Title || '').slice(0, 110), who: String(r.Channel_Name || '').slice(0, 50), u: r.Video_URL, d: mkDay(r.Published_At), v: e ? e[1] : null, ok: (r.Review_Status && !/pending/i.test(r.Review_Status)) || /\bfi?lu?i?ng ?up\b|fling ?up ?tog|fling ?friends|\ud50c\ub9c1 ?\uc5c5/i.test(r.Title) ? 1 : 0 }); });
   (T.rp || []).forEach(function (r) { if (r.Post_URL) out.talk.push({ k: 'post', t: String(r.Post_Title || '').slice(0, 110), who: r.Subreddit, u: r.Post_URL, d: mkDay(r.Published_At), v: null, ok: /pending/i.test(r.Review_Status) ? 0 : 1 }); });
@@ -93,6 +95,52 @@ function mkBuild(T, today) {
 function mkNext(m) { var y = +m.slice(0, 4), k = +m.slice(5) + 1; if (k > 12) { k = 1; y++; } return y + '-' + ('0' + k).slice(-2); }
 function mkPrev(m) { var y = +m.slice(0, 4), k = +m.slice(5) - 1; if (!k) { k = 12; y--; } return y + '-' + ('0' + k).slice(-2); }
 
+// ---- the same numbers inside the KPI page's own tables, so the dashboard draws, edits, links and explains them like every other number
+function mkSets(D) {
+  var K = [], H = [], C = [], SRC = 'Marketing database', P = D.v.filter(function (v) { return v.g === 'P1'; }), M = NB.MON, today = D.today;
+  var kpi = function (n, f, u) { K.push({ kpi: n, for: f, unit: u || '', owner: 'Ammar', 'how often': 'Weekly', source: SRC }); }, hist = function (n, f, v, d, s) { if (v !== null && v !== undefined && d) H.push({ kpi: n, for: f, value: mkSay(v), date: nbSay(d), source: SRC + (s ? ', ' + s : ''), 'confirmed by': 'Marketing sheet', _d: d }); }, cut = function (g, f, st, rows, s, u) { if (rows.length) C.push({ g: g, f: f, st: st, rows: rows, s: SRC + (s ? ', ' + s : ''), u: u || '' }); };
+  var V = 'Videos', S = 'Steam page', T = 'Creators', nm = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', x: 'X' };
+  MK.APPS.forEach(function (a) {
+    kpi(nm[a] + ' views', V); kpi(nm[a] + ' followers', V); (D.fol[a] || []).forEach(function (p) { hist(nm[a] + ' followers', V, p[1], p[0]); });
+    if (a === 'youtube') { D.wk.forEach(function (p) { hist('YouTube views', V, p[1], p[0], 'all our videos together'); }); return; }
+    var days = {}; P.forEach(function (v) { ((v.a[a] || {}).h || []).forEach(function (p) { days[p[0]] = 1; }); }); var wk = {}; Object.keys(days).sort().forEach(function (d) { wk[mkWeek(d)] = d; });
+    Object.keys(wk).forEach(function (w) { var d = wk[w], n = 0; P.forEach(function (v) { var L = (v.a[a] || {}).h || []; for (var i = L.length - 1; i >= 0; i--) if (L[i][0] <= d) { n += L[i][1]; break; } }); hist(nm[a] + ' views', V, n, d, 'all our videos together'); });
+  });
+  var ms = Object.keys(D.mon).sort().slice(-6), so = function (m) { return M[+m.slice(5) - 1] + (m === today.slice(0, 7) ? ' so far' : ''); }, sum = function (o) { return Object.keys(o).reduce(function (a, k) { return a + o[k]; }, 0); };
+  cut('New views per month', V, 'bars by month', ms.map(function (m) { return [so(m), sum(D.mon[m])]; }));
+  cut('New wishlists per month', V, 'bars by month', ms.map(function (m) { var n = 0, any = false; Object.keys(D.wl).forEach(function (d) { if (d.slice(0, 7) === m) { n += D.wl[d]; any = true; } }); return any ? [so(m), n] : null; }).filter(Boolean), 'to put next to the views');
+  var name = function (v) { var same = P.filter(function (q) { return q.t === v.t; }).length > 1; return v.t.slice(0, 60) + (same ? ' (' + v.len + 's, ' + M[+v.d.slice(5, 7) - 1] + ')' : ''); }, views = function (v) { var n = 0; MK.APPS.forEach(function (a) { n += (v.a[a] || {}).v || 0; }); return n; };
+  cut('Most watched videos', V, 'rows', P.map(function (v) { return [name(v), views(v)]; }).filter(function (x) { return x[1]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 6), 'all apps together');
+  cut('Wishlists after each video', V, 'rows', P.map(function (v) { var n = 0; for (var i = 0; i < 3; i++) { var q = D.wl[new Date(Date.parse(v.d) + i * 864e5).toISOString().slice(0, 10)]; if (q === undefined) return null; n += q; } return [name(v), n]; }).filter(function (x) { return x && x[1]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 6), 'all Steam wishlists in the first 3 days, some come from other things');
+  kpi('Steam page visits', S); kpi('Seen on Steam', S); kpi('Visits that wishlist', S, '%'); D.st.forEach(function (w) { hist('Steam page visits', S, w.vi, w.b, 'one week, ' + mkSay(w.bot) + ' bots left out'); hist('Seen on Steam', S, w.im, w.b, 'one week'); if (w.wl !== null && w.vi) hist('Visits that wishlist', S, Math.round(w.wl / w.vi * 1000) / 10, w.b, 'one week, without bots'); });
+  var z = D.st[D.st.length - 1]; if (z) cut('Where visitors come from', S, 'rows', z.src.map(function (x) { return [x[0].replace(/[()]/g, ''), x[1]]; }), 'week to ' + nbSay(z.b));
+  if (D.utmDays) { var t = 0; for (var d = Date.parse(D.utmDays[0]); d <= Date.parse(D.utmDays[1]); d += 864e5) t += D.wl[new Date(d).toISOString().slice(0, 10)] || 0; var k = function (q) { return D.utm.filter(function (u) { return u.k === q; }).reduce(function (a, u) { return a + u.w; }, 0); }, pd = Math.max(k('paid'), D.ads.filter(function (x) { return x.b >= D.utmDays[0] && x.a <= D.utmDays[1]; }).reduce(function (a, x) { return a + (x.wl || 0); }, 0)), ow = k('own'); cut('Where wishlists come from', S, 'rows', [['Organic', Math.max(0, t - pd - ow)], ['Our posts', ow], ['Paid', pd]], nbSay(D.utmDays[0]) + ' to ' + nbSay(D.utmDays[1]) + '. Organic is all wishlists minus the tagged ones, an estimate'); }
+  kpi('Creator videos', T); kpi('Creator video views', T); kpi('Articles about us', T); kpi('Posts about us', T); if (D.talkDay) { hist('Creator videos', T, D.talkN.video, D.talkDay, 'videos that name our game'); hist('Creator video views', T, D.talkN.views, D.talkDay); if (D.talkN.press) hist('Articles about us', T, D.talkN.press, D.talkDay); if (D.talkN.post) hist('Posts about us', T, D.talkN.post, D.talkDay); }
+  var seen = {}; cut('Most watched creator videos', T, 'rows', D.talk.filter(function (x) { return x.ok && x.v && x.k === 'video' && !seen[x.who] && (seen[x.who] = 1); }).slice(0, 6).map(function (x) { return [x.who || x.t, x.v]; }), 'best video of each creator');
+  return { K: K, H: H, C: C };
+}
+function mkSay(v) { var a = String(v).split('.'); return a[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (a[1] ? '.' + a[1] : ''); }
+function mkWeek(d) { var t = new Date(Date.parse(d)); t.setUTCDate(t.getUTCDate() - t.getUTCDay()); return t.toISOString().slice(0, 10); }
+// pure: the page's tables in, the changed tables out. A KPI is added once and then belongs to the people: its owner, target and rhythm are never touched again.
+// History only gains rows, at most one per number and week, and a row somebody removed stays removed. Graph values are replaced.
+function mkApply(doc, X) {
+  var by = {}, up = {}; NB.T.forEach(function (t) { by[t.k] = t; }); var gone = {}; (doc.gone || []).forEach(function (k) { gone[k] = 1; });
+  var put = function (S, c) { return S.heads.map(function (h) { return c[h] ? nbEsc(c[h]) : ''; }); }, lo = function (s) { return nbNorm(s).toLowerCase(); };
+  var K = nbSite(doc, by.targets), H = nbSite(doc, by.hist), C = nbSite(doc, by.cuts); if (!K || !H || !C) return { up: {}, note: 'tables not found' };
+  var hk = {}; K.rows.forEach(function (r) { hk[lo(r.c.kpi) + '|' + lo(r.c.for)] = 1; }); var first = !K.rows.some(function (r) { return r.c.for === 'Videos'; }), nk = X.K.filter(function (c) { return !hk[lo(c.kpi) + '|' + lo(c.for)]; }); if (!first) nk = [];   // someone who removes one does not get it back
+  if (nk.length) up[K.id] = JSON.stringify(K.all.concat(nk.map(function (c) { return put(K, c); })));
+  var hw = {}, ch = 0; H.rows.forEach(function (r) { var d = nbDate(r.c.date); if (d) { hw[lo(r.c.kpi) + '|' + lo(r.c.for) + '|' + mkWeek(d)] = 1; hw[lo(r.c.kpi) + '|' + lo(r.c.for) + '|' + d] = 1; } });
+  var nh = X.H.filter(function (c) { var k = lo(c.kpi) + '|' + lo(c.for) + '|'; if (gone[nbKey(c, by.hist)] || hw[k + c._d] || hw[k + mkWeek(c._d)]) return false; hw[k + c._d] = hw[k + mkWeek(c._d)] = 1; return true; }); if (nh.length) up[H.id] = JSON.stringify(H.all.concat(nh.map(function (c) { return put(H, c); })));
+  var mine = {}; X.C.forEach(function (g) { mine[lo(g.g) + '|' + lo(g.f)] = 1; }); var keep = C.all.filter(function (r, i) { return !i || !mine[lo(nbText(r[0])) + '|' + lo(nbText(r[C.heads.indexOf('for')]))]; }), add = []; X.C.forEach(function (g) { g.rows.forEach(function (r) { add.push(put(C, { graph: g.g, for: g.f, style: g.st, label: r[0], value: mkSay(r[1]) === '0' ? '0' : mkSay(r[1]), unit: g.u, source: g.s })); }); });
+  var words = function (R) { return R.slice(1).map(function (r) { return r.map(nbText).map(nbNorm).join('~'); }).sort().join('^'); }, nr = keep.concat(add); if (add.length && words(nr) !== words(C.all)) { up[C.id] = JSON.stringify(nr); ch = add.length; }
+  return { up: up, kpis: nk.length, hist: nh.length, graphs: ch };
+}
+function mkPage(D) {
+  var doc = fsGet('docs/' + NB.KPI), R = mkApply(doc, mkSets(D)), ids = Object.keys(R.up); if (!ids.length) return R.note || 'same';
+  var b = {}; ids.forEach(function (id) { b[id] = { rj: R.up[id] }; });
+  fsCommit([{ path: 'docs/' + NB.KPI, data: { b: b, updatedAt: new Date(), updatedBy: 'sheet' }, mask: ids.map(function (id) { return 'b.`' + id + '`.rj'; }).concat(['updatedAt', 'updatedBy']), precondition: doc._updateTime }]);
+  return R.kpis + ' numbers, ' + R.hist + ' readings, ' + R.graphs + ' graph values';
+}
 function mkSheetId() {
   var C = CacheService.getScriptCache(), id = C.get('mk_sheet'); if (id) return id;
   var f = DriveApp.getFilesByName(MK.NAME); id = f.hasNext() ? f.next().getId() : ''; if (id) C.put('mk_sheet', id, 21600); return id;
@@ -105,6 +153,7 @@ function marketingTick(force, dry) {
   ks.forEach(function (k, i) { T[k] = mkRows(V[i].values); });
   var D = mkBuild(T, Utilities.formatDate(new Date(), CFG.TZ, 'yyyy-MM-dd')); D.gid = {}; ['YouTube_Videos', 'Video_Readings', 'Mentions', 'External_Videos', 'Steam_UTM', 'Steam_Traffic', 'Audience_Snapshots', 'Meta_Ads_Daily'].forEach(function (t) { if (t in gid) D.gid[t] = gid[t]; });
   var js = JSON.stringify(D), same = js.replace(/"today":"[^"]*"/, '') === String(cur.json || '').replace(/"today":"[^"]*"/, ''), sum = { videos: D.v.length, talk: D.talk.length, size: js.length, changed: !same };
+  if (!dry) try { sum.page = mkPage(D); } catch (e) { sum.page = String(e.message || e); console.error('marketing page', e); }
   if (dry || same) return sum; if (js.length > 700000) throw new Error('marketing copy too big: ' + js.length);
   fsCommit([{ path: MK.DOC, data: { json: js, sid: sid, at: new Date() } }]); return sum;
 }
