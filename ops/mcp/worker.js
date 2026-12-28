@@ -942,7 +942,7 @@ async function dbMkt(env, q, full) {
     s ? 'Steam page, week to ' + dbSay(s.b) + ' (' + ag(s.b) + (dbDiff(s.b) < -14 ? ', OLD DATA' : '') + '): seen ' + dbFmt(s.im) + ', real visits ' + dbFmt(s.vi) + ' (' + dbFmt(s.bot) + ' bots left out), ' + dbFmt(s.se) + ' from search' + (has(s.wl) ? ', ' + s.wl + ' wishlists (' + (s.vi ? (s.wl / s.vi * 100).toFixed(1) : 0) + '% of visits)' : '') + '; top sources: ' + s.src.slice(0, 4).map(x => x[0] + ' ' + x[1]).join(', ') : '',
     D.utmDays ? 'Tagged links, ' + dbSay(D.utmDays[0]) + ' to ' + dbSay(D.utmDays[1]) + ': paid ' + t2(u('paid')) + '; our posts ' + t2(u('own')) + '; others ' + t2(u('else')) + '. Organic = all wishlists of those days minus the tagged ones (an estimate)' : '',
     D.ads.length ? 'Paid campaigns: ' + D.ads.slice(0, 6).map(x => x.n + ' (' + x.p + '): seen ' + dbFmt(x.im) + ', clicks ' + dbFmt(x.cl) + ', wishlists ' + F(x.wl)).join('; ') : 'Paid campaigns: none filled in',
-    'People talking about us: ' + D.talkN.video + ' creator videos (' + dbFmt(D.talkN.views) + ' views, ' + D.talkN.open + ' not checked yet), ' + (D.talkN.press || 'no') + ' articles, ' + (D.talkN.post || 'no') + ' posts',
+    'People talking about us: ' + D.talkN.video + ' creator videos (' + dbFmt(D.talkN.views) + ' views, ' + D.talkN.open + ' more found that may not be about our game, not counted), ' + (D.talkN.press || 'no') + ' articles, ' + (D.talkN.post || 'no') + ' posts',
     miss.length ? 'Nothing filled in yet for: ' + miss.map(a => nm[a]).join(', ') : '', (full ? '### Newest videos (what=videos lists all)\n' : '### Videos\n') + (full ? P.slice(0, 5) : D.v).map(one).join('\n')].filter(Boolean).join('\n');
 }
 async function dbPeople(env, q) {
