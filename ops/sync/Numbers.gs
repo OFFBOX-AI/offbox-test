@@ -174,6 +174,7 @@ function nbTaskNames(page, S, T, names) {   // the task columns show names in th
   });
 }
 function numbersTick(dry) {
+  if (!dry) try { marketingTick(); } catch (e) { console.error('marketing', e); }   // the Brand page's numbers, once an hour
   var B = fsGet(NB.BASE) || {}, names = B.names || {}, D = { KPI: fsGet('docs/' + NB.KPI), PEOPLE: fsGet('docs/' + NB.PEOPLE) }, sid = ''; if (!D.KPI || !D.KPI.b) return 'no page';
   Object.keys(D.KPI.b).some(function (id) { var m = /docs\.google\.com\/spreadsheets\/d\/([\w-]{20,})/.exec(String(D.KPI.b[id].t || '')); if (m) sid = m[1]; return !!m; }); if (!sid) return 'no sheet link on the KPI page';
   var base = B.json ? JSON.parse(B.json) : {}, meta = nbApi('get', sid + '?fields=sheets.properties(sheetId,title)').sheets.map(function (s) { return s.properties; }), gid = {}; meta.forEach(function (m) { gid[m.title] = m.sheetId; });
