@@ -5,7 +5,7 @@ import { getApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.
 import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const APP = [['youtube', 'YouTube', 'brand-youtube-filled', '#FF4D4D'], ['tiktok', 'TikTok', 'brand-tiktok-filled', '#3EE6DF'], ['instagram', 'Instagram', 'brand-instagram', '#C77BFF'], ['x', 'X', 'brand-x-filled', '#E6E6E6']];
-const PAGE = { Community: 'brand-discord-filled', Videos: 'player-play', 'Steam page': 'brand-steam', Creators: 'speakerphone' }, S = { p: 0, a: '', v: null, all: false, D: null, sid: '', sub: null, raw: '' };
+const PAGE = { Community: 'brand-discord-filled', Videos: 'player-play', Social: 'users-group', 'Steam page': 'brand-steam', Creators: 'speakerphone' }, S = { p: 0, a: '', v: null, all: false, top: false, D: null, sid: '', sub: null, raw: '' };
 const LS = { get: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 S.p = Math.min(2, Math.max(0, +LS.get('obx_bp_p', 0) || 0));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]), f = n => Number(n).toLocaleString('en-US'), nil = v => v === null || v === undefined, ti = (n, c) => `<i class="ti ti-${n}"${c ? ` style="color:${c}"` : ''}></i>`, link = u => /^https?:\/\//i.test(u || '') ? u : '';
@@ -19,8 +19,8 @@ const sw = document.createElement('div'), list = document.createElement('section
 function drawSw() { sw.innerHTML = [0, 1, 2].map(i => `<button type="button" data-bp="p-${i}" class="${S.p === i ? 'on' : ''}"${i ? '' : ' title="Fling Up Together"'}><img src="pillars/experience.png" alt="">Project ${i + 1}</button>`).join('') + (S.p ? `<p>Project ${S.p + 1} has no marketing numbers yet</p>` : ''); }
 function drawList() {
   if (!S.D) { list.innerHTML = '<header><h4>All videos</h4></header>'; return; }
-  const all = S.D.v.filter(v => v.g === 'P1'), L = all.filter(v => !S.a || v.a[S.a]), Z = S.all ? L : L.slice(0, 5), u = sheet('Video_Readings');
-  list.innerHTML = `<header>${ti('player-play')}<h4>All videos</h4>${u ? `<a class="ds-add" href="${u}" target="_blank" rel="noopener" title="Add a video's numbers in the sheet">${ti('plus')}</a>` : ''}<div class="ds-seg">${[['', 'All apps', 'apps', '']].concat(APP).map(x => `<button type="button" data-bp="a-${x[0]}" class="${S.a === x[0] ? 'on' : ''}" title="${x[1]}">${ti(x[2], x[3])}<b>${all.filter(v => !x[0] || v.a[x[0]]).length}</b></button>`).join('')}</div></header>
+  const all = S.D.v.filter(v => v.g === 'P1'), L = all.filter(v => !S.a || v.a[S.a]).sort((a, b) => S.top ? (views(b, S.a) || 0) - (views(a, S.a) || 0) : a.d < b.d ? 1 : -1), Z = S.all ? L : L.slice(0, 5), u = sheet('Video_Readings');
+  list.innerHTML = `<header>${ti('player-play')}<h4>All videos</h4>${u ? `<a class="ds-add" href="${u}" target="_blank" rel="noopener" title="Add a video's numbers in the sheet">${ti('plus')}</a>` : ''}<button type="button" class="ds-add" data-bp="top" title="${S.top ? 'Newest first' : 'Most watched first'}">${ti(S.top ? 'calendar-down' : 'sort-descending-numbers')}</button><div class="ds-seg">${[['', 'All apps', 'apps', '']].concat(APP).map(x => `<button type="button" data-bp="a-${x[0]}" class="${S.a === x[0] ? 'on' : ''}" title="${x[1]}">${ti(x[2], x[3])}<b>${all.filter(v => !x[0] || v.a[x[0]]).length}</b></button>`).join('')}</div></header>
     <div class="bp-r">${Z.map(v => { const n = views(v, S.a), w = wl3(v); return `<button type="button" class="ds-t" data-bp="v-${S.D.v.indexOf(v)}" title="${esc(v.t)}">${th(v)}<span>${esc(v.t)}<small>${ago(v.d)}</small></span><b>${nil(n) ? '' : f(n)}<small>views</small></b><b class="w">${nil(w) ? '' : '+' + f(w)}<small>${nil(w) ? '' : 'wishlists'}</small></b></button>`; }).join('') || `<p>No ${esc((APP.find(x => x[0] === S.a) || [])[1] || '')} videos filled in yet</p>`}${L.length > 5 ? `<button type="button" class="bp-more" data-bp="all">${S.all ? 'Show less' : 'Show all ' + L.length}</button>` : ''}</div>`;
 }
 function pop() {
@@ -33,6 +33,7 @@ function showPop() { const d = dash(); if (S.v === null || !d || !S.D || !S.D.v[
 function mount() {
   const d = dash(); if (!d) return; if (watch.on !== d) { watch.on = d; watch.ob.disconnect(); watch.ob.observe(d, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); }
   let at = ''; Object.keys(PAGE).forEach(k => { const b = d.querySelector(`.ds-side .s[data-a="g-${k}"]`); if (!b) return; if (b.classList.contains('on')) at = k; if (!b.querySelector('.ti')) b.insertAdjacentHTML('afterbegin', ti(PAGE[k])); });
+  if (at && at !== 'Community') d.querySelectorAll('.ds-main .ds-grid > .ds-card').forEach(c => { const h = c.querySelector('header h4'); if (h && h.textContent === 'Risks here') c.remove(); });   // the pillar's risks show once, on Community
   const m = d.querySelector('.ds-main'), g = m && m.querySelector('.ds-grid'), my = !!g && !!at && at !== 'Community', gr = my && !g.classList.contains('k'); d.classList.toggle('bp-no', my && S.p > 0);
   if (my) { if (sw.parentNode !== m || sw.nextElementSibling !== g) { drawSw(); m.insertBefore(sw, g); } } else sw.remove();
   if (gr && at === 'Videos') { if (!S.sub) listen(); if (list.parentNode !== g || g.lastElementChild !== list) { drawList(); g.appendChild(list); } } else { list.remove(); if (S.v !== null) { S.v = null; showPop(); } }
@@ -41,7 +42,7 @@ const watch = { on: null, ob: new MutationObserver(L => { if (L.some(r => !sw.co
 function listen() { try { S.sub = onSnapshot(doc(getFirestore(getApp()), 'meta', 'marketing'), sn => { const x = sn.exists() && sn.data(); if (!x || !x.json || x.json === S.raw) return; S.raw = x.json; S.sid = x.sid || ''; S.D = JSON.parse(x.json); drawList(); if (S.v !== null) showPop(); }, e => { S.sub = null; console.warn('[OBX] videos', e.code); }); } catch (e) { S.sub = null; } }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-bp]'); if (!b) { if (S.v !== null && !e.target.closest('.bp-pop')) { S.v = null; showPop(); } setTimeout(mount, 0); return; }
-  const a = b.dataset.bp, k = a.slice(2); if (a.startsWith('p-')) { S.p = +k; S.v = null; LS.set('obx_bp_p', S.p); drawSw(); mount(); showPop(); } else if (a.startsWith('v-')) { S.v = S.v === +k ? null : +k; showPop(); } else if (a === 'shut') { S.v = null; showPop(); } else if (a === 'all') { S.all = !S.all; drawList(); } else if (a.startsWith('a-')) { S.a = k; S.all = false; drawList(); }
+  const a = b.dataset.bp, k = a.slice(2); if (a.startsWith('p-')) { S.p = +k; S.v = null; LS.set('obx_bp_p', S.p); drawSw(); mount(); showPop(); } else if (a.startsWith('v-')) { S.v = S.v === +k ? null : +k; showPop(); } else if (a === 'shut') { S.v = null; showPop(); } else if (a === 'top') { S.top = !S.top; drawList(); } else if (a === 'all') { S.all = !S.all; drawList(); } else if (a.startsWith('a-')) { S.a = k; S.all = false; drawList(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.v !== null) { S.v = null; showPop(); e.stopPropagation(); } }, true);
 setInterval(() => { if (!document.hidden) mount(); }, 700); mount();

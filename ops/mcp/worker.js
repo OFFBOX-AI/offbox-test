@@ -918,11 +918,11 @@ async function dbTeam(env, list, pil) {   // the Infrastructure page's team and 
   const L = pil ? [] : DB_PIL.map(p => '- ' + p + ': ' + cnt(T.filter(t => t.pillarName === p))), W = list.map(p => { const M = T.filter(t => personOf(list, ownerOf(t)) === p); return M.length ? '- ' + String(p.name).split(' ')[0] + ': ' + cnt(M) : ''; }).filter(Boolean);
   return '## Tasks' + (pil ? ' in ' + pil : '') + '\nTotal: ' + cnt(T) + '\n' + (L.length ? L.join('\n') + '\n' : '') + '## Team\n' + W.join('\n');
 }
-const DB_BR = ['community', 'videos', 'steam page', 'creators'];   // the pages under Brand
+const DB_BR = ['community', 'videos', 'social', 'steam page', 'creators'];   // the pages under Brand
 const DB_FOR = { Funding: g => dbLow(g.for) === 'studio' && !/marketing/i.test(g.kpi), Brand: g => DB_BR.includes(dbLow(g.for)) || /marketing/i.test(g.kpi), Experiences: g => !['studio', 'team', '', ...DB_BR].includes(dbLow(g.for)), Infrastructure: g => dbLow(g.for) === 'team' };
 const dbPilOf = g => DB_PIL.find(p => DB_FOR[p](g)) || 'Studio';
 const DB_NEAR = { Brand: /wishlist|demo|review|visit|impression/i, Experiences: /discord|participa|marketing|runway/i, Funding: /wishlist|demo|discord|revenue/i, Infrastructure: /cash|burn|runway/i };   // what a pillar's story depends on, wherever it is kept
-const dbShort = g => g.kpi + (g.for && !/^(studio|community|team|videos|steam page|creators)$/i.test(g.for) ? ' (' + g.for + ')' : '') + ': ' + (g.now ? dbVal(g, g.now.v) + ', ' + dbAgo(-g.age) + ', ' + (g.old ? (/^OLD/.test(g.old) ? 'OLD DATA' : 'GETTING OLD') : 'up to date') + (/^(RED|WATCH)/.test(g.health) ? ', ' + g.health : '') : 'NO NUMBER YET (' + (g.owner || 'nobody') + ')');
+const dbShort = g => g.kpi + (g.for && !/^(studio|community|team|videos|social|steam page|creators)$/i.test(g.for) ? ' (' + g.for + ')' : '') + ': ' + (g.now ? dbVal(g, g.now.v) + ', ' + dbAgo(-g.age) + ', ' + (g.old ? (/^OLD/.test(g.old) ? 'OLD DATA' : 'GETTING OLD') : 'up to date') + (/^(RED|WATCH)/.test(g.health) ? ', ' + g.health : '') : 'NO NUMBER YET (' + (g.owner || 'nobody') + ')');
 function dbNumbers(K) {   // the newest value of every number, one line each, pillar by pillar
   return [...DB_PIL, 'Studio'].map(p => { const L = K.filter(g => dbPilOf(g) === p); return L.length ? '## ' + p + '\n' + L.map(g => '- ' + dbShort(g)).join('\n') : ''; }).filter(Boolean).join('\n');
 }
