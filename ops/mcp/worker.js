@@ -63,7 +63,7 @@ async function accessToken(env) {
 }
 async function accessToken0(env) {
   /* speed: a fresh server copy reuses the Google token kept in Cloudflare KV (a few ms) instead of signing in again (~0.4s) */
-  try { if (env.OPS_KV) { const c = await env.OPS_KV.get('gtoken', { type: 'json', cacheTtl: 1800 }); if (c && c.v && Date.now() < c.exp - 120000) { TOKEN = c; return c.v; } } } catch (e) {}
+  try { if (env.OPS_KV) { const c = await env.OPS_KV.get('gtoken', { type: 'json', cacheTtl: 1800 }); if (c && c.v && Date.now() < c.exp - 120000) { TOKEN = c; return c.v; } if (c) { const d = await env.OPS_KV.get('gtoken', { type: 'json' }); if (d && d.v && Date.now() < d.exp - 120000) { TOKEN = d; return d.v; } } } } catch (e) {}
   const sa = await saKey(env), now = Math.floor(Date.now() / 1000);
   const head = b64uStr(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
   const body = b64uStr(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
@@ -123,15 +123,18 @@ let CACHE = { at: 0, tasks: null, people: null, objectives: null };
 // READ SAVER (17 Dec 2026): the open-tasks list is kept in Cloudflare KV (free, not Google). A cold start reads the snapshot from KV
 // and then asks the database only for the tasks changed since it: a handful of reads instead of every open task.
 // A full re-read happens about once a day (every write bumps updatedAt, so the delta catches everything else). KV writes are spaced (free plan: 1,000 a day).
-let ENVG = null, KV_PUT_AT = 0;
+// KV writes are the tightest limit (1,000 a day for everything). The saved list is a starting point only: whoever reads it still asks the
+// database for what changed since. So it is saved again only when tasks changed and the saved copy is 30 minutes old (10 when many changed).
+let ENVG = null, KV_PUT_AT = 0, KV_SAVED = 0, KV_NEWS = 0, KV_OFF = 0;
+const kvFail = e => { if (/limit|429/i.test(String(e && e.message || e))) KV_OFF = Date.now() + 600000; };   // over the daily limit: extras stop trying for a while, real saves still try
 const FULL_MS_KV = 20 * 3600000, FULL_MS_NOKV = 1800000, CK = 'https://offbox-ops.cache/open-tasks-v2', KVK = 'open-tasks-v1';
 const FULL_MS_NOW = () => (ENVG && ENVG.OPS_KV ? FULL_MS_KV : FULL_MS_NOKV);
 async function sharedGet() {
-  try { if (ENVG && ENVG.OPS_KV) { const c = await ENVG.OPS_KV.get(KVK, 'json'); if (c) return c; } } catch (e) {}
+  try { if (ENVG && ENVG.OPS_KV) { const c = await ENVG.OPS_KV.get(KVK, 'json'); if (c) { KV_SAVED = c.since || c.at || 0; return c; } } } catch (e) {}
   try { const r = await caches.default.match(CK); return r ? await r.json() : null; } catch (e) { return null; } }
 async function sharedPut(c) {
-  if (ENVG && ENVG.OPS_KV) { if (Date.now() - KV_PUT_AT < 180000) return; KV_PUT_AT = Date.now();
-    const p = ENVG.OPS_KV.put(KVK, JSON.stringify(c)).catch(() => {}); if (CUR_CTX && CUR_CTX.waitUntil) CUR_CTX.waitUntil(p); return; }
+  if (ENVG && ENVG.OPS_KV) { const now = Date.now(), age = now - KV_SAVED; if (now < KV_OFF || now - KV_PUT_AT < 180000 || (KV_SAVED && (!KV_NEWS || age < (KV_NEWS >= 40 ? 600000 : 1800000)))) return; KV_PUT_AT = now; KV_SAVED = c.since || now; KV_NEWS = 0;
+    const p = ENVG.OPS_KV.put(KVK, JSON.stringify(c)).catch(kvFail); if (CUR_CTX && CUR_CTX.waitUntil) CUR_CTX.waitUntil(p); return; }
   try { await caches.default.put(CK, new Response(JSON.stringify(c), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=' + FULL_MS_NOKV / 1000 } })); } catch (e) {} }
 let OT_PRE = null;
 async function openTasks(env, fresh) {
@@ -144,13 +147,13 @@ async function openTasks0(env, fresh) {
     const now = Date.now();
     const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: {
       from: [{ collectionId: 'tasks' }], where: { fieldFilter: { field: { fieldPath: 'open' }, op: 'EQUAL', value: { booleanValue: true } } } } }) });
-    c = { at: now, since: now, tasks: rows.filter(r => r.document).map(r => docObj(r.document)).filter(t => !t.archived) };
+    KV_SAVED = 0; c = { at: now, since: now, tasks: rows.filter(r => r.document).map(r => docObj(r.document)).filter(t => !t.archived) };
   } else if (Date.now() - (c.since || 0) > 1500) {
     // live check: only the tasks changed since the last look (a few seconds of overlap so nothing slips between)
     const now = Date.now(), from = new Date((c.since || c.at) - 10000).toISOString();
     const rows = await fs(env, ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: {
       from: [{ collectionId: 'tasks' }], where: { fieldFilter: { field: { fieldPath: 'updatedAt' }, op: 'GREATER_THAN', value: { timestampValue: from } } } } }) });
-    const list = c.tasks.slice();
+    const list = c.tasks.slice(), was = new Map(list.map(x => [x.id, x.updatedAt])); rows.forEach(r => { if (!r.document) return; const d = docObj(r.document); if (was.has(d.id) ? was.get(d.id) !== d.updatedAt : d.open !== false && !d.archived) KV_NEWS++; });
     rows.filter(r => r.document).map(r => docObj(r.document)).forEach(t => { const i = list.findIndex(x => x.id === t.id);
       if (t.open === false || t.archived) { if (i >= 0) list.splice(i, 1); } else if (i >= 0) list[i] = t; else list.push(t); });
     c = { at: c.at, since: now, tasks: list };
@@ -561,10 +564,11 @@ const H_KEYS = ['status', 'open', 'closedDay', 'parked', 'block', 'review', 'sol
 const H_MUT = ['update_task', 'add_task', 'trash_task', 'restore_task', 'solve_blocker'];
 const hKey = em => 'hist:' + String(em || '').toLowerCase();
 // One change at a time per person: the history is read, changed and written in the order the changes were made, and an undo waits for the change before it.
-const HQ = {}, HMEM = {};
+const HQ = {}, HMEM = {}, HSAVE = {};   // HSAVE: a save is already on its way and takes the newest history with it
 async function histTurn(em, fn) { const q = HQ[em] || (HQ[em] = { next: 0, now: 0 }), my = q.next++; for (let n = 0; q.now < my && n < 200; n++) await new Promise(r => setTimeout(r, 15)); try { return await fn(); } finally { q.now = Math.max(q.now, my + 1); } }
 async function histGet(env, em) { let h = null; try { h = env.OPS_KV && await env.OPS_KV.get(hKey(em), 'json'); } catch (e) {} const m = HMEM[em]; return m && m.v > ((h && h.v) || 0) ? JSON.parse(JSON.stringify(m)) : h || { u: [], r: [] }; }
-async function histPut(env, em, h) { const s = { u: h.u.slice(-20), r: h.r.slice(-20), v: Date.now() }; HMEM[em] = s; try { if (env.OPS_KV) await env.OPS_KV.put(hKey(em), JSON.stringify(s)); } catch (e) {} }
+async function histPut(env, em, h) { const s = { u: h.u.slice(-20), r: h.r.slice(-20), v: Date.now() }; HMEM[em] = s; if (!env.OPS_KV || HSAVE[em]) return;
+  HSAVE[em] = 1; const p = new Promise(r => setTimeout(r, 700)).then(() => { HSAVE[em] = 0; return env.OPS_KV.put(hKey(em), JSON.stringify(HMEM[em])); }).catch(e => { HSAVE[em] = 0; kvFail(e); }); if (CUR_CTX && CUR_CTX.waitUntil) CUR_CTX.waitUntil(p); else await p; }
 const hPick = d => { const o = {}; H_KEYS.forEach(k => { o[k] = d && d[k] !== undefined ? d[k] : null; }); return o; };
 const histRecord = (env, me, id, before, label) => histTurn(me.email, () => histRecord1(env, me, id, before, label));
 const histApply = (env, me, dir) => histTurn(me.email, () => histApply1(env, me, dir));
@@ -607,7 +611,8 @@ function sinceMs(s) {
   const t = Date.parse(s); return isNaN(t) ? null : t;
 }
 async function kvJ(env, k, dflt) { try { return (env.OPS_KV && await env.OPS_KV.get(k, 'json')) || dflt; } catch (e) { return dflt; } }
-async function kvP(env, k, v) { try { if (env.OPS_KV) await env.OPS_KV.put(k, JSON.stringify(v)); } catch (e) {} }
+async function kvP(env, k, v) { try { if (env.OPS_KV) await env.OPS_KV.put(k, JSON.stringify(v)); return true; } catch (e) { kvFail(e); return false; } }
+const KV_NO = 'NOT SAVED: Cloudflare refused the save (most likely the free daily limit, which opens again at 3:00 at night Riyadh time). Keep the text and try again later.';
 const ckList = (md) => { const out = []; String(md || '').split('\n').forEach(l => { const m = l.match(/^\s*[-*•]\s+\[( |x|X)\]\s*(.*)$/); if (m) out.push({ d: m[1] !== ' ', tx: m[2] }); }); return out; };
 const daysAgo = at => { const d = Math.floor((Date.now() - Date.parse(at || 0)) / 864e5); return isNaN(d) ? '?' : d === 0 ? 'today' : d === 1 ? '1 day ago' : d + ' days ago'; };
 const isMe = (me, e) => (me.emails || [me.email]).map(x => String(x).toLowerCase()).includes(String(e || '').toLowerCase());
@@ -644,9 +649,9 @@ async function aiTool(env, me, list, name, a) {
       const hit = w.until === 'comment' ? c.length > 0 : w.until === 'done' ? !!(t && bucket(t.status) === 'done') : !!((t && (t.review || bucket(t.status) !== 'blocked')) || c.some(x => x.kind === 'unblock'));
       (hit ? fired : keep).push(w); });
     if (fired.length) { out.push(`\nWATCHES FIRED (${fired.length})`, ...fired.map(w => `- ${w.name} · ${w.until} (id:${w.id})`)); await kvP(env, wk, keep); }
-    if (out.length === 1) out.push('Nothing new from the team.');
+    const news = out.length > 1; if (!news) out.push('Nothing new from the team.');
     if (keep.length) out.push(`\nStill watching ${keep.length}: ` + keep.map(w => `${w.name} (${w.until})`).join(', '));
-    if (a.mark !== false) await kvP(env, key, { at: now });
+    if (a.mark !== false && (news || !cur || a.since || now - cur.at > 3600000)) await kvP(env, key, { at: now });   // a quiet poll costs no save: the next one just looks a little further back
     out.push(`\nNext call: changes() with no since picks up from now.`);
     return out.join('\n');
   }
@@ -730,10 +735,10 @@ async function aiTool(env, me, list, name, a) {
   if (name === 'watch') {
     const wk = 'watch:' + String(me.email).toLowerCase(), ws = await kvJ(env, wk, []);
     if (a.action === 'list' || !a.task_id) return ws.length ? 'Watching:\n' + ws.map(w => `- ${w.name} · until ${w.until} · since ${ago(w.at)} (id:${w.id})`).join('\n') : 'Not watching anything.';
-    if (a.action === 'stop') { await kvP(env, wk, ws.filter(w => w.id !== a.task_id)); return 'Stopped watching.'; }
+    if (a.action === 'stop') { if (!await kvP(env, wk, ws.filter(w => w.id !== a.task_id))) return KV_NO; return 'Stopped watching.'; }
     const t = await getDoc(env, 'tasks/' + a.task_id); if (!t) return 'Task not found.';
     const until = ['solved', 'done', 'comment'].includes(a.until) ? a.until : 'solved';
-    await kvP(env, wk, [...ws.filter(w => !(w.id === t.id && w.until === until)), { id: t.id, name: t.name, until, at: new Date().toISOString() }].slice(-60));
+    if (!await kvP(env, wk, [...ws.filter(w => !(w.id === t.id && w.until === until)), { id: t.id, name: t.name, until, at: new Date().toISOString() }].slice(-60))) return KV_NO;
     return `Watching "${t.name}" until ${until}. changes() reports it when it fires.`;
   }
   if (name === 'link') {
@@ -749,7 +754,7 @@ async function aiTool(env, me, list, name, a) {
   if (name === 'day_log') {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(String(a.date || '')) ? a.date : workDay(), k = 'daylog:' + String(me.email).toLowerCase() + ':' + day, cur = await kvJ(env, k, []);
     const text = String(a.append || '').trim();
-    if (text) { cur.push({ at: new Date().toISOString(), text: text.slice(0, 600) }); await kvP(env, k, cur.slice(-200)); return `Logged (${cur.length} line${cur.length === 1 ? '' : 's'} today).`; }
+    if (text) { cur.push({ at: new Date().toISOString(), text: text.slice(0, 600) }); if (!await kvP(env, k, cur.slice(-200))) return KV_NO; return `Logged (${cur.length} line${cur.length === 1 ? '' : 's'} today).`; }
     return cur.length ? `AI day log ${day}:\n` + cur.map(x => `- ${new Date(Date.parse(x.at) + 3 * 36e5).toISOString().slice(11, 16)} ${x.text}`).join('\n') : `No AI day log for ${day}.`;
   }
   if (name === 'critical') {
@@ -1165,10 +1170,10 @@ async function orgTool(env, me, a) {
   if (act === 'undo') return histApply(env, me, 'undo');
   const [tasks, mine0, list] = await Promise.all([openTasks(env, act !== 'look'), kvJ(env, 'org-rules', []), people(env)]), ix = index(tasks), mine = mine0.filter(r => ix.by.get(r.to));
   if (act === 'rule') {
-    if (a.remove) { const q = String(a.remove).toLowerCase(), keep = mine0.filter(r => !(r.text.toLowerCase().includes(q) || r.words.includes(q))); if (keep.length === mine0.length) return 'No rule matches that. Nothing changed.'; await env.OPS_KV.put('org-rules', JSON.stringify(keep)); return 'Rule removed. ' + keep.length + ' left.'; }
+    if (a.remove) { const q = String(a.remove).toLowerCase(), keep = mine0.filter(r => !(r.text.toLowerCase().includes(q) || r.words.includes(q))); if (keep.length === mine0.length) return 'No rule matches that. Nothing changed.'; if (!await kvP(env, 'org-rules', keep)) return KV_NO; return 'Rule removed. ' + keep.length + ' left.'; }
     if (!a.rule) return mine0.length ? 'YOUR RULES\n' + mine0.map(r => '- ' + r.text).join('\n') : 'No rules of your own yet.';
     const w = [].concat(a.rule.words || []).map(x => String(x).trim().toLowerCase()).filter(x => x.length > 1).slice(0, 12), g = orgFind(ix, tasks, a.rule.to); if (!w.length) return 'A rule needs words and to: {words:["hiring","interview"], to:"Infrastructure > People"}. Nothing changed.'; if (g.no) return g.no + ' Nothing changed.';
-    const text = w.join(', ') + ' go in ' + orgPath(ix, g.t); await env.OPS_KV.put('org-rules', JSON.stringify([...mine0.filter(r => !r.words.some(x => w.includes(x))), { words: w, to: g.t.id, text, by: me.email }].slice(-60))); return 'Rule saved: ' + text + '. It is used for every task from now on.';
+    const text = w.join(', ') + ' go in ' + orgPath(ix, g.t); if (!await kvP(env, 'org-rules', [...mine0.filter(r => !r.words.some(x => w.includes(x))), { words: w, to: g.t.id, text, by: me.email }].slice(-60))) return KV_NO; return 'Rule saved: ' + text + '. It is used for every task from now on.';
   }
   const M = act === 'look' || act === 'place' ? orgModel(ix, tasks) : null;
   if (act === 'look') {
@@ -1406,7 +1411,7 @@ async function pdfCoSave(env, me, v) {
   const bad = Object.keys(v).filter(k => !CO_F[k]); if (bad.length) return 'Only these can be on the letterhead: ' + Object.keys(CO_F).join(', ') + '. Not allowed: ' + bad.join(', ') + '. Nothing changed.';
   const c = Object.assign({}, await env.OPS_KV.get('company', 'json')); for (const k of Object.keys(v)) { const s = pdfClean(v[k]).replace(/\s+/g, ' '); if (s.length > CO_F[k]) return k + ' is too long. Nothing changed.'; if (/^(cr|vat)$/.test(k) && s && !/^\d+$/.test(s)) return k.toUpperCase() + ' must be digits only. Nothing changed.'; if (s) c[k] = s; else delete c[k]; }
   if (c.cr && c.cr.length !== 10) return 'A CR number has 10 digits, this one has ' + c.cr.length + '. Nothing changed.'; if (c.vat && c.vat.length !== 15) return 'A VAT number has 15 digits, this one has ' + c.vat.length + '. Nothing changed.';
-  await env.OPS_KV.put('company', JSON.stringify(c)); return 'Company details saved by ' + me.name + '. Every new PDF prints them at the top right (it can take a minute to show):\n' + Object.keys(CO_F).filter(k => c[k]).map(k => '- ' + k + ': ' + c[k]).join('\n');
+  if (!await kvP(env, 'company', c)) return KV_NO; return 'Company details saved by ' + me.name + '. Every new PDF prints them at the top right (it can take a minute to show):\n' + Object.keys(CO_F).filter(k => c[k]).map(k => '- ' + k + ': ' + c[k]).join('\n');
 }
 function pdfHtml(o) {
   const rtl = /^[^A-Za-z]*[\u0600-\u06FF]/.test(o.title) ? ' dir="rtl"' : '';
