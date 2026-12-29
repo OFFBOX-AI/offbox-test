@@ -2177,6 +2177,7 @@ function gxGeo(root, P) {
 function gxHit(G, x, y, el) {
   const m = el && el.closest && el.closest('[data-m],[data-e]'), key = m && (m.dataset.m || m.dataset.e), direct = key ? { id: key.slice(0, key.lastIndexOf(',')), s: +key.slice(key.lastIndexOf(',') + 1) } : null, k = G.kind;
   if (direct && m.dataset.m && k !== 't') return Object.assign(direct, { on: 1 }); if (!k) return direct; if (!G.marks.length) return null; let best = null, bd = 1e9;
+  if (G.sb && y > G.b) { const N = G.marks.filter(q => q.cx >= x - 1).sort((a, b) => a.cx - b.cx)[0]; if (N) return { id: N.id, s: N.s }; }   // on the strip a bar belongs to the reading that ends it
   G.marks.forEach(q => { const dx = Math.abs(q.cx - x), dy = Math.abs(q.cy - y), d = k === 'xy' || k === 'near' ? Math.hypot(dx, dy) : k === 'r' ? dy + dx / 1e4 : dx + dy / 1e4; if (d < bd) { bd = d; best = q; } });
   return (k === 'xy' || k === 'near') && bd > 34 ? direct : best && { id: best.id, s: best.s };
 }
