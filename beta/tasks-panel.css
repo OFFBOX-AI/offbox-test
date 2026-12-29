@@ -7074,3 +7074,4 @@ body:not(.obx-dd) #obx-list .obx-sec.empty .obx-sec-wrap { display: none; }
 #obx-list .obx-row.obx-same:not(:hover) .obx-crumb { visibility: hidden; }
 #obx-list .obx-row > .obx-prio { top: 50%; right: 12px; margin-top: -3px; } #obx-list .obx-row > .obx-prio.crit { margin-top: -7px; }
 #obx-list .obx-row:not(:hover) > .obx-prio.p1, #obx-list .obx-row:not(:hover) > .obx-prio.p0 { opacity: 0; animation: none; }
+.ds-svg .acc .cap { font-size: 10px; }
