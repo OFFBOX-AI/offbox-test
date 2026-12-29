@@ -5194,11 +5194,6 @@ body.obx-offhrs .obx-act.on::after, body.obx-offhrs .obx-act.bk::after, body.obx
 .obx-row[style*="E6E6E6"] .obx-chip, .obx-chip[style*="E6E6E6"], .obx-chip-s[style*="E6E6E6"], .obx-ix-pill[style*="E6E6E6"], .obx-pb .tls.s-todo {
   background-color: rgba(230,230,230,0.4) !important; color: #FFFFFF !important; text-shadow: 0 0 3px rgba(0,0,0,0.85), 0 0 1px #000 !important; }
 
-/* Active timers never stop for breaks or after hours: only Blocked timers stand still then */
-body.obx-break .obx-act.on, body.obx-offhrs .obx-act.on, body.obx-break .obx-kt:not(.pz):not(.bk), body.obx-offhrs .obx-kt:not(.pz):not(.bk), body.obx-break .obx-ixc.tm.on, body.obx-offhrs .obx-ixc.tm.on { opacity: 1; }
-body.obx-break .obx-act .sp, body.obx-offhrs .obx-act .sp, body.obx-break .obx-kt .sp, body.obx-offhrs .obx-kt .sp { animation-play-state: running; }
-body.obx-break .obx-act.on .s, body.obx-offhrs .obx-act.on .s { display: inline-block; }
-body.obx-break .obx-act.on::after, body.obx-offhrs .obx-act.on::after, body.obx-break .obx-kt:not(.pz):not(.bk)::after, body.obx-offhrs .obx-kt:not(.pz):not(.bk)::after { content: none; }
 body.obx-break .obx-kt.bk::after { content: none; margin-left: 4px; font-size: 9px; color: #B4C3D1; }
 body.obx-offhrs .obx-kt.bk::after { content: none; margin-left: 4px; font-size: 9px; color: #B4C3D1; }
 
@@ -5207,11 +5202,9 @@ body.obx-offhrs .obx-kt.bk::after { content: none; margin-left: 4px; font-size: 
 .obx-dlist .obx-kt.bk { padding: 1px 6px 1px 2px; border-radius: 2px; color: #FFB800 !important; background: rgba(255,184,0,0.12); box-shadow: 0 0 0 1px rgba(255,184,0,0.5); font: 600 10px/1.5 'IBM Plex Mono', monospace; white-space: nowrap; }
 body.obx-break .obx-dlist .obx-kt.bk::after, body.obx-offhrs .obx-dlist .obx-kt.bk::after { content: none; margin-left: 2px; font-size: 9px; }
 
-/* stopped blocked timers (break or outside work hours): a soft white diagonal texture, no text */
-body.obx-break .obx-act.bk, body.obx-offhrs .obx-act.bk, body.obx-break .obx-kt.bk, body.obx-offhrs .obx-kt.bk {
-  opacity: 1 !important; background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,0.22) 0 3px, transparent 3px 7px) !important; }
-body.obx-break .obx-act.bk::after, body.obx-offhrs .obx-act.bk::after, body.obx-break .obx-kt.bk::after, body.obx-offhrs .obx-kt.bk::after { content: none !important; }
-body.obx-break .obx-act.bk .s, body.obx-offhrs .obx-act.bk .s { display: none; }
+/* every task timer stands still on the break, in the evening and on the weekend: a soft white diagonal texture, no seconds, no spinner */
+body:is(.obx-break, .obx-offhrs) :is(.obx-act.on, .obx-act.bk:not(.bq), .obx-act.rv, .obx-kt:not(.pz), .obx-ixc.tm.on) { opacity: 1 !important; background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,0.22) 0 3px, transparent 3px 7px) !important; }
+body:is(.obx-break, .obx-offhrs) :is(.obx-act, .obx-kt)::after { content: none !important; } body:is(.obx-break, .obx-offhrs) .obx-act:is(.on, .bk, .rv) .s, body:is(.obx-break, .obx-offhrs) .obx-ixc.tm.on .s { display: none; } body:is(.obx-break, .obx-offhrs) :is(.obx-act, .obx-kt, .obx-ixc) .sp { animation-play-state: paused !important; }
 
 /* To do pill: fill at 20% white */
 .obx-row[style*="E6E6E6"] .obx-chip, .obx-chip[style*="E6E6E6"], .obx-chip-s[style*="E6E6E6"], .obx-ix-pill[style*="E6E6E6"], .obx-pb .tls.s-todo { background-color: rgba(230,230,230,0.2) !important; }
@@ -7040,3 +7033,4 @@ html.obx-calm .tk, html.obx-calm #clock-seconds, html.obx-calm #clock-minutes { 
 .obx-c-tree.min.obx-under ~ .obx-info > *, .obx-c-tree.min.obx-under ~ .obx-row-grip { visibility: hidden !important; }
 #obx-list .obx-row .obx-who:has(.obx-gv) { width: 94px; } #obx-list .obx-row .obx-who .obx-gv { flex: none; width: 38px; margin: 0; } #obx-list .obx-row .obx-who .obx-gv .obx-avatar { width: 18px; height: 18px; font-size: 7px; opacity: 0.8; }
 .obx-ix-by .obx-avatar { width: 18px; height: 18px; font-size: 7px; }
+#obx-list .obx-row .obx-who:has(.obx-gv) { margin-left: -38px; } #obx-list .obx-row:has(.obx-gv) .obx-meta { padding-right: 38px; }
