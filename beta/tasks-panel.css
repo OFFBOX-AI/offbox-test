@@ -7076,5 +7076,5 @@ body:not(.obx-dd) #obx-list .obx-sec.empty .obx-sec-wrap { display: none; }
 #obx-list .obx-row:not(:hover) > .obx-prio.p1, #obx-list .obx-row:not(:hover) > .obx-prio.p0 { opacity: 0; animation: none; }
 /* the views of all apps in one graph */
 .ds-svg.mv .bl { fill: rgba(230,230,230,0.8); stroke: #1b1c1e; stroke-width: 3px; paint-order: stroke; pointer-events: none; } .ds-svg.mv rect.em { fill: rgba(230,230,230,0.13); } .ds-svg.mv .ln { pointer-events: none; } .mv-e { font-style: normal; font-weight: 400; color: rgba(230,230,230,0.42); }
-/* a graph split by kind: the kinds and their totals sit next to the big number */
-.sp-l { display: flex; gap: 16px; margin-left: auto; } .sp-l > span { display: inline-flex; align-items: center; gap: 6px; font: 12px 'Segoe UI', system-ui, sans-serif; color: rgba(230,230,230,0.55); } .sp-l s { width: 9px; height: 9px; border-radius: 2px; } .sp-l b { font: 600 12.5px 'OBX Num', 'IBM Plex Sans', sans-serif; font-stretch: 125%; color: #fff; }
+/* paid and organic inside the wishlists graph */
+.spa { pointer-events: none; } .spa .pd { fill: #FFB020; fill-opacity: .2; } .spa .og { fill: #39D98A; fill-opacity: .6; } .ds-svg .spa text { font-size: 11.5px; fill: rgba(255,255,255,0.75); } .ds-svg .spa tspan { font-family: 'OBX Num', 'IBM Plex Sans', sans-serif; font-weight: 700; fill: #fff; } .ds-svg .acc rect.pd { fill: #FFB020; } .ds-svg .acc rect.og { fill: #39D98A; }
