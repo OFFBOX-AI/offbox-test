@@ -3587,7 +3587,7 @@ function paintRow(el, t) {
     <button type="button" class="obx-chip${b === 'blocked' && !typeLbl(t, b) ? bkCls(t) : ''}"${ed ? ' title="Change status"' : ' tabindex="-1"'}>${b === 'blocked' && !typeLbl(t, b) && hasBlock(t) ? blkIcon(t) : ''}${lbl}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
     <div class="obx-text">${iconHTML(t.icon)}<div class="obx-tx"><span class="obx-name">${esc(t.name)}</span>${crumbHTML(t)}</div></div>
     <div class="obx-meta">${riskTag(t.id)}${ppTag(t.id)}${meetBadgeHTML(t.id)}${due}${mark}<span class="obx-viewers"></span></div>${prioHTML(t)}
-    <div class="obx-who" title="${esc([...(giverOf(t) ? ['Given by: ' + nameOf(giverOf(t))] : []), 'Owner: ' + nameOf(ownerOf(t)), ...(t.assigneeEmails || []).slice(1).map(e => 'Helper: ' + nameOf(e))].join('\n'))}">${giverOf(t) ? `<span class="obx-gv">${avatarHTML(giverOf(t), 'sm')}<i class="ti ti-arrow-right"></i></span>` : ''}${avatarHTML(ownerOf(t), 'owner')}${(t.assigneeEmails || []).slice(1, 4).map(e => avatarHTML(e, 'help')).join('')}</div>`;
+    <div class="obx-who" title="${esc([...(giverOf(t) ? ['Given by: ' + nameOf(giverOf(t))] : []), 'Owner: ' + nameOf(ownerOf(t)), ...(t.assigneeEmails || []).slice(1).map(e => 'Helper: ' + nameOf(e))].join('\n'))}">${giverOf(t) ? `<span class="obx-gv">${avatarHTML(giverOf(t), 'sm')}<i class="ti ti-arrow-right"></i></span>` : ''}${avatarHTML(ownerOf(t), 'owner')}${(t.assigneeEmails || []).slice(1, 4).filter(e => canonical(e) !== giverOf(t)).map(e => avatarHTML(e, 'help')).join('')}</div>`;
 }
 function bindRow(el) {
   el.addEventListener('click', e => {
