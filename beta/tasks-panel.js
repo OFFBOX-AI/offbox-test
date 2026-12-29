@@ -3040,7 +3040,7 @@ async function paintInfo(fresh) {
   if (t.notionUrl) { open.href = t.notionUrl; open.hidden = false; } else open.hidden = true;
   const b = bk(t), today = todayStr();
   const owner = ownerOf(t), helpers = (t.assigneeEmails || []).slice(1);
-  const sig = [t.id, blkPaused(t), madeBy(t) + giverOf(t), riskSig(t.id), ppSig(t.id), t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId, t.type || '', JSON.stringify(t.rep || ''), t.start || '', t.startTime || '', t.dueTime || '', isLate(t) ? 'L' : '', calToday(), (st.people || []).length].join('|');
+  const sig = [t.id, blkPaused(t), [madeBy(t), giverOf(t), ownerOf(t)].map(first1).join('>') + Object.keys(st.profiles || {}).length, riskSig(t.id), ppSig(t.id), t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId, t.type || '', JSON.stringify(t.rep || ''), t.start || '', t.startTime || '', t.dueTime || '', isLate(t) ? 'L' : '', calToday(), (st.people || []).length].join('|');
   if (body.dataset.sig !== sig || fresh) {
     const lbl = typeLbl(t, b) || (b === 'blocked' ? blkTag(t) : LABEL[b] || t.status), tyc = taskType(t) === 'milestone' ? COLOR.milestone : taskType(t) === 'routine' ? COLOR.done : '';
     const late = b !== 'done' && isLate(t), due = b !== 'done' && isDueToday(t);
