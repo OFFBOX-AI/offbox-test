@@ -1531,7 +1531,7 @@ async function pdfServe(env, parts) {
 
 // THE LIVE BOARD's own fast lane: no task list, no page, nothing read but who is asking; one write and it is on the screen
 const isBoard = a => (a.board != null && a.board !== '') || /^\s*board\s*:/i.test(String(a.id || ''));
-let BOARD_W = Promise.resolve(), BOARD_AT = 0;
+let BOARD_W = Promise.resolve(), BOARD_AT = 0, BOARD_C = null;
 async function boardTool(env, me, a) {
   const tx = a.text != null ? a.text : a.board != null ? a.board : a.message != null ? a.message : a.words, act = String(a.action || (tx == null || tx === '' ? 'read' : 'show')).toLowerCase();
   if (/^(clear|close|hide)$/.test(act)) return boardSend(env, me, { founder: a.founder, board: 'close' });
@@ -1548,6 +1548,7 @@ async function boardSend(env, me, a) {
   if (typeof b === 'string') { const s = b.trim(); if (!s) return 'The board needs words.'; if (s[0] === '{') { try { b = JSON.parse(s); } catch (e) { return 'The board needs plain words, or valid JSON.'; } } else b = /^(close|clear|hide)( it| the board)?$/i.test(s) ? { clear: 1 } : /^open( it| the board)?$/i.test(s) ? { t: 'Ready' } : { t: s }; }
   const j = JSON.stringify(b); if (j.length > 4000) return 'Too much for one screen: keep it to one idea.';
   /* straight to the database, and the AI gets its answer at once: it can talk while the picture lands */
+  if (BOARD_C !== CUR_CTX) { BOARD_C = CUR_CTX; BOARD_W = Promise.resolve(); }   /* a promise of another request must never be waited for */
   const at = BOARD_AT = Math.max(Date.now(), BOARD_AT + 1), prev = BOARD_W, w = BOARD_W = prev.then(() => fs(env, ':commit', { method: 'POST', body: JSON.stringify({ writes: [{ update: { name: docName(env, 'days/' + em), fields: { focus: toV({ board: j, at, by: 'AI' }) } }, updateMask: { fieldPaths: ['focus'] } }] }) })).catch(e => console.log('board', e.message));   /* one after the other: a close right after a picture never loses */
   if (CUR_CTX && CUR_CTX.waitUntil) CUR_CTX.waitUntil(w); else await w;
   return b.clear ? 'Closing the board.' : 'Sent to the board: it draws at once on any OFF BOX page they have open. No need to check; only if they say they do not see it, action=read tells why.';
