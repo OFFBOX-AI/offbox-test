@@ -84,7 +84,16 @@ let tick = 0; function loading(f, sec) { const at = performance.now(), b = f.que
 const SHOW = [{ t: 'This is the live board', c: 'blue' }, { t: 'Words land here the moment they are said', c: 'purple' }, { t: 'One idea at a time', c: 'green' }, { t: 'Ready', c: 'blue' }];
 async function next() { clearTimeout(demo); const d = SHOW[step++]; if (!d) { stop(); return; } await draw(d); if (!box) return; demo = step < SHOW.length ? setTimeout(next, 2400) : 0; }
 window.__obxLiveClose = () => { if (box) close(); };
-window.__obxLive = (d, at) => { stop(); return draw(d); };   // at = when it was sent
+// one short line is enough: 'runway', 'runway graph', 'team', 'operations', 'active', 'blocked', 'late'; or
+// 'bars Title: Rakan 5, Ammar 3' (also hbars, line, donut, funnel), 'number Title: 3.2 months', 'steps Title: A > B > C', 'table Title: Name | Role; Rakan | Finance'. Add 'in red' for a colour. Anything else is shown as words
+function quick(d) {
+  if (!d || !d.t || Object.keys(d).some(k => !['t', 'c'].includes(k))) return d; let x = String(d.t).trim(), c = d.c; const cm = x.match(/\s+in\s+(green|yellow|orange|red|pink|blue|purple|white)$/i); if (cm) { c = cm[1].toLowerCase(); x = x.slice(0, cm.index); } const out = o => (c ? { ...o, c } : o);
+  const m = x.match(/^(bars?|hbars?|lines?|donut|pie|funnel|number|steps|flow|table)\b\s*([^:]*):\s*([\s\S]+)$/i);
+  if (m) { const k = m[1].toLowerCase().replace(/s$/, ''), t = m[2].trim(), v = m[3].trim(); if (k === 'number') return out({ t, n: v }); if (k === 'step' || k === 'flow') return out({ t, flow: v.split(/\s*>\s*/) }); if (k === 'table') return out({ t, tb: v.split(/\s*;\s*/).filter(Boolean).map(r => r.split(/\s*\|\s*/)) });
+    const rows = v.split(/\s*;\s*|,\s+/).map(r => r.match(/^(.*?)[\s:=]+(-?[\d,.]*\d)\s*%?$/)).filter(Boolean).map(r => [r[1], r[2].replace(/,/g, '')]); if (rows.length) return out({ t, g: { type: k, rows, unit: /%/.test(v) ? '%' : '' } }); }
+  const w = window.__obxView && window.__obxView(x); return out(w || { t: x });
+}
+window.__obxLive = (d, at) => { stop(); try { d = quick(d); } catch (e) { console.warn('[OBX] board', e); } return draw(d); };   // at = when it was sent
 document.addEventListener('keydown', e => { if (!box) return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (demo && (e.key === 'ArrowRight' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); next(); } }, true);
 function fit() {
   const p = document.getElementById('obx-pptab'); if (!p) return; let t = document.getElementById('obx-livetab'); if (!t) { t = document.createElement('button'); t.type = 'button'; t.id = 'obx-livetab'; t.title = 'The live board: the AI explains here'; t.innerHTML = ti('sparkles'); t.onclick = () => { if (box) return close(); step = 0; next(); }; document.body.appendChild(t); }
