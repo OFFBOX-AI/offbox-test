@@ -544,10 +544,10 @@ function allTasks() {
 const startOf = t => (t && t.start) || (t && t.createdAt ? (c => isNaN(c) ? '' : FMT_DAY.format(new Date(c)))(t.createdAt.seconds ? t.createdAt.seconds * 1000 : Date.parse(t.createdAt)) : '') || (t && t.notionCreatedAt ? FMT_DAY.format(new Date(t.notionCreatedAt)) : '') || (t && t.deadline) || '';
 const ownerOf = t => (t.assigneeEmails || [])[0] || '';
 // who made a task, and who gave it to its owner: the last person who handed it over, else whoever made it
-const madeBy = t => canonical(String((t && t.createdBy) || '').replace(/^agent:/, '')), giverOf = t => { const g = canonical((t && t.assignedBy) || '') || madeBy(t); return g && ownerOf(t) && g !== canonical(ownerOf(t)) && (st.people || []).some(p => p.email === g) ? g : ''; };
+const madeBy = t => canonical(String((t && t.createdBy) || '').replace(/^agent:/, '')), giverOf = t => { const g = canonical((t && t.assignedBy) || '') || madeBy(t); return /@/.test(g) && ownerOf(t) && g !== canonical(ownerOf(t)) ? g : ''; };
 const first1 = e => String(nameOf(e) || '').split(/\s+/)[0];
 function byHTML(t) {   // details panel: Created by X, and who gave it to whom
-  const m = madeBy(t), g = giverOf(t), known = (st.people || []).some(p => p.email === m), ms = t.createdAt ? tsMs2(t.createdAt) : 0; if (!known && !g) return '';
+  const m = madeBy(t), g = giverOf(t), known = /@/.test(m), ms = t.createdAt ? tsMs2(t.createdAt) : 0; if (!known && !g) return '';
   return `<span class="obx-ix-by">${known ? `${avatarHTML(m, 'sm')}<span>Created by <b>${esc(first1(m))}</b>${ms ? ' · ' + esc(fmtDay(FMT_DAY.format(new Date(ms)))) : ''}</span>` : ''}${g ? `<span class="gv">${avatarHTML(g, 'sm')}<i class="ti ti-arrow-right"></i>${avatarHTML(ownerOf(t), 'sm')}<span>Given by <b>${esc(first1(g))}</b> to <b>${esc(first1(ownerOf(t)))}</b></span></span>` : ''}</span>`;
 }
 const isOwner = t => !!ownerOf(t) && st.myEmails.includes(ownerOf(t));
@@ -3504,7 +3504,7 @@ function openDescEditor(box) {
 function cleanClones() { document.querySelectorAll('.obx-sec-rows > .obx-row, .obx-zone > .obx-row').forEach(c => { if (st.rows.get(c.dataset.id) !== c) c.remove(); }); }
 function clearRows() { st.rows.forEach(el => el.remove()); st.rows.clear(); Object.values(st.sections).forEach(b => { b.sec.hidden = true; }); }
 function showEmpty(msg) { const e = byId('obx-empty'); if (e) { e.textContent = msg; e.hidden = !msg; } }
-const rowSig = t => [riskSig(t.id), ppSig(t.id), t.parked ? 1 : 0, JSON.stringify(t.review || ''), t.type || '', JSON.stringify(t.occ || ''), todayStr(), t.priority, JSON.stringify(t.block || ''), t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0])), (meetBadgeFor(t.id) || {}).when].join('|');
+const rowSig = t => [giverOf(t), blkPaused(t), (st.people || []).length, riskSig(t.id), ppSig(t.id), t.parked ? 1 : 0, JSON.stringify(t.review || ''), t.type || '', JSON.stringify(t.occ || ''), todayStr(), t.priority, JSON.stringify(t.block || ''), t.icon, JSON.stringify(t.crumbs || t.parentName || ''), canEdit(t), offText(offState((t.assigneeEmails || [])[0] || '')), t.name, t.status, t.deadline, t._pending, t.dirty, t.syncError, (t.assigneeEmails || [])[0], (t.assigneeEmails || []).map(e => { const pr = st.profiles[canonical(e)] || {}; return (pr.custom || pr.photo || '').slice(-24); }).join(), onlineSet().has(canonical((t.assigneeEmails || [])[0])), (meetBadgeFor(t.id) || {}).when].join('|');
 
 function nameOf(email) {
   const raw = String(email || '').toLowerCase(); email = canonical(raw);
