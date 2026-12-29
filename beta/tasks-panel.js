@@ -642,7 +642,6 @@ function render() {
   const tasks = (st.filter === 'all' ? all : all.filter(t => fset.has(canonical(ownerOf(t))) || (bucket(t.status) === 'blocked' && hasBlock(t) && !blkPaused(t) && fset.has(canonical((t.block || {}).by))))).filter(t => !blkHidden(t));
   const idx = new Map(st.order.map((id, i) => [id, i]));
   const key = t => [idx.has(t.id) ? String(idx.get(t.id)).padStart(6, '0') : '999999', t.deadline || '9999', t.name || ''].join('|');
-  { const l = byId('obx-list'); if (l) l.classList.toggle('obx-only-me', st.filter === canonical(st.me)); }
   const first = flipFirst();
   let shown = 0;
   { const wk = tasks.filter(t => !isParent(t) && ['todo', 'active', 'blocked', 'done'].includes(bk(t))), dn = wk.filter(t => bk(t) === 'done').length, pill = byId('obx-week-count');
@@ -696,11 +695,11 @@ function render() {
   showEmpty(shown ? '' : (st.fromCache && !all.length ? 'LOADING' : 'ALL CLEAR'));
   renderViewers();
 }
-// A long section shows its 10 most urgent tasks (critical, then the closest deadline, then priority), in their usual order, and one button for the rest
-const WEEK_N = 10;
+// A long section shows its first three tasks, in their usual order, and one button for the rest
+const WEEK_N = 3;
 function weekMore(key, box, rows) {
-  const long = !['active', 'blocked'].includes(key) && rows.length > WEEK_N + 2, open = !!(st.more || (st.more = {}))[key], pn = t => { const m = String(t.priority || '').match(/P(\d)/); return m ? Number(m[1]) : -1; };
-  const top = long && !open ? new Set(rows.slice().sort((a, b) => (pn(b) === 4) - (pn(a) === 4) || String(a.deadline || '9999').localeCompare(String(b.deadline || '9999')) || pn(b) - pn(a)).slice(0, WEEK_N).map(t => t.id)) : null; let hid = 0;
+  const long = !['active', 'blocked'].includes(key) && rows.length > WEEK_N, open = !!(st.more || (st.more = {}))[key];
+  const top = long && !open ? new Set(rows.slice(0, WEEK_N).map(t => t.id)) : null; let hid = 0;
   rows.forEach(t => { const el = st.rows.get(t.id), h = !!top && !top.has(t.id) && t.id !== st.sel; if (h) hid++; if (el && el.classList.contains('obx-more-h') !== h) el.classList.toggle('obx-more-h', h); });
   let b = box.rows.querySelector(':scope > .obx-more-b'); if (!long) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'obx-more-b'; b.addEventListener('click', e => { e.stopPropagation(); st.more[key] = !st.more[key]; render(); }); }
