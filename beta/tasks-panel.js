@@ -1556,7 +1556,7 @@ function aiFocus() {
   const d = (st.days || {})[canonical(st.me)], f = d && d.focus; if (!f || !f.at || (!f.id && f.search == null && !f.closeSearch && !f.board)) return;
   const at = Number(f.at); if (at <= _aiFocusAt || Date.now() - at > 120000) return;
   _aiFocusAt = at; LS.set('obx_ai_focus_at', at);
-  if (f.board) { try { window.__obxLive && window.__obxLive(typeof f.board === 'string' ? JSON.parse(f.board) : f.board, at); } catch (e) { console.warn('[OBX] board', e); } if (Date.now() - (aiFocus.ack || 0) > 15000) { aiFocus.ack = Date.now(); setDoc(doc(db, 'days', canonical(st.me)), { boardSeen: at }, { merge: true }).catch(() => {}); }   /* tells the AI the picture was really drawn; at most once in 15 seconds */ return; }   /* the AI draws on the live board */
+  if (f.board) { try { window.__obxLive && window.__obxLive(typeof f.board === 'string' ? JSON.parse(f.board) : f.board, at); } catch (e) { console.warn('[OBX] board', e); } clearTimeout(aiFocus.ack); aiFocus.ack = setTimeout(() => { setDoc(doc(db, 'days', canonical(st.me)), { focus: { seen: at } }, { merge: true }).catch(e => console.warn('[OBX] board seen', e.code || e)); }, 2000);   /* tells the AI the picture was really drawn: once, after the last one of a burst */ return; }   /* the AI draws on the live board */
   try { window.__obxLiveClose && window.__obxLiveClose(); } catch (e) {}   /* a task, message or search opens: the board steps aside so it can be seen */
   if (f.closeSearch) { try { closeFind(); } catch (e) {} return; }   /* the AI closes search */
   if (f.search != null) {   /* the AI opens search, with its words typed in */
