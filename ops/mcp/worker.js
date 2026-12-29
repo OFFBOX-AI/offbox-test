@@ -1531,16 +1531,18 @@ async function pdfServe(env, parts) {
 
 // THE LIVE BOARD's own fast lane: no task list, no page, nothing read but who is asking; one write and it is on the screen
 const isBoard = a => (a.board != null && a.board !== '') || /^\s*board\s*:/i.test(String(a.id || ''));
-let BOARD_W = Promise.resolve(), BOARD_AT = 0, BOARD_C = null;
+let BOARD_W = Promise.resolve(), BOARD_AT = 0, BOARD_C = null, BOARD_N = 0;
 async function boardTool(env, me, a) {
   const tx = a.text != null ? a.text : a.board != null ? a.board : a.message != null ? a.message : a.words, act = String(a.action || (tx == null || tx === '' ? 'read' : 'show')).toLowerCase();
   if (/^(clear|close|hide)$/.test(act)) return boardSend(env, me, { founder: a.founder, board: 'close' });
   if (act !== 'read') return tx == null || tx === '' ? 'Give text: one short line to show.' : boardSend(env, me, { founder: a.founder, board: tx });
   let who = me; if (a.founder) { const f = personOf(await people(env), a.founder); if (!f) return 'Unknown founder "' + a.founder + '".'; who = f; }
-  const d = await getDoc(env, 'days/' + who.email), f = (d && d.focus) || {}, seen = Number(f.seen || 0); let b = {}; try { b = typeof f.board === 'string' ? JSON.parse(f.board) : f.board || {}; } catch (e) {}
+  const d = await getDoc(env, 'days/' + who.email), f = (d && d.focus) || {}; let b = {}; try { b = typeof f.board === 'string' ? JSON.parse(f.board) : f.board || {}; } catch (e) {}
   if (!f.board) return 'The board is empty: the last thing sent to the site was something else.'; if (b.clear) return 'The board is closed.';
-  const w = b.t || b.load || b.k || 'a picture', ago = Math.round((Date.now() - Number(f.at || 0)) / 1000);
-  return `Last sent ${ago}s ago: "${String(w).slice(0, 200)}". ` + (seen >= Number(f.at || 0) ? 'SHOWN: an open page of theirs drew it.' : ago < 5 ? 'Just sent: read again in a few seconds to know if it was drawn.' : 'NOT SHOWN yet: no page of theirs has drawn it. They have to open the OFF BOX site, signed in, or refresh it once.');
+  const w = b.t || b.load || b.k || 'a picture', ago = Math.round((Date.now() - Number(f.at || 0)) / 1000), said = `Last sent ${ago}s ago: "${String(w).slice(0, 200)}". `;
+  if (ago < 4) return said + 'Just sent: read again in a few seconds to know if it was drawn.'; if (ago > 280) return said + 'Too long ago to tell whether it was drawn.';
+  let ok = null; try { ok = env.OPS_KV ? await env.OPS_KV.get('bseen-' + f.at) : null; } catch (e) {}
+  return said + (ok ? 'SHOWN: an open page of theirs drew it.' : 'No page has confirmed drawing it. Most likely the OFF BOX site is not open, or that page needs one refresh.');
 }
 async function boardSend(env, me, a) {
   let b = a.board != null && a.board !== '' ? a.board : String(a.id).replace(/^\s*board\s*:\s*/i, ''), em = me.email;
@@ -2485,6 +2487,11 @@ export default {
       const list = await people(env), origin = url.origin;
       const rows = await Promise.all(list.map(async p => `${p.name}: ${origin}/mcp/${await founderToken(env, p.email)}`));
       return new Response(rows.join('\n') + '\n', { headers: { 'content-type': 'text/plain' } });
+    }
+    if (parts[0] === 'site' && parts[1] === 'board' && req.method === 'POST') {   // a page says it drew this picture (kept 5 minutes; at most 60 a server copy, so it can never eat the free limit)
+      let at = 0; try { at = Number((await req.json()).at) || 0; } catch (e) {}
+      if (Math.abs(Date.now() - at) < 60000 && (BOARD_N = BOARD_N + 1) <= 60 && env.OPS_KV) await env.OPS_KV.put('bseen-' + at, '1', { expirationTtl: 300 }).catch(() => {});
+      return new Response('ok', { headers: { 'access-control-allow-origin': '*' } });
     }
     if (parts[0] === 'site' && parts[1] === 'reads' && req.method === 'POST') {   // a site tab reports how many database reads it made (for the read alert)
       let n = 0; try { n = (await req.json()).n; } catch (e) {}
