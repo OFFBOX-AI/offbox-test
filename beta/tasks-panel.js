@@ -543,6 +543,13 @@ function allTasks() {
 // A task's start: the date set on it, else the day it was created (a new task starts the day it's made), else its end date.
 const startOf = t => (t && t.start) || (t && t.createdAt ? (c => isNaN(c) ? '' : FMT_DAY.format(new Date(c)))(t.createdAt.seconds ? t.createdAt.seconds * 1000 : Date.parse(t.createdAt)) : '') || (t && t.notionCreatedAt ? FMT_DAY.format(new Date(t.notionCreatedAt)) : '') || (t && t.deadline) || '';
 const ownerOf = t => (t.assigneeEmails || [])[0] || '';
+// who made a task, and who gave it to its owner: the last person who handed it over, else whoever made it
+const madeBy = t => canonical(String((t && t.createdBy) || '').replace(/^agent:/, '')), giverOf = t => { const g = canonical((t && t.assignedBy) || '') || madeBy(t); return g && ownerOf(t) && g !== canonical(ownerOf(t)) && (st.people || []).some(p => p.email === g) ? g : ''; };
+const first1 = e => String(nameOf(e) || '').split(/\s+/)[0];
+function byHTML(t) {   // details panel: Created by X, and who gave it to whom
+  const m = madeBy(t), g = giverOf(t), known = (st.people || []).some(p => p.email === m), ms = t.createdAt ? tsMs2(t.createdAt) : 0; if (!known && !g) return '';
+  return `<span class="obx-ix-by">${known ? `${avatarHTML(m, 'sm')}<span>Created by <b>${esc(first1(m))}</b>${ms ? ' · ' + esc(fmtDay(FMT_DAY.format(new Date(ms)))) : ''}</span>` : ''}${g ? `<span class="gv">${avatarHTML(g, 'sm')}<i class="ti ti-arrow-right"></i>${avatarHTML(ownerOf(t), 'sm')}<span>Given by <b>${esc(first1(g))}</b> to <b>${esc(first1(ownerOf(t)))}</b></span></span>` : ''}</span>`;
+}
 const isOwner = t => !!ownerOf(t) && st.myEmails.includes(ownerOf(t));
 const canEdit = t => !!st.user;   // for now every founder can change every task (Abdullah's call while testing)
 const isMine = t => (t.assigneeEmails || []).some(e => st.myEmails.includes(e));
@@ -3033,7 +3040,7 @@ async function paintInfo(fresh) {
   if (t.notionUrl) { open.href = t.notionUrl; open.hidden = false; } else open.hidden = true;
   const b = bk(t), today = todayStr();
   const owner = ownerOf(t), helpers = (t.assigneeEmails || []).slice(1);
-  const sig = [t.id, blkPaused(t), riskSig(t.id), ppSig(t.id), t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId, t.type || '', JSON.stringify(t.rep || ''), t.start || '', t.startTime || '', t.dueTime || '', isLate(t) ? 'L' : '', calToday(), (st.people || []).length].join('|');
+  const sig = [t.id, blkPaused(t), madeBy(t) + giverOf(t), riskSig(t.id), ppSig(t.id), t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId, t.type || '', JSON.stringify(t.rep || ''), t.start || '', t.startTime || '', t.dueTime || '', isLate(t) ? 'L' : '', calToday(), (st.people || []).length].join('|');
   if (body.dataset.sig !== sig || fresh) {
     const lbl = typeLbl(t, b) || (b === 'blocked' ? blkTag(t) : LABEL[b] || t.status), tyc = taskType(t) === 'milestone' ? COLOR.milestone : taskType(t) === 'routine' ? COLOR.done : '';
     const late = b !== 'done' && isLate(t), due = b !== 'done' && isDueToday(t);
@@ -3052,7 +3059,7 @@ async function paintInfo(fresh) {
         ${riskTag(t.id)}${ppTag(t.id)}<span class="obx-ix-links" id="obx-ix-links"></span>
         <span class="obx-ix-when"><button type="button" class="obx-ix-date${late ? ' late' : due ? ' today' : ''}${t.deadline ? '' : ' empty'}" data-act="datepick" title="Start and due date"><i class="ti ti-calendar"></i><span>${esc(due0)}</span></button>${dueLeftHTML(t, b)}</span>
       </div>
-      <div class="obx-ix-sec"><span class="obx-ix-lbl">Page</span><span class="obx-doc-who" id="obx-doc-who"></span><span class="obx-ix-save" id="obx-ix-save"></span></div>
+      <div class="obx-ix-sec"><span class="obx-ix-lbl">Page</span>${byHTML(t)}<span class="obx-doc-who" id="obx-doc-who"></span><span class="obx-ix-save" id="obx-ix-save"></span></div>
       <div class="obx-docscroll" id="obx-docscroll"><div class="obx-doc" id="obx-doc"></div>
       ${t.details ? `<details class="obx-ix-notes"><summary><span class="obx-ix-lbl">Notes</span><i class="ti ti-chevron-down"></i></summary><div class="obx-ix-notes-b">${notesHTML(t.details)}</div></details>` : ''}
       <div class="obx-ix-foot" id="obx-ix-foot"></div></div>`;
@@ -3580,7 +3587,7 @@ function paintRow(el, t) {
     <button type="button" class="obx-chip${b === 'blocked' && !typeLbl(t, b) ? bkCls(t) : ''}"${ed ? ' title="Change status"' : ' tabindex="-1"'}>${b === 'blocked' && !typeLbl(t, b) && hasBlock(t) ? blkIcon(t) : ''}${lbl}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button>
     <div class="obx-text">${iconHTML(t.icon)}<div class="obx-tx"><span class="obx-name">${esc(t.name)}</span>${crumbHTML(t)}</div></div>
     <div class="obx-meta">${riskTag(t.id)}${ppTag(t.id)}${meetBadgeHTML(t.id)}${due}${mark}<span class="obx-viewers"></span></div>${prioHTML(t)}
-    <div class="obx-who" title="${esc(['Owner: ' + nameOf(ownerOf(t)), ...(t.assigneeEmails || []).slice(1).map(e => 'Helper: ' + nameOf(e))].join('\n'))}">${avatarHTML(ownerOf(t), 'owner')}${(t.assigneeEmails || []).slice(1, 4).map(e => avatarHTML(e, 'help')).join('')}</div>`;
+    <div class="obx-who" title="${esc([...(giverOf(t) ? ['Given by: ' + nameOf(giverOf(t))] : []), 'Owner: ' + nameOf(ownerOf(t)), ...(t.assigneeEmails || []).slice(1).map(e => 'Helper: ' + nameOf(e))].join('\n'))}">${giverOf(t) ? `<span class="obx-gv">${avatarHTML(giverOf(t), 'sm')}<i class="ti ti-arrow-right"></i></span>` : ''}${avatarHTML(ownerOf(t), 'owner')}${(t.assigneeEmails || []).slice(1, 4).map(e => avatarHTML(e, 'help')).join('')}</div>`;
 }
 function bindRow(el) {
   el.addEventListener('click', e => {
@@ -4001,6 +4008,7 @@ function detectChanges(all) {
 // ---- writes ---------------------------------------------------------------------------------------
 async function write(id, fields, dirtyFields, quiet) {
   if (!quiet) recordWrite(id, fields, dirtyFields);
+  if (fields.assigneeEmails) { const t = find(id), was = t && ownerOf(t), now = fields.assigneeEmails[0]; if (t && now && canonical(now) !== canonical(was || '')) fields = { ...fields, assignedBy: canonical(st.me), assignedAt: Date.now() }; }   // a new owner: remember who gave it
   { const t = find(id), nm = t ? (fields.name || t.name) : 'a task';
     if (!UNDO.busy && !(Date.now() - (st._ddEndAt || 0) < 900)) {
       if (fields.status) emit({ tk: 1, i: 'ti-circle-check', c: COLOR[bucket(fields.status)] || '#43D9FF', v: 'marked', o: nm, to: LABEL[bucket(fields.status)] || fields.status });
@@ -4086,7 +4094,7 @@ function setStatus0(t, status, el, force) {
   if (st._solvedNote) f.solved = st._solvedNote;
   if (t.block && (t.block || {}).by && bucket(status) !== 'blocked' && !st._keepBlk) {   // unblocked: the person who was unblocking it steps off
     f.block = null;
-    if (t.block.added) { const left = (t.assigneeEmails || []).filter(e => canonical(e) !== canonical((t.block || {}).by)); if (left.length) { f.assigneeEmails = left; f.assigneeNames = left.map(nameOf); dirty.push('assignee'); } }
+    if (t.block.added && canonical(ownerOf(t)) !== canonical(t.block.by)) { const left = (t.assigneeEmails || []).filter(e => canonical(e) !== canonical((t.block || {}).by)); if (left.length) { f.assigneeEmails = left; f.assigneeNames = left.map(nameOf); dirty.push('assignee'); } }
   }
   if (bucket(status) !== 'blocked' && st.plan && st.plan.blk && st.plan.blk[t.id]) { delete st.plan.blk[t.id]; setTimeout(savePlan, 0); }
   write(t.id, f, dirty);

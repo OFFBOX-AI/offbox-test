@@ -1918,7 +1918,7 @@ async function callTool0(env, me, name, a = {}) {
       `Hours booked (day sheets / Log Out, from the timer and log_hours): ${Number(t.hours) || 0}h${t.estimate ? ' of ' + t.estimate + 'h estimated' : ''}${tm && tm.task === t.id ? ' · your timer is ' + (tm.paused ? 'paused' : 'running') + ' on it' : ''}`,
       (() => { const pp = tmPeopleW(t, kids.length > 0); return pp.length ? 'Time in status (the clock the site shows: Active all the time, Blocked only in work hours): ' + fmtMs(actTotalW(t, kids.length > 0)) + ' · ' + pp.map(p => `${nameOfEmail(list, p.email)}${p.act ? ' ' + fmtMs(p.act) : ''}${p.blk ? ' (blocking ' + fmtMs(p.blk) + ')' : ''}`).join(', ') : 'Time worked: none yet (starts when it goes Active)'; })(),
       t.block && t.block.by ? (bucket(t.status) === 'blocked' ? `Blocked by ${nameOfEmail(list, t.block.by)}${t.block.day ? ' since ' + t.block.day : ''}: ${t.block.why}` : `Blocker on record (not active now, the task left Blocked without solving): ${nameOfEmail(list, t.block.by)}: ${t.block.why}`) : '',
-      `Created ${String(t.createdAt || '').slice(0, 10) || '?'} by ${nameOfEmail(list, t.createdBy) || '?'} · Last change ${String(t.updatedAt || '').slice(0, 16).replace('T', ' ')} UTC by ${nameOfEmail(list, t.updatedBy) || '?'}${t.closedDay ? ' · Closed ' + t.closedDay : ''}`,
+      `Created ${String(t.createdAt || '').slice(0, 10) || '?'} by ${nameOfEmail(list, t.createdBy) || '?'}${(g => g && !(list.find(p => p.email === ownerOf(t)) || { alt: [] }).alt?.includes(g) && g !== ownerOf(t) ? ' · Given by ' + nameOfEmail(list, g) + ' to ' + nameOfEmail(list, ownerOf(t)) : '')(t.assignedBy || t.createdBy)} · Last change ${String(t.updatedAt || '').slice(0, 16).replace('T', ' ')} UTC by ${nameOfEmail(list, t.updatedBy) || '?'}${t.closedDay ? ' · Closed ' + t.closedDay : ''}`,
       kids.length ? 'Subtasks:\n' + kids.map(k => line(ix, list, k, { path: false, who: true })).join('\n') : '',
       'Context:\n' + (ctx || '(empty)'),
       ...(await (async () => { const cm = (await (CM_GT || (CM_GT = queryEq(env, 'taskId', t.id, 'comments')))).filter(c => !c.deleted).sort((x, y) => String(x.at).localeCompare(String(y.at)));
@@ -2007,6 +2007,7 @@ async function callTool0(env, me, name, a = {}) {
     if (a.deadline !== undefined) { if (a.deadline && !/^\d{4}-\d{2}-\d{2}$/.test(a.deadline)) return 'Deadline must be YYYY-MM-DD.'; f.deadline = a.deadline || ''; dirty.push('deadline'); }
     if (a.priority !== undefined) { f.priority = a.priority || ''; dirty.push('priority'); }
     if (a.owner) { const p = personOf(list, a.owner); if (!p) return 'Unknown owner.'; const rest = (t.assigneeEmails || []).filter(e => e !== p.email);
+      if (p.email !== ownerOf(t)) { f.assignedBy = me.email; f.assignedAt = Date.now(); }   // who gave it, shown on the site
       f.assigneeEmails = [p.email, ...rest]; f.assigneeNames = f.assigneeEmails.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee'); }
     if ((a.add_helpers && a.add_helpers.length) || (a.remove_helpers && a.remove_helpers.length)) {
       let em = (f.assigneeEmails || t.assigneeEmails || []).slice();
@@ -2099,7 +2100,7 @@ async function callTool0(env, me, name, a = {}) {
         }
         f.status = { todo: 'TODO', paused: 'TODO', active: 'ACTIVE', done: 'DONE', backlog: 'Backlog', cancelled: 'Cancelled' }[s];
         f.parked = s === 'paused';   // Paused = To do in Notion, flagged here
-        if (t.block && t.block.by && !keepBlock) { f.block = null; if (t.block.added) { f.assigneeEmails = (t.assigneeEmails || []).filter(e => e !== t.block.by); f.assigneeNames = f.assigneeEmails.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee'); } }
+        if (t.block && t.block.by && !keepBlock) { f.block = null; if (t.block.added && (f.assigneeEmails || t.assigneeEmails || [])[0] !== t.block.by) { f.assigneeEmails = (f.assigneeEmails || t.assigneeEmails || []).filter(e => e !== t.block.by); f.assigneeNames = f.assigneeEmails.map(e => { const q = personOf(list, e); return q ? q.name : e; }); dirty.push('assignee'); } }
       }
       const closed = CLOSED.includes(f.status); f.open = !closed; f.closedDay = closed ? riyadhDay() : ''; dirty.push('status');
       const wasAct = bucket(t.status) === 'active', nowAct = f.status === 'ACTIVE';
