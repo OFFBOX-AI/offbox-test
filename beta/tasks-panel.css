@@ -7061,3 +7061,5 @@ html.obx-calm .tk, html.obx-calm #clock-seconds, html.obx-calm #clock-minutes { 
 #obx-list .obx-group-h.back { display: none; } #obx-list #obx-sec-blocked .obx-row { height: 40px; min-height: 40px; }
 #obx-list .obx-row.obx-more-h { display: none !important; } .obx-more-b { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 32px; margin: 2px 0 4px; border: 0; background: none; color: rgba(230,230,230,0.55); font: 600 12px 'Segoe UI', system-ui, sans-serif; cursor: pointer; } .obx-more-b:hover { color: #fff; background: rgba(255,255,255,0.045); }
 @media (max-width: 760px) { #obx-list .obx-row .obx-crumb > span, #obx-list .obx-row .obx-crumb .lv { display: none !important; } }
+
+.ds-cols:has(> .acc-r) > div > b { padding: 0 4px; border-radius: 4px; background: #1b1c1e; } .ds-cols:has(> .acc-r) > div > b:empty { padding: 0; }
