@@ -642,6 +642,7 @@ function render() {
   const tasks = (st.filter === 'all' ? all : all.filter(t => fset.has(canonical(ownerOf(t))) || (bucket(t.status) === 'blocked' && hasBlock(t) && !blkPaused(t) && fset.has(canonical((t.block || {}).by))))).filter(t => !blkHidden(t));
   const idx = new Map(st.order.map((id, i) => [id, i]));
   const key = t => [idx.has(t.id) ? String(idx.get(t.id)).padStart(6, '0') : '999999', t.deadline || '9999', t.name || ''].join('|');
+  { const l = byId('obx-list'); if (l) l.classList.toggle('obx-only-me', st.filter === canonical(st.me)); }
   const first = flipFirst();
   let shown = 0;
   { const wk = tasks.filter(t => !isParent(t) && ['todo', 'active', 'blocked', 'done'].includes(bk(t))), dn = wk.filter(t => bk(t) === 'done').length, pill = byId('obx-week-count');
@@ -675,6 +676,7 @@ function render() {
       const k = kids();
       if (k[i] !== el) box.rows.insertBefore(el, k[i] || null);
     });
+    weekMore(s.key, box, rows);
     shown += rows.length;
   });
   const keep = new Set(tasks.filter(t => !isParent(t)).map(t => t.id));   // a task that just got subtasks leaves its row too
@@ -693,6 +695,16 @@ function render() {
   paintTab(all.filter(t => isMine(t) && ['todo', 'active', 'blocked'].includes(bucket(t.status))).length);
   showEmpty(shown ? '' : (st.fromCache && !all.length ? 'LOADING' : 'ALL CLEAR'));
   renderViewers();
+}
+// A long section shows its 10 most urgent tasks (critical, then the closest deadline, then priority), in their usual order, and one button for the rest
+const WEEK_N = 10;
+function weekMore(key, box, rows) {
+  const long = !['active', 'blocked'].includes(key) && rows.length > WEEK_N + 2, open = !!(st.more || (st.more = {}))[key], pn = t => { const m = String(t.priority || '').match(/P(\d)/); return m ? Number(m[1]) : -1; };
+  const top = long && !open ? new Set(rows.slice().sort((a, b) => (pn(b) === 4) - (pn(a) === 4) || String(a.deadline || '9999').localeCompare(String(b.deadline || '9999')) || pn(b) - pn(a)).slice(0, WEEK_N).map(t => t.id)) : null; let hid = 0;
+  rows.forEach(t => { const el = st.rows.get(t.id), h = !!top && !top.has(t.id) && t.id !== st.sel; if (h) hid++; if (el && el.classList.contains('obx-more-h') !== h) el.classList.toggle('obx-more-h', h); });
+  let b = box.rows.querySelector(':scope > .obx-more-b'); if (!long) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'obx-more-b'; b.addEventListener('click', e => { e.stopPropagation(); st.more[key] = !st.more[key]; render(); }); }
+  const h = open ? '<i class="ti ti-chevron-up"></i>Show less' : `<i class="ti ti-chevron-down"></i>Show ${hid} more`; if (b._h !== h) { b._h = h; b.innerHTML = h; } if (box.rows.lastElementChild !== b) box.rows.appendChild(b);
 }
 // FLIP: rows glide to their new place (same section or another) instead of jumping.
 function flipFirst() { const m = new Map(); st.rows.forEach((el, id) => { if (el.isConnected && el.offsetParent) m.set(id, el.getBoundingClientRect()); }); return m; }
