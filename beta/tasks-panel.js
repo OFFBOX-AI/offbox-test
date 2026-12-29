@@ -614,12 +614,12 @@ function healGoals() {
   });
 }
 function render() {
-  paintFoot();
+  BLQ.m = null; paintFoot();
   if (!st.user) return;
   try { actTrack(); } catch (e) { console.warn('actTrack', e && e.message); }   // book Active time on my own tasks
   setTimeout(leafPlan, 0); setTimeout(healGoals, 0); setTimeout(rollupParents, 0);
   purgeBacklogFromToday();
-  const all = allTasks();
+  const all = allTasks(); try { blkTurns(); } catch (e) { console.warn('blkTurns', e && e.message); }
   if (st.sel === undefined) st.sel = LS.get('obx_sel', '');
   if (st.sel && find(st.sel)) paintInfo(); else if (st.sel === '' || !find(st.sel)) { const ib = byId('obx-info-body'); if (ib && ib.dataset.sig) { ib.dataset.sig = ''; paintInfo(); } }
   detectChanges(all);
@@ -632,7 +632,7 @@ function render() {
   if (st.editing || st.dragging) return;
   const fset = new Set(String(st.filter).split(',').filter(Boolean));
   // the people picked (one or several); plus anything they are the blocker for, so "I'm blocking someone" shows at the top
-  const tasks = st.filter === 'all' ? all : all.filter(t => fset.has(canonical(ownerOf(t))) || (bucket(t.status) === 'blocked' && hasBlock(t) && fset.has(canonical((t.block || {}).by))));
+  const tasks = (st.filter === 'all' ? all : all.filter(t => fset.has(canonical(ownerOf(t))) || (bucket(t.status) === 'blocked' && hasBlock(t) && !blkPaused(t) && fset.has(canonical((t.block || {}).by))))).filter(t => !blkHidden(t));
   const idx = new Map(st.order.map((id, i) => [id, i]));
   const key = t => [idx.has(t.id) ? String(idx.get(t.id)).padStart(6, '0') : '999999', t.deadline || '9999', t.name || ''].join('|');
   const first = flipFirst();
@@ -2585,7 +2585,7 @@ function riskMap() { if (Date.now() - _rkAt < 3000) return _rkM; _rkAt = Date.no
 const riskTag = id => { const r = riskMap().get(id); return r ? `<i class="obx-rk ${r.lv}" title="${esc((r.tk === id ? 'Risk, score ' : 'Lowers the risk "' + r.name + '", score ') + r.s)}"><i class="ti ti-shield"></i>${r.s}</i>` : ''; }, riskSig = id => { const r = riskMap().get(id); return r ? r.lv + r.s : ''; };
 const rkBtns = (a, v, L) => `<span class="rk-5">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-a="${a}-${n}" class="${n === v ? 'on' : ''}" title="${L[n]}">${rkI(L, n)}${n}</button>`).join('')}</span><em>${L[v]}</em>`;
 const rkDots = n => `<span class="rk-d">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
-const bdTask = t => { const b = bk(t); return `<button type="button" class="ds-t" data-task="${esc(t.id)}"><i class="dt" style="background:${COLOR[b]}"></i><span>${esc(t.name)}</span><em style="color:${COLOR[b]}">${esc(b === 'blocked' ? blockLabel(t) : LABEL[b] || '')}</em>${ownerOf(t) ? avatarHTML(ownerOf(t), 'sm') : ''}</button>`; };
+const bdTask = t => { const b = bk(t); return `<button type="button" class="ds-t" data-task="${esc(t.id)}"><i class="dt" style="background:${COLOR[b]}"></i><span>${esc(t.name)}</span><em style="color:${COLOR[b]}">${esc(b === 'blocked' ? blkTag(t) : LABEL[b] || '')}</em>${ownerOf(t) ? avatarHTML(ownerOf(t), 'sm') : ''}</button>`; };
 const bdPeople = v => fxWho('w', v, 'Owner'), bdKpis = v => fxSel('k', 'kpi', (bdKpi(v) || { name: '' }).name, ''), bdPils = v => fxSel('p', 'pil', v ? bdPil(v)[0] : 'funding', 'Pillar');
 // the risk register: one score, one small numbered map, one table by pillar. Details open in the glass card
 const rkGuard = r => !r.fix.length ? ['bad', 'Nothing protects us yet'] : r.done === r.fix.length ? ['good', 'Covered'] : r.done ? ['warn', 'Partly covered'] : ['warn', 'Tasks not started'];
@@ -3033,9 +3033,9 @@ async function paintInfo(fresh) {
   if (t.notionUrl) { open.href = t.notionUrl; open.hidden = false; } else open.hidden = true;
   const b = bk(t), today = todayStr();
   const owner = ownerOf(t), helpers = (t.assigneeEmails || []).slice(1);
-  const sig = [t.id, riskSig(t.id), ppSig(t.id), t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId, t.type || '', JSON.stringify(t.rep || ''), t.start || '', t.startTime || '', t.dueTime || '', isLate(t) ? 'L' : '', calToday(), (st.people || []).length].join('|');
+  const sig = [t.id, blkPaused(t), riskSig(t.id), ppSig(t.id), t.name, t.status, t.details, t.deadline, (t.assigneeEmails || []).join(), t.icon, t.parentId, t.type || '', JSON.stringify(t.rep || ''), t.start || '', t.startTime || '', t.dueTime || '', isLate(t) ? 'L' : '', calToday(), (st.people || []).length].join('|');
   if (body.dataset.sig !== sig || fresh) {
-    const lbl = typeLbl(t, b) || (b === 'blocked' ? blockLabel(t) : LABEL[b] || t.status), tyc = taskType(t) === 'milestone' ? COLOR.milestone : taskType(t) === 'routine' ? COLOR.done : '';
+    const lbl = typeLbl(t, b) || (b === 'blocked' ? blkTag(t) : LABEL[b] || t.status), tyc = taskType(t) === 'milestone' ? COLOR.milestone : taskType(t) === 'routine' ? COLOR.done : '';
     const late = b !== 'done' && isLate(t), due = b !== 'done' && isDueToday(t);
     const keep = body.querySelector('.obx-info-content'), keepHTML = keep && body.dataset.sig && body.dataset.sig.split('|')[0] === t.id ? keep.innerHTML : '';
     body.dataset.sig = sig;
@@ -3550,7 +3550,7 @@ function crumbHTML(t) {
 }
 function paintRow(el, t) {
   // a blocked task flickers in This week only for the one who can unblock it
-  { const f = BLOCK_TYPES[t.status] && t.block && (t.block || {}).by && isMeEmail(canonical((t.block || {}).by)); if (el.classList.contains('flk') !== !!f) el.classList.toggle('flk', !!f); }
+  { const f = BLOCK_TYPES[t.status] && t.block && (t.block || {}).by && isMeEmail(canonical((t.block || {}).by)) && !blkPaused(t); if (el.classList.contains('flk') !== !!f) el.classList.toggle('flk', !!f); }
   /* same rule for review: it moves only for the owner, whose turn it is to check it; the one who sent it sees it still */
   { const r = !!(t.review && bucket(t.status) === 'todo' && isOwner(t)); if (el.classList.contains('flkr') !== r) el.classList.toggle('flkr', r); }
   const b = bk(t), today = todayStr();
@@ -3561,13 +3561,14 @@ function paintRow(el, t) {
   let due = '';
   /* no TODAY / LATE labels on rows (asked to drop them: clutter) */
   if (b === 'blocked' && t.review && bucket(t.status) === 'todo') { const ms = rvMs(t); due = `<span class="obx-act rv" title="In review since it was sent back"><i class="ti ti-eye"></i><span class="v">${actFmt(ms)}</span><small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small></span>`; }
+  else if (b === 'blocked' && blkPaused(t)) due = `<span class="obx-act bk bq" title="${esc(nameOf(t.block.by) + ' already has ' + BLK_MAX + ' blockers, the most a person has at once. This one comes up when one is solved, and the waiting time starts then.\n' + (t.block.why || ''))}">${avatarHTML(t.block.by, 'sm')}<span class="q">${nth(blkPaused(t))} IN LINE</span></span>`;
   else if (b === 'blocked') { const ms = blkTotal(t); due = `<span class="obx-act bk" title="${esc((hasBlock(t) ? 'Waiting on ' + nameOf((t.block || {}).by) + ': ' + (t.block || {}).why + '\n' : '') + 'Time blocked (working hours only)')}">${hasBlock(t) ? avatarHTML((t.block || {}).by, 'sm') : '<i class="ti ti-hourglass-high"></i>'}<span class="v">${actFmt(ms)}</span><small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small></span>`; }
   else { const ms = actTotal(t); if (ms >= 60e3 || b === 'active') due = `<span class="obx-act${b === 'active' ? ' on' : b === 'parked' ? ' pz' : b === 'done' ? ' dn' : ''}" data-am="${Number(t.actMs) || 0}" data-aa="${b === 'active' ? (Number(t.actAt) || 0) : 0}" title="${b === 'done' ? 'Finished: total time on this task' : 'Time on this task'}">${b === 'active' ? '<i class="sp"></i>' : b === 'parked' ? '<i class="pzb"></i>' : b === 'done' ? '<i class="ti ti-circle-check-filled"></i>' : '<i class="ti ti-clock"></i>'}<span class="v">${actFmt(ms)}</span>${b === 'active' ? `<small class="s">${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}s</small>` : ''}</span>` + due; }
   let mark = '';
   if (t._pending) mark = '<i class="obx-mark pending" title="Saving"></i>';
   else if (t.syncError) mark = `<i class="obx-mark err" title="${esc('Notion: ' + t.syncError + ' (retrying)')}"></i>`;
   else if (t.dirty) mark = '<i class="obx-mark live" title="Saved. Notion updates within a minute"></i>';
-  const lbl = typeLbl(t, b) || (b === 'blocked' ? blockLabel(t) : LABEL[b]);
+  const lbl = typeLbl(t, b) || (b === 'blocked' ? blkTag(t) : LABEL[b]);
   el.classList.toggle('ty-milestone', taskType(t) === 'milestone'); el.classList.toggle('ty-routine', taskType(t) === 'routine'); { const rt = taskType(t) === 'routine', rd = rt && (b === 'done' || occOf(t, todayStr()) === 'done'), ra = rt && !rd && bucket(t.status) === 'active'; el.classList.toggle('rt-done', rd); el.classList.toggle('rt-act', ra); el.classList.toggle('rt-todo', rt && !rd && !ra); } el.classList.toggle('ms-now', taskType(t) === 'milestone' && b !== 'done' && msIsNow(t)); el.classList.toggle('ms-done', taskType(t) === 'milestone' && b === 'done');
   /* blocked: the blocker's photo sits inside the blocked timer (one element, no name) */
   const off = b !== 'done' ? offState((t.assigneeEmails || [])[0] || '') : null;
@@ -4016,6 +4017,25 @@ async function write(id, fields, dirtyFields, quiet) {
 }
 function nextStatus(s) { const b = bucket(s); return b === 'todo' ? 'ACTIVE' : b === 'active' ? 'DONE' : b === 'done' ? 'TODO' : 'ACTIVE'; }
 const rvMs = t => Math.max(0, Date.now() - ((t && t.review && Number(t.review.at)) || tsMs(t && t.updatedAt) || Date.now()));   // time in review, from when it was sent back
+// A person has three blockers at most. The rest wait in line: hidden from that person, their waiting clock is off, and the next one comes up when one is solved.
+// Same order as the AI connector: critical first, then whoever was blocked first.
+const BLK_MAX = 3, BLQ = { m: null, at: 0, mine: null };
+const blkAt = t => Number((t.block || {}).at) || Date.parse((t.block || {}).day || '') || 0;
+function blkPaused(t) {   // 0 = it is their turn now, 4 = fourth in line
+  if (!t || bucket(t.status) !== 'blocked' || !t.block || !t.block.by) return 0;
+  if (!BLQ.m || performance.now() - BLQ.at > 500) { const by = new Map(); BLQ.m = new Map(); BLQ.at = performance.now();
+    allTasks().forEach(x => { if (bucket(x.status) !== 'blocked' || !x.block || !x.block.by || isParent(x)) return; const k = canonical(x.block.by); if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
+    by.forEach(L => L.sort((x, y) => (y.priority === 'P4') - (x.priority === 'P4') || blkAt(x) - blkAt(y) || String(x.deadline || '9').localeCompare(String(y.deadline || '9')) || String(x.id).localeCompare(String(y.id))).forEach((x, i) => { if (i >= BLK_MAX) BLQ.m.set(x.id, i + 1); })); }
+  return BLQ.m.get(t.id) || 0;
+}
+const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH');
+const blkTag = t => { const n = blkPaused(t); return n ? nth(n) + ' IN LINE' : blockLabel(t); };
+const blkHidden = t => !!t && !!blkPaused(t) && isMeEmail(canonical(t.block.by)) && !isOwner(t);   // waiting in line for me: I don't see it yet
+const cmHidden = c => c.kind === 'block' && blkHidden(find(c.taskId));
+function blkTurns() {   // one of mine came up: now it rings, with the message that was sent then
+  const now = new Set(allTasks().filter(blkHidden).map(t => t.id)), was = BLQ.mine; BLQ.mine = now; if (!was) return;
+  was.forEach(id => { if (now.has(id)) return; const t = find(id); if (!t || bucket(t.status) !== 'blocked' || !t.block || !isMeEmail(canonical(t.block.by))) return; const c = [...INB.items.values()].filter(x => x.taskId === id && x.kind === 'block' && !x.deleted).sort((a, b) => tsMs(b.at) - tsMs(a.at))[0]; if (c) cmNotify(c); paintBell(); paintUnread(); });
+}
 function hasBlock(t) { return !!(t && t.block && (t.block || {}).by && String((t.block || {}).why || '').trim()); }
 function setStatus(t, status, el, force) {
   if (!status) { scheduleRender(); return; }   // e.g. a drop on "On review": that section only fills itself
@@ -4140,7 +4160,7 @@ function setTaskType(t, nt, extra) {
 // one icon per blocker type, used everywhere a blocker shows (Today, This week, the details pill, the block form, the menu)
 const bkCls = t => (t && t.block && t.block.by) ? ' bk-' + blockKind(t) : '';
 const blkIcon = t => `<i class="ti ${MENU_IC[blockKind(t)] || 'ti-hourglass-high'} obx-bki" aria-hidden="true"></i>`;
-const blkShort = t => String(blockLabel(t)).replace(/^NEEDS /, '');   // the icon already says it; Today keeps the row for the task name
+const blkShort = t => String(blkTag(t)).replace(/^NEEDS /, '');   // the icon already says it; Today keeps the row for the task name
 const MENU_IC = { TODO: 'ti-circle-dashed', ACTIVE: 'ti-player-play-filled', PARKED: 'ti-player-pause-filled', DONE: 'ti-circle-check-filled', Backlog: 'ti-archive', review: 'ti-eye', changes: 'ti-arrow-back-up', decision: 'ti-scale', dependency: 'ti-link', waiting: 'ti-hourglass-high' };   // one icon per status in the menu
 function openMenu(id, anchor, blockOnly) {
   { const t = find(id); if (!t || !canEdit(t)) { scheduleRender(); return; } }
@@ -4803,7 +4823,7 @@ function enhanceCards() {
   paintZones(); applyPlanToLog(); hookLoginSubmit();
 }
 function chipHTML(t, removable) {
-  const b = bk(t), lbl = b === 'blocked' ? blockLabel(t) : LABEL[b];
+  const b = bk(t), lbl = b === 'blocked' ? blkTag(t) : LABEL[b];
   const ed = canEdit(t);
   return `<div class="obx-zchip" data-id="${esc(t.id)}" style="--s:${COLOR[b]}" title="Drag out to remove from today"><span class="zg"><i class="ti ti-grip-vertical"></i></span><span class="nm">${esc(t.name)}</span><button type="button" class="obx-chip sm" style="--s:${COLOR[b]}" ${ed ? '' : 'disabled'} title="Change status">${esc(lbl)}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button></div>`;
 }
@@ -4825,7 +4845,7 @@ function paintZones() {
   const ordered = tasks.filter(t => bucket(t.status) !== 'done').concat(tasks.filter(t => bucket(t.status) === 'done'));
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   box.innerHTML = tasks.length ? ordered.map(t => {
-    const c = st.plan.check[t.id] || {}, b = bucket(t.status), lbl = b === 'blocked' ? blockLabel(t) : LABEL[b], ed = canEdit(t);
+    const c = st.plan.check[t.id] || {}, b = bucket(t.status), lbl = b === 'blocked' ? blkTag(t) : LABEL[b], ed = canEdit(t);
     if (b === 'done') return `<div class="obx-chk done-row" data-id="${esc(t.id)}"><div class="top"><span class="cgrip" title="Drag out to remove from today"><i class="ti ti-grip-vertical"></i></span><button type="button" class="obx-tick on" ${ed ? '' : 'disabled'} title="Done. Tap to reopen"><i class="ti ti-check"></i></button><span class="nm">${esc(t.name)}</span><span class="dn">DONE</span></div></div>`;
     return `<div class="obx-chk${String(c.reason || '').trim() ? ' rated' : ''}" data-id="${esc(t.id)}">
       <div class="top"><span class="cgrip" title="Drag out to remove from today"><i class="ti ti-grip-vertical"></i></span><button type="button" class="obx-tick" ${ed ? '' : 'disabled'} title="Mark done"><i class="ti ti-check"></i></button><span class="nm">${esc(t.name)}</span><button type="button" class="obx-chip sm" style="--s:${COLOR[b]}" ${ed ? '' : 'disabled'} title="Status it stays in">${esc(lbl)}${ed ? '<i class="ti ti-chevron-down"></i>' : ''}</button></div>
@@ -5518,7 +5538,7 @@ function paintIslLog() {
     const ago = at => presAgo(Number(at) || Date.now());
     body = ISL.hist.length ? ISL.hist.map(e => `<div class="r" style="--c:${esc(e.c)}">${avatarHTML(e.who)}<i class="ti ${esc(e.i)}"></i><span class="obx-isl-tx">${evHTML(e)}</span><small>${ago(e.at)}</small></div>`).join('') : '<div class="none">Nothing yet. Things show up here the moment anyone does something.</div>';
   } else if (tab === 'msgs') {
-    const list = [...INB.items.values()].filter(c => !c.deleted && canonical(c.by) !== canonical(st.me)).sort((a, b) => tsMs(b.at) - tsMs(a.at)).slice(0, 60);
+    const list = [...INB.items.values()].filter(c => !c.deleted && !cmHidden(c) && canonical(c.by) !== canonical(st.me)).sort((a, b) => tsMs(b.at) - tsMs(a.at)).slice(0, 60);
     body = list.length ? list.map(c => cmLogRow(c, cmUnread(c))).join('') : '<div class="none">No comments or blockers for you in the last week.</div>';
   } else {
     if (Date.now() - ALLC.at > 120000 && !ALLC.busy) {   // about 60 reads, at most once every 2 minutes, only while this tab is open
@@ -6050,7 +6070,7 @@ function paintMain(m, model, host, state, full) {
     if (!t) side.innerHTML = `<div class="rm-side-h">Topic</div><div class="rm-side-empty">This point is not a task yet. A decision on it creates a new task in To do.</div>`;
     else {
       side.innerHTML = `<div class="rm-side-h">Linked task</div><div class="rm-side-n">${iconHTML(t.icon)}<b>${esc(t.name)}</b></div>${crumbHTML(t)}
-        <div class="rm-side-row"><span class="obx-chip-s" style="--s:${COLOR[bucket(t.status)] || '#8a8f98'}">${esc(bucket(t.status) === 'blocked' ? blockLabel(t) : LABEL[bucket(t.status)] || t.status)}</span>${t.deadline ? `<span class="rm-due${isLate(t) ? ' late' : ''}"><i class="ti ti-calendar"></i>${esc(isLate(t) ? 'Late · ' : '')}${esc(new Date(t.deadline + 'T12:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short' }))}</span>` : ''}${avatarHTML(ownerOf(t))}</div>
+        <div class="rm-side-row"><span class="obx-chip-s" style="--s:${COLOR[bucket(t.status)] || '#8a8f98'}">${esc(bucket(t.status) === 'blocked' ? blkTag(t) : LABEL[bucket(t.status)] || t.status)}</span>${t.deadline ? `<span class="rm-due${isLate(t) ? ' late' : ''}"><i class="ti ti-calendar"></i>${esc(isLate(t) ? 'Late · ' : '')}${esc(new Date(t.deadline + 'T12:00').toLocaleDateString('en-US', { day: 'numeric', month: 'short' }))}</span>` : ''}${avatarHTML(ownerOf(t))}</div>
         <div class="rm-side-desc" id="rm-side-desc"><span class="rm-load">Loading the description…</span></div>`;
       loadContent(t).then(cn => { const box = byId('rm-side-desc'); if (!box || side.dataset.sig !== sid) return; const cb = cleanBlocks(cn.blocks || []); box.innerHTML = cn.error ? `<span class="rm-load">${esc(cn.error)}</span>` : (cb.blocks.length ? blocksHTML(cb.blocks) : '<span class="rm-load">No description.</span>'); });
     }
@@ -6471,7 +6491,7 @@ function sendBlockers() {
 // Under the unblocker's name in Today's goals: the tasks they have to unblock for someone.
 function unblockFor(email) {
   const k = canonical(email);
-  return allTasks().filter(t => t.block && canonical((t.block || {}).by) === k && bucket(t.status) === 'blocked' && !t.archived && !isParent(t));   // a parent never shows as a blocker (only the subtask that waits)
+  return allTasks().filter(t => t.block && canonical((t.block || {}).by) === k && bucket(t.status) === 'blocked' && !t.archived && !isParent(t) && !blkPaused(t));   // three at a time; a parent never shows as a blocker (only the subtask that waits)
 }
 window.__obxBlockForm = id => openBlockForm(find(id), 'BLOCKED', null);   // test hook: opens the Block form for a task
 window.__obxdd = () => st.dd && { x: st.dd.x, y: st.dd.y, src: st.dd.src, tgt: st.dd.tgt && (st.dd.tgt.kind + ':' + (st.dd.tgt.key || '')) };
@@ -10654,7 +10674,7 @@ const EXP = { fmt: 'pdf', cm: false, meta: true };
 const BAR5 = ['#FF518F', '#00FF9E', '#FFBF25', '#43D9FF', '#9B5DE5'];
 const BAR5D = ['#D63A72', '#13B877', '#D89A12', '#1FA7CC', '#7E45C4'];   // the brand accents, darkened for paper (brand guidelines 6.1)
 // Company identity for documents that leave the studio (source: Notion "OFF BOX - Full Info"). Public registration details only.
-const CO = { legal: 'OFF BOX Studios', legalAr: 'شركة أوف بوكس لتطوير الألعاب الإلكترونية', cr: '7051517493', vat: '314200648200003', address: '2962 Abi Muhammad Al Khazraji St, Tuwaiq Dist, Riyadh 14927, Saudi Arabia', email: 'offbox.team@gmail.com' };
+const CO = { legal: 'OFF BOX Studios', legalAr: 'شركة أوف بوكس لتطوير الألعاب الإلكترونية', cr: '7051517493', vat: '314200648200003', address: '2962 Abi Muhammad Al Khazraji St, Tuwaiq Dist, Riyadh 14927, Saudi Arabia', email: '' };
 function expEsc(s) { return esc(String(s == null ? '' : s)); }
 // in exported files a date box is just its date (bold), no icon, no "days left": that only means something on the live page
 function expDates(html) { if (!html || html.indexOf('dchip') < 0) return html; const d = document.createElement('div'); d.innerHTML = html; d.querySelectorAll('.dchip').forEach(c => { const b = document.createElement('b'); b.className = 'dchip'; b.textContent = dtWords(c); c.replaceWith(b); }); return d.innerHTML; }
@@ -10751,7 +10771,7 @@ main [data-b] { break-inside: avoid; } main .pb { height: 0; margin: 0; }
 ${(opt.breaks || []).map(id => `main [data-b="${id}"]`).join(', ')}${(opt.breaks || []).length ? ' { break-before: page; }' : ''}
 footer.end { margin-top: 36px; padding-top: 8px; border-top: 0.5pt solid #DDD; display: flex; justify-content: space-between; gap: 16px; font: 6.5pt/1.5 Arial, sans-serif; color: #999; } @media print { footer.end { display: none; } }
 </style></head><body>
-<header class="lh"><img src="${logo}" alt="OFF BOX Studios"><div class="id"><b>${CO.legal}</b><span class="ar">${CO.legalAr}</span><span>CR ${CO.cr}&nbsp;&nbsp;·&nbsp;&nbsp;VAT ${CO.vat}</span><span>${CO.address}</span><span>${CO.email}</span></div></header>
+<header class="lh"><img src="${logo}" alt="OFF BOX Studios"><div class="id"><b>${CO.legal}</b><span class="ar">${CO.legalAr}</span><span>CR ${CO.cr}&nbsp;&nbsp;·&nbsp;&nbsp;VAT ${CO.vat}</span><span>${CO.address}</span>${CO.email ? `<span>${CO.email}</span>` : ''}</div></header>
 <div class="kicker">${expEsc(crumbsOf(t).pillar || 'OFF BOX Studios')}</div>
 <h1>${expEsc(title)}</h1>
 ${strip}
@@ -12201,7 +12221,7 @@ if (/[?&]test=1/.test(location.search)) window.__sh = { SH, save: () => shSave()
 })();
 
 // ---- usage panel: Abdullah only, Ctrl+Shift+U. Reads one small doc, and only while the panel is open ----
-const UG = { me: 'sc.kaya.mori@gmail.com', unsub: null, d: null, t: 0 };
+const UG = { unsub: null, d: null, t: 0 };
 const UG_ROWS = [
   ['FIRESTORE READS', 'fsReads', 50000, 'today'], ['FIRESTORE WRITES', 'fsWrites', 20000, 'today'], ['FIRESTORE DELETES', 'fsDeletes', 20000, 'today'],
   ['APPS SCRIPT · ALL TIMERS', 'gasTrig', 90 * 60000, 'today'], ['REALTIME DB DOWNLOADS', 'rtdbBytesMonth', 10 * 1024 ** 3, 'this month'], ['CLOUDFLARE · AI CONNECTOR', 'cfReqs', 100000, 'today']];
@@ -12228,7 +12248,7 @@ function ugToggle() {
 }
 document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.code !== 'KeyU') return;
-  if (!st.user || !(st.myEmails || []).concat(st.me).includes(UG.me)) return;   // only Abdullah
+  if (!st.user || !/^Abdullah\b/i.test(String(nameOf(canonical(st.me)) || ''))) return;   // only Abdullah
   e.preventDefault(); ugToggle();
 });
 
@@ -12275,7 +12295,7 @@ function startInbox() {
   st.unsubs.push(() => { if (INB.unsub) INB.unsub(); INB.unsub = null; INB.key = ''; });
 }
 setInterval(() => { try { startInbox(); } catch (e) {} }, 10 * 60000);   // a new day: listen to the new day's messages
-const cmUnread = c => !c.deleted && canonical(c.by) !== canonical(st.me) && tsMs(c.at) > (INB.seen[c.taskId] || 0);
+const cmUnread = c => !c.deleted && !cmHidden(c) && canonical(c.by) !== canonical(st.me) && tsMs(c.at) > (INB.seen[c.taskId] || 0);
 function cmMarkSeen(taskId) {
   if (!taskId) return; const now = Date.now();
   const any = [...INB.items.values()].some(c => c.taskId === taskId && cmUnread(c));
@@ -12302,6 +12322,7 @@ function paintUnread() {
 }
 // a new message: pop-up card, sound, and a system notification when the tab is in the background
 function cmNotify(c, quiet) {
+  if (cmHidden(c)) return;   // in line: it rings when it is their turn
   if (CM.id === c.taskId && !document.hidden) { const box = byId('obx-cmts'); if (box && !box.classList.contains('min')) { cmMarkSeen(c.taskId); return; } }
   const t = find(c.taskId), who = nameOf(c.by) || c.byName || 'Someone', first = String(who).split(' ')[0];
   const what = c.kind === 'block' ? 'blocked a task on you' : c.kind === 'unblock' ? 'solved a blocker' : 'commented';
@@ -12422,7 +12443,7 @@ function cmOpenBox(focus) {
 // the inbox: every message to you, newest first, grouped by task
 function paintInbox() {
   let m = byId('obx-inbox'); if (!m) return;
-  const all = [...INB.items.values()].filter(c => !c.deleted && canonical(c.by) !== canonical(st.me)).sort((a, b) => tsMs(b.at) - tsMs(a.at));
+  const all = [...INB.items.values()].filter(c => !c.deleted && !cmHidden(c) && canonical(c.by) !== canonical(st.me)).sort((a, b) => tsMs(b.at) - tsMs(a.at));
   const groups = []; all.forEach(c => { let g = groups.find(x => x.id === c.taskId); if (!g) groups.push(g = { id: c.taskId, list: [] }); g.list.push(c); });
   const perm = 'Notification' in window ? Notification.permission : 'denied';
   m.querySelector('.ib-l').innerHTML = (perm === 'default' ? '<button type="button" class="ib-perm"><i class="ti ti-bell-ringing"></i>Turn on desktop alerts</button>' : '') + (groups.length ? groups.slice(0, 30).map(g => {
@@ -12727,7 +12748,8 @@ function actTrack() {
     let patch = null; const m = tmOf(t);
     if (b === 'active' && !t.actAt) patch = { actAt: end || Date.now(), actBy: (t.assigneeEmails || [ownerOf(t)]).slice(0, 4).map(canonical), parked: false };
     else if (b !== 'active' && t.actAt) { const w = Math.max(0, end - Number(t.actAt)); actWho(t).forEach(e => { const k = tmKey(e); m.act[k] = (Number(m.act[k]) || 0) + w; }); patch = { tm: m, actAt: 0 }; }
-    if (b === 'blocked' && !t.blkAt) patch = { ...(patch || {}), blkAt: end || Date.now(), blkBy: canonical((t.block && (t.block || {}).by) || '') };
+    if (b === 'blocked' && blkPaused(t)) { if (t.blkAt) { const k = tmKey(t.blkBy || ''); m.blk[k] = (Number(m.blk[k]) || 0) + workMs(Number(t.blkAt), Date.now()); patch = { ...(patch || {}), tm: m, blkAt: 0, blkQ: true }; } else if (!t.blkQ) patch = { ...(patch || {}), blkQ: true }; }   // in line: nobody is late yet, so the clock is off
+    else if (b === 'blocked' && !t.blkAt) patch = { ...(patch || {}), blkAt: t.blkQ ? Date.now() : end || Date.now(), ...(t.blkQ ? { blkQ: false } : {}), blkBy: canonical((t.block && (t.block || {}).by) || '') };
     else if (b !== 'blocked' && t.blkAt) { const k = tmKey(t.blkBy || ''); m.blk[k] = (Number(m.blk[k]) || 0) + workMs(Number(t.blkAt), Math.max(Number(t.blkAt), end)); patch = { ...(patch || {}), tm: m, blkAt: 0 }; }
     if (t.actMs && !patch) { const k = tmKey(ownerOf(t)); m.act[k] = (Number(m.act[k]) || 0) + Number(t.actMs); patch = { tm: m, actMs: 0 }; }   // the older single counter folds in
     if (b === 'active' && t.actAt && !patch) { const now = (t.assigneeEmails || [ownerOf(t)]).slice(0, 4).map(canonical).join(), was = actWho(t).map(canonical).join(); if (now !== was) { patch = { ...tmCloseAct(t, Date.now()), actAt: Date.now(), actBy: now.split(',') }; } }
