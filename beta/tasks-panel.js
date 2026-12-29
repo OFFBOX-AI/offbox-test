@@ -501,7 +501,7 @@ function listen() {
   setTimeout(loadDone, 2500);
   st.unsubs.push(onSnapshot(query(collection(db, 'tasks'), where('closedDay', '==', todayStr())), opts, apply(st.closedToday, 'closed'), onErr));
   st.unsubs.push(onSnapshot(collection(db, 'activity'), s => { s.forEach(d => { st.activity[d.id] = d.data(); }); renderTodaySoon(); }, () => {}));
-  st.unsubs.push(onSnapshot(collection(db, 'days'), s => { st.days = st.days || {}; s.docChanges().forEach(c => { if (c.type === 'removed') delete st.days[c.doc.id]; else st.days[c.doc.id] = c.doc.data(); }); syncMyDay(); renderTodaySoon(); aiFocus(); }, e => console.warn('[OBX] days', e.code || e)));
+  st.unsubs.push(onSnapshot(collection(db, 'days'), s => { st.days = st.days || {}; s.docChanges().forEach(c => { if (c.type === 'removed') delete st.days[c.doc.id]; else st.days[c.doc.id] = c.doc.data(); }); aiFocus(); syncMyDay(); renderTodaySoon(); }, e => console.warn('[OBX] days', e.code || e)));
   st.unsubs.push(onSnapshot(collection(db, 'profiles'), s => { s.forEach(d => { st.profiles[d.id] = d.data(); }); scheduleRender(); paintMe(); renderOnline(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'objectives'), s => { st.objectives = (s.data() || {}).list || []; paintParents(); }, () => {}));
   st.unsubs.push(onSnapshot(doc(db, 'meta', 'people'), s => {

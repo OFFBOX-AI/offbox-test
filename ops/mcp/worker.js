@@ -1535,8 +1535,10 @@ async function boardSend(env, me, a) {
   if (a.founder && String(me.name || '').split(' ')[0].toLowerCase() !== String(a.founder).trim().split(' ')[0].toLowerCase()) { const f = personOf(await people(env), a.founder); if (!f) return 'Unknown founder "' + a.founder + '".'; em = f.email; }
   if (typeof b === 'string') { const s = b.trim(); if (!s) return 'The board needs words.'; if (s[0] === '{') { try { b = JSON.parse(s); } catch (e) { return 'The board needs plain words, or valid JSON.'; } } else b = /^(close|clear|hide)( it| the board)?$/i.test(s) ? { clear: 1 } : /^open( it| the board)?$/i.test(s) ? { t: 'Ready' } : { t: s }; }
   const j = JSON.stringify(b); if (j.length > 4000) return 'Too much for one screen: keep it to one idea.';
-  await commit(env, [{ update: { name: docName(env, 'days/' + em), fields: { focus: toV({ board: j, at: Date.now(), by: 'AI' }) } }, updateMask: { fieldPaths: ['focus'] } }]);
-  return b.clear ? 'The board is closed.' : 'On the board.';
+  /* straight to the database, and the AI gets its answer at once: it can talk while the picture lands */
+  const w = fs(env, ':commit', { method: 'POST', body: JSON.stringify({ writes: [{ update: { name: docName(env, 'days/' + em), fields: { focus: toV({ board: j, at: Date.now(), by: 'AI' }) } }, updateMask: { fieldPaths: ['focus'] } }] }) }).catch(e => console.log('board', e.message));
+  if (CUR_CTX && CUR_CTX.waitUntil) CUR_CTX.waitUntil(w); else await w;
+  return b.clear ? 'Closing the board.' : 'Sent to the board.';
 }
 async function callTool(env, me, name, a = {}) {
   if (name === 'show' && isBoard(a)) return boardSend(env, me, a);
