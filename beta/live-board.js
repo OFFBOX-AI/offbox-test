@@ -65,7 +65,7 @@ function open() {
   box.innerHTML = `<button type="button" class="x" title="Close">${ti('x')}</button>`; box.prepend(BG.el); box.classList.toggle('nogl', !BG.on()); document.body.appendChild(box); void box.offsetWidth; box.classList.add('on'); if (t) t.classList.add('on');
   box.querySelector('.x').onclick = close;
 }
-function close() { stop(); clearInterval(tick); if (!box) return; const b = box; box = null; BG.off(); b.classList.remove('on'); const t = document.getElementById('obx-livetab'); if (t) t.classList.remove('on'); setTimeout(() => b.remove(), 430); }
+function close() { stop(); clearTimeout(ft); clearInterval(tick); if (!box) return; const b = box; box = null; BG.off(); b.classList.remove('on'); const t = document.getElementById('obx-livetab'); if (t) t.classList.remove('on'); setTimeout(() => b.remove(), 430); }
 const stop = () => { clearTimeout(demo); demo = 0; };
 function chart(g, col) {
   const rows = (g.rows || []).slice(0, 24).map(r => Array.isArray(r) ? r.map(String) : [String(r)]), ns = Math.max(1, ...rows.map(r => r.length - 1)), b = { k: 'chart', id: 'live', ct: g.type || 'bar', rows, ns, unit: String(g.unit || '').length > 4 ? '' : g.unit || '', ttl: '', xt: '', yt: '' }; if (g.names) b.sn = g.names; if (g.style) b.st = g.style; let v = window.__obxChartSVG ? window.__obxChartSVG(b) : ''; v = v.replace(/<text[^>]*class="ch-axph"[^>]*>[^<]*<\/text>/g, '');   // no "name this" hints here: nobody edits this graph
@@ -89,12 +89,15 @@ window.__obxLiveClose = () => { if (box) close(); };
 function quick(d) {
   if (!d || !d.t || Object.keys(d).some(k => !['t', 'c'].includes(k))) return d; let x = String(d.t).trim(), c = d.c; const cm = x.match(/\s+in\s+(green|yellow|orange|red|pink|blue|purple|white)$/i); if (cm) { c = cm[1].toLowerCase(); x = x.slice(0, cm.index); } const out = o => (c ? { ...o, c } : o);
   const m = x.match(/^(bars?|hbars?|lines?|donut|pie|funnel|number|steps|flow|table)\b\s*([^:]*):\s*([\s\S]+)$/i);
-  if (m) { const k = m[1].toLowerCase().replace(/s$/, ''), t = m[2].trim(), v = m[3].trim(); if (k === 'number') return out({ t, n: v }); if (k === 'step' || k === 'flow') return out({ t, flow: v.split(/\s*>\s*/) }); if (k === 'table') return out({ t, tb: v.split(/\s*;\s*/).filter(Boolean).map(r => r.split(/\s*\|\s*/)) });
+  if (m) { const k = m[1].toLowerCase().replace(/s$/, ''), t = m[2].trim(), v = m[3].trim(); if (k === 'number') { const [n, ...r] = v.split(/\s*\|\s*/); return out({ t, n, s: r.join(' ') }); } if (k === 'step' || k === 'flow') return out({ t, flow: v.split(/\s*>\s*/) }); if (k === 'table') return out({ t, tb: v.split(/\s*;\s*/).filter(Boolean).map(r => r.split(/\s*\|\s*/)) });
     const rows = v.split(/\s*;\s*|,\s+/).map(r => r.match(/^(.*?)[\s:=]+(-?[\d,.]*\d)\s*%?$/)).filter(Boolean).map(r => [r[1], r[2].replace(/,/g, '')]); if (rows.length) return out({ t, g: { type: k, rows, unit: /%/.test(v) ? '%' : '' } }); }
   const w = window.__obxView && window.__obxView(x); return out(w || { t: x });
 }
-window.__obxLive = (d, at) => { stop(); try { d = quick(d); } catch (e) { console.warn('[OBX] board', e); } return draw(d); };   // at = when it was sent
-document.addEventListener('keydown', e => { if (!box) return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (demo && (e.key === 'ArrowRight' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); next(); } }, true);
+// 'one || two || three' = an explanation: the pictures are all here at once and follow each other while the AI talks (arrows move by hand)
+let film = [], fi = 0, ft = 0; const len = d => Math.min(9, 3 + JSON.stringify(d).split(/[\s,|>;]+/).length * .16) * 1000;
+function play(i) { clearTimeout(ft); if (!film[i]) return 0; fi = i; const p = draw(film[i]); if (film[i + 1]) ft = setTimeout(() => { if (box) play(i + 1); }, len(film[i])); return p; }
+window.__obxLive = (d, at) => { stop(); clearTimeout(ft); film = []; try { if (d && d.t && !d.load && String(d.t).includes('||')) { film = String(d.t).split(/\s*\|\|\s*/).filter(Boolean).slice(0, 8).map(t => quick({ t })); return play(0); } d = quick(d); } catch (e) { console.warn('[OBX] board', e); } return draw(d); };   // at = when it was sent
+document.addEventListener('keydown', e => { if (!box) return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (film.length && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); const i = fi + (e.key === 'ArrowRight' ? 1 : -1); if (film[i]) { play(i); clearTimeout(ft); } } else if (demo && (e.key === 'ArrowRight' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); next(); } }, true);
 function fit() {
   const p = document.getElementById('obx-pptab'); if (!p) return; let t = document.getElementById('obx-livetab'); if (!t) { t = document.createElement('button'); t.type = 'button'; t.id = 'obx-livetab'; t.title = 'The live board: the AI explains here'; t.innerHTML = ti('sparkles'); t.onclick = () => { if (box) return close(); step = 0; next(); }; document.body.appendChild(t); }
   const r = p.getBoundingClientRect(); if (!r.height) return; if (innerWidth < 1220) { t.style.top = 'auto'; t.style.left = Math.min(innerWidth - 44, Math.round(r.right + 6)) + 'px'; t.style.bottom = Math.round(innerHeight - r.bottom) + 'px'; } else { t.style.left = t.style.bottom = ''; t.style.top = Math.min(innerHeight - 60, Math.round(r.bottom + 8)) + 'px'; }
